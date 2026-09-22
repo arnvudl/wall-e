@@ -1,0 +1,48 @@
+"""Central configuration: motor names, safety tolerances, and file locations.
+
+Ports (COM*) are hardware-specific and always passed explicitly on the command
+line (see `cli.py --port`) rather than hardcoded here, since they depend on
+which USB socket the arm is plugged into on a given machine.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from pathlib import Path
+
+# The 6 joints of a SO-101 arm, in the order used throughout the LeRobot docs.
+SO101_MOTOR_NAMES = [
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll",
+    "gripper",
+]
+
+# Feetech STS3215 servos report position on a 12-bit encoder (one full turn).
+ENCODER_RESOLUTION = 4096
+
+
+@dataclass(frozen=True)
+class CheckConfig:
+    """Guard-fou tolerances. Defaults are a starting point — tune them after
+    the first real runs at the lab, see docs/calibration.md."""
+
+    tolerance_ticks: int = 20
+    sweep_step: int = 100
+    jump_tolerance_ticks: int = 80
+    encoder_resolution: int = ENCODER_RESOLUTION
+    max_age: timedelta = field(default_factory=lambda: timedelta(minutes=30))
+
+
+# Calibration profiles are managed by LeRobot itself (default:
+# ~/.cache/huggingface/lerobot/calibration/robots/so_follower/<id>.json,
+# overridable via the HF_LEROBOT_CALIBRATION env var or --calibration-dir).
+# We don't duplicate that path logic here: `hardware/session.py` reads
+# `robot.calibration` / `robot.calibration_fpath` directly from the LeRobot
+# object once connected. Only our own project-local state lives under
+# PROJECT_ROOT.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PREFLIGHT_STATE_PATH = PROJECT_ROOT / "robot_control_data" / "preflight_state.json"

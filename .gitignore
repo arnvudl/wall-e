@@ -5,3 +5,4 @@ __pycache__/
 outputs/
 .cache/
 *.egg-info/
+robot_control_data/
