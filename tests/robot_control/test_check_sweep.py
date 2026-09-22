@@ -6,10 +6,30 @@ def test_no_failures_when_motor_tracks_commands_and_reaches_both_bounds():
     bus = MockBus(initial_positions={"elbow_flex": 0})
 
     failures = sweep_motor_and_detect_anomalies(
-        bus, motor="elbow_flex", range_min=0, range_max=4000, step=500
+        bus, motor="elbow_flex", range_min=0, range_max=4000, step=500, sleep=lambda s: None
     )
 
     assert failures == []
+
+
+def test_waits_for_the_motor_to_settle_after_each_commanded_step():
+    # A real servo needs time to physically reach a goal position: reading
+    # back immediately after writing would just see the old position and
+    # wrongly report a jump/inversion. The sweep must pause between the two.
+    bus = MockBus(initial_positions={"elbow_flex": 0})
+    sleep_calls: list[float] = []
+
+    sweep_motor_and_detect_anomalies(
+        bus,
+        motor="elbow_flex",
+        range_min=0,
+        range_max=1000,
+        step=500,
+        settle_time_s=0.3,
+        sleep=sleep_calls.append,
+    )
+
+    assert sleep_calls == [0.3, 0.3, 0.3]
 
 
 def test_detects_inversion_when_a_step_moves_backward():
@@ -20,7 +40,7 @@ def test_detects_inversion_when_a_step_moves_backward():
     bus = MockBus(initial_positions={"wrist_roll": 0}, write_behavior=flaky_backward)
 
     failures = sweep_motor_and_detect_anomalies(
-        bus, motor="wrist_roll", range_min=0, range_max=4000, step=500
+        bus, motor="wrist_roll", range_min=0, range_max=4000, step=500, sleep=lambda s: None
     )
 
     assert any("inversion" in f.detail for f in failures)
@@ -34,7 +54,7 @@ def test_detects_jump_when_reading_deviates_far_from_commanded_position():
     bus = MockBus(initial_positions={"gripper": 0}, write_behavior=sticky_then_jump)
 
     failures = sweep_motor_and_detect_anomalies(
-        bus, motor="gripper", range_min=0, range_max=4000, step=500
+        bus, motor="gripper", range_min=0, range_max=4000, step=500, sleep=lambda s: None
     )
 
     assert any("à-coup" in f.detail for f in failures)
@@ -47,7 +67,7 @@ def test_detects_bound_not_reached_when_motor_is_stuck():
     bus = MockBus(initial_positions={"shoulder_lift": 0}, write_behavior=stuck_past_3000)
 
     failures = sweep_motor_and_detect_anomalies(
-        bus, motor="shoulder_lift", range_min=0, range_max=4000, step=500
+        bus, motor="shoulder_lift", range_min=0, range_max=4000, step=500, sleep=lambda s: None
     )
 
     assert any("n'a pas atteint" in f.detail for f in failures)

@@ -34,6 +34,7 @@ class CheckConfig:
     sweep_step: int = 100
     jump_tolerance_ticks: int = 80
     encoder_resolution: int = ENCODER_RESOLUTION
+    settle_time_s: float = 0.3
     max_age: timedelta = field(default_factory=lambda: timedelta(minutes=30))
 
 

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Callable, Protocol
 
 from robot_control import config
 from robot_control.hardware.bus import MotorCalibration
@@ -93,16 +94,24 @@ def sweep_motor_and_detect_anomalies(
     range_max: int,
     step: int = 50,
     jump_tolerance: int = 80,
+    settle_time_s: float = 0.3,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> list[CheckFailure]:
     """Drive `motor` from range_min to range_max in small steps, flagging any
     jump (à-coup) or reversal (inversion de sens) observed while it moves, and
-    confirming it actually reaches both bounds."""
+    confirming it actually reaches both bounds.
+
+    A real servo takes time to physically reach a goal position, so each step
+    waits `settle_time_s` before reading back — without it, the read-back
+    would just see the pre-move position and falsely report a jump/inversion.
+    """
     waypoints = list(range(range_min, range_max, step)) + [range_max]
 
     failures: list[CheckFailure] = []
     previous_position: int | None = None
     for target in waypoints:
         bus.write_goal_position(motor, target)
+        sleep(settle_time_s)
         position = bus.read_positions()[motor]
 
         if previous_position is not None and position < previous_position - jump_tolerance:
@@ -150,6 +159,8 @@ def run_check(
     step: int = 50,
     jump_tolerance: int = 80,
     resolution: int = 4096,
+    settle_time_s: float = 0.3,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> CheckReport:
     """Run the full pre-flight guard: raw position sanity, a sweep of every
     joint's known range, and a comparison against the recorded calibration."""
@@ -165,6 +176,8 @@ def run_check(
             range_max=calibration.range_max,
             step=step,
             jump_tolerance=jump_tolerance,
+            settle_time_s=settle_time_s,
+            sleep=sleep,
         )
 
     failures += compare_to_reference_calibration(
@@ -200,6 +213,7 @@ def run_check_command(port: str, robot_id: str, check_config: config.CheckConfig
             step=check_config.sweep_step,
             jump_tolerance=check_config.jump_tolerance_ticks,
             resolution=check_config.encoder_resolution,
+            settle_time_s=check_config.settle_time_s,
         )
     finally:
         robot.disconnect()
