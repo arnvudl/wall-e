@@ -47,3 +47,7 @@ class CheckConfig:
 # PROJECT_ROOT.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PREFLIGHT_STATE_PATH = PROJECT_ROOT / "robot_control_data" / "preflight_state.json"
+
+# Maps an arm id to the USB hardware id LeRobot's find-port equivalent last
+# saw it on, so --port can be resolved automatically (see `so101 ports`).
+PORT_REGISTRY_PATH = PROJECT_ROOT / "robot_control_data" / "known_ports.json"

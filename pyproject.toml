@@ -6,6 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "lerobot[feetech] @ git+https://github.com/huggingface/lerobot.git",
     "opencv-python",
+    "pyserial",
 ]
 
 [project.optional-dependencies]

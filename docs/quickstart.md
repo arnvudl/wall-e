@@ -21,39 +21,80 @@ Toutes les commandes se lancent avec l'environnement virtuel activé :
 .venv\Scripts\Activate.ps1
 ```
 
-1. **Calibrer le bras follower** (une fois, ou après un remplacement de
+### Option rapide : tout en une fois
+
+```powershell
+so101 setup --follower-id mon_bras_follower --leader-id mon_bras_leader
+```
+
+Ça enchaîne : détection des ports des deux bras (plus besoin de chercher le
+COM à la main), calibration du follower, calibration du leader. À la fin,
+vous êtes prêt pour `check` puis `manual`. Le détail de chaque étape ci-dessous
+si vous préférez les lancer séparément (ou si `setup` échoue sur l'une d'elles).
+
+### Étape par étape
+
+1. **Détecter les ports** (remplace `lerobot-find-port` — plus besoin de
+   deviner si le follower est sur COM3 ou COM4, ni de le refaire à la main
+   à chaque session) :
+
+   ```powershell
+   so101 ports --follower-id mon_bras_follower --leader-id mon_bras_leader
+   ```
+
+   Le programme demande de débrancher un câble à la fois pour identifier
+   quel port disparaît, puis **mémorise** le port par numéro de série USB
+   (stable même si la lettre COM change plus tard). Une fois fait, les
+   commandes suivantes n'ont plus besoin de `--port` : `--id` suffit, le port
+   est retrouvé automatiquement. `--port COMx` reste utilisable pour forcer
+   un port précis si besoin.
+
+2. **Calibrer le bras follower** (une fois, ou après un remplacement de
    moteur — voir [calibration.md](calibration.md)) :
 
    ```powershell
-   so101 calibrate --port COM3 --id mon_bras_follower
+   so101 calibrate --id mon_bras_follower
    ```
 
-2. **Lancer le garde-fou** avant toute autre manipulation :
+   Pour calibrer le leader (nécessaire avant `manual`) :
 
    ```powershell
-   so101 check --port COM3 --id mon_bras_follower
+   so101 calibrate --id mon_bras_leader --leader
+   ```
+
+3. **Lancer le garde-fou** avant toute autre manipulation :
+
+   ```powershell
+   so101 check --id mon_bras_follower
    ```
 
    Un `check` réussi reste valide 30 minutes (configurable dans
    `robot_control/config.py`, `CheckConfig.max_age`). Passé ce délai, ou si
    vous rebranchez le bras, relancez `check` avant `manual`, `debug` ou `run`.
+   Comme `check` fait bouger le bras tout seul (balayage de chaque
+   articulation), le programme demande une confirmation avant de démarrer :
+   dégagez l'espace de travail et ne retenez pas le bras. `--yes` saute cette
+   confirmation pour un usage scripté/répété.
 
-3. **Téléopération manuelle** (leader → follower) :
-
-   ```powershell
-   so101 manual --follower-port COM3 --follower-id mon_bras_follower --leader-port COM4 --leader-id mon_bras_leader
-   ```
-
-4. **Mode debug clavier** (pas de bras leader, une articulation à la fois) :
+4. **Téléopération manuelle** (leader → follower) :
 
    ```powershell
-   so101 debug --port COM3 --id mon_bras_follower
+   so101 manual --follower-id mon_bras_follower --leader-id mon_bras_leader
    ```
 
-   Tapez `1 +` / `1 -` pour bouger l'articulation 1 (`shoulder_pan`), `list`
-   pour réafficher les positions, `quit` pour quitter. Les commandes
-   s'entrent au clavier suivies d'Entrée plutôt qu'en frappe immédiate, pour
-   rester fiable quel que soit le terminal utilisé.
+5. **Mode debug clavier** (pas de bras leader, une articulation à la fois) :
+
+   ```powershell
+   so101 debug --id mon_bras_follower
+   ```
+
+   Le programme affiche un exemple concret au démarrage. En résumé : les 6
+   articulations sont numérotées 1 à 6 (affichées avec leur nom) ; tapez par
+   exemple `1 +` puis Entrée pour avancer l'articulation 1
+   (`shoulder_pan`) d'un pas, `1 -` pour reculer. `list` réaffiche les
+   positions, `help` réaffiche les exemples, `quit` pour quitter. Les
+   commandes s'entrent au clavier suivies d'Entrée plutôt qu'en frappe
+   immédiate, pour rester fiable quel que soit le terminal utilisé.
 
 ## Lire un échec du garde-fou (`check`)
 

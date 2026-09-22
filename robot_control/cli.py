@@ -7,12 +7,28 @@ import sys
 from datetime import datetime
 
 from robot_control import config
-from robot_control.modes.calibrate import run_calibrate
+from robot_control.hardware.port_registry import resolve_port_for_id
+from robot_control.modes.calibrate import run_calibrate, run_calibrate_leader
 from robot_control.modes.check import run_check_command
 from robot_control.modes.debug_keyboard import DEFAULT_STEP, run_debug_keyboard
 from robot_control.modes.manual import run_manual
+from robot_control.modes.ports import run_ports
 from robot_control.modes.run import run_run
+from robot_control.modes.setup import run_setup
+from robot_control.safety.confirm import confirm_workspace_clear
 from robot_control.safety.preflight import is_check_still_valid
+
+
+def _resolve_port(explicit_port: str | None, robot_id: str) -> str | None:
+    if explicit_port:
+        return explicit_port
+    port = resolve_port_for_id(config.PORT_REGISTRY_PATH, robot_id)
+    if port is None:
+        print(
+            f"Port inconnu pour '{robot_id}'. Lancez d'abord : "
+            f"so101 ports --follower-id {robot_id} (ou --leader-id {robot_id})."
+        )
+    return port
 
 
 def _require_recent_check(skip_check: bool) -> bool:
@@ -27,8 +43,17 @@ def _require_recent_check(skip_check: bool) -> bool:
     print(
         "Lancement bloqué : aucun 'check' réussi récent "
         f"(valide {check_config.max_age} après exécution). "
-        "Lancez d'abord : so101 check --port <port> --id <id>"
+        "Lancez d'abord : so101 check --id <id>"
     )
+    return False
+
+
+def _confirm_movement(auto_yes: bool) -> bool:
+    if auto_yes:
+        return True
+    if confirm_workspace_clear():
+        return True
+    print("Annulé.")
     return False
 
 
@@ -36,26 +61,38 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="so101", description="Launcher de contrôle du bras SO-101")
     subparsers = parser.add_subparsers(dest="mode", required=True)
 
+    ports_parser = subparsers.add_parser("ports", help="Détection des ports (remplace lerobot-find-port)")
+    ports_parser.add_argument("--follower-id", required=True)
+    ports_parser.add_argument("--leader-id", default=None)
+
+    setup_parser = subparsers.add_parser("setup", help="Flux guidé : ports + calibration des deux bras")
+    setup_parser.add_argument("--follower-id", required=True)
+    setup_parser.add_argument("--leader-id", required=True)
+
     check_parser = subparsers.add_parser("check", help="Garde-fou pré-vol")
-    check_parser.add_argument("--port", required=True)
+    check_parser.add_argument("--port", default=None, help="Omis : résolu depuis 'so101 ports'")
     check_parser.add_argument("--id", required=True)
+    check_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
     calibrate_parser = subparsers.add_parser("calibrate", help="Calibration guidée")
-    calibrate_parser.add_argument("--port", required=True)
+    calibrate_parser.add_argument("--port", default=None, help="Omis : résolu depuis 'so101 ports'")
     calibrate_parser.add_argument("--id", required=True)
+    calibrate_parser.add_argument("--leader", action="store_true", help="Calibrer le bras leader (par défaut : follower)")
 
     manual_parser = subparsers.add_parser("manual", help="Téléopération leader -> follower")
-    manual_parser.add_argument("--follower-port", required=True)
+    manual_parser.add_argument("--follower-port", default=None, help="Omis : résolu depuis 'so101 ports'")
     manual_parser.add_argument("--follower-id", required=True)
-    manual_parser.add_argument("--leader-port", required=True)
+    manual_parser.add_argument("--leader-port", default=None, help="Omis : résolu depuis 'so101 ports'")
     manual_parser.add_argument("--leader-id", required=True)
     manual_parser.add_argument("--skip-check", action="store_true")
+    manual_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
     debug_parser = subparsers.add_parser("debug", help="Contrôle articulation par articulation au clavier")
-    debug_parser.add_argument("--port", required=True)
+    debug_parser.add_argument("--port", default=None, help="Omis : résolu depuis 'so101 ports'")
     debug_parser.add_argument("--id", required=True)
     debug_parser.add_argument("--step", type=int, default=DEFAULT_STEP)
     debug_parser.add_argument("--skip-check", action="store_true")
+    debug_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
     run_parser = subparsers.add_parser("run", help="Pipeline complet (stub)")
     run_parser.add_argument("--skip-check", action="store_true")
@@ -73,24 +110,54 @@ def main(argv: list[str] | None = None) -> int:
 
     args = build_parser().parse_args(argv)
 
+    if args.mode == "ports":
+        run_ports(follower_id=args.follower_id, leader_id=args.leader_id)
+        return 0
+
+    if args.mode == "setup":
+        run_setup(follower_id=args.follower_id, leader_id=args.leader_id)
+        return 0
+
     if args.mode == "check":
-        passed = run_check_command(args.port, args.id)
+        port = _resolve_port(args.port, args.id)
+        if port is None:
+            return 1
+        if not _confirm_movement(args.yes):
+            return 1
+        passed = run_check_command(port, args.id)
         return 0 if passed else 1
 
     if args.mode == "calibrate":
-        run_calibrate(args.port, args.id)
+        port = _resolve_port(args.port, args.id)
+        if port is None:
+            return 1
+        if args.leader:
+            run_calibrate_leader(port, args.id)
+        else:
+            run_calibrate(port, args.id)
         return 0
 
     if args.mode == "manual":
+        follower_port = _resolve_port(args.follower_port, args.follower_id)
+        leader_port = _resolve_port(args.leader_port, args.leader_id)
+        if follower_port is None or leader_port is None:
+            return 1
         if not _require_recent_check(args.skip_check):
             return 1
-        run_manual(args.follower_port, args.follower_id, args.leader_port, args.leader_id)
+        if not _confirm_movement(args.yes):
+            return 1
+        run_manual(follower_port, args.follower_id, leader_port, args.leader_id)
         return 0
 
     if args.mode == "debug":
+        port = _resolve_port(args.port, args.id)
+        if port is None:
+            return 1
         if not _require_recent_check(args.skip_check):
             return 1
-        run_debug_keyboard(args.port, args.id, step=args.step)
+        if not _confirm_movement(args.yes):
+            return 1
+        run_debug_keyboard(port, args.id, step=args.step)
         return 0
 
     if args.mode == "run":
