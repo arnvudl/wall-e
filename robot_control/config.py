@@ -37,6 +37,7 @@ class CheckConfig:
     settle_time_s: float = 0.3
     sweep_margin_ticks: int = 100
     acceleration: int = 30
+    wiggle_amplitude_ticks: int = 150
     max_age: timedelta = field(default_factory=lambda: timedelta(minutes=30))
 
 

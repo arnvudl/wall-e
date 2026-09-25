@@ -90,6 +90,10 @@ def build_parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--port", default=None, help="Omis : résolu depuis 'so101 ports'")
     check_parser.add_argument("--id", required=True)
     check_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
+    check_parser.add_argument(
+        "--full", action="store_true",
+        help="Balayage sur toute la plage de chaque articulation (bras d'abord placé en pose dépliée)",
+    )
 
     calibrate_parser = subparsers.add_parser("calibrate", help="Calibration guidée")
     calibrate_parser.add_argument("--port", default=None, help="Omis : résolu depuis 'so101 ports'")
@@ -153,9 +157,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         port = _resolve_port(args.port, args.id)
         if port is None:
             return 1
+        if args.full:
+            input(
+                "Balayage COMPLET : placez d'abord le bras en pose dépliée (bras vertical, avant-bras "
+                "horizontal, rien qui bloque), puis appuyez sur Entrée..."
+            )
         if not _confirm_movement(args.yes):
             return 1
-        passed = run_check_command(port, args.id)
+        passed = run_check_command(port, args.id, full=args.full)
         return 0 if passed else 1
 
     if args.mode == "calibrate":

@@ -183,19 +183,29 @@ def run_check(
     settle_time_s: float = 0.3,
     sleep: Callable[[float], None] = time.sleep,
     margin: int = 0,
+    amplitude: int | None = None,
 ) -> CheckReport:
     """Run the full pre-flight guard: raw position sanity, a sweep of every
     joint's known range, and a comparison against the recorded calibration."""
     failures: list[CheckFailure] = []
 
-    failures += check_raw_positions(bus.read_positions(), resolution=resolution)
+    start_positions = bus.read_positions()
+    failures += check_raw_positions(start_positions, resolution=resolution)
 
     for motor, calibration in reference_calibration.items():
+        range_min, range_max = calibration.range_min, calibration.range_max
+        if amplitude is not None and motor in start_positions:
+            # Joints are coupled (e.g. lowering the shoulder with the elbow
+            # folded drives the arm into itself), so by default each joint only
+            # wiggles a little around where the arm currently rests.
+            current = start_positions[motor]
+            range_min = max(range_min, current - amplitude - margin)
+            range_max = min(range_max, current + amplitude + margin)
         failures += sweep_motor_and_detect_anomalies(
             bus,
             motor=motor,
-            range_min=calibration.range_min,
-            range_max=calibration.range_max,
+            range_min=range_min,
+            range_max=range_max,
             step=step,
             jump_tolerance=jump_tolerance,
             settle_time_s=settle_time_s,
@@ -210,7 +220,9 @@ def run_check(
     return CheckReport(failures=failures)
 
 
-def run_check_command(port: str, robot_id: str, check_config: config.CheckConfig | None = None) -> bool:
+def run_check_command(
+    port: str, robot_id: str, check_config: config.CheckConfig | None = None, full: bool = False
+) -> bool:
     """CLI entry point for `so101 check`: connects, runs the guard, prints a
     French report, and records a pass so `manual`/`debug`/`run` can proceed.
 
@@ -241,6 +253,7 @@ def run_check_command(port: str, robot_id: str, check_config: config.CheckConfig
             resolution=check_config.encoder_resolution,
             settle_time_s=check_config.settle_time_s,
             margin=check_config.sweep_margin_ticks,
+            amplitude=None if full else check_config.wiggle_amplitude_ticks,
         )
     except RuntimeError as error:
         explanation = explain_motor_error(error)

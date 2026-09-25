@@ -71,8 +71,14 @@ si vous préférez les lancer séparément (ou si `setup` échoue sur l'une d'el
    Un `check` réussi reste valide 30 minutes (configurable dans
    `robot_control/config.py`, `CheckConfig.max_age`). Passé ce délai, ou si
    vous rebranchez le bras, relancez `check` avant `manual`, `debug` ou `run`.
-   Comme `check` fait bouger le bras tout seul (balayage de chaque
-   articulation), le programme demande une confirmation avant de démarrer :
+   Par défaut, chaque articulation ne fait qu'un **petit mouvement** autour de
+   la pose actuelle du bras (environ ±150 ticks), ce qui suffit à vérifier
+   qu'elle répond, dans le bon sens, sans à-coup. Les articulations sont
+   couplées : un balayage complet articulation par articulation peut pousser
+   le bras contre lui-même ou la table (surcharge). Pour un balayage sur toute
+   la plage, utilisez `so101 check --id ... --full`, après avoir placé le bras
+   en pose dépliée (bras vertical, avant-bras horizontal, rien qui bloque).
+   Comme `check` fait bouger le bras tout seul, le programme demande une confirmation avant de démarrer :
    dégagez l'espace de travail et ne retenez pas le bras. `--yes` saute cette
    confirmation pour un usage scripté/répété.
 

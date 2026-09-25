@@ -37,6 +37,8 @@ def _print_help(step: int) -> None:
         "  list     -> réaffiche le tableau des positions actuelles\n"
         "  help     -> réaffiche ce message\n"
         "  quit     -> déconnecte et quitte\n\n"
+        "ATTENTION : les articulations sont couplées. Pour descendre le bras (shoulder_lift), dépliez\n"
+        "d'abord le coude (elbow_flex) : sinon le bras se bloque sur lui-même ou sur la table.\n\n"
         "Les commandes s'entrent au clavier suivies d'Entrée (pas de frappe immédiate),\n"
         "pour rester fiable quel que soit le terminal utilisé.\n"
     )
