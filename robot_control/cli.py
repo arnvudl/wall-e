@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 
 from robot_control import config
-from robot_control.hardware.port_registry import resolve_port_for_id
+from robot_control.hardware.port_registry import load_known_ports, resolve_port_for_id
 from robot_control.hardware.session import ArmConnectionError
 from robot_control.modes.calibrate import run_calibrate, run_calibrate_leader
 from robot_control.modes.check import run_check_command
@@ -26,10 +26,16 @@ def _resolve_port(explicit_port: str | None, robot_id: str) -> str | None:
         return explicit_port
     port = resolve_port_for_id(config.PORT_REGISTRY_PATH, robot_id)
     if port is None:
-        print(
-            f"Port inconnu pour '{robot_id}'. Lancez d'abord : "
-            f"so101 ports --follower-id {robot_id} (ou --leader-id {robot_id})."
-        )
+        if robot_id in load_known_ports(config.PORT_REGISTRY_PATH):
+            print(
+                f"Le bras '{robot_id}' est connu mais n'est pas détecté par Windows : vérifiez que son câble "
+                "USB est branché sur le PC et que la carte est alimentée (LED PWR allumée)."
+            )
+        else:
+            print(
+                f"Port inconnu pour '{robot_id}'. Lancez d'abord : "
+                f"so101 ports --follower-id {robot_id} (ou --leader-id {robot_id})."
+            )
     return port
 
 

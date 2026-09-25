@@ -23,9 +23,16 @@ def save_known_port(path: Path, id: str, hwid: str) -> None:
     path.write_text(json.dumps(known, indent=2))
 
 
+def _without_usb_socket(hwid: str) -> str:
+    """Drop the LOCATION=... part: it changes with the USB socket used, while
+    VID:PID + SER identify the adapter itself."""
+    return " ".join(part for part in hwid.split() if not part.startswith("LOCATION="))
+
+
 def resolve_port(hwid: str, available_ports: list[PortInfo]) -> str | None:
+    wanted = _without_usb_socket(hwid)
     for port in available_ports:
-        if port.hwid == hwid:
+        if _without_usb_socket(port.hwid) == wanted:
             return port.device
     return None
 

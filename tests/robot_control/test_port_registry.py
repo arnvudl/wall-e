@@ -38,3 +38,12 @@ def test_resolve_port_returns_none_when_the_hwid_is_not_currently_connected():
     available = [PortInfo(device="COM6", hwid="SER=B6", description="USB-SERIAL")]
 
     assert resolve_port("SER=A5", available) is None
+
+
+def test_resolve_port_ignores_the_usb_socket_so_a_replug_elsewhere_is_still_recognised():
+    remembered = "USB VID:PID=1A86:55D3 SER=5B3D047953 LOCATION=1-4"
+    available = [
+        PortInfo(device="COM8", hwid="USB VID:PID=1A86:55D3 SER=5B3D047953 LOCATION=1-2", description="CH343"),
+    ]
+
+    assert resolve_port(remembered, available) == "COM8"
