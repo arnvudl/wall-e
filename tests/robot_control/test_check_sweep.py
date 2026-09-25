@@ -71,3 +71,35 @@ def test_detects_bound_not_reached_when_motor_is_stuck():
     )
 
     assert any("n'a pas atteint" in f.detail for f in failures)
+
+
+def _recording_bus(initial: int):
+    commanded: list[int] = []
+
+    def follow(motor: str, target: int) -> int:
+        commanded.append(target)
+        return target
+
+    return MockBus(initial_positions={"elbow_flex": initial}, write_behavior=follow), commanded
+
+
+def test_first_move_is_a_gentle_ramp_from_the_current_position_not_a_jump_to_the_bound():
+    bus, commanded = _recording_bus(initial=2000)
+
+    sweep_motor_and_detect_anomalies(
+        bus, motor="elbow_flex", range_min=0, range_max=4000, step=500, sleep=lambda s: None
+    )
+
+    assert abs(commanded[0] - 2000) <= 500
+
+
+def test_margin_keeps_every_command_away_from_the_mechanical_stops():
+    bus, commanded = _recording_bus(initial=2000)
+
+    failures = sweep_motor_and_detect_anomalies(
+        bus, motor="elbow_flex", range_min=0, range_max=4000, step=500, margin=150, sleep=lambda s: None
+    )
+
+    assert min(commanded) >= 150
+    assert max(commanded) <= 3850
+    assert failures == []

@@ -96,16 +96,31 @@ def sweep_motor_and_detect_anomalies(
     jump_tolerance: int = 80,
     settle_time_s: float = 0.3,
     sleep: Callable[[float], None] = time.sleep,
+    margin: int = 0,
 ) -> list[CheckFailure]:
     """Drive `motor` from range_min to range_max in small steps, flagging any
     jump (à-coup) or reversal (inversion de sens) observed while it moves, and
     confirming it actually reaches both bounds.
 
+    The recorded bounds are the physical stops, so the sweep stays `margin`
+    ticks inside them (pushing a motor against its stop strains the gears),
+    and it first ramps gently from the current position to the start of the
+    sweep instead of jumping there in one command.
+
     A real servo takes time to physically reach a goal position, so each step
     waits `settle_time_s` before reading back — without it, the read-back
     would just see the pre-move position and falsely report a jump/inversion.
     """
-    waypoints = list(range(range_min, range_max, step)) + [range_max]
+    low = range_min + margin
+    high = range_max - margin
+
+    start = bus.read_positions()[motor]
+    direction = 1 if low >= start else -1
+    for target in list(range(start + direction * step, low, direction * step)):
+        bus.write_goal_position(motor, target)
+        sleep(settle_time_s)
+
+    waypoints = list(range(low, high, step)) + [high]
 
     failures: list[CheckFailure] = []
     previous_position: int | None = None
@@ -138,12 +153,12 @@ def sweep_motor_and_detect_anomalies(
 
         previous_position = position
 
-    if previous_position is not None and abs(previous_position - range_max) > jump_tolerance:
+    if previous_position is not None and abs(previous_position - high) > jump_tolerance:
         failures.append(
             CheckFailure(
                 motor=motor,
                 detail=(
-                    f"n'a pas atteint la borne attendue {range_max} "
+                    f"n'a pas atteint la borne attendue {high} "
                     f"(position finale {previous_position})"
                 ),
             )
@@ -161,6 +176,7 @@ def run_check(
     resolution: int = 4096,
     settle_time_s: float = 0.3,
     sleep: Callable[[float], None] = time.sleep,
+    margin: int = 0,
 ) -> CheckReport:
     """Run the full pre-flight guard: raw position sanity, a sweep of every
     joint's known range, and a comparison against the recorded calibration."""
@@ -178,6 +194,7 @@ def run_check(
             jump_tolerance=jump_tolerance,
             settle_time_s=settle_time_s,
             sleep=sleep,
+            margin=margin,
         )
 
     failures += compare_to_reference_calibration(
@@ -214,6 +231,7 @@ def run_check_command(port: str, robot_id: str, check_config: config.CheckConfig
             jump_tolerance=check_config.jump_tolerance_ticks,
             resolution=check_config.encoder_resolution,
             settle_time_s=check_config.settle_time_s,
+            margin=check_config.sweep_margin_ticks,
         )
     finally:
         robot.disconnect()
