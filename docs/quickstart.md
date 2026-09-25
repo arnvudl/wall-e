@@ -96,6 +96,42 @@ si vous préférez les lancer séparément (ou si `setup` échoue sur l'une d'el
    commandes s'entrent au clavier suivies d'Entrée plutôt qu'en frappe
    immédiate, pour rester fiable quel que soit le terminal utilisé.
 
+## Dépannage : la chaîne de moteurs (`so101 motors`)
+
+Si une commande échoue avec « Connexion au bras impossible… », le message
+indique quels moteurs ne répondent pas et la cause probable (alimentation,
+câble coupé après tel moteur, ou ID non configuré). Pour voir l'état de chaque
+moteur :
+
+```powershell
+so101 motors --id mon_bras_follower
+```
+
+Résultat type :
+
+```
+Moteur          ID   Statut
+shoulder_pan    1    OK
+shoulder_lift   2    ABSENT (ne répond pas)
+...
+gripper         6    OK
+```
+
+Pour le leader, ajoutez `--leader` (et son `--id`).
+
+**Configurer les IDs** (moteurs neufs, ou moteurs 2 à 5 « absents » alors que
+1 et 6 répondent) :
+
+```powershell
+so101 motors --id mon_bras_follower --setup
+```
+
+Le programme demande de brancher **un seul moteur à la fois** sur la carte
+(gripper d'abord, base en dernier), lui assigne son ID, vérifie qu'il répond,
+puis passe au suivant. À la fin, rebranchez tous les moteurs en chaîne : il
+refait le scan complet pour confirmer que la chaîne est bonne. Pour refaire un
+seul moteur : `--setup --motor elbow_flex`.
+
 ## Lire un échec du garde-fou (`check`)
 
 Un message d'échec ressemble à :

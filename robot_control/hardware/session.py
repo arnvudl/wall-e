@@ -12,10 +12,62 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from robot_control.hardware.bus import MotorCalibration
+from robot_control.hardware.chain import ExpectedMotor, diagnose_chain
 
 if TYPE_CHECKING:
     from lerobot.robots.so_follower import SO101Follower
     from lerobot.teleoperators.so_leader import SO101Leader
+
+
+class ArmConnectionError(Exception):
+    """A connection failure, already phrased for the operator (in French)."""
+
+
+def expected_motors(bus) -> list[ExpectedMotor]:
+    return [
+        ExpectedMotor(name=name, id=motor.id, model=bus.model_number_table[motor.model])
+        for name, motor in bus.motors.items()
+    ]
+
+
+def ping_all(bus) -> dict[int, int]:
+    """Ping every expected motor ID one by one; returns {id: model_number} for those that answer."""
+    found: dict[int, int] = {}
+    for motor in bus.motors.values():
+        model = bus.ping(motor.id)
+        if model is not None:
+            found[motor.id] = model
+    return found
+
+
+def connect_or_explain(arm, port: str, calibrate: bool = False):
+    """Connect `arm` (follower or leader); on failure raise ArmConnectionError
+    with a diagnosis of the chain instead of LeRobot's raw traceback."""
+    try:
+        arm.connect(calibrate=calibrate)
+        return arm
+    except ConnectionError as error:
+        raise ArmConnectionError(
+            f"Impossible d'ouvrir le port {port}. Vérifiez que le bras est branché en USB, "
+            "qu'aucun autre programme n'utilise ce port, et que c'est le bon port "
+            "(so101 ports pour le retrouver)."
+        ) from error
+    except RuntimeError as error:
+        try:
+            diagnosis = diagnose_chain(expected_motors(arm.bus), ping_all(arm.bus))
+        finally:
+            try:
+                arm.bus.port_handler.closePort()
+            except Exception:
+                pass
+
+        lines = [f"Connexion au bras impossible sur {port}."]
+        if diagnosis.ok:
+            lines.append(f"Erreur inattendue : {error}")
+        else:
+            lines += [f"  - {line}" for line in diagnosis.advice]
+            lines.append("Pour voir l'état de chaque moteur : so101 motors --id <id>")
+        raise ArmConnectionError("\n".join(lines)) from error
 
 
 class LeRobotBus:
@@ -51,14 +103,25 @@ def connect_follower(port: str, robot_id: str, calibrate: bool = False) -> "SO10
     from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
 
     robot = SO101Follower(SO101FollowerConfig(port=port, id=robot_id))
-    robot.connect(calibrate=calibrate)
-    return robot
+    return connect_or_explain(robot, port, calibrate=calibrate)
 
 
-def connect_leader(port: str, teleop_id: str) -> "SO101Leader":
+def connect_leader(port: str, teleop_id: str, calibrate: bool = False) -> "SO101Leader":
     """Connect to the SO-101 leader arm used for `manual` mode teleoperation."""
     from lerobot.teleoperators.so_leader import SO101Leader, SO101LeaderConfig
 
     leader = SO101Leader(SO101LeaderConfig(port=port, id=teleop_id))
-    leader.connect()
-    return leader
+    return connect_or_explain(leader, port, calibrate=calibrate)
+
+
+def build_arm(port: str, arm_id: str, leader: bool = False):
+    """Instantiate a follower or leader WITHOUT connecting, so its motor bus
+    can be opened without the handshake (used by `so101 motors`)."""
+    if leader:
+        from lerobot.teleoperators.so_leader import SO101Leader, SO101LeaderConfig
+
+        return SO101Leader(SO101LeaderConfig(port=port, id=arm_id))
+
+    from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
+
+    return SO101Follower(SO101FollowerConfig(port=port, id=arm_id))

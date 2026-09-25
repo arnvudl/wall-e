@@ -11,6 +11,11 @@ from robot_control.hardware.session import connect_follower, connect_leader
 def run_manual(follower_port: str, follower_id: str, leader_port: str, leader_id: str) -> None:
     robot = connect_follower(follower_port, follower_id, calibrate=False)
     leader = connect_leader(leader_port, leader_id)
+    if not leader.is_calibrated:
+        print(f"Le leader '{leader_id}' n'est pas calibré. Lancez : so101 calibrate --id {leader_id} --leader")
+        leader.disconnect()
+        robot.disconnect()
+        return
     print("Téléopération manuelle en cours — Ctrl+C pour arrêter.")
     try:
         while True:

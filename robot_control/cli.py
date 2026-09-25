@@ -8,10 +8,12 @@ from datetime import datetime
 
 from robot_control import config
 from robot_control.hardware.port_registry import resolve_port_for_id
+from robot_control.hardware.session import ArmConnectionError
 from robot_control.modes.calibrate import run_calibrate, run_calibrate_leader
 from robot_control.modes.check import run_check_command
 from robot_control.modes.debug_keyboard import DEFAULT_STEP, run_debug_keyboard
 from robot_control.modes.manual import run_manual
+from robot_control.modes.motors import run_motors
 from robot_control.modes.ports import run_ports
 from robot_control.modes.run import run_run
 from robot_control.modes.setup import run_setup
@@ -69,6 +71,15 @@ def build_parser() -> argparse.ArgumentParser:
     setup_parser.add_argument("--follower-id", required=True)
     setup_parser.add_argument("--leader-id", required=True)
 
+    motors_parser = subparsers.add_parser(
+        "motors", help="Diagnostic de la chaîne moteur par moteur, et configuration des IDs (--setup)"
+    )
+    motors_parser.add_argument("--port", default=None, help="Omis : résolu depuis 'so101 ports'")
+    motors_parser.add_argument("--id", required=True)
+    motors_parser.add_argument("--leader", action="store_true", help="Cibler le bras leader (par défaut : follower)")
+    motors_parser.add_argument("--setup", action="store_true", help="Configurer les IDs un moteur à la fois")
+    motors_parser.add_argument("--motor", default=None, help="Avec --setup : ne configurer que ce moteur (ex: gripper)")
+
     check_parser = subparsers.add_parser("check", help="Garde-fou pré-vol")
     check_parser.add_argument("--port", default=None, help="Omis : résolu depuis 'so101 ports'")
     check_parser.add_argument("--id", required=True)
@@ -109,7 +120,14 @@ def main(argv: list[str] | None = None) -> int:
         pass
 
     args = build_parser().parse_args(argv)
+    try:
+        return _dispatch(args)
+    except ArmConnectionError as error:
+        print(f"\n{error}")
+        return 1
 
+
+def _dispatch(args: argparse.Namespace) -> int:
     if args.mode == "ports":
         run_ports(follower_id=args.follower_id, leader_id=args.leader_id)
         return 0
@@ -117,6 +135,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "setup":
         run_setup(follower_id=args.follower_id, leader_id=args.leader_id)
         return 0
+
+    if args.mode == "motors":
+        port = _resolve_port(args.port, args.id)
+        if port is None:
+            return 1
+        ok = run_motors(port, args.id, leader=args.leader, setup=args.setup, only_motor=args.motor)
+        return 0 if ok else 1
 
     if args.mode == "check":
         port = _resolve_port(args.port, args.id)
