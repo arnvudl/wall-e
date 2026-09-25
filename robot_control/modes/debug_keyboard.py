@@ -15,7 +15,7 @@ Not exercised against real hardware yet — see docs/quickstart.md.
 from __future__ import annotations
 
 from robot_control.config import SO101_MOTOR_NAMES
-from robot_control.hardware.session import connect_follower
+from robot_control.hardware.session import connect_follower, safe_disconnect
 
 DEFAULT_STEP = 20
 
@@ -78,4 +78,4 @@ def run_debug_keyboard(port: str, robot_id: str, step: int = DEFAULT_STEP) -> No
             positions = robot.bus.sync_read("Present_Position", normalize=False)
             _print_positions(positions)
     finally:
-        robot.disconnect()
+        safe_disconnect(robot)

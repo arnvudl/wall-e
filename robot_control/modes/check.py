@@ -9,7 +9,13 @@ from typing import Callable, Protocol
 
 from robot_control import config
 from robot_control.hardware.bus import MotorCalibration
-from robot_control.hardware.session import LeRobotBus, connect_follower
+from robot_control.hardware.session import (
+    ArmConnectionError,
+    LeRobotBus,
+    connect_follower,
+    explain_motor_error,
+    safe_disconnect,
+)
 from robot_control.safety.preflight import record_check_passed
 
 
@@ -223,6 +229,9 @@ def run_check_command(port: str, robot_id: str, check_config: config.CheckConfig
             )
             return False
 
+        for motor in robot.bus.motors:
+            robot.bus.write("Acceleration", motor, check_config.acceleration)
+
         report = run_check(
             LeRobotBus(robot),
             reference_calibration=reference_calibration,
@@ -233,8 +242,15 @@ def run_check_command(port: str, robot_id: str, check_config: config.CheckConfig
             settle_time_s=check_config.settle_time_s,
             margin=check_config.sweep_margin_ticks,
         )
+    except RuntimeError as error:
+        explanation = explain_motor_error(error)
+        if explanation is None:
+            raise
+        raise ArmConnectionError(explanation) from error
     finally:
-        robot.disconnect()
+        failed = safe_disconnect(robot)
+        if failed:
+            print(f"Attention : couple non coupé sur {', '.join(failed)}. Coupez l'alimentation de la carte.")
 
     if report.passed:
         print("Garde-fou : OK — tous les moteurs sont dans les tolérances attendues.")

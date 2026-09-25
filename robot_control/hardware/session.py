@@ -9,6 +9,7 @@ against real hardware; validate it at the lab before trusting it operationally
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from robot_control.hardware.bus import MotorCalibration
@@ -68,6 +69,40 @@ def connect_or_explain(arm, port: str, calibrate: bool = False):
             lines += [f"  - {line}" for line in diagnosis.advice]
             lines.append("Pour voir l'état de chaque moteur : so101 motors --id <id>")
         raise ArmConnectionError("\n".join(lines)) from error
+
+
+def safe_disconnect(arm) -> list[str]:
+    """Cut torque on EVERY motor (one by one, tolerating failures) then close the
+    port. LeRobot's own disconnect stops at the first motor that errors, which
+    would leave the following motors holding torque. Never raises; returns the
+    names of motors that refused."""
+    failed: list[str] = []
+    for name in arm.bus.motors:
+        try:
+            arm.bus.write("Torque_Enable", name, 0, num_retry=3)
+        except Exception:
+            failed.append(name)
+    try:
+        arm.bus.port_handler.closePort()
+    except Exception:
+        pass
+    return failed
+
+
+def explain_motor_error(error: Exception) -> str | None:
+    """Turn a known low-level motor error into an operator-facing message."""
+    text = str(error)
+    if "Overload" not in text:
+        return None
+    match = re.search(r"id_=(\d+)", text)
+    which = f"Le moteur ID {match.group(1)}" if match else "Un moteur"
+    return (
+        f"{which} a déclenché sa protection de surcharge. Causes fréquentes : bras retenu ou bloqué "
+        "(butée, objet, câble), mouvement trop brusque, alimentation insuffisante.\n"
+        "Débranchez l'alimentation de la carte 5 secondes puis rebranchez-la pour effacer la protection, "
+        "vérifiez que rien ne bloque le bras, et relancez. Si le bras est raide, il tient peut-être "
+        "encore son couple : coupez l'alimentation."
+    )
 
 
 class LeRobotBus:

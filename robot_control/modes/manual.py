@@ -5,7 +5,7 @@ Not exercised against real hardware yet — see docs/quickstart.md.
 
 from __future__ import annotations
 
-from robot_control.hardware.session import connect_follower, connect_leader
+from robot_control.hardware.session import connect_follower, connect_leader, safe_disconnect
 
 
 def run_manual(follower_port: str, follower_id: str, leader_port: str, leader_id: str) -> None:
@@ -13,8 +13,8 @@ def run_manual(follower_port: str, follower_id: str, leader_port: str, leader_id
     leader = connect_leader(leader_port, leader_id)
     if not leader.is_calibrated:
         print(f"Le leader '{leader_id}' n'est pas calibré. Lancez : so101 calibrate --id {leader_id} --leader")
-        leader.disconnect()
-        robot.disconnect()
+        safe_disconnect(leader)
+        safe_disconnect(robot)
         return
     print("Téléopération manuelle en cours — Ctrl+C pour arrêter.")
     try:
@@ -24,5 +24,5 @@ def run_manual(follower_port: str, follower_id: str, leader_port: str, leader_id
     except KeyboardInterrupt:
         print("Arrêt de la téléopération.")
     finally:
-        leader.disconnect()
-        robot.disconnect()
+        safe_disconnect(leader)
+        safe_disconnect(robot)
