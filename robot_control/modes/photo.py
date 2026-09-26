@@ -76,6 +76,7 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int
     print(
         "\nMode photo — dans la fenêtre :\n"
         "  ESPACE  prendre une photo par caméra\n"
+        "  m       basculer PIÈCE SEULE (rangée par forme/état) <-> SCÈNE (plusieurs pièces, à annoter)\n"
         "  f       forme suivante      e  état suivant (bon / défaut couleur / défaut déformation)\n"
         "  q       quitter\n"
     )
