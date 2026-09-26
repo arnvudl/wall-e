@@ -21,6 +21,11 @@ def photo_paths(base: Path, shape: str, state: str, timestamp: str, camera_names
     return {name: folder / f"{timestamp}_{name}.jpg" for name in camera_names}
 
 
+def scene_paths(base: Path, timestamp: str, camera_names: list[str]) -> dict[str, Path]:
+    """Photos with several pieces at once: no label folder, boxes are drawn later."""
+    return {name: base / "scene" / f"{timestamp}_{name}.jpg" for name in camera_names}
+
+
 def next_value(values: list[str], current: str) -> str:
     return values[(values.index(current) + 1) % len(values)]
 
@@ -67,6 +72,7 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int
         return 1
 
     shape, state = SHAPES[0], STATES[0]
+    scene = False
     print(
         "\nMode photo — dans la fenêtre :\n"
         "  ESPACE  prendre une photo par caméra\n"
@@ -82,20 +88,28 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int
                 frames[name] = frame if ok else None
 
             mosaic = build_mosaic(frames)
-            label = f"{shape} / {state}  ({count_photos(base, shape, state)} photos)  {message}"
+            if scene:
+                label = f"SCENE (plusieurs pieces)  ({len(list((base / 'scene').glob('*.jpg')))} photos)  {message}"
+            else:
+                label = f"{shape} / {state}  ({count_photos(base, shape, state)} photos)  {message}"
             cv2.putText(mosaic, label, (8, mosaic.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
             cv2.imshow("Mode photo", mosaic)
 
             key = cv2.waitKey(1) & 0xFF
             if key == ord("q"):
                 break
-            if key == ord("f"):
+            if key == ord("m"):
+                scene = not scene
+            elif key == ord("f"):
                 shape = next_value(SHAPES, shape)
             elif key == ord("e"):
                 state = next_value(STATES, state)
             elif key == ord(" "):
                 stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-                paths = photo_paths(base, shape, state, stamp, list(frames))
+                if scene:
+                    paths = scene_paths(base, stamp, list(frames))
+                else:
+                    paths = photo_paths(base, shape, state, stamp, list(frames))
                 saved = 0
                 for name, frame in frames.items():
                     if frame is None:

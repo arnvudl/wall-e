@@ -28,3 +28,10 @@ def test_mosaic_puts_frames_side_by_side_with_same_height():
 def test_mosaic_marks_missing_frame_as_black_tile():
     mosaic = build_mosaic({"a": None, "b": np.full((480, 640, 3), 255, dtype=np.uint8)}, tile_width=320)
     assert mosaic.shape[1] == 640
+
+
+def test_scene_paths_go_in_scene_folder(tmp_path):
+    from robot_control.modes.photo import scene_paths
+
+    paths = scene_paths(tmp_path, "20260926_101500", ["statif"])
+    assert paths["statif"] == tmp_path / "scene" / "20260926_101500_statif.jpg"

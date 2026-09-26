@@ -219,7 +219,9 @@ Les commandes de ce guide sont regroupées dans le menu `so101` :
 1. **Configuration → Configurer les caméras** : détecte les webcams et mémorise quel index est quelle vue.
 2. **Mode Photo** : les caméras en direct côte à côte. ESPACE = une photo par caméra, rangée dans
    `photos/<forme>_<état>/`. `f` change de forme, `e` change d'état (bon / défaut couleur / défaut déformation).
-   Une pièce à la fois pour l'instant (le nom du dossier sert d'étiquette). Visez 20 à 30 positions par forme.
+   Deux types de photos : `m` bascule entre **pièce seule** (rangée par forme/état, pour des premiers tests) et
+   **scène** (plusieurs pièces en désordre, `photos/scene/`, à annoter ensuite avec des rectangles). L'énoncé
+   demande de gérer plusieurs pièces à positions aléatoires : la scène est le cas principal. Visez 20 à 30 positions par forme.
 3. **Pick and Place** : session guidée, 5 positions × 10 épisodes. La première série crée le jeu de données,
    les suivantes le reprennent. Un journal est tenu dans `robot_control_data/journal.txt`.
 
