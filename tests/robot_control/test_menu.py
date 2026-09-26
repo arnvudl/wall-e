@@ -40,7 +40,11 @@ def test_photo_mode_entry():
 
 
 def test_pick_and_place_entry():
-    assert _run(["5", "q"]) == [["pickplace", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader"]]
+    assert _run(["6", "q"]) == [["pickplace", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader"]]
+
+
+def test_annotate_entry():
+    assert _run(["5", "q"]) == [["annotate"]]
 
 
 def test_camera_setup_in_configuration():
@@ -48,6 +52,6 @@ def test_camera_setup_in_configuration():
 
 
 def test_free_record_uses_saved_cameras():
-    calls = _run(["6", "2", "", "", "", "q"])
+    calls = _run(["7", "2", "", "", "", "q"])
     assert calls == [["record", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
                       "--name", "triangle_good", "--episodes", "10"]]

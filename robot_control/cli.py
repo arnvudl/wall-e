@@ -16,6 +16,7 @@ from robot_control.modes.manual import run_manual
 from robot_control.modes.motors import run_motors
 from robot_control.modes.ports import run_ports
 from robot_control.hardware.camera_store import load_cameras
+from robot_control.modes.annotate import run_annotate
 from robot_control.modes.photo import run_photo
 from robot_control.modes.pickplace import dataset_exists, run_pickplace
 from robot_control.modes.record import (
@@ -147,6 +148,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("photo", help="Mode photo : vue des caméras en direct, une touche = une photo par caméra")
 
+    subparsers.add_parser("annotate", help="Annoter les photos de scène (rectangles + forme)")
+
     pickplace_parser = subparsers.add_parser("pickplace", help="Session guidée d'enregistrement du pick and place")
     pickplace_parser.add_argument("--follower-id", required=True)
     pickplace_parser.add_argument("--leader-id", required=True)
@@ -267,6 +270,9 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     if args.mode == "cameras":
         return run_cameras_setup(config.CAMERA_CONFIG_PATH) if args.setup else run_cameras()
+
+    if args.mode == "annotate":
+        return run_annotate(config.PHOTOS_DIR / "scene")
 
     if args.mode == "photo":
         cameras = load_cameras(config.CAMERA_CONFIG_PATH)

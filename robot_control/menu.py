@@ -22,14 +22,15 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
                     (ou après un changement de moteur / de caméra).
 4 Mode Photo        Les caméras en direct côte à côte ; ESPACE = une photo par caméra,
                     rangée par forme et état. Sert à entraîner la vision (sans bras).
-5 Pick and Place    Session guidée : enregistre les démonstrations position par position
+5 Annoter           Trace un rectangle autour de chaque pièce des photos de scène et choisit sa forme.
+6 Pick and Place    Session guidée : enregistre les démonstrations position par position
                     (bras + caméras), avec journal. Sert à entraîner le bras.
-6 Record vidéo      Enregistrement libre, détection des caméras, relecture d'un épisode.
-7 Contrôle clavier  Un moteur à la fois, sans leader (debug).
+7 Record vidéo      Enregistrement libre, détection des caméras, relecture d'un épisode.
+8 Contrôle clavier  Un moteur à la fois, sans leader (debug).
 
 Les caméras ne servent qu'à un mode à la fois : Photo OU Pick and Place, jamais les deux ensemble.
 Ne bougez plus les caméras entre les photos et les enregistrements.
-Ordre conseillé la première fois : 3 (ports, IDs, calibration, caméras) -> 1 -> 4 -> 5.
+Ordre conseillé la première fois : 3 (ports, IDs, calibration, caméras) -> 1 -> 4 -> 5 -> 6.
 Les bras sont supposés s'appeler mon_bras_follower / mon_bras_leader.
 Un garde-fou réussi (Test moteurs, entrée 3) est exigé avant tout mouvement du bras (valide 30 min).
 """
@@ -131,9 +132,10 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
             "  2. Téléopération\n"
             "  3. Configuration\n"
             "  4. Mode Photo\n"
-            "  5. Pick and Place (enregistrement guidé)\n"
-            "  6. Record vidéo\n"
-            "  7. Contrôle clavier (debug)\n"
+            "  5. Annoter les photos de scène\n"
+            "  6. Pick and Place (enregistrement guidé)\n"
+            "  7. Record vidéo\n"
+            "  8. Contrôle clavier (debug)\n"
             "  h. Aide\n"
             "  q. Quitter"
         )
@@ -151,10 +153,12 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
         elif choice == "4":
             _run(run_command, ["photo"])
         elif choice == "5":
-            _run(run_command, ["pickplace", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID])
+            _run(run_command, ["annotate"])
         elif choice == "6":
-            _record_menu(input_fn, run_command)
+            _run(run_command, ["pickplace", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID])
         elif choice == "7":
+            _record_menu(input_fn, run_command)
+        elif choice == "8":
             _run(run_command, ["debug", "--id", DEFAULT_FOLLOWER_ID])
         else:
             print("Choix inconnu. Tapez 'h' pour l'aide.")

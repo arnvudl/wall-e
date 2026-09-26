@@ -226,3 +226,5 @@ Les commandes de ce guide sont regroupées dans le menu `so101` :
    les suivantes le reprennent. Un journal est tenu dans `robot_control_data/journal.txt`.
 
 Les caméras ne servent qu'à un mode à la fois : Photo puis Pick and Place, sans les déplacer entre les deux.
+
+**Annoter (menu 5)** : ouvre chaque photo de `photos/scene/`. On trace un rectangle autour de chaque pièce à la souris, on choisit sa forme avec 1 à 4 (1=triangle, 2=cercle, 3=hexagone, 4=étoile), `u` annule, ESPACE enregistre et passe à la suivante, `q` quitte. Les rectangles sont sauvegardés à côté de chaque photo (`.txt`, format YOLO).
