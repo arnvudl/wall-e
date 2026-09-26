@@ -54,3 +54,6 @@ PREFLIGHT_STATE_PATH = PROJECT_ROOT / "robot_control_data" / "preflight_state.js
 # Maps an arm id to the USB hardware id LeRobot's find-port equivalent last
 # saw it on, so --port can be resolved automatically (see `so101 ports`).
 PORT_REGISTRY_PATH = PROJECT_ROOT / "robot_control_data" / "known_ports.json"
+CAMERA_CONFIG_PATH = PROJECT_ROOT / "robot_control_data" / "cameras.json"
+PHOTOS_DIR = PROJECT_ROOT / "photos"
+JOURNAL_PATH = PROJECT_ROOT / "robot_control_data" / "journal.txt"

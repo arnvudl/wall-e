@@ -15,7 +15,16 @@ from robot_control.modes.debug_keyboard import DEFAULT_STEP, run_debug_keyboard
 from robot_control.modes.manual import run_manual
 from robot_control.modes.motors import run_motors
 from robot_control.modes.ports import run_ports
-from robot_control.modes.record import build_record_command, run_cameras, run_record, run_visualize
+from robot_control.hardware.camera_store import load_cameras
+from robot_control.modes.photo import run_photo
+from robot_control.modes.pickplace import dataset_exists, run_pickplace
+from robot_control.modes.record import (
+    build_record_command,
+    run_cameras,
+    run_cameras_setup,
+    run_record,
+    run_visualize,
+)
 from robot_control.modes.run import run_run
 from robot_control.modes.setup import run_setup
 from robot_control.safety.confirm import confirm_workspace_clear
@@ -64,6 +73,23 @@ def _confirm_movement(auto_yes: bool) -> bool:
         return True
     print("Annulé.")
     return False
+
+
+def _cameras_from_args(items: list[str]) -> dict[str, int]:
+    """Cameras from --camera name=index, else the ones saved by `cameras --setup`.
+    Prints the reason and returns {} when none can be found."""
+    cameras: dict[str, int] = {}
+    for item in items:
+        name, _, index = item.partition("=")
+        if not name or not index.isdigit():
+            print(f"--camera '{item}' invalide : format nom=index (ex: statif=2).")
+            return {}
+        cameras[name] = int(index)
+    if not cameras:
+        cameras = load_cameras(config.CAMERA_CONFIG_PATH)
+    if not cameras:
+        print("Aucune caméra configurée. Lancez : so101 cameras --setup")
+    return cameras
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -116,12 +142,28 @@ def build_parser() -> argparse.ArgumentParser:
     debug_parser.add_argument("--skip-check", action="store_true")
     debug_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
-    subparsers.add_parser("cameras", help="Détecte les caméras (index + image de contrôle)")
+    cameras_parser = subparsers.add_parser("cameras", help="Détecte les caméras (index + image de contrôle)")
+    cameras_parser.add_argument("--setup", action="store_true", help="Associer chaque vue à un index et le mémoriser")
+
+    subparsers.add_parser("photo", help="Mode photo : vue des caméras en direct, une touche = une photo par caméra")
+
+    pickplace_parser = subparsers.add_parser("pickplace", help="Session guidée d'enregistrement du pick and place")
+    pickplace_parser.add_argument("--follower-id", required=True)
+    pickplace_parser.add_argument("--leader-id", required=True)
+    pickplace_parser.add_argument("--name", default="triangle_good", help="Nom du jeu de données")
+    pickplace_parser.add_argument("--task", default="Prendre le triangle et le poser dans la zone d'échange")
+    pickplace_parser.add_argument("--positions", type=int, default=5)
+    pickplace_parser.add_argument("--episodes", type=int, default=10, help="Épisodes par position")
+    pickplace_parser.add_argument("--skip-check", action="store_true")
+    pickplace_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
     record_parser = subparsers.add_parser("record", help="Enregistre des démonstrations (caméras + bras)")
     record_parser.add_argument("--follower-id", required=True)
     record_parser.add_argument("--leader-id", required=True)
-    record_parser.add_argument("--camera", action="append", default=[], help="nom=index, répétable (ex: statif=2)")
+    record_parser.add_argument(
+        "--camera", action="append", default=[],
+        help="nom=index, répétable (ex: statif=2). Omis : caméras mémorisées par 'so101 cameras --setup'",
+    )
     record_parser.add_argument("--name", default="triangle_good", help="Nom du jeu de données")
     record_parser.add_argument("--task", default="Prendre le triangle et le poser dans la zone d'échange")
     record_parser.add_argument("--episodes", type=int, default=10)
@@ -224,7 +266,16 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.mode == "cameras":
-        return run_cameras()
+        return run_cameras_setup(config.CAMERA_CONFIG_PATH) if args.setup else run_cameras()
+
+    if args.mode == "photo":
+        cameras = load_cameras(config.CAMERA_CONFIG_PATH)
+        if not cameras:
+            print("Caméras pas encore configurées : configuration maintenant.")
+            if run_cameras_setup(config.CAMERA_CONFIG_PATH) != 0:
+                return 1
+            cameras = load_cameras(config.CAMERA_CONFIG_PATH)
+        return run_photo(cameras, config.PHOTOS_DIR)
 
     if args.mode == "visualize":
         return run_visualize(args.name, args.episode)
@@ -234,15 +285,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         leader_port = _resolve_port(None, args.leader_id)
         if follower_port is None or leader_port is None:
             return 1
-        cameras: dict[str, int] = {}
-        for item in args.camera:
-            name, _, index = item.partition("=")
-            if not name or not index.isdigit():
-                print(f"--camera '{item}' invalide : format nom=index (ex: statif=2).")
-                return 1
-            cameras[name] = int(index)
+        cameras = _cameras_from_args(args.camera)
         if not cameras:
-            print("Ajoutez au moins une caméra : --camera statif=2 (voir 'so101 cameras').")
             return 1
         if not _require_recent_check(args.skip_check):
             return 1
@@ -253,6 +297,33 @@ def _dispatch(args: argparse.Namespace) -> int:
             cameras, args.name, args.task, args.episodes, resume=args.resume,
         )
         return run_record(command)
+
+    if args.mode == "pickplace":
+        follower_port = _resolve_port(None, args.follower_id)
+        leader_port = _resolve_port(None, args.leader_id)
+        if follower_port is None or leader_port is None:
+            return 1
+        cameras = _cameras_from_args([])
+        if not cameras:
+            return 1
+        if not _require_recent_check(args.skip_check):
+            return 1
+        if not _confirm_movement(args.yes):
+            return 1
+
+        def record_series(episodes: int, resume: bool) -> int:
+            return run_record(build_record_command(
+                follower_port, leader_port, args.follower_id, args.leader_id,
+                cameras, args.name, args.task, episodes, resume=resume,
+            ))
+
+        return run_pickplace(
+            record_series,
+            lambda: dataset_exists(args.name),
+            config.JOURNAL_PATH,
+            positions=args.positions,
+            episodes_per_position=args.episodes,
+        )
 
     if args.mode == "run":
         if not _require_recent_check(args.skip_check):

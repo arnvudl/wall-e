@@ -18,15 +18,20 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
 1 Test moteurs      Vérifie que les 6 moteurs répondent (chaîne), puis le garde-fou
                     (petit mouvement de chaque articulation). À faire en début de session.
 2 Téléopération     Vous bougez le bras leader, le follower le copie.
-3 Configuration     Détection des ports, IDs des moteurs, calibration. Une seule fois
-                    (ou après un changement de moteur / recalibration).
-4 Record vidéo      Trouver les caméras, enregistrer des démonstrations (vues + positions),
-                    relire un épisode. Détails : docs/etape-1-enregistrement.md
-5 Contrôle clavier  Un moteur à la fois, sans leader (debug).
+3 Configuration     Ports, IDs des moteurs, calibration, caméras. Une seule fois
+                    (ou après un changement de moteur / de caméra).
+4 Mode Photo        Les caméras en direct côte à côte ; ESPACE = une photo par caméra,
+                    rangée par forme et état. Sert à entraîner la vision (sans bras).
+5 Pick and Place    Session guidée : enregistre les démonstrations position par position
+                    (bras + caméras), avec journal. Sert à entraîner le bras.
+6 Record vidéo      Enregistrement libre, détection des caméras, relecture d'un épisode.
+7 Contrôle clavier  Un moteur à la fois, sans leader (debug).
 
-Ordre conseillé la première fois : 3 (ports, IDs, calibration) -> 1 -> 2 -> 4.
+Les caméras ne servent qu'à un mode à la fois : Photo OU Pick and Place, jamais les deux ensemble.
+Ne bougez plus les caméras entre les photos et les enregistrements.
+Ordre conseillé la première fois : 3 (ports, IDs, calibration, caméras) -> 1 -> 4 -> 5.
 Les bras sont supposés s'appeler mon_bras_follower / mon_bras_leader.
-Un garde-fou réussi (Test moteurs, entrée 3) est exigé avant tout mouvement (valide 30 min).
+Un garde-fou réussi (Test moteurs, entrée 3) est exigé avant tout mouvement du bras (valide 30 min).
 """
 
 
@@ -76,6 +81,7 @@ def _config_menu(input_fn, run_command) -> None:
         "Calibrer le follower",
         "Calibrer le leader",
         "Tout enchaîner (ports + calibration des deux bras)",
+        "Configurer les caméras (quel index = quelle vue)",
     ])
     argv = {
         "1": ["ports", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID],
@@ -84,6 +90,7 @@ def _config_menu(input_fn, run_command) -> None:
         "4": ["calibrate", "--id", DEFAULT_FOLLOWER_ID],
         "5": ["calibrate", "--id", DEFAULT_LEADER_ID, "--leader"],
         "6": ["setup", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID],
+        "7": ["cameras", "--setup"],
     }.get(choice)
     if argv:
         _run(run_command, argv)
@@ -92,39 +99,23 @@ def _config_menu(input_fn, run_command) -> None:
 def _record_menu(input_fn, run_command) -> None:
     choice = _ask(input_fn, "Record vidéo", [
         "Détecter les caméras (index + image de contrôle)",
-        "Enregistrer des démonstrations",
+        "Enregistrer librement (caméras mémorisées)",
         "Relire un enregistrement",
     ])
     if choice == "1":
         _run(run_command, ["cameras"])
     elif choice == "2":
-        _record_questions(input_fn, run_command)
+        name = input_fn(f"Nom du jeu de données [{DEFAULT_DATASET}] : ").strip() or DEFAULT_DATASET
+        episodes = input_fn("Nombre d'épisodes [10] : ").strip() or "10"
+        argv = ["record", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID,
+                "--name", name, "--episodes", episodes]
+        if input_fn("Ajouter à un jeu de données existant ? (o/N) : ").strip().lower() == "o":
+            argv.append("--resume")
+        _run(run_command, argv)
     elif choice == "3":
         name = input_fn(f"Nom du jeu de données [{DEFAULT_DATASET}] : ").strip() or DEFAULT_DATASET
         episode = input_fn("Numéro d'épisode [0] : ").strip() or "0"
         _run(run_command, ["visualize", "--name", name, "--episode", episode])
-
-
-def _record_questions(input_fn, run_command) -> None:
-    print("\nDonnez l'index de chaque caméra (voir 'Détecter les caméras'). Vide = pas de caméra.")
-    argv = ["record", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID]
-    for view in ("trepied", "statif", "boite"):
-        index = input_fn(f"Index de la caméra '{view}' : ").strip()
-        if index.isdigit():
-            argv += ["--camera", f"{view}={index}"]
-    if "--camera" not in argv:
-        print("Il faut au moins une caméra.")
-        return
-    name = input_fn(f"Nom du jeu de données [{DEFAULT_DATASET}] : ").strip() or DEFAULT_DATASET
-    task = input_fn("Description de la tâche [Prendre le triangle et le poser dans la zone d'échange] : ").strip()
-    episodes = input_fn("Nombre d'épisodes [10] : ").strip() or "10"
-    resume = input_fn("Ajouter à un jeu de données existant ? (o/N) : ").strip().lower() == "o"
-    argv += ["--name", name, "--episodes", episodes]
-    if task:
-        argv += ["--task", task]
-    if resume:
-        argv.append("--resume")
-    _run(run_command, argv)
 
 
 def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list[str]], int] | None = None) -> None:
@@ -139,8 +130,10 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
             "  1. Test moteurs\n"
             "  2. Téléopération\n"
             "  3. Configuration\n"
-            "  4. Record vidéo\n"
-            "  5. Contrôle clavier (debug)\n"
+            "  4. Mode Photo\n"
+            "  5. Pick and Place (enregistrement guidé)\n"
+            "  6. Record vidéo\n"
+            "  7. Contrôle clavier (debug)\n"
             "  h. Aide\n"
             "  q. Quitter"
         )
@@ -156,8 +149,12 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
         elif choice == "3":
             _config_menu(input_fn, run_command)
         elif choice == "4":
-            _record_menu(input_fn, run_command)
+            _run(run_command, ["photo"])
         elif choice == "5":
+            _run(run_command, ["pickplace", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID])
+        elif choice == "6":
+            _record_menu(input_fn, run_command)
+        elif choice == "7":
             _run(run_command, ["debug", "--id", DEFAULT_FOLLOWER_ID])
         else:
             print("Choix inconnu. Tapez 'h' pour l'aide.")

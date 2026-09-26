@@ -33,3 +33,21 @@ def test_invalid_choice_is_ignored():
 def test_configuration_ports():
     calls = _run(["3", "1", "q"])
     assert calls == [["ports", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader"]]
+
+
+def test_photo_mode_entry():
+    assert _run(["4", "q"]) == [["photo"]]
+
+
+def test_pick_and_place_entry():
+    assert _run(["5", "q"]) == [["pickplace", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader"]]
+
+
+def test_camera_setup_in_configuration():
+    assert _run(["3", "7", "q"]) == [["cameras", "--setup"]]
+
+
+def test_free_record_uses_saved_cameras():
+    calls = _run(["6", "2", "", "", "", "q"])
+    assert calls == [["record", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
+                      "--name", "triangle_good", "--episodes", "10"]]

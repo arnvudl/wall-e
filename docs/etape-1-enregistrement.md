@@ -211,3 +211,16 @@ caméra et par épisode**. Ensuite :
 2. Ajouter les autres formes conformes.
 3. Ajouter des positions de départ nouvelles.
 4. Ajouter les pièces défectueuses et la dépose en zone poubelle.
+
+## Avec le menu (`so101`)
+
+Les commandes de ce guide sont regroupées dans le menu `so101` :
+
+1. **Configuration → Configurer les caméras** : détecte les webcams et mémorise quel index est quelle vue.
+2. **Mode Photo** : les caméras en direct côte à côte. ESPACE = une photo par caméra, rangée dans
+   `photos/<forme>_<état>/`. `f` change de forme, `e` change d'état (bon / défaut couleur / défaut déformation).
+   Une pièce à la fois pour l'instant (le nom du dossier sert d'étiquette). Visez 20 à 30 positions par forme.
+3. **Pick and Place** : session guidée, 5 positions × 10 épisodes. La première série crée le jeu de données,
+   les suivantes le reprennent. Un journal est tenu dans `robot_control_data/journal.txt`.
+
+Les caméras ne servent qu'à un mode à la fois : Photo puis Pick and Place, sans les déplacer entre les deux.

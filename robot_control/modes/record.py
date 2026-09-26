@@ -110,3 +110,26 @@ def run_cameras() -> int:
         "(la webcam du portable compte aussi). Les index peuvent changer après un rebranchement."
     )
     return 0
+
+
+VIEW_NAMES = ("trepied", "statif", "boite")
+
+
+def run_cameras_setup(config_path: Path, input_fn=input) -> int:
+    """Detect cameras, then ask which index is which view and remember it."""
+    from robot_control.hardware.camera_store import save_cameras
+
+    if run_cameras() != 0:
+        return 1
+    print("\nOuvrez les images de contrôle, puis indiquez l'index de chaque vue (vide = pas de caméra pour cette vue).")
+    cameras: dict[str, int] = {}
+    for view in VIEW_NAMES:
+        answer = input_fn(f"Index de la vue '{view}' : ").strip()
+        if answer.isdigit():
+            cameras[view] = int(answer)
+    if not cameras:
+        print("Aucune vue configurée.")
+        return 1
+    save_cameras(config_path, cameras)
+    print(f"Caméras mémorisées : {cameras}")
+    return 0

@@ -1,0 +1,111 @@
+"""The `photo` mode: live view of all cameras at once, one key press saves one
+photo per camera into a folder named after the piece (e.g. photos/triangle_bon).
+
+Not exercised against real cameras yet — see docs/etape-1-enregistrement.md.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+SHAPES = ["triangle", "cercle", "hexagone", "etoile"]
+STATES = ["bon", "defaut_couleur", "defaut_deformation"]
+TILE_WIDTH = 480
+
+
+def photo_paths(base: Path, shape: str, state: str, timestamp: str, camera_names: list[str]) -> dict[str, Path]:
+    folder = base / f"{shape}_{state}"
+    return {name: folder / f"{timestamp}_{name}.jpg" for name in camera_names}
+
+
+def next_value(values: list[str], current: str) -> str:
+    return values[(values.index(current) + 1) % len(values)]
+
+
+def build_mosaic(frames: dict[str, np.ndarray | None], tile_width: int = TILE_WIDTH) -> np.ndarray:
+    """Put every camera frame side by side, scaled to the same width. A camera
+    without a frame shows as a black tile."""
+    import cv2
+
+    tile_height = 0
+    for frame in frames.values():
+        if frame is not None:
+            tile_height = int(frame.shape[0] * tile_width / frame.shape[1])
+            break
+    tile_height = tile_height or tile_width * 3 // 4
+
+    tiles = []
+    for name, frame in frames.items():
+        if frame is None:
+            tile = np.zeros((tile_height, tile_width, 3), dtype=np.uint8)
+        else:
+            tile = cv2.resize(frame, (tile_width, tile_height))
+        cv2.putText(tile, name, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+        tiles.append(tile)
+    return np.hstack(tiles)
+
+
+def count_photos(base: Path, shape: str, state: str) -> int:
+    folder = base / f"{shape}_{state}"
+    return len(list(folder.glob("*_*.jpg"))) if folder.exists() else 0
+
+
+def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int = 480) -> int:
+    import cv2
+
+    captures = {}
+    for name, index in cameras.items():
+        capture = cv2.VideoCapture(index)
+        capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        captures[name] = capture
+    if not any(capture.isOpened() for capture in captures.values()):
+        print("Aucune caméra ne s'ouvre : vérifiez les câbles et refaites la configuration des caméras.")
+        return 1
+
+    shape, state = SHAPES[0], STATES[0]
+    print(
+        "\nMode photo — dans la fenêtre :\n"
+        "  ESPACE  prendre une photo par caméra\n"
+        "  f       forme suivante      e  état suivant (bon / défaut couleur / défaut déformation)\n"
+        "  q       quitter\n"
+    )
+    message = ""
+    try:
+        while True:
+            frames = {}
+            for name, capture in captures.items():
+                ok, frame = capture.read() if capture.isOpened() else (False, None)
+                frames[name] = frame if ok else None
+
+            mosaic = build_mosaic(frames)
+            label = f"{shape} / {state}  ({count_photos(base, shape, state)} photos)  {message}"
+            cv2.putText(mosaic, label, (8, mosaic.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
+            cv2.imshow("Mode photo", mosaic)
+
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord("q"):
+                break
+            if key == ord("f"):
+                shape = next_value(SHAPES, shape)
+            elif key == ord("e"):
+                state = next_value(STATES, state)
+            elif key == ord(" "):
+                stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+                paths = photo_paths(base, shape, state, stamp, list(frames))
+                saved = 0
+                for name, frame in frames.items():
+                    if frame is None:
+                        continue
+                    paths[name].parent.mkdir(parents=True, exist_ok=True)
+                    cv2.imwrite(str(paths[name]), frame)
+                    saved += 1
+                message = f"-> {saved} photo(s) enregistrée(s)"
+    finally:
+        for capture in captures.values():
+            capture.release()
+        cv2.destroyAllWindows()
+    return 0
