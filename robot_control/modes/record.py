@@ -1,0 +1,112 @@
+"""The `cameras` and `record` modes: find webcams, then record demonstrations
+(camera images + follower state + leader action) with LeRobot's `lerobot-record`.
+
+`lerobot-record` already synchronises all cameras in a single loop, so we only
+build its command line (remembered ports, named cameras) and run it.
+
+Not exercised against real hardware yet — see docs/etape-1-enregistrement.md.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+DATASET_ORG = "helmo-ia"
+PREVIEW_DIR = Path("outputs") / "cameras"
+MAX_CAMERA_INDEX = 6
+
+
+def cameras_option(cameras: dict[str, int], width: int = 640, height: int = 480, fps: int = 30) -> str:
+    entries = ", ".join(
+        f"{name}: {{type: opencv, index_or_path: {index}, width: {width}, height: {height}, fps: {fps}}}"
+        for name, index in cameras.items()
+    )
+    return f"{{ {entries} }}"
+
+
+def build_record_command(
+    follower_port: str,
+    leader_port: str,
+    follower_id: str,
+    leader_id: str,
+    cameras: dict[str, int],
+    dataset_name: str,
+    task: str,
+    num_episodes: int,
+    episode_time_s: int = 25,
+    reset_time_s: int = 15,
+    resume: bool = False,
+) -> list[str]:
+    command = [
+        "--robot.type=so101_follower",
+        f"--robot.port={follower_port}",
+        f"--robot.id={follower_id}",
+        f"--robot.cameras={cameras_option(cameras)}",
+        "--teleop.type=so101_leader",
+        f"--teleop.port={leader_port}",
+        f"--teleop.id={leader_id}",
+        "--display_data=true",
+        f"--dataset.repo_id={DATASET_ORG}/so101_{dataset_name}",
+        f"--dataset.single_task={task}",
+        f"--dataset.num_episodes={num_episodes}",
+        f"--dataset.episode_time_s={episode_time_s}",
+        f"--dataset.reset_time_s={reset_time_s}",
+        "--dataset.push_to_hub=false",
+    ]
+    if resume:
+        command.append("--resume=true")
+    return command
+
+
+def _lerobot_executable(name: str) -> str:
+    beside_python = Path(sys.executable).parent / name
+    for candidate in (beside_python, beside_python.with_suffix(".exe")):
+        if candidate.exists():
+            return str(candidate)
+    return shutil.which(name) or name
+
+
+def run_lerobot(tool: str, arguments: list[str]) -> int:
+    return subprocess.call([_lerobot_executable(tool), *arguments])
+
+
+def run_record(command: list[str]) -> int:
+    print("Enregistrement : →/n = épisode suivant, ←/r = refaire, Échap/q = arrêter et sauvegarder.")
+    return run_lerobot("lerobot-record", command)
+
+
+def run_visualize(dataset_name: str, episode: int = 0) -> int:
+    return run_lerobot(
+        "lerobot-dataset-viz",
+        [f"--repo-id={DATASET_ORG}/so101_{dataset_name}", f"--episode-index={episode}"],
+    )
+
+
+def run_cameras() -> int:
+    """Probe camera indexes, print resolution and save one preview image each."""
+    import cv2
+
+    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    found = 0
+    for index in range(MAX_CAMERA_INDEX + 1):
+        capture = cv2.VideoCapture(index)
+        ok, frame = capture.read() if capture.isOpened() else (False, None)
+        capture.release()
+        if not ok:
+            continue
+        found += 1
+        path = PREVIEW_DIR / f"camera_{index}.jpg"
+        cv2.imwrite(str(path), frame)
+        height, width = frame.shape[:2]
+        print(f"  index {index} : {width}x{height} -> image de contrôle : {path}")
+    if not found:
+        print("Aucune caméra détectée : vérifiez les câbles USB.")
+        return 1
+    print(
+        f"{found} caméra(s). Ouvrez les images pour savoir quel index est quelle vue "
+        "(la webcam du portable compte aussi). Les index peuvent changer après un rebranchement."
+    )
+    return 0

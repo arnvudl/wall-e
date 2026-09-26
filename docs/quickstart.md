@@ -1,5 +1,9 @@
 # Guide de démarrage rapide — Launcher SO-101
 
+## Menu interactif
+
+Lancez simplement `so101` (sans argument) : un menu propose Test moteurs, Téléopération, Configuration, Record vidéo, Contrôle clavier, et `h` affiche l'aide. Chaque entrée exécute la commande équivalente (affichée avant exécution), donc tout ce qui suit reste utilisable à la main.
+
 ## Installation
 
 Depuis la racine du projet, dans PowerShell :

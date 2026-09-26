@@ -15,6 +15,7 @@ from robot_control.modes.debug_keyboard import DEFAULT_STEP, run_debug_keyboard
 from robot_control.modes.manual import run_manual
 from robot_control.modes.motors import run_motors
 from robot_control.modes.ports import run_ports
+from robot_control.modes.record import build_record_command, run_cameras, run_record, run_visualize
 from robot_control.modes.run import run_run
 from robot_control.modes.setup import run_setup
 from robot_control.safety.confirm import confirm_workspace_clear
@@ -67,7 +68,7 @@ def _confirm_movement(auto_yes: bool) -> bool:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="so101", description="Launcher de contrôle du bras SO-101")
-    subparsers = parser.add_subparsers(dest="mode", required=True)
+    subparsers = parser.add_subparsers(dest="mode")
 
     ports_parser = subparsers.add_parser("ports", help="Détection des ports (remplace lerobot-find-port)")
     ports_parser.add_argument("--follower-id", required=True)
@@ -115,6 +116,23 @@ def build_parser() -> argparse.ArgumentParser:
     debug_parser.add_argument("--skip-check", action="store_true")
     debug_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
+    subparsers.add_parser("cameras", help="Détecte les caméras (index + image de contrôle)")
+
+    record_parser = subparsers.add_parser("record", help="Enregistre des démonstrations (caméras + bras)")
+    record_parser.add_argument("--follower-id", required=True)
+    record_parser.add_argument("--leader-id", required=True)
+    record_parser.add_argument("--camera", action="append", default=[], help="nom=index, répétable (ex: statif=2)")
+    record_parser.add_argument("--name", default="triangle_good", help="Nom du jeu de données")
+    record_parser.add_argument("--task", default="Prendre le triangle et le poser dans la zone d'échange")
+    record_parser.add_argument("--episodes", type=int, default=10)
+    record_parser.add_argument("--resume", action="store_true", help="Ajouter à un jeu de données existant")
+    record_parser.add_argument("--skip-check", action="store_true")
+    record_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
+
+    visualize_parser = subparsers.add_parser("visualize", help="Relit un épisode enregistré")
+    visualize_parser.add_argument("--name", default="triangle_good")
+    visualize_parser.add_argument("--episode", type=int, default=0)
+
     run_parser = subparsers.add_parser("run", help="Pipeline complet (stub)")
     run_parser.add_argument("--skip-check", action="store_true")
 
@@ -130,6 +148,11 @@ def main(argv: list[str] | None = None) -> int:
         pass
 
     args = build_parser().parse_args(argv)
+    if args.mode is None:
+        from robot_control.menu import run_menu
+
+        run_menu()
+        return 0
     try:
         return _dispatch(args)
     except ArmConnectionError as error:
@@ -199,6 +222,37 @@ def _dispatch(args: argparse.Namespace) -> int:
             return 1
         run_debug_keyboard(port, args.id, step=args.step)
         return 0
+
+    if args.mode == "cameras":
+        return run_cameras()
+
+    if args.mode == "visualize":
+        return run_visualize(args.name, args.episode)
+
+    if args.mode == "record":
+        follower_port = _resolve_port(None, args.follower_id)
+        leader_port = _resolve_port(None, args.leader_id)
+        if follower_port is None or leader_port is None:
+            return 1
+        cameras: dict[str, int] = {}
+        for item in args.camera:
+            name, _, index = item.partition("=")
+            if not name or not index.isdigit():
+                print(f"--camera '{item}' invalide : format nom=index (ex: statif=2).")
+                return 1
+            cameras[name] = int(index)
+        if not cameras:
+            print("Ajoutez au moins une caméra : --camera statif=2 (voir 'so101 cameras').")
+            return 1
+        if not _require_recent_check(args.skip_check):
+            return 1
+        if not _confirm_movement(args.yes):
+            return 1
+        command = build_record_command(
+            follower_port, leader_port, args.follower_id, args.leader_id,
+            cameras, args.name, args.task, args.episodes, resume=args.resume,
+        )
+        return run_record(command)
 
     if args.mode == "run":
         if not _require_recent_check(args.skip_check):
