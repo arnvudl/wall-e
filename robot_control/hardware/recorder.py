@@ -225,14 +225,25 @@ class LeRobotRecorder:
     # ---- follower mirrors the leader while the menu waits --------------------
 
     def _follow_loop(self) -> None:
+        # Between episodes: the follower keeps copying the leader and the camera
+        # views stay live in Rerun (nothing is written to the dataset).
+        log = None
+        if self._display_on:
+            from lerobot.utils.visualization_utils import log_visualization_data
+
+            log = log_visualization_data
         period = 1.0 / self.fps
         while not self._follow_stop.is_set():
+            started = time.perf_counter()
             try:
-                self.robot.send_action(self.teleop.get_action())
+                action = self.teleop.get_action()
+                self.robot.send_action(action)
+                if log is not None:
+                    log("rerun", observation=self.robot.get_observation(), action=action)
             except Exception as error:
                 self.follow_error = error
                 return
-            time.sleep(period)
+            time.sleep(max(0.0, period - (time.perf_counter() - started)))
 
     def _start_following(self) -> None:
         self._follow_stop.clear()
