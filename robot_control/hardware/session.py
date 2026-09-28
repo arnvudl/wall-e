@@ -10,6 +10,7 @@ against real hardware; validate it at the lab before trusting it operationally
 from __future__ import annotations
 
 import re
+import time
 from typing import TYPE_CHECKING
 
 from robot_control.hardware.bus import MotorCalibration
@@ -41,12 +42,27 @@ def ping_all(bus) -> dict[int, int]:
     return found
 
 
-def connect_or_explain(arm, port: str, calibrate: bool = False):
+def connect_or_explain(arm, port: str, calibrate: bool = False, attempts: int = 3, delay_s: float = 0.7, sleep=None):
     """Connect `arm` (follower or leader); on failure raise ArmConnectionError
-    with a diagnosis of the chain instead of LeRobot's raw traceback."""
+    with a diagnosis of the chain instead of LeRobot's raw traceback.
+
+    A motor chain that does not answer is retried a few times first: on real
+    hardware the first handshake after plugging in or powering on sometimes
+    fails and the next one succeeds."""
+    sleep = sleep or time.sleep
     try:
-        arm.connect(calibrate=calibrate)
-        return arm
+        for attempt in range(1, attempts + 1):
+            try:
+                arm.connect(calibrate=calibrate)
+                return arm
+            except RuntimeError:
+                if attempt == attempts:
+                    raise
+                try:
+                    arm.bus.port_handler.closePort()
+                except Exception:
+                    pass
+                sleep(delay_s)
     except ConnectionError as error:
         raise ArmConnectionError(
             f"Impossible d'ouvrir le port {port}. Vérifiez que le bras est branché en USB, "

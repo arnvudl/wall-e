@@ -62,7 +62,7 @@ def _require_recent_check(skip_check: bool) -> bool:
     print(
         "Lancement bloqué : aucun 'check' réussi récent "
         f"(valide {check_config.max_age} après exécution). "
-        "Lancez d'abord : so101 check --id <id>"
+        "Lancez d'abord le garde-fou : menu « Test moteurs » puis 3, ou : so101 check --id <id>"
     )
     return False
 

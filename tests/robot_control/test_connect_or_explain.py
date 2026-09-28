@@ -2,6 +2,11 @@ from types import SimpleNamespace
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _no_real_sleep(monkeypatch):
+    monkeypatch.setattr("robot_control.hardware.session.time.sleep", lambda _seconds: None)
+
 from robot_control.hardware.session import ArmConnectionError, connect_or_explain
 
 
@@ -66,3 +71,42 @@ def test_port_that_cannot_be_opened_mentions_the_port_and_how_to_find_it():
     message = str(excinfo.value)
     assert "COM9" in message
     assert "so101 ports" in message
+
+
+class _FlakyRobot:
+    """Fails with the given errors one after another, then connects."""
+
+    def __init__(self, bus, errors):
+        self.bus = bus
+        self._errors = list(errors)
+        self.connect_calls = 0
+
+    def connect(self, calibrate=False):
+        self.connect_calls += 1
+        if self._errors:
+            raise self._errors.pop(0)
+
+
+def test_transient_failure_is_retried_and_succeeds():
+    robot = _FlakyRobot(_FakeBus({1, 2, 6}), [RuntimeError("no answer")])
+
+    assert connect_or_explain(robot, "COM7", sleep=lambda s: None) is robot
+    assert robot.connect_calls == 2
+
+
+def test_persistent_failure_raises_after_all_attempts():
+    bus = _FakeBus(set())
+    robot = _FlakyRobot(bus, [RuntimeError("no answer")] * 5)
+
+    with pytest.raises(ArmConnectionError):
+        connect_or_explain(robot, "COM7", attempts=3, sleep=lambda s: None)
+    assert robot.connect_calls == 3
+    assert bus.closed
+
+
+def test_port_error_is_not_retried():
+    robot = _FlakyRobot(_FakeBus(set()), [ConnectionError("port busy")])
+
+    with pytest.raises(ArmConnectionError):
+        connect_or_explain(robot, "COM7", sleep=lambda s: None)
+    assert robot.connect_calls == 1
