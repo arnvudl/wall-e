@@ -114,6 +114,8 @@ def run_annotate(folder: Path) -> int:
             cv2.imshow("Annotation", view)
 
             key = cv2.waitKey(20) & 0xFF
+            if key == 27 or cv2.getWindowProperty("Annotation", cv2.WND_PROP_VISIBLE) < 1:
+                key = ord("q")
             if key in (ord("1"), ord("2"), ord("3"), ord("4")):
                 state["class"] = key - ord("1")
             elif key == ord("u") and state["boxes"]:

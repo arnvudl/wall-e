@@ -77,7 +77,7 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int
         "  ESPACE  prendre une photo par caméra\n"
         "  m       basculer PIÈCE SEULE (rangée par forme/état) <-> SCÈNE (plusieurs pièces, à annoter)\n"
         "  f       forme suivante      e  état suivant (bon / défaut couleur / défaut déformation)\n"
-        "  q       quitter\n"
+        "  q       quitter (Échap ou la croix de la fenêtre aussi)\n"
     )
     message = ""
     try:
@@ -96,7 +96,8 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int
             cv2.imshow("Mode photo", mosaic)
 
             key = cv2.waitKey(1) & 0xFF
-            if key == ord("q"):
+            closed = cv2.getWindowProperty("Mode photo", cv2.WND_PROP_VISIBLE) < 1
+            if key in (ord("q"), 27) or closed:
                 break
             if key == ord("m"):
                 scene = not scene
