@@ -39,8 +39,14 @@ def test_photo_mode_entry():
     assert _run(["4", "q"]) == [["photo"]]
 
 
-def test_pick_and_place_entry():
-    assert _run(["6", "q"]) == [["pickplace", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader"]]
+def test_pick_and_place_entry_uses_defaults():
+    assert _run(["6", "", "", "", "q"]) == [["pickplace", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
+                                              "--name", "triangle_good", "--positions", "5", "--episodes", "10"]]
+
+
+def test_pick_and_place_small_trial():
+    assert _run(["6", "mini_test", "2", "5", "q"]) == [["pickplace", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
+                                                        "--name", "mini_test", "--positions", "2", "--episodes", "5"]]
 
 
 def test_annotate_entry():

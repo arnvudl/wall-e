@@ -119,6 +119,16 @@ def _record_menu(input_fn, run_command) -> None:
         _run(run_command, ["visualize", "--name", name, "--episode", episode])
 
 
+def _pickplace_questions(input_fn, run_command) -> None:
+    print("\nSession guidée : une série d'épisodes par position de départ de la pièce.")
+    print("Pour un petit essai (estimer le temps) : nom mini_test, 2 positions, 5 épisodes.")
+    name = input_fn(f"Nom du jeu de données [{DEFAULT_DATASET}] : ").strip() or DEFAULT_DATASET
+    positions = input_fn("Nombre de positions de départ [5] : ").strip() or "5"
+    episodes = input_fn("Épisodes par position [10] : ").strip() or "10"
+    _run(run_command, ["pickplace", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID,
+                       "--name", name, "--positions", positions, "--episodes", episodes])
+
+
 def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list[str]], int] | None = None) -> None:
     if run_command is None:
         from robot_control.cli import main
@@ -155,7 +165,7 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
         elif choice == "5":
             _run(run_command, ["annotate"])
         elif choice == "6":
-            _run(run_command, ["pickplace", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID])
+            _pickplace_questions(input_fn, run_command)
         elif choice == "7":
             _record_menu(input_fn, run_command)
         elif choice == "8":

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Control launcher for the SO-101 arm (manual, debug, calibrate, run, check modes)"
 requires-python = ">=3.10"
 dependencies = [
-    "lerobot[feetech]",
+    "lerobot[feetech,core-scripts]",
     "opencv-python",
     "pyserial",
 ]
