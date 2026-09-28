@@ -1,0 +1,63 @@
+from robot_control.modes.rec import EpisodeResult, run_rec_menu
+
+
+class _FakeRecorder:
+    def __init__(self, results=None, error=None):
+        self.episode_count = 0
+        self.dataset_label = "test_prof"
+        self.calls = 0
+        self._results = list(results or [])
+        self._error = error
+
+    def record_episode(self):
+        self.calls += 1
+        if self._error:
+            raise self._error
+        result = self._results.pop(0) if self._results else EpisodeResult("saved", 12.0)
+        if result.status == "saved":
+            self.episode_count += 1
+        return result
+
+
+def _run(answers, recorder):
+    inputs = iter(answers)
+    run_rec_menu(recorder, input_fn=lambda _prompt="": next(inputs))
+    return recorder
+
+
+def test_quit_does_not_record():
+    assert _run(["3"], _FakeRecorder()).calls == 0
+
+
+def test_one_starts_an_episode_and_counts_it():
+    recorder = _run(["1", "3"], _FakeRecorder())
+    assert recorder.calls == 1
+    assert recorder.episode_count == 1
+
+
+def test_several_episodes_in_a_row():
+    recorder = _run(["1", "1", "1", "3"], _FakeRecorder())
+    assert recorder.episode_count == 3
+
+
+def test_discarded_episode_is_not_counted():
+    recorder = _run(["1", "3"], _FakeRecorder([EpisodeResult("discarded", 5.0)]))
+    assert recorder.calls == 1
+    assert recorder.episode_count == 0
+
+
+def test_two_outside_an_episode_only_explains(capsys):
+    recorder = _run(["2", "3"], _FakeRecorder())
+    assert recorder.calls == 0
+    assert "aucun épisode" in capsys.readouterr().out.lower()
+
+
+def test_unknown_choice_is_ignored():
+    assert _run(["zzz", "3"], _FakeRecorder()).calls == 0
+
+
+def test_error_during_an_episode_ends_the_session_cleanly(capsys):
+    recorder = _FakeRecorder(error=RuntimeError("moteur en surcharge"))
+    _run(["1"], recorder)
+    assert recorder.calls == 1
+    assert "moteur en surcharge" in capsys.readouterr().out

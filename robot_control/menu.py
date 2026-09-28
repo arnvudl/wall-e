@@ -23,8 +23,8 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
 4 Mode Photo        Les caméras en direct côte à côte ; ESPACE = une photo par caméra,
                     rangée par forme et état. Sert à entraîner la vision (sans bras).
 5 Annoter           Trace un rectangle autour de chaque pièce des photos de scène et choisit sa forme.
-6 Pick and Place    Session guidée : enregistre les démonstrations position par position
-                    (bras + caméras), avec journal. Sert à entraîner le bras.
+6 Pick and Place    Enregistrement simple : 1 = enregistrer un épisode, 2 = stopper (pendant
+                    l'épisode), 3 = quitter. Bras + caméras. Sert à entraîner le bras.
 7 Record vidéo      Enregistrement libre, détection des caméras, relecture d'un épisode.
 8 Contrôle clavier  Un moteur à la fois, sans leader (debug).
 
@@ -119,6 +119,12 @@ def _record_menu(input_fn, run_command) -> None:
         _run(run_command, ["visualize", "--name", name, "--episode", episode])
 
 
+def _rec_questions(input_fn, run_command) -> None:
+    print("\nEnregistrement simple : 1 = enregistrer un épisode, 2 = stopper (pendant l'épisode), 3 = quitter.")
+    name = input_fn(f"Nom du jeu de données [{DEFAULT_DATASET}] : ").strip() or DEFAULT_DATASET
+    _run(run_command, ["rec", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID, "--name", name])
+
+
 def _pickplace_questions(input_fn, run_command) -> None:
     print("\nSession guidée : une série d'épisodes par position de départ de la pièce.")
     print("Pour un petit essai (estimer le temps) : nom mini_test, 2 positions, 5 épisodes.")
@@ -165,7 +171,7 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
         elif choice == "5":
             _run(run_command, ["annotate"])
         elif choice == "6":
-            _pickplace_questions(input_fn, run_command)
+            _rec_questions(input_fn, run_command)
         elif choice == "7":
             _record_menu(input_fn, run_command)
         elif choice == "8":

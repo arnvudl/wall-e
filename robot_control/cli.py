@@ -19,6 +19,7 @@ from robot_control.hardware.camera_store import load_cameras
 from robot_control.hardware.cameras import lerobot_backend_name
 from robot_control.modes.annotate import run_annotate
 from robot_control.modes.photo import run_photo
+from robot_control.modes.rec import run_rec_menu
 from robot_control.modes.pickplace import dataset_exists, run_pickplace
 from robot_control.modes.record import (
     build_record_command,
@@ -150,6 +151,15 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("photo", help="Mode photo : vue des caméras en direct, une touche = une photo par caméra")
 
     subparsers.add_parser("annotate", help="Annoter les photos de scène (rectangles + forme)")
+
+    rec_parser = subparsers.add_parser("rec", help="Enregistrement simple : 1 enregistrer un épisode, 2 stopper, 3 quitter")
+    rec_parser.add_argument("--follower-id", required=True)
+    rec_parser.add_argument("--leader-id", required=True)
+    rec_parser.add_argument("--name", default="triangle_good", help="Nom du jeu de données")
+    rec_parser.add_argument("--task", default="Prendre le triangle et le poser dans la zone d'échange")
+    rec_parser.add_argument("--no-display", action="store_true", help="Sans la fenêtre Rerun des caméras")
+    rec_parser.add_argument("--skip-check", action="store_true")
+    rec_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
     pickplace_parser = subparsers.add_parser("pickplace", help="Session guidée d'enregistrement du pick and place")
     pickplace_parser.add_argument("--follower-id", required=True)
@@ -305,6 +315,39 @@ def _dispatch(args: argparse.Namespace) -> int:
                 camera_backend=lerobot_backend_name(),
         )
         return run_record(command)
+
+    if args.mode == "rec":
+        from robot_control.hardware.recorder import LeRobotRecorder
+
+        follower_port = _resolve_port(None, args.follower_id)
+        leader_port = _resolve_port(None, args.leader_id)
+        if follower_port is None or leader_port is None:
+            return 1
+        cameras = _cameras_from_args([])
+        if not cameras:
+            return 1
+        if not _require_recent_check(args.skip_check):
+            return 1
+        if not _confirm_movement(args.yes):
+            return 1
+        recorder = LeRobotRecorder(
+            follower_port, args.follower_id, leader_port, args.leader_id, cameras, args.name, args.task,
+            display=not args.no_display, camera_backend=lerobot_backend_name(),
+        )
+        print("Connexion des bras et des caméras (environ dix secondes)...")
+        try:
+            recorder.open()
+            if recorder.resumed:
+                print(f"Jeu de données '{args.name}' existant : les épisodes s'ajoutent à la suite ({recorder.episode_count} déjà).")
+            print(
+                "Le follower copie le leader dès maintenant. Dans le menu : 1 lance un épisode, "
+                "puis 2 (pendant l'épisode) le stoppe et le sauvegarde, d l'annule, 3 quitte."
+            )
+            run_rec_menu(recorder)
+        finally:
+            print("Sauvegarde et déconnexion...")
+            recorder.close()
+        return 0
 
     if args.mode == "pickplace":
         follower_port = _resolve_port(None, args.follower_id)
