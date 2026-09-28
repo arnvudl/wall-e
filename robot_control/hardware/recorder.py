@@ -239,7 +239,7 @@ class LeRobotRecorder:
                 action = self.teleop.get_action()
                 self.robot.send_action(action)
                 if log is not None:
-                    log("rerun", observation=self.robot.get_observation(), action=action)
+                    log("rerun", observation=self.robot.get_observation(), action=action, compress_images=True)
             except Exception as error:
                 self.follow_error = error
                 return
@@ -285,6 +285,7 @@ class LeRobotRecorder:
                 single_task=self.task,
                 display_data=self._display_on,
                 display_mode="rerun",
+                display_compressed_images=True,
             )
         finally:
             poller.stop()
