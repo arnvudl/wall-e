@@ -26,3 +26,17 @@ def test_build_record_command_contains_all_arguments():
 def test_build_record_command_resume():
     command = build_record_command("COM7", "COM6", "f", "l", {"a": 0}, "x", "t", 5, resume=True)
     assert "--resume=true" in command
+
+
+def test_cameras_option_can_pin_backend_and_compressed_format():
+    option = cameras_option({"statif": 2}, backend="DSHOW", fourcc="MJPG")
+    assert "backend: DSHOW" in option
+    assert "fourcc: MJPG" in option
+
+
+def test_record_command_passes_backend_to_every_camera():
+    command = build_record_command(
+        "COM7", "COM6", "f", "l", {"a": 1, "b": 2}, "x", "t", 1, camera_backend="DSHOW",
+    )
+    cameras = next(part for part in command if part.startswith("--robot.cameras="))
+    assert cameras.count("backend: DSHOW") == 2

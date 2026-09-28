@@ -14,14 +14,24 @@ import subprocess
 import sys
 from pathlib import Path
 
+from robot_control.hardware.cameras import FOURCC
+
 DATASET_ORG = "helmo-ia"
 PREVIEW_DIR = Path("outputs") / "cameras"
 MAX_CAMERA_INDEX = 6
 
 
-def cameras_option(cameras: dict[str, int], width: int = 640, height: int = 480, fps: int = 30) -> str:
+def cameras_option(
+    cameras: dict[str, int],
+    width: int = 640,
+    height: int = 480,
+    fps: int = 30,
+    backend: str | None = None,
+    fourcc: str | None = None,
+) -> str:
+    extra = (f", backend: {backend}" if backend else "") + (f", fourcc: {fourcc}" if fourcc else "")
     entries = ", ".join(
-        f"{name}: {{type: opencv, index_or_path: {index}, width: {width}, height: {height}, fps: {fps}}}"
+        f"{name}: {{type: opencv, index_or_path: {index}, width: {width}, height: {height}, fps: {fps}{extra}}}"
         for name, index in cameras.items()
     )
     return f"{{ {entries} }}"
@@ -39,12 +49,13 @@ def build_record_command(
     episode_time_s: int = 25,
     reset_time_s: int = 15,
     resume: bool = False,
+    camera_backend: str | None = None,
 ) -> list[str]:
     command = [
         "--robot.type=so101_follower",
         f"--robot.port={follower_port}",
         f"--robot.id={follower_id}",
-        f"--robot.cameras={cameras_option(cameras)}",
+        f"--robot.cameras={cameras_option(cameras, backend=camera_backend, fourcc=FOURCC if camera_backend else None)}",
         "--teleop.type=so101_leader",
         f"--teleop.port={leader_port}",
         f"--teleop.id={leader_id}",
@@ -89,10 +100,13 @@ def run_cameras() -> int:
     """Probe camera indexes, print resolution and save one preview image each."""
     import cv2
 
+    from robot_control.hardware.cameras import open_camera
+
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    print("Recherche des caméras (quelques secondes)...")
     found = 0
     for index in range(MAX_CAMERA_INDEX + 1):
-        capture = cv2.VideoCapture(index)
+        capture = open_camera(index)
         ok, frame = capture.read() if capture.isOpened() else (False, None)
         capture.release()
         if not ok:

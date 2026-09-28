@@ -61,12 +61,11 @@ def count_photos(base: Path, shape: str, state: str) -> int:
 def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int = 480) -> int:
     import cv2
 
+    from robot_control.hardware.cameras import open_camera
+
     captures = {}
     for name, index in cameras.items():
-        capture = cv2.VideoCapture(index)
-        capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-        captures[name] = capture
+        captures[name] = open_camera(index, width, height)
     if not any(capture.isOpened() for capture in captures.values()):
         print("Aucune caméra ne s'ouvre : vérifiez les câbles et refaites la configuration des caméras.")
         return 1

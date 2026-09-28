@@ -16,6 +16,7 @@ from robot_control.modes.manual import run_manual
 from robot_control.modes.motors import run_motors
 from robot_control.modes.ports import run_ports
 from robot_control.hardware.camera_store import load_cameras
+from robot_control.hardware.cameras import lerobot_backend_name
 from robot_control.modes.annotate import run_annotate
 from robot_control.modes.photo import run_photo
 from robot_control.modes.pickplace import dataset_exists, run_pickplace
@@ -301,6 +302,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         command = build_record_command(
             follower_port, leader_port, args.follower_id, args.leader_id,
             cameras, args.name, args.task, args.episodes, resume=args.resume,
+                camera_backend=lerobot_backend_name(),
         )
         return run_record(command)
 
@@ -321,6 +323,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             return run_record(build_record_command(
                 follower_port, leader_port, args.follower_id, args.leader_id,
                 cameras, args.name, args.task, episodes, resume=resume,
+                camera_backend=lerobot_backend_name(),
             ))
 
         return run_pickplace(
