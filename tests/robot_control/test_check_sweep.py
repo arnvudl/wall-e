@@ -103,3 +103,28 @@ def test_margin_keeps_every_command_away_from_the_mechanical_stops():
     assert min(commanded) >= 150
     assert max(commanded) <= 3850
     assert failures == []
+
+
+def test_small_wiggle_accepts_a_joint_that_lags_behind_its_goal_under_load():
+    # A wrist holding the gripper against gravity stops ~100 ticks short of its
+    # goal: it responded, in the right direction, so the guard must not block.
+    bus = MockBus(initial_positions={"wrist_flex": 3000}, write_behavior=lambda m, c: min(c, 3084))
+
+    failures = sweep_motor_and_detect_anomalies(
+        bus, motor="wrist_flex", range_min=2850, range_max=3185, step=100,
+        sleep=lambda s: None, load_tolerant=True,
+    )
+
+    assert failures == []
+
+
+def test_small_wiggle_still_fails_when_the_joint_does_not_move_at_all():
+    bus = MockBus(initial_positions={"wrist_flex": 3000}, write_behavior=lambda m, c: 3000)
+
+    failures = sweep_motor_and_detect_anomalies(
+        bus, motor="wrist_flex", range_min=2850, range_max=3150, step=100,
+        sleep=lambda s: None, load_tolerant=True,
+    )
+
+    assert len(failures) == 1
+    assert "ne bouge pas" in failures[0].detail

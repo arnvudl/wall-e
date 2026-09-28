@@ -103,6 +103,8 @@ def sweep_motor_and_detect_anomalies(
     settle_time_s: float = 0.3,
     sleep: Callable[[float], None] = time.sleep,
     margin: int = 0,
+    load_tolerant: bool = False,
+    min_travel: int = 60,
 ) -> list[CheckFailure]:
     """Drive `motor` from range_min to range_max in small steps, flagging any
     jump (à-coup) or reversal (inversion de sens) observed while it moves, and
@@ -116,6 +118,11 @@ def sweep_motor_and_detect_anomalies(
     A real servo takes time to physically reach a goal position, so each step
     waits `settle_time_s` before reading back — without it, the read-back
     would just see the pre-move position and falsely report a jump/inversion.
+
+    With `load_tolerant` (the small default wiggle), a joint that stops short
+    of its goal is accepted: a wrist holding the gripper against gravity lags
+    ~100 ticks behind with the servo's gentle gains. It only has to move at
+    least `min_travel` ticks, without reversing.
     """
     low = range_min + margin
     high = range_max - margin
@@ -130,10 +137,12 @@ def sweep_motor_and_detect_anomalies(
 
     failures: list[CheckFailure] = []
     previous_position: int | None = None
+    seen: list[int] = []
     for target in waypoints:
         bus.write_goal_position(motor, target)
         sleep(settle_time_s)
         position = bus.read_positions()[motor]
+        seen.append(position)
 
         if previous_position is not None and position < previous_position - jump_tolerance:
             failures.append(
@@ -146,7 +155,7 @@ def sweep_motor_and_detect_anomalies(
                 )
             )
 
-        if abs(position - target) > jump_tolerance:
+        if not load_tolerant and abs(position - target) > jump_tolerance:
             failures.append(
                 CheckFailure(
                     motor=motor,
@@ -158,6 +167,16 @@ def sweep_motor_and_detect_anomalies(
             )
 
         previous_position = position
+
+    if load_tolerant:
+        if seen and max(seen) - min(seen) < min_travel:
+            failures.append(
+                CheckFailure(
+                    motor=motor,
+                    detail=f"ne bouge pas: déplacement {max(seen) - min(seen)} ticks (< {min_travel}) sur la commande",
+                )
+            )
+        return failures
 
     if previous_position is not None and abs(previous_position - high) > jump_tolerance:
         failures.append(
@@ -211,6 +230,7 @@ def run_check(
             settle_time_s=settle_time_s,
             sleep=sleep,
             margin=margin,
+            load_tolerant=amplitude is not None,
         )
 
     failures += compare_to_reference_calibration(
