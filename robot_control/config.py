@@ -57,3 +57,5 @@ PORT_REGISTRY_PATH = PROJECT_ROOT / "robot_control_data" / "known_ports.json"
 CAMERA_CONFIG_PATH = PROJECT_ROOT / "robot_control_data" / "cameras.json"
 PHOTOS_DIR = PROJECT_ROOT / "photos"
 JOURNAL_PATH = PROJECT_ROOT / "robot_control_data" / "journal.txt"
+# Hugging Face organisation that receives datasets and models (see `so101 push`).
+HF_ORG = "Wall-E-Romo"

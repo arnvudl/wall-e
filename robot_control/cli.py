@@ -152,6 +152,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("annotate", help="Annoter les photos de scène (rectangles + forme)")
 
+    subparsers.add_parser("push", help="Envoie un enregistrement sur Hugging Face (privé), vérifie, libère la place")
+
     rec_parser = subparsers.add_parser("rec", help="Enregistrement simple : 1 enregistrer un épisode, 2 stopper, 3 quitter")
     rec_parser.add_argument("--follower-id", required=True)
     rec_parser.add_argument("--leader-id", required=True)
@@ -315,6 +317,13 @@ def _dispatch(args: argparse.Namespace) -> int:
                 camera_backend=lerobot_backend_name(),
         )
         return run_record(command)
+
+    if args.mode == "push":
+        from lerobot.utils.constants import HF_LEROBOT_HOME
+
+        from robot_control.modes.push import LeRobotHub, run_push
+
+        return run_push(HF_LEROBOT_HOME, config.HF_ORG, LeRobotHub())
 
     if args.mode == "rec":
         from robot_control.hardware.recorder import LeRobotRecorder

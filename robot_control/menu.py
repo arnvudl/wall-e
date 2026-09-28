@@ -27,6 +27,8 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
                     l'épisode), 3 = quitter. Bras + caméras. Sert à entraîner le bras.
 7 Record vidéo      Enregistrement libre, détection des caméras, relecture d'un épisode.
 8 Contrôle clavier  Un moteur à la fois, sans leader (debug).
+9 Hugging Face      Envoie un enregistrement en ligne (privé), vérifie chaque fichier,
+                    puis propose de mettre la copie locale à la corbeille.
 
 Les caméras ne servent qu'à un mode à la fois : Photo OU Pick and Place, jamais les deux ensemble.
 Ne bougez plus les caméras entre les photos et les enregistrements.
@@ -152,6 +154,7 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
             "  6. Pick and Place (enregistrement guidé)\n"
             "  7. Record vidéo\n"
             "  8. Contrôle clavier (debug)\n"
+            "  9. Envoyer un enregistrement sur Hugging Face\n"
             "  h. Aide\n"
             "  q. Quitter"
         )
@@ -174,6 +177,8 @@ def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list
             _rec_questions(input_fn, run_command)
         elif choice == "7":
             _record_menu(input_fn, run_command)
+        elif choice == "9":
+            _run(run_command, ["push"])
         elif choice == "8":
             _run(run_command, ["debug", "--id", DEFAULT_FOLLOWER_ID])
         else:

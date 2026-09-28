@@ -53,6 +53,10 @@ def test_annotate_entry():
     assert _run(["5", "q"]) == [["annotate"]]
 
 
+def test_hugging_face_entry():
+    assert _run(["9", "q"]) == [["push"]]
+
+
 def test_camera_setup_in_configuration():
     assert _run(["3", "7", "q"]) == [["cameras", "--setup"]]
 
