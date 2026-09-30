@@ -54,14 +54,16 @@ def test_annotate_entry():
 
 
 def test_hugging_face_entry():
-    assert _run(["9", "q"]) == [["push"]]
+    assert _run(["8", "q"]) == [["push"]]
 
 
 def test_camera_setup_in_configuration():
-    assert _run(["3", "7", "q"]) == [["cameras", "--setup"]]
+    assert _run(["3", "6", "q"]) == [["cameras", "--setup"]]
 
 
-def test_free_record_uses_saved_cameras():
-    calls = _run(["7", "2", "", "", "", "q"])
-    assert calls == [["record", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
-                      "--name", "triangle_good", "--episodes", "10"]]
+def test_replay_entry():
+    assert _run(["7", "hexagone", "3", "q"]) == [["visualize", "--name", "hexagone", "--episode", "3"]]
+
+
+def test_removed_entries_do_nothing():
+    assert _run(["9", "q"]) == []
