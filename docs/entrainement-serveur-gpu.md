@@ -40,39 +40,22 @@ Vérifier que PyTorch voit la carte :
 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 ```
 
-## 3. Entraîner ACT (modèle principal)
+## 3. Entraîner ACT (commande validée par M. Baltus)
 
-Le jeu de données est téléchargé automatiquement au premier lancement.
-
-```bash
-lerobot-train \
-  --dataset.repo_id=Wall-E-Romo/so101_hexagone \
-  --policy.type=act \
-  --policy.device=cuda \
-  --policy.use_amp=true \
-  --policy.push_to_hub=false \
-  --output_dir=outputs/train/act_hexagone \
-  --job_name=act_hexagone \
-  --steps=20000 \
-  --batch_size=8 \
-  --num_workers=8 \
-  --save_freq=5000 \
-  --wandb.enable=false
-```
-
-- `--steps=20000` avec des lots de 8 ≈ 8 passages sur le jeu de données.
-- `--num_workers` : à adapter au nombre de cœurs CPU disponibles (le décodage
-  des vidéos des 3 caméras est souvent le facteur limitant).
-- Un point de sauvegarde est écrit toutes les 5 000 étapes dans
-  `outputs/train/act_hexagone/checkpoints/`.
-
-Pour que le modèle soit directement renvoyé sur Hugging Face (accès en écriture
-nécessaire), remplacer `--policy.push_to_hub=false` par :
+C'est la commande utilisée sur le serveur GPU de l'HELMo. Le jeu de données se
+télécharge au premier lancement, et le modèle entraîné est envoyé
+automatiquement sur Hugging Face à la fin :
 
 ```bash
-  --policy.push_to_hub=true \
-  --policy.repo_id=Wall-E-Romo/act_so101_hexagone \
+lerobot-train --dataset.repo_id=Wall-E-Romo/so101_hexagone --policy.type=act --policy.device=cuda --output_dir=outputs/train/act_hexagone --job_name=act_hexagone --policy.repo_id=Wall-E-Romo/act_hexagone --policy.push_to_hub=true
 ```
+
+- `--policy.repo_id` : dépôt Hugging Face qui reçoit le modèle
+  (https://huggingface.co/Wall-E-Romo/act_hexagone).
+- `--policy.push_to_hub=true` : nécessite un jeton avec droit d'**écriture**
+  sur l'organisation `Wall-E-Romo`.
+- Pour un nouveau jeu de données, changer `--dataset.repo_id`, `--output_dir`,
+  `--job_name` et `--policy.repo_id`.
 
 ## 4. Variante récente : SmolVLA (optionnelle)
 
@@ -108,7 +91,7 @@ outputs/train/act_hexagone/checkpoints/last/pretrained_model/
 
 ## Ce qui a été vérifié
 
-- La commande ACT ci-dessus est acceptée par LeRobot 0.6.1 (analyse des options).
+- La commande ACT a été lancée par M. Baltus sur le serveur GPU de l'HELMo.
 - Le jeu de données en ligne a été contrôlé fichier par fichier après l'envoi.
 - La commande SmolVLA suit la documentation de LeRobot ; elle n'a pas encore
   été lancée par nous.
