@@ -57,6 +57,10 @@ def test_hugging_face_entry():
     assert _run(["8", "q"]) == [["push"]]
 
 
+def test_install_calibrations_in_configuration():
+    assert _run(["3", "7", "q"]) == [["calibrations"]]
+
+
 def test_camera_setup_in_configuration():
     assert _run(["3", "6", "q"]) == [["cameras", "--setup"]]
 

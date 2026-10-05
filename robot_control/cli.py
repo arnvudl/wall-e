@@ -152,6 +152,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("annotate", help="Annoter les photos de scène (rectangles + forme)")
 
+    calibrations_parser = subparsers.add_parser(
+        "calibrations", help="Installe sur ce PC les calibrations des bras versionnées dans le dépôt"
+    )
+    calibrations_parser.add_argument("--force", action="store_true", help="Remplace un fichier différent (copie .bak gardée)")
+
     subparsers.add_parser("push", help="Envoie un enregistrement sur Hugging Face (privé), vérifie, libère la place")
 
     rec_parser = subparsers.add_parser("rec", help="Enregistrement simple : 1 enregistrer un épisode, 2 stopper, 3 quitter")
@@ -317,6 +322,21 @@ def _dispatch(args: argparse.Namespace) -> int:
                 camera_backend=lerobot_backend_name(),
         )
         return run_record(command)
+
+    if args.mode == "calibrations":
+        from lerobot.utils.constants import HF_LEROBOT_CALIBRATION
+
+        from robot_control.hardware.calibration_sync import install_calibrations
+
+        results = install_calibrations(config.CALIBRATION_REPO_DIR, HF_LEROBOT_CALIBRATION, force=args.force)
+        for name, status in results:
+            print(f"  {name:<50} {status}")
+        if any(status == "différent, conservé" for _, status in results):
+            print(
+                "Un fichier différent existe déjà sur ce PC : il a été gardé. Si ce PC doit piloter les bras "
+                "avec les modèles entraînés, relancez avec --force (l'ancien est sauvegardé en .bak)."
+            )
+        return 0
 
     if args.mode == "push":
         from lerobot.utils.constants import HF_LEROBOT_HOME

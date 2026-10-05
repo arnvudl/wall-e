@@ -59,3 +59,5 @@ PHOTOS_DIR = PROJECT_ROOT / "photos"
 JOURNAL_PATH = PROJECT_ROOT / "robot_control_data" / "journal.txt"
 # Hugging Face organisation that receives datasets and models (see `so101 push`).
 HF_ORG = "Wall-E-Romo"
+# Arm calibrations used for every recording, versioned so another PC reuses them (see `so101 calibrations`).
+CALIBRATION_REPO_DIR = PROJECT_ROOT / "calibration"

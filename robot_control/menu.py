@@ -81,6 +81,7 @@ def _config_menu(input_fn, run_command) -> None:
         "Calibrer le follower",
         "Calibrer le leader",
         "Configurer les caméras (quel index = quelle vue)",
+        "Installer les calibrations du dépôt (nouveau PC, sans recalibrer)",
     ])
     argv = {
         "1": ["ports", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID],
@@ -89,6 +90,7 @@ def _config_menu(input_fn, run_command) -> None:
         "4": ["calibrate", "--id", DEFAULT_FOLLOWER_ID],
         "5": ["calibrate", "--id", DEFAULT_LEADER_ID, "--leader"],
         "6": ["cameras", "--setup"],
+        "7": ["calibrations"],
     }.get(choice)
     if argv:
         _run(run_command, argv)
