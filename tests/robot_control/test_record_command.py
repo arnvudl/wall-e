@@ -40,3 +40,14 @@ def test_record_command_passes_backend_to_every_camera():
     )
     cameras = next(part for part in command if part.startswith("--robot.cameras="))
     assert cameras.count("backend: DSHOW") == 2
+
+
+def test_camera_setup_saves_the_three_named_views(monkeypatch, tmp_path):
+    import json
+
+    from robot_control.modes import record
+
+    monkeypatch.setattr(record, "run_cameras", lambda: 0)
+    answers = iter(["2", "1", "3"])
+    assert record.run_cameras_setup(tmp_path / "cameras.json", input_fn=lambda _p="": next(answers)) == 0
+    assert json.loads((tmp_path / "cameras.json").read_text()) == {"globale": 2, "gauche": 1, "droite": 3}

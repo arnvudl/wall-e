@@ -1,4 +1,4 @@
-"""Remembers which camera index is which view (trepied, statif, boite)."""
+"""Remembers which camera index is which view (globale, gauche, droite)."""
 
 from __future__ import annotations
 

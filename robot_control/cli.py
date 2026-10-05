@@ -85,7 +85,7 @@ def _cameras_from_args(items: list[str]) -> dict[str, int]:
     for item in items:
         name, _, index = item.partition("=")
         if not name or not index.isdigit():
-            print(f"--camera '{item}' invalide : format nom=index (ex: statif=2).")
+            print(f"--camera '{item}' invalide : format nom=index (ex: globale=2).")
             return {}
         cameras[name] = int(index)
     if not cameras:
@@ -178,7 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
     record_parser.add_argument("--leader-id", required=True)
     record_parser.add_argument(
         "--camera", action="append", default=[],
-        help="nom=index, répétable (ex: statif=2). Omis : caméras mémorisées par 'so101 cameras --setup'",
+        help="nom=index, répétable (ex: globale=2). Omis : caméras mémorisées par 'so101 cameras --setup'",
     )
     record_parser.add_argument("--name", default="triangle_good", help="Nom du jeu de données")
     record_parser.add_argument("--task", default="Prendre le triangle et le poser dans la zone d'échange")

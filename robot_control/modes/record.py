@@ -126,7 +126,13 @@ def run_cameras() -> int:
     return 0
 
 
-VIEW_NAMES = ("trepied", "statif", "boite")
+# Camera names become dataset keys (observation.images.<name>): a trained model
+# expects the same names, so keep them stable once recording has started.
+VIEW_NAMES = {
+    "globale": "vue globale, aérienne, au-dessus de la table",
+    "gauche": "vue de gauche, en diagonale vers la droite",
+    "droite": "vue de droite, en diagonale vers la gauche",
+}
 
 
 def run_cameras_setup(config_path: Path, input_fn=input) -> int:
@@ -137,8 +143,8 @@ def run_cameras_setup(config_path: Path, input_fn=input) -> int:
         return 1
     print("\nOuvrez les images de contrôle, puis indiquez l'index de chaque vue (vide = pas de caméra pour cette vue).")
     cameras: dict[str, int] = {}
-    for view in VIEW_NAMES:
-        answer = input_fn(f"Index de la vue '{view}' : ").strip()
+    for view, description in VIEW_NAMES.items():
+        answer = input_fn(f"Index de la vue '{view}' ({description}) : ").strip()
         if answer.isdigit():
             cameras[view] = int(answer)
     if not cameras:
