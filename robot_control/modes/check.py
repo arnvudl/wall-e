@@ -169,11 +169,16 @@ def sweep_motor_and_detect_anomalies(
         previous_position = position
 
     if load_tolerant:
-        if seen and max(seen) - min(seen) < min_travel:
+        # Near a calibrated stop the wiggle window is clipped short, so only ask
+        # for half of what was actually commanded (start -> far end of the window).
+        seen.append(start)
+        commanded = max(high, start) - min(low, start)
+        required = min(min_travel, commanded // 2)
+        if seen and max(seen) - min(seen) < required:
             failures.append(
                 CheckFailure(
                     motor=motor,
-                    detail=f"ne bouge pas: déplacement {max(seen) - min(seen)} ticks (< {min_travel}) sur la commande",
+                    detail=f"ne bouge pas: déplacement {max(seen) - min(seen)} ticks (< {required}) sur la commande",
                 )
             )
         return failures

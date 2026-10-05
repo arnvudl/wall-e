@@ -128,3 +128,16 @@ def test_small_wiggle_still_fails_when_the_joint_does_not_move_at_all():
 
     assert len(failures) == 1
     assert "ne bouge pas" in failures[0].detail
+
+
+def test_small_wiggle_near_a_stop_only_requires_moving_part_of_the_short_window():
+    # Folded elbow resting near its calibrated stop: the wiggle window is clipped
+    # to a few dozen ticks, so the joint cannot travel the usual 60.
+    bus = MockBus(initial_positions={"elbow_flex": 1020}, write_behavior=lambda m, c: c - 20 if c > 1020 else c)
+
+    failures = sweep_motor_and_detect_anomalies(
+        bus, motor="elbow_flex", range_min=1000, range_max=1170, step=100,
+        sleep=lambda s: None, margin=50, load_tolerant=True,
+    )
+
+    assert failures == []
