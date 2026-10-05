@@ -102,8 +102,17 @@ def _replay_questions(input_fn, run_command) -> None:
 
 def _rec_questions(input_fn, run_command) -> None:
     print("\nEnregistrement simple : 1 = enregistrer un épisode, 2 = stopper (pendant l'épisode), 3 = quitter.")
-    name = input_fn(f"Nom du jeu de données [{DEFAULT_DATASET}] : ").strip() or DEFAULT_DATASET
-    _run(run_command, ["rec", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID, "--name", name])
+    from robot_control.modes.rec import clean_dataset_name
+
+    typed = input_fn(f"Nom du jeu de données (lettres, chiffres, _ et -) [{DEFAULT_DATASET}] : ").strip()
+    name = clean_dataset_name(typed) or DEFAULT_DATASET
+    if typed and name != typed:
+        print(f"Nom utilisé : {name}")
+    show = input_fn("Afficher les caméras en direct dans Rerun ? Plus lourd pour le PC (o/N) : ").strip().lower() == "o"
+    argv = ["rec", "--follower-id", DEFAULT_FOLLOWER_ID, "--leader-id", DEFAULT_LEADER_ID, "--name", name]
+    if not show:
+        argv.append("--no-display")
+    _run(run_command, argv)
 
 
 def run_menu(input_fn: Callable[[str], str] = input, run_command: Callable[[list[str]], int] | None = None) -> None:

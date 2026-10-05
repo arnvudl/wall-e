@@ -20,6 +20,8 @@ from robot_control.modes.rec import EpisodeResult
 DATASET_ORG = "helmo-ia"
 KEY_STOP = "2"
 KEY_DISCARD = "d"
+# Camera preview rate in Rerun while waiting between episodes (the dataset is not affected).
+PREVIEW_FPS = 3
 
 
 class _KeyPoller:
@@ -233,13 +235,16 @@ class LeRobotRecorder:
 
             log = log_visualization_data
         period = 1.0 / self.fps
+        preview_every = max(1, self.fps // PREVIEW_FPS)
+        tick = 0
         while not self._follow_stop.is_set():
             started = time.perf_counter()
             try:
                 action = self.teleop.get_action()
                 self.robot.send_action(action)
-                if log is not None:
+                if log is not None and tick % preview_every == 0:
                     log("rerun", observation=self.robot.get_observation(), action=action, compress_images=True)
+                tick += 1
             except Exception as error:
                 self.follow_error = error
                 return

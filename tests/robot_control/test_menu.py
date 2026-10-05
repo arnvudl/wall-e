@@ -39,14 +39,14 @@ def test_photo_mode_entry():
     assert _run(["4", "q"]) == [["photo"]]
 
 
-def test_pick_and_place_starts_simple_recording_with_default_name():
-    assert _run(["6", "", "q"]) == [["rec", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
-                                     "--name", "triangle_good"]]
+def test_pick_and_place_starts_without_display_by_default():
+    assert _run(["6", "", "", "q"]) == [["rec", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
+                                         "--name", "triangle_good", "--no-display"]]
 
 
-def test_pick_and_place_uses_the_given_dataset_name():
-    assert _run(["6", "test_prof", "q"]) == [["rec", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
-                                              "--name", "test_prof"]]
+def test_pick_and_place_cleans_the_name_and_can_show_cameras():
+    assert _run(["6", "HEX_YELLOW_10/5/2026", "o", "q"]) == [["rec", "--follower-id", "mon_bras_follower",
+                                                              "--leader-id", "mon_bras_leader", "--name", "HEX_YELLOW_10-5-2026"]]
 
 
 def test_annotate_entry():

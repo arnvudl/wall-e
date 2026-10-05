@@ -61,3 +61,12 @@ def test_error_during_an_episode_ends_the_session_cleanly(capsys):
     _run(["1"], recorder)
     assert recorder.calls == 1
     assert "moteur en surcharge" in capsys.readouterr().out
+
+
+def test_clean_dataset_name_replaces_characters_that_break_paths():
+    from robot_control.modes.rec import clean_dataset_name
+
+    assert clean_dataset_name("HEX_YELLOW_10/5/2026") == "HEX_YELLOW_10-5-2026"
+    assert clean_dataset_name(" hexagone jaune ") == "hexagone_jaune"
+    assert clean_dataset_name("ok_name-2") == "ok_name-2"
+    assert clean_dataset_name("///") == ""

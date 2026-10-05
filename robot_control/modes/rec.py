@@ -11,8 +11,18 @@ been exercised beyond what was run at the lab.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Callable, Protocol
+
+
+def clean_dataset_name(name: str) -> str:
+    """Dataset names become folder names and Hugging Face repo ids, where '/'
+    means "sub-folder": keep only letters, digits, '_' and '-'."""
+    name = re.sub(r"[/\\]+", "-", name.strip())
+    name = re.sub(r"\s+", "_", name)
+    name = re.sub(r"[^A-Za-z0-9_-]", "", name)
+    return name.strip("-_")
 
 
 @dataclass

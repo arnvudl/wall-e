@@ -327,6 +327,11 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     if args.mode == "rec":
         from robot_control.hardware.recorder import LeRobotRecorder
+        from robot_control.modes.rec import clean_dataset_name
+
+        if clean_dataset_name(args.name) != args.name:
+            print(f"Nom '{args.name}' invalide (lettres, chiffres, _ et - uniquement). Par exemple : {clean_dataset_name(args.name) or 'hexagone_v2'}")
+            return 1
 
         follower_port = _resolve_port(None, args.follower_id)
         leader_port = _resolve_port(None, args.leader_id)
