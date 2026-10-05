@@ -1,8 +1,8 @@
 [project]
 name = "so101-robot-control"
 version = "0.1.0"
-description = "Control launcher for the SO-101 arm (manual, debug, calibrate, run, check modes)"
-requires-python = ">=3.10"
+description = "SO-101 cell launcher: setup, safety check, recording, data preparation, model testing"
+requires-python = ">=3.12"
 dependencies = [
     "lerobot[feetech,core-scripts]",
     "opencv-python",
@@ -12,6 +12,14 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest",
+]
+# Run SmolVLA / pi0.5 models on this PC (needs an NVIDIA card; see scripts/setup.ps1).
+models = [
+    "lerobot[pi,smolvla,peft]",
+]
+# Train locally (Linux GPU recommended; on Windows enable Developer Mode for checkpoint links).
+train = [
+    "lerobot[training,pi,smolvla,peft]",
 ]
 
 [project.scripts]

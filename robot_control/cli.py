@@ -37,9 +37,10 @@ from robot_control.safety.preflight import is_check_still_valid
 def _resolve_port(explicit_port: str | None, robot_id: str) -> str | None:
     if explicit_port:
         return explicit_port
-    port = resolve_port_for_id(config.PORT_REGISTRY_PATH, robot_id)
+    registry = config.port_registry_path()
+    port = resolve_port_for_id(registry, robot_id)
     if port is None:
-        if robot_id in load_known_ports(config.PORT_REGISTRY_PATH):
+        if robot_id in load_known_ports(registry):
             print(
                 f"Le bras '{robot_id}' est connu mais n'est pas détecté par Windows : vérifiez que son câble "
                 "USB est branché sur le PC et que la carte est alimentée (LED PWR allumée)."
@@ -91,7 +92,7 @@ def _cameras_from_args(items: list[str]) -> dict[str, int]:
     if not cameras:
         cameras = load_cameras(config.CAMERA_CONFIG_PATH)
     if not cameras:
-        print("Aucune caméra configurée. Lancez : so101 cameras --setup")
+        print("Aucune caméra configurée : menu 3 → Reconnaître les caméras (ou so101 cameras --auto).")
     return cameras
 
 
@@ -145,10 +146,27 @@ def build_parser() -> argparse.ArgumentParser:
     debug_parser.add_argument("--skip-check", action="store_true")
     debug_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
 
-    cameras_parser = subparsers.add_parser("cameras", help="Détecte les caméras (index + image de contrôle)")
-    cameras_parser.add_argument("--setup", action="store_true", help="Associer chaque vue à un index et le mémoriser")
+    cameras_parser = subparsers.add_parser("cameras", help="Caméras : détection, reconnaissance, recalage, références")
+    cameras_parser.add_argument("--setup", action="store_true", help="Associer chaque vue à un index à la main")
+    cameras_parser.add_argument("--auto", action="store_true", help="Reconnaître les vues en les comparant aux références")
+    cameras_parser.add_argument("--align", action="store_true", help="Recaler les caméras en direct sur les références")
+    cameras_parser.add_argument("--references-from", default=None, help="Références = 1re image de cet enregistrement")
+    cameras_parser.add_argument("--episode", type=int, default=0, help="Avec --references-from : numéro d'épisode")
+    cameras_parser.add_argument("--capture-references", action="store_true", help="Références = caméras actuelles")
 
-    subparsers.add_parser("photo", help="Mode photo : vue des caméras en direct, une touche = une photo par caméra")
+    photo_parser = subparsers.add_parser("photo", help="Mode photo : vue des caméras en direct, une touche = une photo par caméra")
+    photo_parser.add_argument("--state", default="bon", help="État de départ : bon, defaut_couleur, defaut_deformation")
+
+    subparsers.add_parser("install", help="Installer ce PC : calibrations du dépôt, ports, caméras, moteurs")
+    subparsers.add_parser("prepare", help="Préparer les données pour l'entraînement (fusion, consignes, jeu de test)")
+    subparsers.add_parser("train-commands", help="Générer les commandes d'entraînement (Runpod / serveur de l'école)")
+    test_model_parser = subparsers.add_parser("test-model", help="Tester un modèle sur le bras (essais notés ou correction DAgger)")
+    test_model_parser.add_argument("--follower-id", required=True)
+    test_model_parser.add_argument("--leader-id", required=True)
+    test_model_parser.add_argument("--skip-check", action="store_true")
+    test_model_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
+    subparsers.add_parser("results", help="Bilan des essais notés (taux de réussite, intervalle de confiance)")
+    subparsers.add_parser("update", help="Mettre à jour le programme (git pull)")
 
     subparsers.add_parser("annotate", help="Annoter les photos de scène (rectangles + forme)")
 
@@ -163,7 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     rec_parser.add_argument("--follower-id", required=True)
     rec_parser.add_argument("--leader-id", required=True)
     rec_parser.add_argument("--name", default="triangle_good", help="Nom du jeu de données")
-    rec_parser.add_argument("--task", default="Prendre le triangle et le poser dans la zone d'échange")
+    rec_parser.add_argument("--task", default=None, help="Consigne (en anglais). Omis : proposée d'après le nom")
     rec_parser.add_argument("--no-display", action="store_true", help="Sans la fenêtre Rerun des caméras")
     rec_parser.add_argument("--skip-check", action="store_true")
     rec_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
@@ -287,7 +305,75 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.mode == "cameras":
+        from robot_control.modes import camera_check
+
+        if args.auto:
+            return camera_check.run_identify(config.CAMERA_CONFIG_PATH, config.CAMERA_REFERENCES_DIR)
+        if args.align:
+            return camera_check.run_align(config.CAMERA_CONFIG_PATH, config.CAMERA_REFERENCES_DIR)
+        if args.references_from:
+            from lerobot.utils.constants import HF_LEROBOT_HOME
+
+            from robot_control.modes.record import DATASET_ORG
+
+            root = HF_LEROBOT_HOME / DATASET_ORG / f"so101_{args.references_from}"
+            return camera_check.run_references_from_dataset(root, config.CAMERA_REFERENCES_DIR, args.episode)
+        if args.capture_references:
+            return camera_check.run_capture_references(config.CAMERA_CONFIG_PATH, config.CAMERA_REFERENCES_DIR)
         return run_cameras_setup(config.CAMERA_CONFIG_PATH) if args.setup else run_cameras()
+
+    if args.mode == "install":
+        from robot_control.modes.workflows import run_install
+
+        return run_install(lambda arm: resolve_port_for_id(config.port_registry_path(), arm))
+
+    if args.mode == "prepare":
+        from lerobot.utils.constants import HF_LEROBOT_HOME
+
+        from robot_control.modes.workflows import run_prepare
+
+        return run_prepare(HF_LEROBOT_HOME)
+
+    if args.mode == "train-commands":
+        from lerobot.utils.constants import HF_LEROBOT_HOME
+
+        from robot_control.modes.workflows import run_train_commands
+
+        return run_train_commands(HF_LEROBOT_HOME)
+
+    if args.mode == "results":
+        from robot_control.modes.evaluation import format_summary, summarize
+
+        print(format_summary(summarize(config.PROJECT_ROOT / "robot_control_data" / "evaluations.csv")))
+        return 0
+
+    if args.mode == "update":
+        import subprocess
+
+        remotes = subprocess.run(["git", "remote"], cwd=config.PROJECT_ROOT, capture_output=True, text=True).stdout.strip()
+        if not remotes:
+            print("Ce dossier n'est relié à aucun dépôt Git distant (GitHub/GitLab) : rien à mettre à jour.")
+            return 1
+        return subprocess.call(["git", "pull", "--ff-only"], cwd=config.PROJECT_ROOT)
+
+    if args.mode == "test-model":
+        from robot_control.modes.record import run_lerobot
+        from robot_control.modes.workflows import run_test_model
+
+        follower_port = _resolve_port(None, args.follower_id)
+        if follower_port is None:
+            return 1
+        leader_port = resolve_port_for_id(config.port_registry_path(), args.leader_id)
+        cameras = _cameras_from_args([])
+        if not cameras:
+            return 1
+        if not _require_recent_check(args.skip_check):
+            return 1
+        if not _confirm_movement(args.yes):
+            return 1
+        return run_test_model(
+            follower_port, args.follower_id, leader_port, args.leader_id, cameras, lerobot_backend_name(), run_lerobot,
+        )
 
     if args.mode == "annotate":
         return run_annotate(config.PHOTOS_DIR / "scene")
@@ -299,7 +385,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             if run_cameras_setup(config.CAMERA_CONFIG_PATH) != 0:
                 return 1
             cameras = load_cameras(config.CAMERA_CONFIG_PATH)
-        return run_photo(cameras, config.PHOTOS_DIR)
+        return run_photo(cameras, config.PHOTOS_DIR, initial_state=args.state)
 
     if args.mode == "visualize":
         return run_visualize(args.name, args.episode)
@@ -347,7 +433,10 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     if args.mode == "rec":
         from robot_control.hardware.recorder import LeRobotRecorder
+        from robot_control.modes.prepare import suggest_instruction
         from robot_control.modes.rec import clean_dataset_name
+
+        args.task = args.task or suggest_instruction(args.name)
 
         if clean_dataset_name(args.name) != args.name:
             print(f"Nom '{args.name}' invalide (lettres, chiffres, _ et - uniquement). Par exemple : {clean_dataset_name(args.name) or 'hexagone_v2'}")

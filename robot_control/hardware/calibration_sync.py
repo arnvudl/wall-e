@@ -12,10 +12,14 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+ARM_FOLDERS = ("robots", "teleoperators")
+
 
 def install_calibrations(repo_dir: Path, cache_dir: Path, force: bool = False) -> list[tuple[str, str]]:
     results = []
-    for source in sorted(Path(repo_dir).rglob("*.json")):
+    # Only the arm calibrations: calibration/ also holds the cell's ports and camera references.
+    sources = sorted(p for folder in ARM_FOLDERS for p in (Path(repo_dir) / folder).rglob("*.json"))
+    for source in sources:
         rel = source.relative_to(repo_dir)
         target = Path(cache_dir) / rel
         if not target.exists():

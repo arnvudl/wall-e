@@ -1,0 +1,60 @@
+from robot_control.modes.train_commands import (
+    RECIPES,
+    estimate_hours,
+    plain_command,
+    runpod_script,
+    steps_for,
+    train_arguments,
+)
+
+
+def test_steps_cover_the_requested_number_of_epochs():
+    assert steps_for(90_000, 32, 3) == 8_500   # 8 437.5 rounded up to a multiple of 100
+    assert steps_for(80_000, 8, 8) == 80_000
+
+
+def test_every_recipe_holds_out_validation_episodes_and_pushes_the_model():
+    for recipe in RECIPES.values():
+        args = train_arguments(recipe, "Wall-E-Romo/so101_formes_v1_train", "Wall-E-Romo/x_formes_v1", 5000, "/workspace/outputs")
+        assert "--dataset.eval_split=0.1" in args
+        assert "--policy.push_to_hub=true" in args and "--policy.repo_id=Wall-E-Romo/x_formes_v1" in args
+        assert "--dataset.image_transforms.enable=true" in args
+
+
+def test_smolvla_renames_the_cameras_and_pi05_does_not():
+    smol = train_arguments(RECIPES["smolvla"], "d", "m", 5000, "o")
+    pi = train_arguments(RECIPES["pi05"], "d", "m", 5000, "o")
+    assert any(a.startswith("--rename_map=") and "camera1" in a for a in smol)
+    # With --policy.pretrained_path the keys come from the dataset; a rename map would break the first batch.
+    assert not any(a.startswith("--rename_map") for a in pi)
+
+
+def test_shortened_trainings_shorten_the_learning_rate_schedule():
+    pi = train_arguments(RECIPES["pi05"], "d", "m", 8500, "o")
+    assert "--policy.scheduler_decay_steps=8500" in pi
+    assert "--policy.scheduler_warmup_steps=850" in pi
+
+
+def test_cost_estimate_is_a_range_and_unknown_gpu_gives_none():
+    low, high = estimate_hours(RECIPES["pi05"], 90_000, "A100")
+    assert 0 < low < high
+    assert estimate_hours(RECIPES["pi05"], 90_000, "L4") is None
+
+
+def test_runpod_script_installs_python_312_and_keeps_everything_on_the_volume():
+    script = runpod_script(RECIPES["pi05"], "Wall-E-Romo/so101_formes_v1_train", "Wall-E-Romo/pi05_formes_v1", 8500)
+    assert "uv venv --python 3.12" in script
+    assert "export HF_HOME=/workspace/hf" in script
+    assert "paligemma" in script
+    assert "nohup lerobot-train" in script
+
+
+def test_plain_command_quotes_the_rename_map():
+    command = plain_command(RECIPES["smolvla"], "d", "m", 5000)
+    assert command.startswith("lerobot-train ")
+    assert "'--rename_map={" in command
+
+
+def test_runpod_script_quotes_arguments_that_contain_spaces():
+    script = runpod_script(RECIPES["smolvla"], "d", "m", 5000)
+    assert "'--rename_map={" in script

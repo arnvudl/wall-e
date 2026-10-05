@@ -1,0 +1,40 @@
+from robot_control.modes.prepare import (
+    episode_tasks_after_merge,
+    needs_reencoding,
+    suggest_instruction,
+    held_out_episodes_after_merge,
+    train_test_split,
+)
+
+
+def test_instruction_suggested_from_dataset_name():
+    assert "hexagon" in suggest_instruction("HEX_1")
+    assert "star" in suggest_instruction("STAR_2")
+    assert "triangle" in suggest_instruction("TRIANGLE_1")
+    assert "circle" in suggest_instruction("cercle_v1")
+    assert suggest_instruction("mystere") == "Pick the piece and place it in the exchange zone"
+
+
+def test_each_merged_episode_gets_its_source_instruction():
+    mapping = episode_tasks_after_merge([2, 3], ["hex", "star"])
+    assert mapping == {0: "hex", 1: "hex", 2: "star", 3: "star", 4: "star"}
+
+
+def test_held_out_set_takes_every_tenth_episode_of_each_source():
+    test = held_out_episodes_after_merge([103, 100, 95])
+    assert test[:3] == [5, 15, 25]
+    assert len([i for i in test if i < 103]) == 10
+    assert len([i for i in test if 103 <= i < 203]) == 10
+    assert len([i for i in test if i >= 203]) == 9
+
+
+def test_split_keeps_every_episode_exactly_once():
+    split = train_test_split(12, [5, 11])
+    assert split["test"] == [5, 11]
+    assert sorted(split["train"] + split["test"]) == list(range(12))
+
+
+def test_reencoding_needed_when_any_video_setting_differs():
+    target = {"video.codec": "h264", "video.preset": "ultrafast"}
+    assert needs_reencoding({"video.codec": "av1", "video.preset": 12}, target)
+    assert not needs_reencoding({"video.codec": "h264", "video.preset": "ultrafast", "video.g": 2}, target)

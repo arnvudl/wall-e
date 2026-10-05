@@ -1,0 +1,4 @@
+{
+  "mon_bras_follower": "USB VID:PID=1A86:55D3 SER=5B3D047953 LOCATION=1-4.2",
+  "mon_bras_leader": "USB VID:PID=1A86:55D3 SER=5B3D047682 LOCATION=1-4.3"
+}

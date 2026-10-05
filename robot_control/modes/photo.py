@@ -58,7 +58,7 @@ def count_photos(base: Path, shape: str, state: str) -> int:
     return len(list(folder.glob("*_*.jpg"))) if folder.exists() else 0
 
 
-def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int = 480) -> int:
+def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int = 480, initial_state: str = "bon") -> int:
     import cv2
 
     from robot_control.hardware.cameras import open_camera
@@ -70,7 +70,7 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int
         print("Aucune caméra ne s'ouvre : vérifiez les câbles et refaites la configuration des caméras.")
         return 1
 
-    shape, state = SHAPES[0], STATES[0]
+    shape, state = SHAPES[0], (initial_state if initial_state in STATES else STATES[0])
     scene = False
     print(
         "\nMode photo — dans la fenêtre :\n"

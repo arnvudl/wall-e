@@ -33,3 +33,12 @@ def test_different_file_is_kept_unless_forced(tmp_path):
     assert install_calibrations(repo, cache, force=True) == [("robots/so_follower/arm.json", "remplacé")]
     assert target.read_text() == '{"a": 1}'
     assert target.with_suffix(".json.bak").read_text() == '{"a": 2}'
+
+
+def test_only_arm_calibrations_are_installed(tmp_path):
+    repo = _repo(tmp_path)
+    (repo / "known_ports.json").write_text("{}")
+    (repo / "cameras").mkdir()
+    (repo / "cameras" / "references.json").write_text("{}")
+    result = install_calibrations(repo, tmp_path / "cache")
+    assert [name for name, _ in result] == ["robots/so_follower/arm.json"]

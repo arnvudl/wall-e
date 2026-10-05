@@ -1,5 +1,7 @@
 # Étape 1 — Apprendre au bras à prendre une pièce conforme
 
+> **Note (octobre 2026)** : document de la première étape (installation table blanche). L'enregistrement se fait désormais par le menu 5 du programme, avec l'encodage rapide ; la suite (préparation, entraînement, tests) est dans [roadmap-entrainement.md](roadmap-entrainement.md).
+
 ## Objectif
 
 Obtenir un premier modèle qui, **sans le bras leader**, prend une pièce

@@ -1,5 +1,7 @@
 # Guide de démarrage rapide — Launcher SO-101
 
+> **Note (octobre 2026)** : le menu a été réorganisé (Installer ce PC, Test moteurs, Caméras, …). La référence à jour est [roadmap-entrainement.md](roadmap-entrainement.md) ; les commandes `so101 …` ci-dessous restent valables.
+
 ## Menu interactif
 
 Lancez simplement `so101` (sans argument) : un menu propose Test moteurs, Téléopération, Configuration, Record vidéo, Contrôle clavier, et `h` affiche l'aide. Chaque entrée exécute la commande équivalente (affichée avant exécution), donc tout ce qui suit reste utilisable à la main.

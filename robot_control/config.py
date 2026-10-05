@@ -61,3 +61,12 @@ JOURNAL_PATH = PROJECT_ROOT / "robot_control_data" / "journal.txt"
 HF_ORG = "Wall-E-Romo"
 # Arm calibrations used for every recording, versioned so another PC reuses them (see `so101 calibrations`).
 CALIBRATION_REPO_DIR = PROJECT_ROOT / "calibration"
+# The cell as it was recorded: reference picture of each camera view, and the arms'
+# USB adapters (serial numbers, the same on every PC), both versioned with the code.
+CAMERA_REFERENCES_DIR = CALIBRATION_REPO_DIR / "cameras"
+REPO_PORT_REGISTRY_PATH = CALIBRATION_REPO_DIR / "known_ports.json"
+
+
+def port_registry_path() -> Path:
+    """This PC's own port registry if `so101 ports` was run here, else the repo's."""
+    return PORT_REGISTRY_PATH if PORT_REGISTRY_PATH.exists() else REPO_PORT_REGISTRY_PATH
