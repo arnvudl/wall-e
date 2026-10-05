@@ -104,7 +104,7 @@ def sweep_motor_and_detect_anomalies(
     sleep: Callable[[float], None] = time.sleep,
     margin: int = 0,
     load_tolerant: bool = False,
-    min_travel: int = 60,
+    min_travel: int = 20,
 ) -> list[CheckFailure]:
     """Drive `motor` from range_min to range_max in small steps, flagging any
     jump (à-coup) or reversal (inversion de sens) observed while it moves, and
@@ -121,8 +121,10 @@ def sweep_motor_and_detect_anomalies(
 
     With `load_tolerant` (the small default wiggle), a joint that stops short
     of its goal is accepted: a wrist holding the gripper against gravity lags
-    ~100 ticks behind with the servo's gentle gains. It only has to move at
-    least `min_travel` ticks, without reversing.
+    ~100 ticks behind with the servo's gentle gains, and a joint fighting
+    gravity may barely move toward a goal only 150 ticks away (it follows the
+    leader fine, where the gap is much larger). So the wiggle only proves the
+    motor is alive and powered: at least `min_travel` ticks of movement.
     """
     low = range_min + margin
     high = range_max - margin

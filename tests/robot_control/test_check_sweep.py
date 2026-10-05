@@ -141,3 +141,15 @@ def test_small_wiggle_near_a_stop_only_requires_moving_part_of_the_short_window(
     )
 
     assert failures == []
+
+
+def test_small_wiggle_accepts_a_joint_held_back_by_gravity_in_one_direction():
+    # Elbow that only moves ~40 ticks on the wiggle but follows the leader fine.
+    bus = MockBus(initial_positions={"elbow_flex": 2000}, write_behavior=lambda m, c: max(2000, min(c, 2043)))
+
+    failures = sweep_motor_and_detect_anomalies(
+        bus, motor="elbow_flex", range_min=1850, range_max=2150, step=100,
+        sleep=lambda s: None, load_tolerant=True,
+    )
+
+    assert failures == []
