@@ -21,7 +21,7 @@ DATASET_ORG = "helmo-ia"
 KEY_STOP = "2"
 KEY_DISCARD = "d"
 # Camera preview rate in Rerun while waiting between episodes (the dataset is not affected).
-PREVIEW_FPS = 3
+PREVIEW_FPS = 30
 
 
 class _KeyPoller:
