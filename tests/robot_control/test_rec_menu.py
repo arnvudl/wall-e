@@ -70,3 +70,19 @@ def test_clean_dataset_name_replaces_characters_that_break_paths():
     assert clean_dataset_name(" hexagone jaune ") == "hexagone_jaune"
     assert clean_dataset_name("ok_name-2") == "ok_name-2"
     assert clean_dataset_name("///") == ""
+
+
+def test_fast_encoding_for_new_or_h264_datasets_only():
+    from robot_control.modes.rec import use_fast_encoding
+
+    assert use_fast_encoding(None) is True
+    assert use_fast_encoding({"h264"}) is True
+    assert use_fast_encoding({"av1"}) is False
+    assert use_fast_encoding({"h264", "av1"}) is False
+
+
+def test_banner_shows_the_number_of_the_next_episode(capsys):
+    recorder = _FakeRecorder()
+    recorder.episode_count = 12
+    _run(["3"], recorder)
+    assert "prochain : n°13" in capsys.readouterr().out

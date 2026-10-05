@@ -25,6 +25,13 @@ def clean_dataset_name(name: str) -> str:
     return name.strip("-_")
 
 
+def use_fast_encoding(existing_codecs: set[str] | None) -> bool:
+    """Fast settings encode H.264 while recording (save in ~0.1 s instead of
+    ~15 s, measured on the lab PC). A dataset already recorded in another codec
+    keeps it: LeRobot appends episodes to the same video files."""
+    return existing_codecs is None or existing_codecs == {"h264"}
+
+
 @dataclass
 class EpisodeResult:
     status: str  # "saved" or "discarded"
@@ -41,7 +48,8 @@ class Recorder(Protocol):
 def run_rec_menu(recorder: Recorder, input_fn: Callable[[str], str] = input) -> None:
     while True:
         print(
-            f"\n===== Enregistrement : {recorder.dataset_label} ({recorder.episode_count} épisode(s)) =====\n"
+            f"\n===== {recorder.dataset_label} : {recorder.episode_count} épisode(s) enregistré(s), "
+            f"prochain : n°{recorder.episode_count + 1} =====\n"
             "  1. Enregistrer un épisode\n"
             "  2. Stopper l'enregistrement (pendant un épisode)\n"
             "  3. Quitter et sauvegarder"
@@ -62,6 +70,6 @@ def run_rec_menu(recorder: Recorder, input_fn: Callable[[str], str] = input) -> 
             print(f"\nErreur pendant l'épisode : {error}\nLa session s'arrête, ce qui est déjà enregistré est conservé.")
             return
         if result.status == "saved":
-            print(f"Épisode enregistré ({result.seconds:.0f} s). Total : {recorder.episode_count}.")
+            print(f"Épisode n°{recorder.episode_count} enregistré ({result.seconds:.0f} s).")
         else:
             print("Épisode annulé, rien n'est enregistré.")

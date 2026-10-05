@@ -351,6 +351,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("Connexion des bras et des caméras (environ dix secondes)...")
         try:
             recorder.open()
+            if not recorder.fast_encoding:
+                print("Jeu de données existant encodé en AV1 : on garde ce format (sauvegarde ~15 s par épisode).")
             if recorder.resumed:
                 print(f"Jeu de données '{args.name}' existant : les épisodes s'ajoutent à la suite ({recorder.episode_count} déjà).")
             print(

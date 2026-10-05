@@ -15,7 +15,34 @@ import time
 from pathlib import Path
 
 from robot_control.hardware.session import connect_or_explain, safe_disconnect
-from robot_control.modes.rec import EpisodeResult
+from robot_control.modes.rec import EpisodeResult, use_fast_encoding
+
+
+def _quiet_libraries() -> None:
+    """Keep the terminal readable: no torchcodec warning wall, no progress bars,
+    no per-frame encoder statistics, no Rerun info logs. Real errors still show."""
+    import logging
+
+    os.environ.setdefault("HF_DATASETS_DISABLE_PROGRESS_BARS", "1")
+    import warnings
+
+    warnings.filterwarnings("ignore", message="Cannot enable progress bars")
+    os.environ.setdefault("RUST_LOG", "error")
+    logging.getLogger("lerobot").setLevel(logging.ERROR)
+    try:
+        import av.logging
+
+        av.logging.set_level(av.logging.ERROR)
+        # LeRobot hands logging back to libav after each video, so also lower libav's own level.
+        av.logging.set_libav_level(av.logging.ERROR)
+    except Exception:
+        pass
+    try:
+        from datasets.utils.logging import disable_progress_bar
+
+        disable_progress_bar()
+    except Exception:
+        pass
 
 DATASET_ORG = "helmo-ia"
 KEY_STOP = "2"
@@ -28,8 +55,9 @@ class _KeyPoller:
     """Reads single key presses while an episode runs: 2 stops and saves,
     d discards. Also prints a running timer."""
 
-    def __init__(self, events: dict):
+    def __init__(self, events: dict, episode_number: int):
         self._events = events
+        self._episode_number = episode_number
         self._running = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._start = 0.0
@@ -73,7 +101,10 @@ class _KeyPoller:
                 return
             elapsed = int(time.perf_counter() - self._start)
             if elapsed != last_shown:
-                print(f"\r  ● ENREGISTREMENT {elapsed:>3} s   (2 = stopper et sauvegarder, d = annuler)  ", end="", flush=True)
+                print(
+                    f"\r  ● ÉPISODE n°{self._episode_number} — {elapsed:>3} s   (2 = stopper et sauvegarder, d = annuler)  ",
+                    end="", flush=True,
+                )
                 last_shown = elapsed
             time.sleep(0.05)
 
@@ -109,6 +140,7 @@ class LeRobotRecorder:
         self.teleop = None
         self.dataset = None
         self.resumed = False
+        self.fast_encoding = True
         self.follow_error: Exception | None = None
         self._follow_stop = threading.Event()
         self._follow_thread: threading.Thread | None = None
@@ -169,7 +201,23 @@ class LeRobotRecorder:
         cfg = DatasetRecordConfig(repo_id=self.repo_id, single_task=self.task, fps=self.fps, push_to_hub=False)
         num_cameras = len(self.robot.cameras)
         base = Path(self.root) if self.root else Path(HF_LEROBOT_HOME)
-        existing = (base / self.repo_id / "meta" / "info.json").exists()
+        info_path = base / self.repo_id / "meta" / "info.json"
+        existing = info_path.exists()
+        codecs = None
+        if existing:
+            import json
+
+            info = json.loads(info_path.read_text(encoding="utf-8"))
+            codecs = {
+                feature.get("info", {}).get("video.codec")
+                for feature in info.get("features", {}).values()
+                if feature.get("dtype") == "video"
+            }
+        self.fast_encoding = use_fast_encoding(codecs)
+        if self.fast_encoding:
+            cfg.streaming_encoding = True
+            cfg.rgb_encoder.vcodec = "h264"
+            cfg.rgb_encoder.preset = "ultrafast"
         common = dict(
             root=(base / self.repo_id),
             batch_encoding_size=cfg.video_encoding_batch_size,
@@ -216,6 +264,7 @@ class LeRobotRecorder:
             print(f"Affichage des caméras indisponible ({error}). L'enregistrement continue sans.")
 
     def open(self) -> None:
+        _quiet_libraries()
         self._build_devices()
         self._open_dataset()
         self._start_display()
@@ -271,10 +320,10 @@ class LeRobotRecorder:
 
         self._stop_following()
         events = {"exit_early": False, "rerecord_episode": False, "stop_recording": False}
-        poller = _KeyPoller(events)
+        poller = _KeyPoller(events, self.episode_count + 1)
         teleop_proc, robot_proc, obs_proc = self._processors
         started = time.perf_counter()
-        print(f"\nÉpisode {self.episode_count} : faites le geste avec le leader. Appuyez sur 2 pour stopper et sauvegarder.")
+        print(f"\n▶ ÉPISODE n°{self.episode_count + 1} : faites le geste avec le leader. 2 = stopper et sauvegarder.")
         poller.start()
         try:
             record_loop(
@@ -301,7 +350,8 @@ class LeRobotRecorder:
             self.dataset.clear_episode_buffer()
             return EpisodeResult("discarded", seconds)
 
-        print("Sauvegarde de l'épisode (encodage vidéo), quelques secondes...")
+        if not self.fast_encoding:
+            print("Sauvegarde de l'épisode (encodage vidéo), une quinzaine de secondes...")
         self.dataset.save_episode()
         return EpisodeResult("saved", seconds)
 
