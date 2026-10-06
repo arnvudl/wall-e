@@ -1,0 +1,104 @@
+# Checklist — suivre la méthode, étape par étape
+
+À cocher au fur et à mesure (`- [x]`). Le détail de chaque point est dans
+[roadmap-entrainement.md](roadmap-entrainement.md) (les § renvoient à ce document). Les règles de travail
+sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
+
+## 0. Une seule fois
+
+- [x] Licence PaliGemma acceptée (compte d'Arnaud) — §9.2
+- [ ] Licence PaliGemma acceptée par Tim, avec son compte
+- [x] Dépôt GitHub privé créé (`arnvudl/wall-e`)
+- [ ] Tim invité sur GitHub (Settings → Collaborators) et invitation acceptée
+- [x] Les 3 enregistrements sauvegardés sur Hugging Face (`so101_hex_1`, `so101_star_2`, `so101_triangle_1`)
+- [ ] Ancien dataset `Wall-E-Romo/so101_hexagone` supprimé (par un humain)
+- [ ] Ancien modèle `Wall-E-Romo/act_hexagone` supprimé ou passé en privé (il est public)
+
+## 1. Au début de chaque séance au labo (sur chaque PC)
+
+- [ ] Programme à jour : menu 9 → 8 (`git pull`)
+- [ ] Les 6 moteurs répondent : menu 2 → 1 (follower) et 2 → 2 (leader)
+- [ ] Garde-fou réussi : menu 2 → 3 (valable 30 min)
+- [ ] Caméras reconnues si un câble a été rebranché : menu 3 → 1
+- [ ] Caméras recalées, statut « ok » sur les 3 vues, bras au repos : menu 3 → 2 — §13.3
+- [ ] Même scène que pendant les enregistrements : tapis fixés, zones, boîte, lampe, rien d'autre dans le
+      champ (ni main, ni téléphone, ni objet)
+- [ ] Le Stäubli ne travaille pas dans la zone d'échange
+
+## 2. Vendredi 9 octobre — enregistrer le cercle (menu 5) — §15
+
+- [ ] Section 1 faite
+- [ ] Nom `CERCLE_1` ; consigne en anglais, **avec la couleur** du cercle ; Rerun : non
+- [ ] ~100 épisodes : les 9 cases × ~11, orientations variées
+- [ ] Chaque épisode : bras au repos → saisie → dépose dans la zone d'échange → retour au repos
+- [ ] `2` = sauvegarder, `d` = annuler un raté
+- [ ] Quitter avec `3` tous les 10 à 15 épisodes, puis relancer avec le même nom
+- [ ] Relire 2 ou 3 épisodes : menu 7 → 1
+- [ ] Sauvegarde sur Hugging Face : menu 7 → 3 (`so101_cercle_1`)
+
+## 3. Vendredi — installer le PC de Tim — §14
+
+- [ ] Python 3.12 et Git installés
+- [ ] `git clone https://github.com/arnvudl/wall-e.git`, puis `cd wall-e`
+- [ ] `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1` ; la fin affiche « CUDA : True »
+- [ ] `.venv\Scripts\Activate.ps1`, puis `hf auth login`
+- [ ] Menu 1 « Installer ce PC » — **ne jamais recalibrer**
+- [ ] Menu 2 → 3 (garde-fou), puis menu 4 (téléopération)
+
+## 4. Vendredi — préparer et envoyer les données — §8
+
+- [ ] Menu 7 → 2 : les 4 enregistrements (pas les jeux `formes_essai`), Entrée pour les consignes
+      proposées, nom `formes_v1`, puis `o`
+- [ ] Résultat attendu : 4 consignes, ~359 épisodes pour l'entraînement et ~39 pour le test
+- [ ] Menu 7 → 3 : envoyer `formes_v1_train`, puis `formes_v1_test`
+- [ ] Jeux d'essai `formes_essai` : à la corbeille s'ils ne servent plus
+
+## 5. Week-end — entraîner pi0.5 sur Runpod — §9
+
+- [ ] Crédit suffisant : 4 à 7 $ estimés pour 7,51 $ disponibles → recharger, ou accepter 2 passages
+- [ ] Menu 7 → 4 : pi0.5, jeu `formes_v1` → `outputs/train/pi05_formes_v1_runpod.sh`
+- [ ] Pod **L40S**, modèle de départ « Runpod PyTorch », **volume de 150 Go**
+- [ ] Coller le script dans le terminal du pod ; `hf auth login` avec un jeton **en écriture** sur
+      Wall-E-Romo, qui a aussi accès à PaliGemma
+- [ ] Après 5 minutes : durée restante ≈ étapes restantes × (`updt_s` + `data_s`) → coût. Au-delà de
+      ~6,5 $, passer à 2 passages — §9.4
+- [ ] Suivre `loss` et `eval_loss` ; si `eval_loss` remonte, noter la sauvegarde d'avant — §10.2
+- [ ] Sur Hugging Face : `pi05_formes_v1` et les `pi05_formes_v1_step…` sont arrivés
+      (`/workspace/upload_pi05_formes_v1.log`)
+- [ ] **Terminate** le pod (pas Stop)
+- [ ] ACT pour la comparaison : menu 7 → 4, ACT → envoyer `act_formes_v1_commande_ecole.txt` à M. Baltus
+      (jeton en écriture)
+- [ ] Journal d'expériences rempli : date, jeu, recette, étapes, coût, `eval_loss`, sauvegardes — §10.6
+
+## 6. Lundi 12 octobre — tester sur le bras (menu 6) — §10.4, §11
+
+- [ ] Section 1 faite (caméras recalées !)
+- [ ] Le modèle est déjà téléchargé sur le PC de Tim (fait à la maison)
+- [ ] Premiers essais **sans pièce**, main près de l'alimentation
+- [ ] Feuille des positions tirées : les mêmes pour chaque modèle, plus 1 ou 2 cases jamais vues
+- [ ] 10 essais par forme, notés `r` / `e` / `a`
+- [ ] 2 ou 3 sauvegardes testées, pas seulement la dernière
+- [ ] Test de perturbation : la main passe devant une caméra, **loin du bras** — §5.8
+- [ ] Bilan (menu 6 → 2) : citer l'intervalle **de Wilson**
+
+## 7. Après les premiers tests — §12
+
+- [ ] Correction au leader sur les ratés : menu 6 → 1, mode 2 (DAgger)
+- [ ] Ajouter les corrections à la préparation, réentraîner, remesurer → courbe « avant / après »
+
+## 8. À chaque modification du code — AGENTS.md
+
+- [ ] Avant : `git fetch` + `git pull --ff-only`
+- [ ] Tests verts : `.venv\Scripts\python.exe -m pytest`
+- [ ] Commit clair
+- [ ] Push **seulement avec l'accord** d'un membre de l'équipe
+- [ ] Doc à jour, y compris le tableau « Pistes envisagées »
+
+## 9. Présentation au professeur (lundi 12 octobre)
+
+- [ ] Architecture (§4) et choix des modèles (§6, §7)
+- [ ] Données (§2) et préparation (§8)
+- [ ] Garde-fous et régularisation (§10)
+- [ ] Protocole de test et premiers taux de réussite, avec leur intervalle (§10.4, §10.5)
+- [ ] Pistes écartées et pourquoi (tableaux en fin de chaque partie)
+- [ ] Questions à lui poser (§20)

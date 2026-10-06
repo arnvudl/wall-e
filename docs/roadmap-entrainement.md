@@ -22,6 +22,8 @@ Fiabilité des affirmations :
 
 Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou si besoin · ❌ écartée.
 
+**Pour suivre la méthode au jour le jour : [checklist.md](checklist.md).**
+
 ---
 
 ## Sommaire

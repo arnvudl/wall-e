@@ -7,6 +7,8 @@ collaboration avec le pôle Robotique (P-Robo, bras Stäubli) sur la zone d'éch
 **Documentation principale : [docs/roadmap-entrainement.md](docs/roadmap-entrainement.md)**
 (feuille de route, choix des modèles, entraînement, garde-fous, calendrier).
 
+**Checklist à suivre, étape par étape :** [docs/checklist.md](docs/checklist.md).
+
 **Règles de travail sur le dépôt** (agents IA et équipe) : [AGENTS.md](AGENTS.md).
 
 ## Installer sur un nouveau PC (Windows)
