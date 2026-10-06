@@ -140,6 +140,11 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 | `so101_CERCLE_1` | ~100 | — | — | — | **vendredi** |
 
 - **Emplacement :** `C:\Users\arnau\.cache\huggingface\lerobot\helmo-ia\`, sur le PC d'Arnaud.
+- **Sauvegarde ✅ :** les trois enregistrements bruts sont sur Hugging Face, en privé :
+  `Wall-E-Romo/so101_hex_1`, `so101_star_2`, `so101_triangle_1`. Envoyés et vérifiés fichier par fichier
+  le 6 octobre.
+  - La visionneuse en ligne n'existe pas pour les jeux privés d'un compte gratuit.
+  - Pour relire un épisode : menu 7 → 1.
 - **Couverture :** les pièces ont été posées sur **9 cases** de la zone d'alimentation, soit environ
   10 épisodes par case et par forme. C'est le schéma conseillé par la doc de SmolVLA 📖 : plusieurs
   répétitions par variation. Chez eux, 25 épisodes ne suffisaient pas, 50 oui.
