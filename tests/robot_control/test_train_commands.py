@@ -21,6 +21,21 @@ def test_every_recipe_holds_out_validation_episodes_and_pushes_the_model():
         assert "--dataset.image_transforms.enable=true" in args
 
 
+def test_the_last_periodic_checkpoint_is_the_final_one():
+    # LeRobot also saves after the final step: a save_freq that does not divide the steps adds a
+    # near-duplicate checkpoint (≈ 9 GB for pi0.5, on the pod and on Hugging Face).
+    for steps in (8_600, 7_200, 90_900, 5_000):
+        args = train_arguments(RECIPES["pi05"], "d", "m", steps, "o")
+        save_freq = int(next(a for a in args if a.startswith("--save_freq=")).split("=")[1])
+        assert steps % save_freq == 0 and steps // save_freq == 5
+
+
+def test_models_are_pushed_to_private_repositories():
+    # Without it LeRobot creates a public repo (that is how act_hexagone ended up public).
+    for recipe in RECIPES.values():
+        assert "--policy.private=true" in train_arguments(recipe, "d", "m", 5000, "o")
+
+
 def test_smolvla_renames_the_cameras_and_pi05_does_not():
     smol = train_arguments(RECIPES["smolvla"], "d", "m", 5000, "o")
     pi = train_arguments(RECIPES["pi05"], "d", "m", 5000, "o")
@@ -47,6 +62,14 @@ def test_runpod_script_installs_python_312_and_keeps_everything_on_the_volume():
     assert "export HF_HOME=/workspace/hf" in script
     assert "paligemma" in script
     assert "nohup lerobot-train" in script
+
+
+def test_runpod_script_sends_every_checkpoint_to_a_private_repo_while_training():
+    script = runpod_script(RECIPES["pi05"], "Wall-E-Romo/so101_formes_v1_train", "Wall-E-Romo/pi05_formes_v1", 8500)
+    assert "TRAIN_PID=$!" in script
+    assert 'hf upload "Wall-E-Romo/pi05_formes_v1_step$((10#$step))" "$dir/pretrained_model" --private' in script
+    assert "/workspace/outputs/pi05_formes_v1/checkpoints" in script
+    assert "/workspace/upload_pi05_formes_v1.log" in script
 
 
 def test_plain_command_quotes_the_rename_map():

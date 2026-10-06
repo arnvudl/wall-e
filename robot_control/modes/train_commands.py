@@ -124,6 +124,8 @@ def train_arguments(recipe: Recipe, dataset_repo: str, model_repo: str, steps: i
         "--policy.device=cuda",
         "--policy.push_to_hub=true",
         f"--policy.repo_id={model_repo}",
+        # Without it LeRobot creates the model repo in public (that is how act_hexagone ended up public).
+        "--policy.private=true",
         f"--output_dir={output_root}/{job}",
         f"--job_name={job}",
         f"--batch_size={recipe.batch_size}",
@@ -134,7 +136,8 @@ def train_arguments(recipe: Recipe, dataset_repo: str, model_repo: str, steps: i
         "--max_eval_samples=1000",
         # Small random light / colour / position changes against memorising the 300 episodes.
         "--dataset.image_transforms.enable=true",
-        f"--save_freq={max(500, steps // 5 // 100 * 100)}",
+        # 5 checkpoints, the last one on the final step (LeRobot always saves the final step too).
+        f"--save_freq={max(500, steps // 5)}",
         "--log_freq=100",
         "--num_workers=8",
         "--seed=1000",
@@ -183,7 +186,32 @@ hf auth whoami || hf auth login
 nohup lerobot-train \\
   {body} \\
   > /workspace/train_{job}.log 2>&1 &
+TRAIN_PID=$!
+
+# Chaque sauvegarde part sur Hugging Face dès qu'elle est écrite, dans un dépôt privé {model_repo}_step<N>
+# (le modèle seul, sans l'état de l'optimiseur) : rien n'est perdu si le crédit s'épuise, on peut
+# tester plusieurs sauvegardes, et le pod peut être supprimé dès la fin.
+nohup bash -c '
+  checkpoints=/workspace/outputs/{job}/checkpoints
+  sent=/workspace/sent_{job}.txt
+  touch "$sent"
+  while :; do
+    running=0
+    kill -0 "$1" 2>/dev/null && running=1
+    for dir in "$checkpoints"/[0-9]*; do
+      # LeRobot écrit pretrained_model en entier avant de créer training_state.
+      [ -d "$dir/training_state" ] || continue
+      step=$(basename "$dir")
+      grep -qx "$step" "$sent" && continue
+      hf upload "{model_repo}_step$((10#$step))" "$dir/pretrained_model" --private && echo "$step" >> "$sent"
+    done
+    [ "$running" = 1 ] || break
+    sleep 60
+  done
+' upload "$TRAIN_PID" > /workspace/upload_{job}.log 2>&1 &
+
 echo "Lancé. Suivi : tail -f /workspace/train_{job}.log   (Ctrl+C arrête l'affichage, pas l'entraînement)"
+echo "Envois des sauvegardes sur Hugging Face : tail -f /workspace/upload_{job}.log"
 """
 
 

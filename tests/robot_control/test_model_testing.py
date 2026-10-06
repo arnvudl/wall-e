@@ -1,6 +1,6 @@
 import pytest
 
-from robot_control.modes.evaluation import append_trial, bootstrap_interval, format_summary, summarize
+from robot_control.modes.evaluation import append_trial, bootstrap_interval, format_summary, summarize, wilson_interval
 from robot_control.modes.test_model import camera_mismatch, rollout_command
 
 CAMS = {"globale": 1, "gauche": 3, "droite": 2}
@@ -17,6 +17,21 @@ def test_bootstrap_interval_narrows_with_more_trials():
     assert (high100 - low100) < (high10 - low10)
 
 
+def test_bootstrap_collapses_at_ten_out_of_ten_but_wilson_does_not():
+    assert bootstrap_interval(10, 10) == (1.0, 1.0)
+    low, high = wilson_interval(10, 10)
+    assert 0.70 < low < 0.75 and high == pytest.approx(1.0)
+
+
+def test_wilson_interval_for_seven_out_of_ten():
+    low, high = wilson_interval(7, 10)
+    assert low == pytest.approx(0.397, abs=0.005) and high == pytest.approx(0.892, abs=0.005)
+
+
+def test_wilson_interval_without_trials():
+    assert wilson_interval(0, 0) == (0.0, 0.0)
+
+
 def test_trials_are_logged_and_summarized(tmp_path):
     path = tmp_path / "eval.csv"
     for success in (True, True, False):
@@ -25,6 +40,15 @@ def test_trials_are_logged_and_summarized(tmp_path):
     lines = summarize(path)
     assert [(l["model"], l["successes"], l["trials"]) for l in lines] == [("act_v1", 2, 3), ("pi05_v1", 1, 1)]
     assert "2/3 réussis" in format_summary(lines)
+
+
+def test_summary_shows_the_wilson_interval_and_the_bootstrap(tmp_path):
+    path = tmp_path / "eval.csv"
+    for success in [True] * 7 + [False] * 3:
+        append_trial(path, "act_v1", "", success)
+    text = format_summary(summarize(path))
+    assert "7/10 réussis = 70 %" in text
+    assert "intervalle 95 % : 40–89 %" in text and "bootstrap 40–100 %" in text
 
 
 def test_act_rollout_on_cpu_has_no_task_nor_bfloat16():
