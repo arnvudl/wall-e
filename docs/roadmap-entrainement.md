@@ -41,7 +41,7 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 12. [Améliorer le modèle après les premiers tests](#12-améliorer-le-modèle-après-les-premiers-tests)
 13. [Les caméras : les remettre exactement en place](#13-les-caméras--les-remettre-exactement-en-place)
 14. [Installer le PC de Tim (ou tout nouveau PC)](#14-installer-le-pc-de-tim-ou-tout-nouveau-pc)
-15. [Enregistrer la dernière forme (mercredi)](#15-enregistrer-la-dernière-forme-mercredi)
+15. [Enregistrer la dernière forme (vendredi)](#15-enregistrer-la-dernière-forme-vendredi)
 16. [Vision YOLO et plusieurs pièces à la fois](#16-vision-yolo-et-plusieurs-pièces-à-la-fois)
 17. [Couche géométrique : poser précisément et donner les coordonnées](#17-couche-géométrique--poser-précisément-et-donner-les-coordonnées)
 18. [Pièces non conformes](#18-pièces-non-conformes)
@@ -56,7 +56,7 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 ## 0. En bref
 
 - **Données :** 298 démonstrations avec la nouvelle cellule (tapis verts, 3 caméras) : hexagone 103,
-  étoile 100, triangle 95. Le cercle s'enregistre mercredi.
+  étoile 100, triangle 95. Le cercle s'enregistre **vendredi 9 octobre**.
 - **Méthode :** apprentissage par **imitation** (recommandé par l'énoncé). Le modèle apprend à reproduire
   nos gestes à partir des 3 images et des positions des moteurs.
 - **Les modèles :**
@@ -77,7 +77,7 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 1. ✅ **Licence de `google/paligemma-3b-pt-224` acceptée** (6 octobre) : le tokenizer de pi0.5 se
    télécharge avec le compte d'Arnaud ✅. Tim doit l'accepter aussi avec son compte, ou se connecter avec
    un jeton d'un compte qui l'a acceptée (§9.2).
-2. **Mercredi :** enregistrer le cercle (menu 5, nom `CERCLE_1`) et installer le PC de Tim (menu 1).
+2. **Vendredi 9 octobre :** enregistrer le cercle (menu 5, nom `CERCLE_1`) et installer le PC de Tim (menu 1).
 3. ✅ **Dépôt GitHub privé** : <https://github.com/arnvudl/wall-e>. Reste à y inviter Tim (§14.4).
 
 ---
@@ -137,15 +137,19 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 | `so101_HEX_1` | 103 | 38 628 | 21 min 28 s | AV1 | caméra gauche décalée d'environ 10 px par rapport aux autres jeux (§13.4) |
 | `so101_STAR_2` | 100 | 23 547 | 13 min 05 s | H.264 | — |
 | `so101_TRIANGLE_1` | 95 | 24 988 | 13 min 53 s | H.264 | sert de référence pour les caméras |
-| `so101_CERCLE_1` | ~100 | — | — | — | **mercredi** |
+| `so101_CERCLE_1` | ~100 | — | — | — | **vendredi** |
 
 - **Emplacement :** `C:\Users\arnau\.cache\huggingface\lerobot\helmo-ia\`, sur le PC d'Arnaud.
 - **Couverture :** les pièces ont été posées sur **9 cases** de la zone d'alimentation, soit environ
   10 épisodes par case et par forme. C'est le schéma conseillé par la doc de SmolVLA 📖 : plusieurs
   répétitions par variation. Chez eux, 25 épisodes ne suffisaient pas, 50 oui.
-- **⚠ Consigne erronée :** tous les jeux portent « Prendre le triangle et le poser dans la zone
-  d'échange », la valeur par défaut de l'ancien menu. La préparation la corrige (§8), et le menu demande
-  désormais la consigne.
+- **⚠ Consigne erronée dans les trois enregistrements :** ils portent « Prendre le triangle et le poser
+  dans la zone d'échange », la valeur par défaut de l'ancien menu.
+  - **Pas corrigée dans les originaux, exprès :** on ne modifie jamais un enregistrement.
+  - **Corrigée à la préparation** (§8), sur une copie : chaque forme reçoit sa consigne anglaise ✅
+    (vérifié sur nos trois jeux).
+  - **Pour ACT, sans effet :** il ne lit pas la consigne.
+  - **Le cercle sera juste dès l'enregistrement :** le menu 5 demande maintenant la consigne.
 - **Mis à la corbeille :** `STAR_1` (12 épisodes en AV1, doublon de `STAR_2`), deux dossiers vides
   (`HEX_YELLOW_1`, `HEX_YELLOW_10`) et les jeux d'essai.
 
@@ -183,10 +187,10 @@ testées sur le matériel au fur et à mesure.
 | Quand | Arnaud | Tim |
 |---|---|---|
 | **Aujourd'hui / demain** | ✅ licence PaliGemma acceptée ; ✅ dépôt GitHub créé ; y inviter Tim | lire ce document ; créer son compte Hugging Face et accepter lui aussi la licence PaliGemma ; accepter l'invitation GitHub |
-| **Mercredi (labo)** | enregistrer le **cercle** (~100 épisodes, menu 5) ; préparer les données (menu 7 → 2) ; les envoyer sur Hugging Face (menu 7 → 3) | installer son PC (`scripts/setup.ps1`, puis menu 1) ; brancher les bras ; **test moteurs + garde-fou** (menu 2) ; téléopération (menu 4). **Sans recalibrer.** |
-| **Week-end** | lancer pi0.5 sur Runpod (§9) ; les sauvegardes partent seules sur Hugging Face ; supprimer le pod à la fin ; envoyer la commande ACT à M. Baltus | télécharger le modèle chez soi dès qu'il est en ligne (§11.3) |
-| **Lundi (labo)** | recaler les caméras (menu 3 → 2) ; essais ACT ou SmolVLA | essais **pi0.5** sur la 4070 (menu 6 → 1), notés |
-| **Lundi (professeur)** | présenter l'architecture, les données, les garde-fous, le protocole de test et les premiers taux de réussite avec leur intervalle | |
+| **Vendredi 9 oct. (labo)** | enregistrer le **cercle** (~100 épisodes, menu 5) ; préparer les données (menu 7 → 2) ; les envoyer sur Hugging Face (menu 7 → 3) | installer son PC (`scripts/setup.ps1`, puis menu 1) ; brancher les bras ; **test moteurs + garde-fou** (menu 2) ; téléopération (menu 4). **Sans recalibrer.** |
+| **Week-end (10–11 oct.)** | lancer pi0.5 sur Runpod (§9) ; les sauvegardes partent seules sur Hugging Face ; supprimer le pod à la fin ; envoyer la commande ACT à M. Baltus | télécharger le modèle chez soi dès qu'il est en ligne (§11.3) |
+| **Lundi 12 oct. (labo)** | recaler les caméras (menu 3 → 2) ; essais ACT ou SmolVLA | essais **pi0.5** sur la 4070 (menu 6 → 1), notés |
+| **Lundi 12 oct. (professeur)** | présenter l'architecture, les données, les garde-fous, le protocole de test et les premiers taux de réussite avec leur intervalle | |
 
 **Jalon de lundi :** un modèle entraîné prend une pièce seule dans la zone d'alimentation et la pose dans
 la zone d'échange. On le mesure sur 10 essais par forme.
@@ -329,10 +333,63 @@ SmolVLA. Ils savent déjà « en gros » manipuler, et on les **affine** sur nos
   d'apprendre le style. C'est le scénario classique : petit corpus, plusieurs passages, aucune donnée mise
   de côté pour vérifier. Le §10 sert à ne pas le reproduire.
 
-### 5.7 Pistes envisagées
+### 5.7 Et si on donnait au modèle les coordonnées de la pièce ?
+
+**Oui, ça aiderait**, surtout pour trois choses :
+- **la robustesse :** le modèle dépendrait moins de la position exacte des caméras ;
+- **plusieurs pièces :** la coordonnée dit *laquelle* prendre, sans masquer les autres (§16.4) ;
+- **moins de données :** la cible n'a plus à être devinée à partir des pixels.
+
+**Pourquoi on ne le fait pas pour ce week-end :**
+1. **Il faut d'abord savoir mesurer la position :** un détecteur (YOLO, pas encore entraîné) et la
+   conversion pixels → cm avec le quadrillage (pas encore faite).
+2. **pi0.5 et SmolVLA n'ont pas d'entrée prévue pour ça.** Ils reçoivent images, état du bras et
+   consigne. Leur ajouter une entrée, c'est sortir de leur pré-entraînement et modifier LeRobot ⚠ (non
+   vérifié). **ACT accepte une entrée « état de l'environnement »** ✅ (`observation.environment_state`
+   dans LeRobot 0.6.1) : c'est le bon candidat pour un essai.
+3. **Les coordonnées doivent aussi exister dans les données.** On peut les calculer après coup pour chaque
+   épisode, sans réenregistrer : la pièce est seule sur la première image, qu'on compare à la table vide.
+   Mais c'est du code à écrire et à valider.
+4. **Une erreur de coordonnée devient une erreur de geste :** la qualité dépend du détecteur.
+5. **La 3D :** les C310 ne mesurent pas la profondeur. Reconstruire la 3D avec 3 caméras calibrées est
+   bien plus lourd. Pour des pièces à plat, la position (x, y) sur la table suffit.
+
+**Où on s'en sert quand même :** la couche calculée utilise les coordonnées pour **déposer** (§17), et la
+vision pour **choisir** la pièce (§16.4). L'étape suivante (V2) : comparer ACT avec et sans la position
+de la pièce en entrée.
+
+### 5.8 Et si quelqu'un passe la main devant les caméras ?
+
+**La crainte :** pendant que le modèle pilote le bras, une main passe dans le champ et le bras part en
+vrille.
+
+- **« Vision gelée » n'y change rien.** Le modèle *voit* la main dans tous les cas : geler veut dire ne
+  pas modifier sa façon de voir, pas l'empêcher de voir. Le problème vient des **données** : aucune
+  démonstration ne contient de main, c'est donc une situation inconnue, gelée ou pas.
+- **Geler aide plutôt.** Une vision pré-entraînée sur des millions d'images (dont des mains) reste
+  générale. Une vision réentraînée sur nos ~400 épisodes, tous sans main, risque d'être **plus** fragile
+  à tout ce qui sort de notre décor.
+- **Ce qui protège vraiment :**
+  1. **La règle de sécurité :** personne dans la zone du bras pendant qu'il agit seul ; main sur
+     l'alimentation ; `Ctrl+C`.
+  2. **Limiter la vitesse du bras :** LeRobot sait plafonner le déplacement de chaque articulation à
+     chaque pas (`--robot.max_relative_target`) ✅ (code vérifié). Un ordre aberrant devient alors un
+     mouvement lent au lieu d'un saut. ⏸ Pas encore dans nos commandes de test : il faut trouver le
+     réglage (trop bas, le geste traîne).
+  3. **Le mesurer :** un **test de perturbation** dans le protocole (§10.4) : passer la main devant une
+     caméra, **loin du bras**, et noter la réaction du modèle.
+  4. **Si c'est un vrai problème :** enregistrer quelques démonstrations avec une main ou un objet qui
+     passe dans le champ, pour que le modèle apprenne à l'ignorer.
+
+### 5.9 Pistes envisagées
 
 | Piste | Statut | Pourquoi |
 |---|---|---|
+| Donner au modèle la position de la pièce (x, y) en entrée | ⏸ V2 | §5.7 : faisable avec ACT ; il faut d'abord YOLO et la conversion pixels → cm. |
+| Reconstruction 3D avec les 3 caméras | ❌ | Lourde, et inutile pour des pièces posées à plat. |
+| Réentraîner la vision pour résister aux mains dans le champ | ❌ | N'aide pas sans démonstrations avec des mains ; risque l'inverse (§5.8). |
+| Limiter la vitesse du bras (`max_relative_target`) | ⏸ proposée | §5.8 : réglage à trouver avant de l'activer. |
+| Démonstrations avec une main ou un objet perturbateur | ⏸ | Si le test de perturbation échoue. |
 | Dire « bien / mal » au robot pendant les essais | ❌ | Un modèle par imitation n'apprend pas de récompense : ça ne change rien. On le corrige en montrant (§12). |
 | Réentraîner aussi la vision (tout le modèle) | ⏸ | Le guide LeRobot donne **3 h 41 sur 4 H100** 📖 ; 13 à 25 $ estimés chez nous ⚠ ; risque d'apprendre par cœur. D'abord vision gelée ; LoRA si le modèle voit mal. |
 | LoRA | ⏸ prête | Recette `pi05_lora` dans le menu ; à utiliser si la vision gelée ne suffit pas. |
@@ -409,8 +466,8 @@ dépasse.
 - **Filet de sécurité :** chaque sauvegarde part sur Hugging Face pendant l'entraînement. Un arrêt
   imprévu ne fait donc pas tout perdre.
 
-**Si la licence PaliGemma n'est pas acceptée samedi :** SmolVLA à la place, même procédure, sans accès
-restreint.
+**Licence PaliGemma :** acceptée ✅. SmolVLA reste le plan B si pi0.5 pose problème (même procédure, sans
+accès restreint).
 
 **Le meilleur modèle du premier coup ?** Aucun modèle ne garantit une réussite au premier essai. Ce qui
 augmente vraiment les chances :
@@ -437,9 +494,50 @@ augmente vraiment les chances :
 
 ## 8. Préparer les données
 
-Menu **7 → 2** (`so101 prepare`), après l'enregistrement du cercle.
+Menu **7 → 2** (`so101 prepare`), une fois le cercle enregistré (vendredi).
 
-### 8.1 Pourquoi cette étape est obligatoire
+### 8.1 Ce que fait ce menu, en clair
+
+On a **un enregistrement par forme** (4 jeux). Le modèle, lui, s'entraîne sur **un seul jeu**. Le menu
+fabrique donc, à partir des 4 enregistrements, **2 nouveaux jeux** :
+- **`so101_formes_v1_train`** : ce que le modèle apprend (~90 % des épisodes) ;
+- **`so101_formes_v1_test`** : 1 épisode sur 10 de chaque forme, gardé de côté pour la note finale.
+
+Les 4 enregistrements d'origine **ne sont pas modifiés** : le menu travaille sur des copies.
+
+**Ce qu'on voit à l'écran** (exemple pour vendredi). En pratique : **Entrée partout, puis `o`.**
+
+```
+Enregistrements disponibles :
+  1. CERCLE_1                   100 épisodes
+  2. HEX_1                      103 épisodes
+  3. STAR_2                     100 épisodes
+  4. TRIANGLE_1                  95 épisodes
+Lesquels utiliser (numéros séparés par des espaces, Entrée = tous) :
+
+Consigne de chaque jeu (en anglais, une par forme). Entrée = proposition.
+  CERCLE_1 [Pick the … circle and place it in the exchange zone] :
+  HEX_1 [Pick the yellow hexagon and place it in the exchange zone] :
+  STAR_2 [Pick the green star and place it in the exchange zone] :
+  TRIANGLE_1 [Pick the red triangle and place it in the exchange zone] :
+Nom du jeu préparé [formes_v1] :
+
+Résumé : 4 jeux, 398 épisodes. Sortie : so101_formes_v1_train et so101_formes_v1_test (…)
+Lancer la préparation ? (o/N) : o
+  train : 359 épisodes, … images
+  test  : 39 épisodes, … images
+```
+
+- **La consigne entre crochets :**
+  - celle tapée à l'enregistrement si elle est en anglais, ce qui sera le cas du cercle ;
+  - sinon celle de la forme, pour les trois premiers jeux enregistrés avec l'ancienne consigne
+    « triangle ».
+  - ✅ Vérifié sur nos trois jeux.
+- **Durée :** quelques minutes, surtout pour réencoder `HEX_1` (~116 000 images).
+- **Ensuite :** envoyer les deux jeux sur Hugging Face (§8.4), puis générer la commande d'entraînement
+  (§9).
+
+### 8.2 Pourquoi on ne peut pas entraîner directement sur les 4 enregistrements
 
 ✅ Les quatre points ci-dessous sont vérifiés dans le code de LeRobot 0.6.1 et sur des jeux d'essai.
 1. **Une seule source de données à l'entraînement :** l'entraînement multi-jeux de LeRobot est
@@ -447,19 +545,21 @@ Menu **7 → 2** (`so101 prepare`), après l'enregistrement du cercle.
 2. **La fusion refuse des vidéos encodées différemment :** `HEX_1` est en AV1, les autres en H.264. On
    **réencode une copie** de `HEX_1` en H.264, avec exactement les réglages des autres (`h264`,
    `ultrafast`, `crf 30`, `g 2`).
-3. **Les consignes sont fausses** (« triangle » partout). On met **une consigne par forme, en anglais**,
-   parce que les parties langage ont surtout vu de l'anglais. La couleur aide à distinguer les pièces :
+3. **Les consignes des trois premiers jeux sont fausses** (« triangle » partout). On met **une consigne
+   par forme, en anglais**, parce que les parties langage ont surtout vu de l'anglais. La couleur aide à
+   distinguer les pièces :
    - « Pick the yellow hexagon and place it in the exchange zone »
    - « Pick the green star and place it in the exchange zone »
    - « Pick the red triangle and place it in the exchange zone »
-   - « Pick the circle and place it in the exchange zone » (ajouter la couleur du cercle)
-4. **Un jeu de test jamais vu :** **1 épisode sur 10 de chaque forme** (le 5e, le 15e, le 25e…), réparti
-   sur toute la session. Il ne sert **ni** à l'entraînement **ni** au choix du modèle.
+   - « Pick the … circle and place it in the exchange zone » (avec la couleur du cercle)
+4. **Un jeu de test jamais vu :** **1 épisode sur 10 de chaque forme** (les épisodes n° 5, 15, 25…,
+   numérotés à partir de 0), réparti sur toute la session. Il ne sert **ni** à l'entraînement **ni** au
+   choix du modèle.
 
-### 8.2 Ce que fait le programme
+### 8.3 Ce que fait le programme, étape par étape
 
 1. il liste les enregistrements du PC ; on choisit lesquels et on valide la consigne de chacun ;
-2. il copie et réencode ce qui doit l'être. Les **originaux ne sont jamais modifiés** ;
+2. il copie et réencode ce qui doit l'être ;
 3. il fusionne, applique les consignes et met de côté le jeu de test ;
 4. il produit **`so101_<nom>_train`** et **`so101_<nom>_test`** (nom proposé : `formes_v1`), puis supprime
    les fichiers intermédiaires.
@@ -470,9 +570,7 @@ Menu **7 → 2** (`so101 prepare`), après l'enregistrement du cercle.
 - tout est en H.264 et les sources restent intactes ;
 - les statistiques `q01`/`q99` dont pi0.5 a besoin sont conservées.
 
-Sur les vraies données, mercredi, comptez quelques minutes pour réencoder `HEX_1` (~116 000 images).
-
-### 8.3 Envoyer sur Hugging Face
+### 8.4 Envoyer sur Hugging Face
 
 Menu **7 → 3** (`so101 push`), une fois pour `_train` et une fois pour `_test`.
 - **Destination :** l'envoi se fait en **privé**, dans l'organisation `Wall-E-Romo`.
@@ -480,7 +578,7 @@ Menu **7 → 3** (`so101 push`), une fois pour `_train` et une fois pour `_test`
 - **Copie locale :** elle ne part à la corbeille que si on le demande, et seulement si la vérification a
   réussi.
 
-### 8.4 Pistes envisagées
+### 8.5 Pistes envisagées
 
 | Piste | Statut | Pourquoi |
 |---|---|---|
@@ -546,7 +644,7 @@ mini-entraînement ACT a aussi tourné en vrai (validation, transformations d'im
      seule ne peut pas créer le dépôt du modèle ;
    - avec un jeton « fine-grained », cocher aussi « Read access to contents of all public gated repos you
      can access ».
-3. **Les données préparées sont sur Hugging Face** (§8.3).
+3. **Les données préparées sont sur Hugging Face** (§8.4).
 4. **Le script est généré** (menu 7 → 4).
 
 ### 9.3 Runpod pas à pas
@@ -711,6 +809,8 @@ le YOLO qui juge les défauts de couleur**, sinon on lui apprend que « la coule
   l'autre.
 - **Volume :** au moins 10 essais par forme.
 - **Généralisation :** une ou deux cases **jamais utilisées à l'entraînement**.
+- **Perturbation :** quelques essais où l'on passe la main devant une caméra, **loin du bras**, pour voir
+  si le modèle s'affole (§5.8).
 - **Réussite :** pièce posée dans la zone d'échange, bras revenu sans collision.
 - **Notation :** menu 6 (réussi / échec) dans `robot_control_data/evaluations.csv`, échecs compris.
   L'énoncé demande la trace des essais ratés.
@@ -1030,7 +1130,7 @@ partage de connexion du téléphone.
 
 ---
 
-## 15. Enregistrer la dernière forme (mercredi)
+## 15. Enregistrer la dernière forme (vendredi)
 
 1. **Avant :** menu 2 → 3 (garde-fou), puis menu 3 → 2 (**recaler** les caméras, bras au repos).
 2. **Menu 5 :**
@@ -1241,6 +1341,8 @@ Seuls `numpy` et `scipy` sont nécessaires.
 - **Caméras déplacées** entre l'enregistrement et les tests → recaler (menu 3 → 2) à chaque session.
 - **Calibration refaite par erreur** → les modèles visent à côté ; la calibration du dépôt fait foi.
 - **Étoile verte sur tapis vert** : contraste plus faible ; à surveiller dans les résultats par forme.
+- **Une main ou un objet dans le champ pendant que le bras agit seul** : situation jamais vue par le
+  modèle → règle de sécurité, test de perturbation, limite de vitesse possible (§5.8).
 - **Statistiques de quantiles :** LeRobot les agrège de façon approchée lors de la fusion. C'est son
   comportement normal ; à garder en tête si pi0.5 se comporte bizarrement aux extrêmes.
 
