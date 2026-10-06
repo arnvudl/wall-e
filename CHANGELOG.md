@@ -1,0 +1,117 @@
+# Changelog
+
+Toutes les évolutions notables du projet, les plus récentes en haut. À compléter à chaque changement du
+programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
+passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
+
+## 2026-10-06
+
+### Ajouté
+- `AGENTS.md`, règles communes à nos agents IA (vérifier le dépôt distant avant de modifier, tests verts,
+  push seulement avec accord), et `CLAUDE.md` qui l'importe pour Claude Code.
+- `docs/checklist.md` : la méthode en cases à cocher.
+- `CHANGELOG.md` (ce fichier).
+- Feuille de route complète (`docs/roadmap-entrainement.md`) : pour chaque étape, les pistes envisagées et
+  pourquoi elles n'ont pas été retenues ; MLOps et régularisation ; réponses sur les coordonnées et sur une
+  main devant les caméras.
+
+### Modifié
+- Commandes d'entraînement :
+  - les modèles partent dans des dépôts **privés** (`--policy.private=true`) ;
+  - le script Runpod envoie chaque sauvegarde sur Hugging Face pendant l'entraînement ;
+  - 5 sauvegardes, la dernière sur la dernière étape.
+- Bilan des essais : intervalle de Wilson affiché à côté du bootstrap (le bootstrap donnait « 100–100 % »
+  à 10/10).
+- Préparation des données : propose la consigne tapée à l'enregistrement quand elle est en anglais.
+- Calendrier : cercle et PC de Tim le vendredi 9 octobre ; entraînement le week-end ; démo le lundi
+  12 octobre.
+
+### Hors dépôt
+- Licence PaliGemma acceptée (compte d'Arnaud) : le tokenizer de pi0.5 se télécharge.
+- Code sur GitHub, dépôt privé `arnvudl/wall-e`.
+- Enregistrements `HEX_1`, `STAR_2`, `TRIANGLE_1` sauvegardés sur Hugging Face (privés, vérifiés fichier
+  par fichier).
+- Répétition de la préparation sur ces trois jeux : 6 minutes, toutes les vérifications passent. Les jeux
+  d'essai ont ensuite été mis à la corbeille.
+
+## 2026-10-05
+
+### Ajouté
+- Caméras : reconnaissance automatique des vues (menu 3 → 1) et recalage sur des images de référence
+  (menu 3 → 2).
+- Préparation des données (menu 7 → 2) et commandes d'entraînement Runpod / école (menu 7 → 4).
+- Test des modèles sur le bras : essais notés, correction au leader (DAgger), bilan avec intervalle de
+  confiance (menu 6).
+- Calibrations des bras versionnées et `so101 calibrations` ; installation d'un nouveau PC (menu 1,
+  `scripts/setup.ps1` avec PyTorch CUDA).
+
+### Modifié
+- Caméras renommées `globale`, `gauche`, `droite`.
+- Enregistrement :
+  - encodage H.264 rapide pendant l'épisode (sauvegarde en 0,1 s au lieu de ~15 s) ;
+  - numéro d'épisode affiché ;
+  - noms nettoyés ;
+  - Rerun optionnel.
+- Garde-fou : 20 ticks de mouvement suffisent ; règle adaptée près des butées.
+- Menu réorganisé pour tout PC : Préparer / Utiliser / Données et modèles / Avancé.
+
+### Hors dépôt
+- Enregistrements avec la nouvelle cellule (tapis verts, 3 caméras) : `HEX_1` (103 épisodes), `STAR_2`
+  (100), `TRIANGLE_1` (95).
+
+## 2026-10-01
+
+### Modifié
+- Guide du serveur GPU : commande validée par M. Baltus (`--policy.repo_id`, `--policy.push_to_hub=true`).
+
+### Hors dépôt
+- ACT entraîné par M. Baltus sur l'ancien jeu `so101_hexagone` → `act_hexagone`. Obsolète depuis le
+  changement de cellule.
+
+## 2026-09-30
+
+### Ajouté
+- Guide d'entraînement pour le serveur GPU de l'école.
+
+### Modifié
+- Menu simplifié : anciens écrans retirés, entrée de relecture ajoutée.
+
+## 2026-09-28
+
+### Ajouté
+- Session d'enregistrement simple : 1 = enregistrer, 2 = stopper, 3 = quitter.
+- Envoi d'un enregistrement sur Hugging Face, avec vérification de chaque fichier.
+
+### Modifié
+- Webcams ouvertes en DirectShow + MJPG : détection en ~7 s au lieu de plusieurs minutes.
+- Rerun : images compressées, vue des caméras entre les épisodes.
+- Garde-fou : accepte une articulation en retard sous la charge.
+- Connexion aux moteurs : 3 tentatives automatiques.
+- Fenêtres photo et annotation : fermeture par Échap ou la croix.
+
+### Hors dépôt
+- 70 épisodes de l'hexagone avec l'ancienne cellule (table blanche) → `so101_hexagone`.
+
+## 2026-09-26
+
+### Ajouté
+- Menu interactif (`so101` sans argument) avec aide.
+- Mode photo (3 vues, pièce seule ou scène), annotation pour YOLO, session pick and place guidée.
+- Guide de l'étape 1 (enregistrement des démonstrations).
+
+## 2026-09-25
+
+### Ajouté
+- Diagnostic de la chaîne de moteurs et configuration des IDs (`so101 motors`).
+- Reconnaissance des bras par le numéro de série USB.
+
+### Modifié
+- LeRobot installé depuis PyPI (0.6.1) au lieu de GitHub.
+- Garde-fou plus doux : approche progressive, petit mouvement par défaut, coupure du couple tolérante en
+  cas de surcharge.
+
+## 2026-09-22
+
+### Ajouté
+- Programme `so101` : garde-fou (`check`), calibration, téléopération, contrôle clavier ; détection des
+  ports, installation guidée, confirmation de sécurité.

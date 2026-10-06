@@ -47,11 +47,9 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 
 ## 4. Vendredi — préparer et envoyer les données — §8
 
-- [ ] Menu 7 → 2 : les 4 enregistrements (pas les jeux `formes_essai`), Entrée pour les consignes
-      proposées, nom `formes_v1`, puis `o`
+- [ ] Menu 7 → 2 : les 4 enregistrements, Entrée pour les consignes proposées, nom `formes_v1`, puis `o`
 - [ ] Résultat attendu : 4 consignes, ~359 épisodes pour l'entraînement et ~39 pour le test
 - [ ] Menu 7 → 3 : envoyer `formes_v1_train`, puis `formes_v1_test`
-- [ ] Jeux d'essai `formes_essai` : à la corbeille s'ils ne servent plus
 
 ## 5. Week-end — entraîner pi0.5 sur Runpod — §9
 
@@ -90,6 +88,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 
 - [ ] Avant : `git fetch` + `git pull --ff-only`
 - [ ] Tests verts : `.venv\Scripts\python.exe -m pytest`
+- [ ] `CHANGELOG.md` complété sous la date du jour
 - [ ] Commit clair
 - [ ] Push **seulement avec l'accord** d'un membre de l'équipe
 - [ ] Doc à jour, y compris le tableau « Pistes envisagées »
