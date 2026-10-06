@@ -538,7 +538,8 @@ Lancer la préparation ? (o/N) : o
   - sinon celle de la forme, pour les trois premiers jeux enregistrés avec l'ancienne consigne
     « triangle ».
   - ✅ Vérifié sur nos trois jeux.
-- **Durée :** quelques minutes, surtout pour réencoder `HEX_1` (~116 000 images).
+- **Durée :** ✅ **6 minutes** mesurées le 6 octobre (répétition sur les trois premiers jeux), réencodage
+  de `HEX_1` compris.
 - **Ensuite :** envoyer les deux jeux sur Hugging Face (§8.4), puis générer la commande d'entraînement
   (§9).
 
@@ -569,11 +570,18 @@ Lancer la préparation ? (o/N) : o
 4. il produit **`so101_<nom>_train`** et **`so101_<nom>_test`** (nom proposé : `formes_v1`), puis supprime
    les fichiers intermédiaires.
 
-✅ Testé sur des jeux d'essai mélangeant AV1 et H.264, avec 3 caméras :
-- les consignes sont justes pour chaque forme ;
-- le test contient 1 épisode par tranche de 10 de chaque forme ;
-- tout est en H.264 et les sources restent intactes ;
-- les statistiques `q01`/`q99` dont pi0.5 a besoin sont conservées.
+✅ **Répétition sur nos vrais enregistrements** (6 octobre, `HEX_1` + `STAR_2` + `TRIANGLE_1`, nom
+`formes_essai`) :
+- **sortie :** 269 épisodes (79 076 images) pour l'entraînement, 29 pour le test (10 hexagones,
+  10 étoiles, 9 triangles) ;
+- **consignes :** une par forme, en anglais, justes pour chaque épisode ;
+- **vidéos :** toutes en H.264, lisibles sur les 3 caméras, y compris l'hexagone réencodé ;
+- **statistiques :** `q01`/`q99`, dont pi0.5 a besoin, présentes ;
+- **entraînement :** 3 étapes d'ACT sur le processeur passent, avec la validation (241 épisodes appris,
+  `eval_loss` calculée) ;
+- **sources :** intactes.
+
+Vendredi, on refait la même chose avec le cercle, sous le nom `formes_v1`.
 
 ### 8.4 Envoyer sur Hugging Face
 
