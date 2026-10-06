@@ -12,8 +12,8 @@ collaboration avec le pôle Robotique (P-Robo, bras Stäubli) sur la zone d'éch
 Prérequis : [Python 3.12](https://www.python.org/downloads/) (cocher « Add python.exe to PATH ») et Git.
 
 ```powershell
-git clone <adresse du dépôt>
-cd "SO-101 - Robotic Project"
+git clone https://github.com/arnvudl/wall-e.git
+cd wall-e
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 .venv\Scripts\Activate.ps1
 hf auth login

@@ -73,12 +73,12 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
   - courbes suivies pendant l'entraînement ;
   - essais notés sur le bras, avec un intervalle de confiance.
 
-**Trois actions urgentes :**
-1. 🔴 **Accepter la licence de `google/paligemma-3b-pt-224` sur Hugging Face, dès maintenant.** pi0.5 en a
-   besoin (tokenizer en accès restreint). ✅ Notre jeton actuel est **refusé (403)**. Sans cet accès, pi0.5
-   ne démarre ni à l'entraînement ni sur le PC de Tim. Voir §9.2.
+**Actions :**
+1. ✅ **Licence de `google/paligemma-3b-pt-224` acceptée** (6 octobre) : le tokenizer de pi0.5 se
+   télécharge avec le compte d'Arnaud ✅. Tim doit l'accepter aussi avec son compte, ou se connecter avec
+   un jeton d'un compte qui l'a acceptée (§9.2).
 2. **Mercredi :** enregistrer le cercle (menu 5, nom `CERCLE_1`) et installer le PC de Tim (menu 1).
-3. **Mettre le dépôt sur GitHub (privé)** et y ajouter Tim (§14.4).
+3. ✅ **Dépôt GitHub privé** : <https://github.com/arnvudl/wall-e>. Reste à y inviter Tim (§14.4).
 
 ---
 
@@ -182,7 +182,7 @@ testées sur le matériel au fur et à mesure.
 
 | Quand | Arnaud | Tim |
 |---|---|---|
-| **Aujourd'hui / demain** | 🔴 accepter la licence PaliGemma ; créer le dépôt GitHub privé | lire ce document ; créer son compte Hugging Face et accepter lui aussi la licence PaliGemma |
+| **Aujourd'hui / demain** | ✅ licence PaliGemma acceptée ; ✅ dépôt GitHub créé ; y inviter Tim | lire ce document ; créer son compte Hugging Face et accepter lui aussi la licence PaliGemma ; accepter l'invitation GitHub |
 | **Mercredi (labo)** | enregistrer le **cercle** (~100 épisodes, menu 5) ; préparer les données (menu 7 → 2) ; les envoyer sur Hugging Face (menu 7 → 3) | installer son PC (`scripts/setup.ps1`, puis menu 1) ; brancher les bras ; **test moteurs + garde-fou** (menu 2) ; téléopération (menu 4). **Sans recalibrer.** |
 | **Week-end** | lancer pi0.5 sur Runpod (§9) ; les sauvegardes partent seules sur Hugging Face ; supprimer le pod à la fin ; envoyer la commande ACT à M. Baltus | télécharger le modèle chez soi dès qu'il est en ligne (§11.3) |
 | **Lundi (labo)** | recaler les caméras (menu 3 → 2) ; essais ACT ou SmolVLA | essais **pi0.5** sur la 4070 (menu 6 → 1), notés |
@@ -538,11 +538,9 @@ mini-entraînement ACT a aussi tourné en vrai (validation, transformations d'im
 
 ### 9.2 Avant de louer le GPU
 
-1. 🔴 **Licence PaliGemma.**
-   - Se connecter sur huggingface.co, ouvrir <https://huggingface.co/google/paligemma-3b-pt-224> et accepter
-     la licence Gemma.
-   - La validation est **manuelle** côté Google ✅ (notre jeton reçoit une erreur 403). Faites-le tout de
-     suite.
+1. ✅ **Licence PaliGemma** : acceptée le 6 octobre ; le tokenizer se télécharge avec le compte
+   d'Arnaud ✅. Le jeton utilisé sur le pod doit venir d'un compte qui l'a acceptée
+   (<https://huggingface.co/google/paligemma-3b-pt-224>).
 2. **Jeton Hugging Face pour le pod :**
    - il doit avoir l'**écriture** sur `Wall-E-Romo`. Leçon apprise avec M. Baltus : un jeton en lecture
      seule ne peut pas créer le dépôt du modèle ;
@@ -1007,16 +1005,14 @@ par l'augmentation, mais c'est la preuve qu'il faut **recaler à chaque session*
 
 ### 14.4 Le dépôt Git pour Tim
 
-Le dépôt local n'a **pas encore de dépôt distant**. Il faut :
-1. créer un dépôt **privé** sur GitHub ;
-2. le relier et pousser :
+Le code est sur un dépôt GitHub **privé** : <https://github.com/arnvudl/wall-e> (branche `main`).
+1. Arnaud invite Tim : page du dépôt → Settings → Collaborators → Add people.
+2. Tim accepte l'invitation, puis clone :
    ```powershell
-   git remote add origin https://github.com/<compte>/<depot>.git
-   git push -u origin master
+   git clone https://github.com/arnvudl/wall-e.git
+   cd wall-e
    ```
-3. inviter Tim comme collaborateur.
-
-Ensuite, **menu 9 → 8** (« Mettre à jour le programme », `git pull`) récupère les nouveautés.
+3. Ensuite, **menu 9 → 8** (« Mettre à jour le programme », `git pull`) récupère les nouveautés.
 
 ⚠ Au début du projet, **github.com était inaccessible depuis le réseau utilisé** (échec d'un
 `git clone`). Si c'est le réseau de l'école, faites le `clone` et les `push` depuis chez vous ou par
@@ -1236,7 +1232,7 @@ Seuls `numpy` et `scipy` sont nécessaires.
 ## 20. Risques et questions ouvertes
 
 **Risques :**
-- 🔴 **Accès PaliGemma** pas accordé à temps → SmolVLA à la place.
+- **Accès PaliGemma** : ✅ accordé au compte d'Arnaud. Reste celui de Tim (ou un jeton d'équipe).
 - **Budget Runpod :** le haut de la fourchette pi0.5 dépasse le crédit → recharger, ou 2 passages (§9.4).
 - **Vitesse de pi0.5 sur la 4070** ⚠ non mesurée. Si c'est trop lent même avec RTC → SmolVLA.
 - **Coût réel** ±50 % → mesurer au début, s'arrêter si ça dérape.
