@@ -55,6 +55,14 @@ def suggest_instruction(dataset_name: str) -> str:
     return "Pick the piece and place it in the exchange zone"
 
 
+def proposed_instruction(source: SourceDataset) -> str:
+    """The instruction typed when recording if it is a single English one; otherwise the
+    instruction of the shape (the old menu recorded a French "triangle" default everywhere)."""
+    if len(source.tasks) == 1 and source.tasks[0].lower().startswith("pick"):
+        return source.tasks[0]
+    return suggest_instruction(source.name)
+
+
 def episode_tasks_after_merge(episode_counts: list[int], instructions: list[str]) -> dict[int, str]:
     """Merged episodes keep the source order: dataset 0's episodes first, then dataset 1's..."""
     mapping, start = {}, 0

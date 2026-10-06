@@ -1,6 +1,10 @@
+from pathlib import Path
+
 from robot_control.modes.prepare import (
+    SourceDataset,
     episode_tasks_after_merge,
     needs_reencoding,
+    proposed_instruction,
     suggest_instruction,
     held_out_episodes_after_merge,
     train_test_split,
@@ -13,6 +17,21 @@ def test_instruction_suggested_from_dataset_name():
     assert "triangle" in suggest_instruction("TRIANGLE_1")
     assert "circle" in suggest_instruction("cercle_v1")
     assert suggest_instruction("mystere") == "Pick the piece and place it in the exchange zone"
+
+
+def _source(name: str, tasks: list[str]) -> SourceDataset:
+    return SourceDataset(name=name, root=Path(name), episodes=1, frames=1, video_info={}, tasks=tasks)
+
+
+def test_preparation_proposes_the_english_instruction_typed_when_recording():
+    typed = "Pick the blue circle and place it in the exchange zone"
+    assert proposed_instruction(_source("CERCLE_1", [typed])) == typed
+
+
+def test_preparation_replaces_the_old_french_default_by_the_shape_instruction():
+    old = "Prendre le triangle et le poser dans la zone d'échange"
+    assert proposed_instruction(_source("HEX_1", [old])) == suggest_instruction("HEX_1")
+    assert proposed_instruction(_source("STAR_2", ["Pick a", "Pick b"])) == suggest_instruction("STAR_2")
 
 
 def test_each_merged_episode_gets_its_source_instruction():

@@ -80,7 +80,7 @@ def run_install(resolve_port: Callable[[str], str | None], input_fn: Ask = input
 
 
 def run_prepare(home: Path, input_fn: Ask = input) -> int:
-    from robot_control.modes.prepare import prepare_for_training, read_source, suggest_instruction
+    from robot_control.modes.prepare import prepare_for_training, proposed_instruction, read_source
     from robot_control.modes.push import list_local_datasets
 
     local = [d for d in list_local_datasets(home) if not d.name.endswith(("_train", "_test"))]
@@ -100,7 +100,7 @@ def run_prepare(home: Path, input_fn: Ask = input) -> int:
     print("\nConsigne de chaque jeu (en anglais, une par forme). Entrée = proposition.")
     for dataset in chosen:
         source = read_source(dataset.root)
-        suggestion = suggest_instruction(source.name)
+        suggestion = proposed_instruction(source)
         typed = input_fn(f"  {source.name} [{suggestion}] : ").strip()
         sources.append(source)
         instructions.append(typed or suggestion)
