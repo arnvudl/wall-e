@@ -11,7 +11,8 @@ collaboration avec le pôle Robotique (P-Robo, bras Stäubli) sur la zone d'éch
 | [v1.md](docs/v1.md) | Tout ce qui a été fait jusqu'au premier modèle (cellule, programme, données, SmolVLA, problèmes connus) |
 | [entrainement-runpod.md](docs/entrainement-runpod.md) | Entraîner sur Runpod : la procédure et les erreurs à ne pas refaire |
 | [strategie.md](docs/strategie.md) | La stratégie, en simple, avec schémas |
-| [rapport-technique.md](docs/rapport-technique.md) | La méthode détaillée (sélection guidée, contraste) et les sources |
+| [rapport-technique.md](docs/rapport-technique.md) | **3-Monkeys**, version scientifique : formulation, formules expliquées, protocole, références |
+| [defi-3-singes.md](docs/defi-3-singes.md) | Le problème expliqué à tout le monde, sous forme de défi, et les solutions |
 | [seance-2026-10-19.md](docs/seance-2026-10-19.md) | La prochaine séance : tester v1 et décider la suite |
 
 L'historique est dans [CHANGELOG.md](CHANGELOG.md). Les anciens documents (feuilles de route,

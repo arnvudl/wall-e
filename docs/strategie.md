@@ -22,15 +22,37 @@ flowchart LR
 - **La dépose est rejouée** : un trajet enregistré une fois au leader, toujours le même, donc précis.
 - **Notre programme fait le lien** et prévient le P-Robo.
 
-## 2. Le problème du professeur
+## 2. Le problème du professeur, avec les 3 singes
 
 > « Le modèle ne sait pas où sont vos pièces. »
 
-Avec **une seule pièce**, le modèle va la chercher : il la voit. Avec **plusieurs pièces**, surtout
-deux qui se ressemblent (deux étoiles vertes, dont une trop grande), **rien dans ce qu'il reçoit ne dit
-laquelle prendre**. Il n'a jamais appris à choisir.
+Notre système, ce sont **trois singes qui n'ont chacun qu'un seul talent**. Les 3 singes de la sagesse
+ont chacun *un* sens bouché ; les nôtres n'en ont chacun *qu'un* qui marche, et c'est leur échange qui
+fait le travail.
 
-## 3. Notre réponse : le modèle propose, nos coordonnées choisissent
+| Singe | Qui | Son seul talent | Ce qui lui manque |
+|---|---|---|---|
+| 🙈 **Celui qui voit** | La vision (caméras + YOLO + OpenCV) | Voit **toutes** les pièces, où elles sont, lesquelles sont bonnes | Ne connaît pas la mission, ne bouge pas |
+| 🙊 **Celui qui parle** | L'orchestrateur : **vous** pendant les tests (vous choisissez la pièce, la consigne), puis notre programme | Connaît la mission, **décide**, donne les ordres | Ne voit pas les images, ne bouge pas |
+| 🙉 **Celui qui obéit** | Le bras (SmolVLA) | **Exécute** le geste | **Regarde sans savoir quelle pièce on veut** |
+
+```mermaid
+flowchart LR
+    V["🙈 Celui qui voit<br/>vision"] -- "étoile 1 en (3, 1)<br/>étoile 2 en (3, 3), ratée" --> P["🙊 Celui qui parle<br/>orchestrateur"]
+    P -- "« Pick the defective star… »<br/>+ ??? laquelle ???" --> O["🙉 Celui qui obéit<br/>bras SmolVLA"]
+    O --> T["Table"]
+```
+
+**Le problème, dit avec les singes :** celui qui parle sait que c'est l'étoile en (3, 3). Mais celui qui
+obéit ne comprend **ni les coordonnées, ni « gauche / droite », ni « la plus grande »** : il ne connaît
+que des phrases comme « prends l'étoile verte », et il a toujours été dressé avec **une seule pièce** sur
+la table. Avec une pièce, il la trouve ; avec deux étoiles presque identiques, il hésite.
+
+## 3. Notre réponse (« 3-Monkeys ») : le bras propose, celui qui parle choisit
+
+On ne lui apprend pas un nouveau langage (ce serait réentraîner) : **on le guide en choisissant parmi
+ce qu'il sait déjà faire**. Nom de travail : **3-Monkeys** — on ne le garde que si les tests confirment
+que ça marche. Version jeu, pour l'expliquer à n'importe qui : [defi-3-singes.md](defi-3-singes.md).
 
 ```mermaid
 flowchart TD

@@ -7,6 +7,12 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-12
 
 ### Documentation refaite
+- **3-Monkeys** (nom de travail) : le problème et notre méthode racontés avec trois singes qui n'ont
+  chacun qu'un talent (🙈 la vision voit, 🙊 l'orchestrateur décide, 🙉 le bras obéit). Ajoutés à
+  `strategie.md` ; `rapport-technique.md` réécrit en format d'article (résumé, formulation, formules
+  décomposées en français, algorithme, coût $T(B) pprox 800 + 40B$ ms, hypothèses H1–H6, indice de
+  multimodalité, menaces à la validité) ; nouveau `defi-3-singes.md` (défi grand public, indices,
+  solutions et leur équivalent dans le projet).
 - Le dossier `docs/` ne garde que 5 documents : `v1.md` (tout ce qui est fait jusqu'au premier modèle),
   `entrainement-runpod.md` (procédure et erreurs à ne pas refaire), `strategie.md` (simple, schémas
   Mermaid), `rapport-technique.md` (sélection guidée V-GPS / ITPS, contraste inspiré de TAG, protocole,
