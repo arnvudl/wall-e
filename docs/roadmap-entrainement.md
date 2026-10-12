@@ -157,7 +157,7 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 | Caméras | 3 Logitech C310 : **`globale`** (au-dessus), **`gauche`**, **`droite`** (en diagonale). Image de référence de chacune dans `calibration/cameras/` |
 | Maquette 3D de la cellule | page privée claude.ai, utilisée pour choisir l'emplacement des caméras. À partager si besoin |
 | PC d'Arnaud | RTX 4060 portable (8 Go). PyTorch y est installé en version **processeur** |
-| PC de Tim | **RTX 4070 (12 Go)**, 32 Go de mémoire |
+| PC de Tim | ASUS ROG Zephyrus G16, **RTX 4070 Laptop : 8 Go de mémoire graphique** ✅ mesuré le 12 octobre (et non 12 Go : la 4070 portable n'est pas la 4070 de bureau), 31,4 Go de mémoire vive, Core Ultra 7 155H. PyTorch 2.11.0 + CUDA 12.8 installé (« CUDA : True ») |
 
 ### 2.2 Les enregistrements
 
@@ -222,8 +222,9 @@ testées sur le matériel au fur et à mesure.
 
 > **Mise à jour du lundi 12 octobre :** le cercle orange est enregistré aujourd'hui (`CERCLE_1`,
 > 92 épisodes) ; le week-end d'entraînement n'a pas eu lieu, faute de temps. Les 4 formes conformes sont
-> donc prêtes, et tout le plan ci-dessous glisse d'environ 3 jours : préparation et envoi, puis pi0.5 sur
-> Runpod et ACT au serveur de l'école, puis les tests sur le bras. Pas de jeu « vers la poubelle » pour
+> donc prêtes, et tout le plan ci-dessous glisse d'environ 3 jours : préparation et envoi, puis **SmolVLA**
+> (qui remplace pi0.5, §0) sur Runpod et ACT au serveur de l'école, puis les tests sur le bras.
+> **Le soir du 12 octobre, SmolVLA est entraîné** (§7) ; ACT et les tests sur le bras restent à faire. Pas de jeu « vers la poubelle » pour
 > l'instant (§18).
 
 | Quand | Arnaud | Tim |
@@ -510,6 +511,35 @@ Il faut ajouter **~20 à 30 min d'installation** (≈ 0,5 $) et le stockage (≈
 
 **La vraie vitesse se lit dans les 5 premières minutes** (§9.4).
 
+### 7.1 Résultat mesuré : SmolVLA sur `formes_v1` (12 octobre)
+
+✅ Entraînement lancé par Tim sur **Runpod, H100 PCIe (80 Go, 2,89 $/h, 16 vCPU)**, PyTorch 2.8.0, disque
+du conteneur de 50 Go, sans volume. Script généré par le menu 7 → 4, envoyé au pod par Jupyter (le
+collage dans le terminal web ne marchait pas).
+
+| Mesure | Valeur |
+|---|---|
+| Données | 315 épisodes appris (90 691 images), 37 pour la validation ; jeu complet : 352 épisodes, 100 551 images |
+| Recette | lots de 64, 5 passages, **7 100 étapes**, 100 M de paramètres appris sur 450 M |
+| Mémoire graphique | ~20 Go utilisés sur 80 |
+| Vitesse | ~1,27 s/étape en moyenne, **validations comprises** (une validation de ~70 s toutes les 400 étapes, ~17 en tout) ; fin de l'entraînement vers 17h10 UTC, soit environ 2 h 25 après le départ (14h44 UTC) |
+| `updt_s` / `data_s` | ~0,61 s de calcul ; l'attente des vidéos est passée de 1,3 s (étape 100, démarrage) à ~0,5 s |
+| `loss` d'entraînement | 0,649 (étape 100) → 0,251 (400) → 0,188 (1 200) → ~0,12 (dès l'étape ~4 800) |
+| `eval_loss` (validation) | 0,2707 (400) → 0,2473 (1 200) → 0,2287 (4 800) → **0,2089 (5 200)** → 0,2340 (5 600) → 0,2252 (6 000) : elle baisse puis **plafonne**, sans remonter nettement |
+| Sauvegardes sur Hugging Face | `smolvla_formes_v1_step1420`, `2840`, `4260`, `5680`, `7100` et le modèle final `smolvla_formes_v1` (privés) ✅ relus ; le modèle final et `step7100` ont le même `model.safetensors` (906 712 520 octets) |
+| Coût réel | ≈ **9,76 $** (page Billing) : ≈ 8 $ pour l'entraînement et le démarrage, ≈ 1,7 $ de pod resté allumé après la fin ⚠ estimation |
+
+**Ce qu'on en retient :**
+- **Mon estimation de durée était trop optimiste.** Elle ne comptait pas les validations (~20 min au
+  total) ; le programme n'a pas de ligne de prix pour la H100 (seulement L40S et A100), les chiffres de
+  la H100 viennent de Runpod. Une L40S aurait été plus lente.
+- **Écart entraînement/validation d'environ 0,1** (0,12 contre 0,21 à 0,23) : normal avec 315 épisodes,
+  à surveiller. Une `eval_loss` basse ne garantit pas la réussite sur le bras : **tester au moins 2
+  sauvegardes** (par ex. `step5680` et le modèle final) — §10.2.
+- **Terminate dès que la fin est confirmée** : le pod laissé allumé a facturé ~1 h pour rien (jusqu'à
+  un solde de 0 $, qui l'a arrêté).
+- **Pas encore vérifié :** que le modèle réussit le geste sur le bras. Seul le test (menu 6) le dira.
+
 **⚠ Budget :** le crédit est de **7,51 $**. Dans le haut de la fourchette, pi0.5 plus l'installation le
 dépasse.
 - **Parade 1 :** recharger le compte avant de lancer.
@@ -537,7 +567,8 @@ augmente vraiment les chances :
 | A100 pour SmolVLA (premier conseil) | 🔁 L40S | Assez de mémoire (48 Go) pour 30 % moins cher. |
 | ACT sur Runpod | ⏸ | 1,6–3,2 $ sur L4 ; inutile tant que le serveur de l'école l'entraîne gratuitement. |
 | ACT sur la 4070 de Tim | ⏸ | Possible (1 à 2 h par forme ⚠), mais demande le Mode développeur Windows (§9.7). |
-| SmolVLA sur la 4070 | ❌ | 12 Go : lots de 4, une nuit entière ⚠. |
+| SmolVLA **entraîné** sur la 4070 de Tim | ❌ | 8 Go de mémoire graphique (corrigé le 12 octobre, pas 12) : trop juste pour l'entraînement, qui a utilisé ~20 Go sur la H100. Il tourne en revanche pour **piloter** le bras (§11.1). |
+| H100 PCIe pour SmolVLA | ✅ utilisée le 12 octobre | Cartes plus économiques indisponibles sur le moment ; ~2 h 25, ≈ 8 $ (§7.1). Pas plus rapide en proportion : le chargement des vidéos freine aussi. |
 | Entraîner sur le PC d'Arnaud (4060, 8 Go) | ❌ | PyTorch processeur installé ; seul ACT tiendrait, et l'école l'entraîne gratuitement. |
 | pi0.5 sur le serveur de l'école | ? | Question au prof : il faut ≥ 24 Go par carte. |
 | SmolVLA et pi0.5 le même week-end | ⏸ | Si le budget le permet. Sinon, SmolVLA seulement si l'accès PaliGemma bloque. |
@@ -790,7 +821,8 @@ enrichie des garde-fous. Son jeton doit avoir l'**écriture** sur l'organisation
 ✅ Testé : l'entraînement **plante à la première sauvegarde** sans le **Mode développeur**, parce que
 LeRobot crée un lien symbolique `last` (erreur Windows 1314).
 - **Activer :** Paramètres → Système → Espace développeurs → Mode développeur.
-- **Utilité :** seulement pour entraîner ACT sur la 4070. pi0.5 ne tient pas dans 12 Go à l'entraînement.
+- **Utilité :** seulement pour entraîner ACT sur la 4070 (8 Go). pi0.5 ne tient pas dans 8 Go, ni à
+  l'entraînement ni pour piloter.
 
 ### 9.8 Pistes envisagées
 
@@ -984,12 +1016,12 @@ tourné sur le bras.
 - **Le Stäubli :** il ne doit pas travailler dans la zone d'échange pendant les essais.
 - **Les premiers essais :** **sans pièce**, pour voir la trajectoire.
 
-### 11.3 Préparer le PC de Tim pour pi0.5 (à la maison)
+### 11.3 Préparer le PC de Tim (à la maison)
 
-- **Accès au tokenizer :** son compte Hugging Face, ou le jeton de l'équipe, doit avoir **accès à
-  PaliGemma**. Le tokenizer est aussi lu à l'utilisation.
-- **Téléchargement :** télécharger le modèle **avant lundi**, sur un bon réseau (~8 Go par modèle ⚠). Un
-  premier lancement du menu 6 le met en cache ; on peut annuler avant l'essai.
+- **Compte :** Tim est connecté à Hugging Face (`Timdlz`, membre de `Wall-E-Romo`, jeton en écriture, un
+  jeton par personne). La licence PaliGemma n'est plus nécessaire : elle ne servait qu'à pi0.5, écarté.
+- **Téléchargement :** SmolVLA est léger (**≈ 0,9 Go** par sauvegarde ✅ mesuré sur Hugging Face, contre
+  ~8 Go pour pi0.5). Un premier lancement du menu 6 le met en cache ; on peut annuler avant l'essai.
 
 ### 11.4 Pistes envisagées
 
@@ -998,7 +1030,7 @@ tourné sur le bras.
 | Tester l'ancien `act_hexagone` | ❌ | Appris sur l'ancienne cellule ; le menu le refuse (caméras `trepied`/`statif`/`boite`). |
 | pi0.5 sur processeur | ❌ | Beaucoup trop lent ; refusé par le menu. |
 | Une seule sauvegarde testée | 🔁 2 ou 3 | La meilleure `eval_loss` ne garantit pas le meilleur geste. |
-| Mesurer la mémoire et la vitesse de pi0.5 sur la 4070 **avant** de payer | ⏸ | Demande l'accès PaliGemma et 14,5 Go de téléchargement, et il n'y a pas d'outil prêt. Sinon on le voit lundi, avec SmolVLA en plan B. |
+| Mesurer la mémoire et la vitesse de pi0.5 sur la 4070 **avant** de payer | ❌ (12 oct.) | Sans objet : pi0.5 est écarté (8 Go). À mesurer à la place : la mémoire et le temps par décision de **SmolVLA** sur la 4070, au premier essai du menu 6. |
 
 ---
 
@@ -1426,9 +1458,11 @@ Seuls `numpy` et `scipy` sont nécessaires.
 ## 20. Risques et questions ouvertes
 
 **Risques :**
-- **Accès PaliGemma** : ✅ accordé au compte d'Arnaud. Reste celui de Tim (ou un jeton d'équipe).
-- **Budget Runpod :** le haut de la fourchette pi0.5 dépasse le crédit → recharger, ou 2 passages (§9.4).
-- **Vitesse de pi0.5 sur la 4070** ⚠ non mesurée. Si c'est trop lent même avec RTC → SmolVLA.
+- **Accès PaliGemma** : sans objet depuis que pi0.5 est écarté (12 octobre).
+- **Budget Runpod :** SmolVLA a coûté ≈ 9,76 $ (§7.1), dont ≈ 1,7 $ de pod laissé allumé. Un nouvel
+  entraînement (`formes_v2`, corrections) se paie : prévoir le crédit et **Terminate dès la fin**.
+- **Vitesse de SmolVLA sur la 4070** ⚠ non mesurée (carte de 8 Go). Si c'est trop lent même avec RTC →
+  ACT.
 - **Coût réel** ±50 % → mesurer au début, s'arrêter si ça dérape.
 - **Quota Hugging Face** : 100 Go privés → supprimer les sauvegardes inutiles après le choix.
 - **Réseau de l'école** (GitHub, gros téléchargements) → préparer depuis la maison.

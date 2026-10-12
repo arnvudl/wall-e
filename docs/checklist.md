@@ -7,7 +7,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 ## 0. Une seule fois
 
 - [x] Licence PaliGemma acceptée (compte d'Arnaud) — §9.2
-- [ ] Licence PaliGemma acceptée par Tim, avec son compte
+- [x] ~~Licence PaliGemma acceptée par Tim~~ : sans objet, pi0.5 est écarté (8 Go) ; SmolVLA n'a pas d'accès restreint
 - [x] Dépôt GitHub privé créé (`arnvudl/wall-e`)
 - [ ] Tim invité sur GitHub (Settings → Collaborators) et invitation acceptée
 - [x] Les 3 enregistrements sauvegardés sur Hugging Face (`so101_hex_1`, `so101_star_2`, `so101_triangle_1`)
@@ -38,11 +38,11 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 
 ## 3. Installer le PC de Tim — §14
 
-- [ ] Python 3.12 et Git installés
-- [ ] `git clone https://github.com/arnvudl/wall-e.git`, puis `cd wall-e`
-- [ ] `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1` ; la fin affiche « CUDA : True »
-- [ ] `.venv\Scripts\Activate.ps1`, puis `hf auth login`
-- [ ] Menu 1 « Installer ce PC » — **ne jamais recalibrer**
+- [x] Python 3.12 et Git installés
+- [x] `git clone https://github.com/arnvudl/wall-e.git`, puis `cd wall-e`
+- [x] `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1` ; la fin affiche « CUDA : True » (fait le 12 octobre : RTX 4070 Laptop, **8 Go** de mémoire graphique)
+- [x] `.venv\Scripts\Activate.ps1`, puis `hf auth login` (Tim : `Timdlz`, membre de `Wall-E-Romo`)
+- [ ] Menu 1 « Installer ce PC » — **ne jamais recalibrer** (les calibrations des bras sont déjà copiées par `setup.ps1` ; reste les ports, caméras, moteurs : bras à brancher)
 - [ ] Menu 2 → 3 (garde-fou), puis menu 4 (téléopération)
 
 ## 4. Préparer et envoyer les données — §8
@@ -51,25 +51,19 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [x] Résultat attendu : 4 consignes, **352** épisodes pour l'entraînement et **38** pour le test
 - [x] Menu 7 → 3 : envoyer `formes_v1_train`, puis `formes_v1_test` (vérifiés fichier par fichier ; copies locales préparées à la corbeille)
 
-## 5. Entraîner SmolVLA sur Runpod (remplace pi0.5 depuis le 12 octobre) — §9
+## 5. Entraîner SmolVLA sur Runpod (remplace pi0.5 depuis le 12 octobre) — §9, §7.1
 
-> Les lignes ci-dessous parlent de pi0.5 : même procédure avec **SmolVLA** au menu 7 → 4 (~2 à 4 $).
-
-
-- [ ] Crédit suffisant : 4 à 7 $ estimés pour 7,51 $ disponibles → recharger, ou accepter 2 passages
-- [ ] Menu 7 → 4 : pi0.5, jeu `formes_v1` → `outputs/train/pi05_formes_v1_runpod.sh`
-- [ ] Pod **L40S**, modèle de départ « Runpod PyTorch », **volume de 150 Go**
-- [ ] Coller le script dans le terminal du pod ; `hf auth login` avec un jeton **en écriture** sur
-      Wall-E-Romo, qui a aussi accès à PaliGemma
-- [ ] Après 5 minutes : durée restante ≈ étapes restantes × (`updt_s` + `data_s`) → coût. Au-delà de
-      ~6,5 $, passer à 2 passages — §9.4
-- [ ] Suivre `loss` et `eval_loss` ; si `eval_loss` remonte, noter la sauvegarde d'avant — §10.2
-- [ ] Sur Hugging Face : `pi05_formes_v1` et les `pi05_formes_v1_step…` sont arrivés
-      (`/workspace/upload_pi05_formes_v1.log`)
-- [ ] **Terminate** le pod (pas Stop)
+- [x] Crédit suffisant : 10 $ rechargés par Tim (dépensés : ≈ 9,76 $)
+- [x] Menu 7 → 4 : SmolVLA, jeu `formes_v1` → `outputs/train/smolvla_formes_v1_runpod.sh` (7 100 étapes)
+- [x] Pod **H100 PCIe** (la L40S n'était pas retenue : plus rapide), modèle de départ « Runpod PyTorch », disque conteneur de 50 Go
+- [x] Script envoyé au pod (Jupyter : Upload, puis `bash …`) ; `hf auth login` avec un jeton **en écriture** sur Wall-E-Romo
+- [x] Après 5 minutes : `updt_s` et `data_s` relevés, coût projeté — §9.4
+- [x] Suivi de `loss` et `eval_loss` : validation 0,2707 → ~0,21–0,23, sans remontée nette — §10.2
+- [x] Sur Hugging Face : `smolvla_formes_v1` et les `smolvla_formes_v1_step…` sont arrivés (relus)
+- [x] **Terminate** le pod : fait par épuisement du crédit, **trop tard** (~1,7 $ de pod laissé allumé) ; carte retirée de Runpod
 - [ ] ACT pour la comparaison : menu 7 → 4, ACT → envoyer `act_formes_v1_commande_ecole.txt` à M. Baltus
       (jeton en écriture)
-- [ ] Journal d'expériences rempli : date, jeu, recette, étapes, coût, `eval_loss`, sauvegardes — §10.6
+- [x] Journal d'expériences rempli : [journal-tim-smolvla.md](journal-tim-smolvla.md) et §7.1
 
 ## 6. Tester sur le bras (menu 6) — §10.4, §11
 
