@@ -47,9 +47,9 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 
 ## 4. Préparer et envoyer les données — §8
 
-- [ ] Menu 7 → 2 : les 4 enregistrements, Entrée pour les consignes proposées, nom `formes_v1`, puis `o`
-- [ ] Résultat attendu : 4 consignes, **352** épisodes pour l'entraînement et **38** pour le test
-- [ ] Menu 7 → 3 : envoyer `formes_v1_train`, puis `formes_v1_test`
+- [x] Menu 7 → 2 : les 4 enregistrements, Entrée pour les consignes proposées, nom `formes_v1`, puis `o`
+- [x] Résultat attendu : 4 consignes, **352** épisodes pour l'entraînement et **38** pour le test
+- [x] Menu 7 → 3 : envoyer `formes_v1_train`, puis `formes_v1_test` (vérifiés fichier par fichier ; copies locales préparées à la corbeille)
 
 ## 5. Entraîner SmolVLA sur Runpod (remplace pi0.5 depuis le 12 octobre) — §9
 

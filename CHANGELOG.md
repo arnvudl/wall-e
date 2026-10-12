@@ -37,6 +37,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Cercle orange enregistré : `CERCLE_1`, 92 épisodes, sauvegardé sur Hugging Face. Les 4 formes conformes sont prêtes
   (390 épisodes).
 - Ancien dataset `so101_hexagone` supprimé de Hugging Face.
+- `formes_v1` préparé (352 / 38 épisodes, 4 consignes) et envoyé : `so101_formes_v1_train`, `so101_formes_v1_test` (privés, vérifiés) ; copies locales préparées à la corbeille.
 - Décision : pas de jeu « vers la poubelle » avant d'avoir testé le geste de base (§18).
 
 ## 2026-10-06
