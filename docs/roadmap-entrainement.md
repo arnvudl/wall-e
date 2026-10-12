@@ -23,7 +23,8 @@ Fiabilité des affirmations :
 Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou si besoin · ❌ écartée.
 
 **Pour suivre la méthode au jour le jour : [checklist.md](checklist.md).** Schémas de l'architecture :
-[architecture.md](architecture.md).
+[architecture.md](architecture.md). Vision, pièces non conformes, poubelle et coordonnées :
+[roadmap-vision-tri.md](roadmap-vision-tri.md).
 
 ---
 
@@ -79,6 +80,10 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 >   l'entraînement, enregistrer la poubelle et les scènes à plusieurs pièces ; puis `formes_v2` (tout) et
 >   réentraîner. Le jeu de test des 4 formes reste le même, donc v1 et v2 se comparent.
 > - **Traçabilité des données :** Hugging Face (chaque jeu est un dépôt versionné) ; DVC écarté (§10.8).
+> - **Quelle pièce prendre quand il y en a plusieurs (question du professeur) : option A.** L'orchestrateur
+>   donne au modèle la **position (x, y) en cm** de la pièce choisie. Les positions se mesurent avec
+>   OpenCV (homographie sur le quadrillage) et se calculent toutes seules pour nos enregistrements.
+>   Détail : [roadmap-vision-tri.md](roadmap-vision-tri.md).
 
 - **Données :** 390 démonstrations avec la nouvelle cellule (tapis verts, 3 caméras) : hexagone 103,
   étoile 100, triangle 95, cercle orange 92 (enregistré le 12 octobre). Préparées en `formes_v1` :
@@ -1282,6 +1287,10 @@ met la pièce de côté.
 
 **Test gratuit à faire tôt :** poser 2 ou 3 pièces et regarder ce que fait le modèle actuel.
 
+**Décision du 12 octobre : option A.** Plutôt que de masquer, on **donne au modèle la position (x, y)
+de la pièce choisie** ; le masquage devient la solution de secours. Détail, coordonnées et premier essai
+OpenCV : [roadmap-vision-tri.md](roadmap-vision-tri.md) §1 et §2.
+
 **Décision du 12 octobre : enregistrer aussi des scènes à plusieurs pièces.** Plus la situation est
 complexe, plus elle rapporte de points. On monte par niveaux :
 1. pièces séparées (fait : `formes_v1`) ;
@@ -1352,6 +1361,9 @@ Seuls `numpy` et `scipy` sont nécessaires.
 ---
 
 ## 18. Pièces non conformes
+
+> Suite détaillée (règles de taille et de couleur, YOLO, poubelle, niveaux de difficulté) :
+> [roadmap-vision-tri.md](roadmap-vision-tri.md).
 
 - **Défauts (définis par le professeur le 12 octobre) :** pièce **plus grande**, **plus petite** ou
   **d'une autre couleur**.

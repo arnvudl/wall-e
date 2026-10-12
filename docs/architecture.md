@@ -2,8 +2,10 @@
 
 Décisions du 12 octobre (avec l'équipe) : **SmolVLA** est le modèle de geste principal (pi0.5 ne tient pas
 dans les 8 Go de nos cartes graphiques), **ACT** sert de comparaison. Un **orchestrateur** (un programme
-Python, pas un modèle) fait parler la vision, le modèle de geste, le bras et le P-Robo. Détail et pistes
-écartées : [roadmap-entrainement.md](roadmap-entrainement.md).
+Python, pas un modèle) fait parler la vision, le modèle de geste, le bras et le P-Robo. Pour dire au
+bras **quelle** pièce prendre, l'orchestrateur donne au modèle la **position (x, y) en cm** de la pièce
+choisie (option A). Détail et pistes écartées : [roadmap-entrainement.md](roadmap-entrainement.md) (le
+geste) et [roadmap-vision-tri.md](roadmap-vision-tri.md) (vision, défauts, poubelle).
 
 ## 1. Les blocs
 
@@ -16,15 +18,15 @@ flowchart LR
     end
 
     subgraph Vision["VISION — décide QUOI"]
-        Y["YOLO<br/>forme + position"]
-        R["Règles mesurables<br/>taille en cm, teinte"]
+        Y["YOLO<br/>trouve et sépare les pièces<br/>+ leur forme"]
+        R["OpenCV<br/>position en cm (homographie),<br/>taille en cm², teinte"]
         Y --> R
     end
 
     O{{"ORCHESTRATEUR<br/>(programme Python)<br/>choisit la pièce,<br/>écrit la consigne"}}
 
     subgraph Geste["GESTE APPRIS — décide COMMENT"]
-        S["SmolVLA<br/>3 caméras + consigne<br/>→ angles des 6 moteurs"]
+        S["SmolVLA<br/>3 caméras + angles + consigne<br/>+ position (x, y) de la cible<br/>→ angles des 6 moteurs"]
     end
 
     B["Bras SO-101<br/>(follower)"]
@@ -32,7 +34,7 @@ flowchart LR
 
     CG --> Y
     R -- "liste des pièces :<br/>forme, conforme ?, x/y cm, confiance" --> O
-    O -- "consigne fixe<br/>« Pick the orange circle<br/>and place it in the trash »" --> S
+    O -- "consigne fixe<br/>« Pick the orange circle<br/>and place it in the trash »<br/>+ position (x₂, y₂)" --> S
     CG --> S
     CL --> S
     CD --> S
@@ -55,12 +57,12 @@ sequenceDiagram
     participant P as P-Robo
 
     Cam->>Y: image de la zone d'alimentation
-    Y->>O: pièces vues : forme, taille, teinte, x/y, confiance
+    Y->>O: pièce 1 : forme, x₁/y₁ cm, taille, teinte, confiance<br/>pièce 2 : forme, x₂/y₂ cm, …
     alt aucune pièce, ou confiance trop faible
         O->>O: attendre / signaler, ne rien bouger
     else pièce choisie (la plus haute si superposées)
         O->>O: conforme ? taille et teinte attendues pour cette forme
-        O->>S: "Pick the yellow hexagon and place it in the exchange zone"<br/>ou "... in the trash"
+        O->>S: consigne "Pick the yellow hexagon and place it in the exchange zone"<br/>ou "... in the trash" + position (xₖ, yₖ) de la pièce choisie
         loop jusqu'au retour au repos (ou délai dépassé)
             S->>B: angles des moteurs
             B->>S: position actuelle + images des 3 caméras
@@ -82,7 +84,7 @@ stateDiagram-v2
     [*] --> Observer
     Observer --> Choisir: YOLO voit au moins une pièce
     Observer --> Observer: rien / confiance faible
-    Choisir --> Juger: pièce la plus accessible
+    Choisir --> Juger: pièce la plus accessible (celle du dessus si superposées) → sa position (x, y)
     Juger --> ConsigneEchange: taille et teinte attendues
     Juger --> ConsignePoubelle: plus grande, plus petite ou autre couleur
     ConsigneEchange --> Geste
@@ -103,6 +105,7 @@ flowchart LR
     L["Démonstrations au leader<br/>menu 5"] --> E["Enregistrements<br/>HEX_1, STAR_2,<br/>TRIANGLE_1, CERCLE_1"]
     E -- "sauvegarde" --> HF1[("Hugging Face<br/>so101_*_1")]
     E --> PR["Préparation menu 7 → 2<br/>fusion + consignes<br/>+ 1 épisode sur 10 en test"]
+    E -. "1re image de chaque épisode<br/>vs table vide → (x, y) en cm" .-> PR
     PR --> TR[("formes_v1_train<br/>352 épisodes")]
     PR --> TE[("formes_v1_test<br/>38 épisodes")]
     TR --> T["Entraînement SmolVLA<br/>(validation suivie,<br/>5 sauvegardes)"]
@@ -120,6 +123,28 @@ flowchart LR
 | Autre couleur | règle de teinte | teinte mesurée sur la pièce détectée par YOLO, comparée à la couleur attendue de la forme |
 | Plus grande / plus petite | règle de taille | surface en cm² (la caméra globale est fixe et le quadrillage donne l'échelle), comparée à la taille attendue |
 | Forme | YOLO | classe de la pièce |
+
+## 6. Dire au bras quelle pièce prendre (option A)
+
+```mermaid
+flowchart LR
+    P1["Pièce 1<br/>conforme<br/>(x₁, y₁)"]
+    P2["Pièce 2<br/>trop grande<br/>(x₂, y₂)"]
+    P3["Pièce 3<br/>conforme<br/>(x₃, y₃)"]
+    V["YOLO + OpenCV"]
+    O{{"Orchestrateur<br/>choisit la pièce 2"}}
+    S["SmolVLA"]
+    P1 --> V
+    P2 --> V
+    P3 --> V
+    V --> O
+    O -- "« Pick the orange circle and place it in the trash »<br/>+ (x₂, y₂)" --> S
+    S -- "va chercher la pièce 2" --> P2
+```
+
+À l'entraînement, (x, y) est calculé tout seul sur la première image de chaque épisode (une seule pièce,
+comparée à la table vide). ACT accepte cette entrée nativement ; pour SmolVLA, x et y sont ajoutés à la
+suite des 6 angles des moteurs.
 
 Le **modèle de geste ne juge rien** : il exécute la consigne écrite par l'orchestrateur. Pour qu'il lise
 vraiment la destination, **chaque forme doit apparaître avec les deux destinations** dans les

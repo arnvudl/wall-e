@@ -23,7 +23,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ### Ajouté
 - `docs/architecture.md` : schémas Mermaid (les blocs, le trajet d'une pièce, la boucle de
-  l'orchestrateur, de la donnée au modèle).
+  l'orchestrateur, de la donnée au modèle, et comment désigner la pièce à prendre).
+- `docs/roadmap-vision-tri.md` : nouvelle feuille de route pour la vision, les pièces non conformes, la
+  poubelle et les coordonnées (homographie, option A, YOLO, règles de taille et de couleur, niveaux de
+  difficulté, plan et risques).
 
 ### Décidé (avec le professeur)
 - **SmolVLA** remplace pi0.5 comme modèle principal : les deux PC ont 8 Go de mémoire graphique.
@@ -32,6 +35,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Poubelle par geste appris pour les 4 formes ; scènes à plusieurs pièces et superposées.
 - Entraîner `formes_v1` maintenant, enregistrer poubelle et plusieurs pièces pendant ce temps, puis
   `formes_v2`.
+- **Option A** pour désigner la pièce à prendre : l'orchestrateur donne au modèle sa position (x, y) en
+  cm ; positions d'entraînement calculées automatiquement (première image vs table vide).
+- Premier essai OpenCV sur une photo du labo : les 4 couleurs et les positions sont trouvées sans
+  entraînement ; la forme et les pièces collées demandent YOLO.
 
 ### Hors dépôt
 - Cercle orange enregistré : `CERCLE_1`, 92 épisodes, sauvegardé sur Hugging Face. Les 4 formes conformes sont prêtes
