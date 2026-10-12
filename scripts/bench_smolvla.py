@@ -1,4 +1,4 @@
-"""Time one SmolVLA action chunk on this PC: 1 proposal, 8 proposals in one batch, and 2 calls (contrast).
+r"""Time one SmolVLA action chunk on this PC: 1 proposal, 8 proposals in one batch, and 2 calls (contrast).
 
 Usage (PowerShell, from the repo):  .venv\Scripts\python.exe scripts/bench_smolvla.py [cuda|cpu] [model repo]
 Random images: this measures speed only, not behaviour. The arm is not used."""

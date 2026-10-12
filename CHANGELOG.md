@@ -10,6 +10,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Enregistrements « poubelle » : un nom contenant `POUBELLE` (ou `TRASH`) et la forme reçoit la consigne
   « Pick the defective <forme> and place it in the trash », à l'enregistrement et à la préparation.
 
+- `scripts/bench_smolvla.py` : mesure le temps de calcul d'un paquet de gestes SmolVLA (1 proposition,
+  8 propositions, contraste), sans le bras. Sur le processeur du PC d'Arnaud : ~47 s par paquet,
+  inutilisable ; à mesurer sur la carte graphique de Tim.
+
 ### Corrigé
 - Envoi sur Hugging Face : coller l'adresse de l'organisation (`https://huggingface.co/Wall-E-Romo`) au
   lieu d'appuyer sur Entrée faisait planter le programme ; l'adresse ou le seul nom d'organisation sont
@@ -48,6 +52,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Cercle orange enregistré : `CERCLE_1`, 92 épisodes, sauvegardé sur Hugging Face. Les 4 formes conformes sont prêtes
   (390 épisodes).
 - Ancien dataset `so101_hexagone` supprimé de Hugging Face.
+- SmolVLA entraîné sur `formes_v1` (Runpod, 7 100 étapes, lots de 64, vision gelée) :
+  `smolvla_formes_v1` et sauvegardes `_step1420` à `_step7100`, privés.
+- ⚠ Le cercle a été enregistré avec la caméra `globale` placée ailleurs (vue de haut, autre boîte) et
+  `gauche` / `droite` légèrement décalées : biais possible forme ↔ vue, à mesurer au test.
 - `formes_v1` préparé (352 / 38 épisodes, 4 consignes) et envoyé : `so101_formes_v1_train`, `so101_formes_v1_test` (privés, vérifiés) ; copies locales préparées à la corbeille.
 - Décision : pas de jeu « vers la poubelle » avant d'avoir testé le geste de base (§18).
 
