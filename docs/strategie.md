@@ -64,13 +64,20 @@ flowchart TD
     S --> B["Le bras exécute ce geste"]
 ```
 
-Trois idées, prises dans la recherche récente, **sans réentraîner le modèle** :
+Quatre idées, prises dans la recherche récente, **sans réentraîner le modèle** :
 
-| Idée | En une phrase | Source |
+| Idée | En une phrase | Sources |
 |---|---|---|
-| **Plusieurs propositions, on garde la meilleure** | Le modèle tire ses gestes au hasard : on lui en demande 8 et on choisit | V-GPS (CoRL 2024) |
-| **Un point désigne la cible** | On garde le geste qui se dirige vers la pièce choisie par nos coordonnées | ITPS (ICRA 2025) |
-| **« Bah non, c'est pas là »** | On efface la pièce choisie de l'image : là où le bras irait **sans** elle, c'est **pas** la bonne direction | TAG (2026) |
+| **Masquer les autres pièces** | Le modèle ne voit plus que la bonne pièce, comme à l'entraînement | CGVD (2026) |
+| **Plusieurs propositions, on garde la meilleure** | Le modèle tire ses gestes au hasard : on lui en demande 8 et on choisit | V-GPS (CoRL 2024), TACO (2025) |
+| **Un point désigne la cible** | On garde le geste qui se dirige vers la pièce choisie par nos coordonnées | ITPS (ICRA 2025), OmniGuide (2026) |
+| **« Bah non, c'est pas là »** | On efface la pièce choisie de l'image : là où le bras irait **sans** elle, c'est **pas** la bonne direction | PCD (ICLR 2026), TAG (2026) |
+
+**Ce qui est à nous :** ces quatre idées sont publiées. Les autres équipes de recherche repèrent la cible
+en 3D (capteur de profondeur, modèle du bras) ; nous n'avons que des webcams. Notre **carte de saisie**,
+apprise sur nos propres démonstrations, traduit « la pièce est en (3, 3) cm » en « le bras doit prendre
+telle posture ». C'est elle qui rend l'assemblage possible sur notre matériel, pour **deux pièces
+identiques**.
 
 **« Effacer »** = remplacer les pixels de la pièce par ceux d'une **photo de la table vide** prise en début
 de séance, comme une gomme. La pièce reste sur la table ; seule l'image donnée au modèle change.
@@ -86,10 +93,7 @@ effacer la voisine abîmerait la bonne. C'est là que la sélection et le contra
 | Une pièce collée à la cible | masquage des autres, puis sélection + contraste |
 | Pièces empilées | sélection + contraste, on prend celle du dessus |
 
-**Honnêtement :** chacune de ces briques existe déjà dans la recherche (voir
-[rapport-technique.md](rapport-technique.md) §4). Ce qui est à nous, c'est la façon de les assembler pour
-**deux pièces identiques**, et la « carte de saisie » apprise sur nos propres démonstrations, qui permet
-de le faire sans capteur 3D ni modèle du bras.
+Détail, formules et sources : [rapport-technique.md](rapport-technique.md).
 
 **Coût mesuré ✅** sur nos cartes de 8 Go : 1 geste 828 ms, 8 propositions ~1,1 s, 16 propositions
 (8 + contraste) 1,4 s, pour 1,67 s de mouvement. Ça tient.

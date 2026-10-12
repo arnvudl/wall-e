@@ -7,6 +7,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-12
 
 ### Documentation refaite
+- `strategie.md` (document du professeur) alignée sur le rapport : quatre idées sourcées (masquage,
+  sélection, point cible, contraste), ce qui est à nous (la carte de saisie), masquage en premier.
 - Rapport technique : positionnement revu après recherche. Le contraste avec un objet effacé existe déjà
   sans entraînement (PCD, ICLR 2026) et le guidage vers un point issu de la perception aussi (OmniGuide,
   2026) ; ajout de TACO, Guided Action Flow et DynaGuide. Notre apport est l'assemblage pour une instance
