@@ -4,10 +4,18 @@ Projet « Intégration Robotique & IA » (HELMo, Bac 3 IA, cours de G. Baltus) :
 cellule de conditionnement pilotée par un bras SO-101 (LeRobot), en
 collaboration avec le pôle Robotique (P-Robo, bras Stäubli) sur la zone d'échange.
 
-**Documentation principale : [docs/roadmap-entrainement.md](docs/roadmap-entrainement.md)**
-(feuille de route, choix des modèles, entraînement, garde-fous, calendrier).
+**Documentation** (dossier [`docs/`](docs/)) :
 
-**Checklist à suivre, étape par étape :** [docs/checklist.md](docs/checklist.md).
+| Document | Pour quoi |
+|---|---|
+| [v1.md](docs/v1.md) | Tout ce qui a été fait jusqu'au premier modèle (cellule, programme, données, SmolVLA, problèmes connus) |
+| [entrainement-runpod.md](docs/entrainement-runpod.md) | Entraîner sur Runpod : la procédure et les erreurs à ne pas refaire |
+| [strategie.md](docs/strategie.md) | La stratégie, en simple, avec schémas |
+| [rapport-technique.md](docs/rapport-technique.md) | La méthode détaillée (sélection guidée, contraste) et les sources |
+| [seance-2026-10-19.md](docs/seance-2026-10-19.md) | La prochaine séance : tester v1 et décider la suite |
+
+L'historique est dans [CHANGELOG.md](CHANGELOG.md). Les anciens documents (feuilles de route,
+checklist, guides) : `git checkout docs-v1 -- docs/`.
 
 **Règles de travail sur le dépôt** (agents IA et équipe) : [AGENTS.md](AGENTS.md).
 

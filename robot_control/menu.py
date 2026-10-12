@@ -1,6 +1,6 @@
 """Interactive menu: `so101` with no arguments. Every entry runs the same
 subcommand you could type by hand (shown before it runs), so the menu is only
-a friendlier front door — see docs/roadmap-entrainement.md for the whole workflow.
+a friendlier front door — see docs/v1.md for the whole workflow.
 
 The entries follow the order of a working session: prepare the PC (first time
 only), check the motors, put the cameras back in place, then use the arm, the

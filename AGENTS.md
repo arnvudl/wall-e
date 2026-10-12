@@ -9,9 +9,12 @@ de l'équipe suivent les mêmes règles.
 - Bras SO-101 (leader + follower) piloté avec **LeRobot 0.6.1**, **Python 3.12**, **Windows uniquement**
   (PowerShell).
 - Le programme `so101` (dossier `robot_control/`) : un menu et des sous-commandes.
-- **Documentation de référence :** `docs/roadmap-entrainement.md` (feuille de route, choix, garde-fous,
-  pistes écartées). Installation : `README.md`.
-- **Où on en est :** `docs/checklist.md` (étapes à cocher) et `CHANGELOG.md` (historique des changements).
+- **Documentation :** `docs/v1.md` (ce qui est fait), `docs/strategie.md` (la stratégie, simple),
+  `docs/rapport-technique.md` (la méthode et les sources), `docs/entrainement-runpod.md` (entraîner sans
+  refaire nos erreurs), `docs/seance-AAAA-MM-JJ.md` (le plan de la prochaine séance). Installation :
+  `README.md`.
+- **Où on en est :** `CHANGELOG.md` (historique) et le document de la prochaine séance. Les anciens
+  documents sont dans l'étiquette Git `docs-v1`.
 - **Dépôt distant :** <https://github.com/arnvudl/wall-e> (privé), branche `main`.
 - **Données et modèles :** Hugging Face, organisation `Wall-E-Romo`, dépôts **privés**. Jamais dans Git.
 
@@ -33,12 +36,13 @@ de l'équipe suivent les mêmes règles.
   qui a été testé (tests, matériel, commande réelle) et ce qui ne l'a pas été.
 - **Écrire comme le code existant :** interface et documentation en français, code et commentaires en
   anglais. Chaque entrée du menu affiche la commande `so101 …` équivalente.
-- **Tenir la doc à jour :** quand une décision change, mettre à jour `docs/roadmap-entrainement.md`, y
-  compris le tableau « Pistes envisagées » de la partie concernée.
+- **Tenir la doc à jour :** quand une décision change, mettre à jour `docs/strategie.md` (en simple) et
+  `docs/rapport-technique.md` (en détail, avec les sources). Garder peu de documents : l'historique va
+  dans `CHANGELOG.md`, pas dans de nouveaux fichiers.
 - **Tenir le `CHANGELOG.md` à jour :** une ligne sous la date du jour (la créer au besoin), dans « Ajouté »,
   « Modifié », « Corrigé » ou « Hors dépôt », pour tout changement du programme, des commandes ou de la
   méthode. Pas besoin pour une simple faute de frappe.
-- **Cocher `docs/checklist.md`** quand une étape de la méthode est faite.
+- **Cocher le document de séance** (`docs/seance-…md`) quand une étape est faite.
 
 ## 4. Après la modification : commit, puis push avec approbation
 

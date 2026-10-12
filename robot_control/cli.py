@@ -1,4 +1,4 @@
-"""Entry point: `so101 <mode> [options]` (see docs/quickstart.md)."""
+"""Entry point: `so101 <mode> [options]` (see docs/v1.md)."""
 
 from __future__ import annotations
 

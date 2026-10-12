@@ -1,7 +1,7 @@
 """The `photo` mode: live view of all cameras at once, one key press saves one
 photo per camera into a folder named after the piece (e.g. photos/triangle_bon).
 
-Not exercised against real cameras yet — see docs/etape-1-enregistrement.md.
+Not exercised against real cameras yet — see docs/v1.md.
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 
 Every option below was checked against LeRobot 0.6.1 (parsed by its own CLI
 parser); the recipes and the throughput anchors come from the LeRobot docs and
-published SO-101 runs, see docs/roadmap-entrainement.md. Training itself runs
+published SO-101 runs, see docs/v1.md. Training itself runs
 on Linux GPUs, not on the lab PCs.
 """
 

@@ -1,6 +1,6 @@
 """The `manual` mode: classic leader -> follower teleoperation.
 
-Not exercised against real hardware yet — see docs/quickstart.md.
+Not exercised against real hardware yet — see docs/v1.md.
 """
 
 from __future__ import annotations

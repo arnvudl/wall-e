@@ -4,7 +4,7 @@ LeRobot is imported lazily inside these functions (not at module load time)
 so the rest of `robot_control` — and its test suite — doesn't require it to
 be installed. This code talks to actual motors and has not been exercised
 against real hardware; validate it at the lab before trusting it operationally
-(see docs/quickstart.md).
+(see docs/v1.md).
 """
 
 from __future__ import annotations

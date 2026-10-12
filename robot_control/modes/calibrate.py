@@ -1,7 +1,7 @@
 """The `calibrate` mode: runs LeRobot's own calibration procedure and persists
 the resulting profile (same format `check` later compares against).
 
-Not exercised against real hardware yet — see docs/calibration.md.
+Not exercised against real hardware yet — see docs/v1.md.
 """
 
 from __future__ import annotations

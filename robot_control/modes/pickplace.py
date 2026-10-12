@@ -3,7 +3,7 @@ pick-and-place demonstrations. One series of episodes per start position, the
 first series creates the dataset, the next ones resume it, and every series is
 written to a journal (the project asks to keep a trace of the attempts).
 
-Not exercised against real hardware yet — see docs/etape-1-enregistrement.md.
+Not exercised against real hardware yet — see docs/v1.md.
 """
 
 from __future__ import annotations

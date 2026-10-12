@@ -6,6 +6,17 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-10-12
 
+### Documentation refaite
+- Le dossier `docs/` ne garde que 5 documents : `v1.md` (tout ce qui est fait jusqu'au premier modèle),
+  `entrainement-runpod.md` (procédure et erreurs à ne pas refaire), `strategie.md` (simple, schémas
+  Mermaid), `rapport-technique.md` (sélection guidée V-GPS / ITPS, contraste inspiré de TAG, protocole,
+  sources arXiv) et `seance-2026-10-19.md` (tests de v1 et décisions).
+- Anciens documents retirés (feuilles de route, checklist, architecture, guides, journal de Tim) :
+  récupérables avec `git checkout docs-v1 -- docs/`. README, AGENTS.md et les renvois du code mis à jour.
+- `calibration/aruco/` : planche de 4 marqueurs ArUco (`DICT_4X4_50`, 40 mm) à imprimer à 100 %.
+- Mesures ajoutées à `v1.md` : positions des pièces dans les 390 épisodes (9 points serrés, coins non
+  couverts) et caméras du cercle différentes de celles des 3 autres formes.
+
 ### Ajouté
 - Enregistrements « poubelle » : un nom contenant `POUBELLE` (ou `TRASH`) et la forme reçoit la consigne
   « Pick the defective <forme> and place it in the trash », à l'enregistrement et à la préparation.

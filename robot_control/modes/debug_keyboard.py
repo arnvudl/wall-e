@@ -2,14 +2,14 @@
 with a live table of every joint's position, and no leader arm required.
 
 Commands (typed + Enter, to stay portable across terminals — see the note
-in docs/quickstart.md about single-keypress capture):
+in docs/v1.md about single-keypress capture):
   <motor_number> +   move that joint forward by one step
   <motor_number> -   move that joint backward by one step
   list               reprint the joint table
   help               reprint the usage banner with worked examples
   quit               disconnect and exit
 
-Not exercised against real hardware yet — see docs/quickstart.md.
+Not exercised against real hardware yet — see docs/v1.md.
 """
 
 from __future__ import annotations
