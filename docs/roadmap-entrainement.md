@@ -1041,6 +1041,9 @@ versionnés avec le code : **tous les PC comparent avec les mêmes images**.
 - **proche :** ≤ 30 px, ≤ 5°, échelle ±5 % ;
 - **pourquoi ces valeurs :** l'augmentation couvre jusqu'à ~30 px et 5°. « ok » en est la moitié, « proche »
   reste dedans.
+- **Une vue à la fois (12 octobre) :** le recalage n'ouvre qu'une caméra à la fois (au labo, `gauche` et
+  `droite` restaient noires quand les 3 étaient ouvertes ensemble) ; **Entrée** valide la vue à l'œil,
+  `n` la passe, et un bilan s'affiche à la fin.
 - **Assoupli le 12 octobre :** les premiers seuils (5 px, 0,5°) étaient impossibles à atteindre à la main au
   labo. Sur la vue `globale`, la grille du tapis fait aussi sauter l'estimation d'environ un carreau
   (~40 px) d'une image à l'autre : se fier au mode « mélange » (touche `o`) et aux repères fixes (boîte,

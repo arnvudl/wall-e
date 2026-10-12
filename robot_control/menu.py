@@ -25,7 +25,7 @@ PRÉPARER (dans cet ordre en début de session)
 2 Test moteurs        Les 6 moteurs répondent ? Puis le garde-fou (petit mouvement de chaque
                       articulation), exigé avant tout mouvement du bras, valable 30 min.
 3 Caméras             Reconnaître quelle caméra est quelle vue, puis RECALER : les contours de la
-                      scène d'enregistrement s'affichent sur l'image, on bouge la caméra jusqu'à « ok ».
+                      scène d'enregistrement s'affichent, une vue à la fois ; Entrée = valider la vue.
 UTILISER
 4 Téléopération       Vous bougez le leader, le follower copie.
 5 Enregistrer         Démonstrations (pick and place) : 1 = un épisode, 2 = stopper, 3 = quitter.

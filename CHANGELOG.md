@@ -9,6 +9,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ### Modifié
 - Recalage des caméras plus souple : « ok » jusqu'à 15 px / 2° / 3 %, « proche » jusqu'à 30 px / 5° / 5 %
   (avant : 5 px / 0,5°, impossible à atteindre à la main). Reste dans ce que l'augmentation absorbe.
+- Recalage une vue à la fois (une seule caméra ouverte) : `gauche` et `droite` restaient noires quand
+  les 3 étaient ouvertes ensemble. Entrée = valider la vue à l'œil, `n` = passer, bilan à la fin.
 
 ## 2026-10-06
 

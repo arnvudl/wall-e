@@ -2,8 +2,8 @@
 
 - identify: find which camera index shows which view, without guessing (the
   laptop webcam matches nothing and is ignored), and remember it;
-- align: live view of every camera with the reference outline drawn on top,
-  the measured offset and what to do, until each view says "ok";
+- align: one camera at a time, live, with the reference outline drawn on top,
+  the measured offset and what to do; the operator validates each view;
 - references: replace the reference images, from a recorded episode or from
   the cameras as they are now (when the cell is rebuilt on purpose).
 
@@ -92,12 +92,88 @@ def run_identify(config_path: Path, refs_dir: Path, input_fn: Callable[[str], st
     return 0
 
 
-def run_align(config_path: Path, refs_dir: Path) -> int:
+ALIGN_WINDOW = "Recalage des cameras"
+# Without a single frame for this long, the view is reported as "pas d'image".
+NO_FRAME_SECONDS = 3.0
+
+
+def align_key_action(key: int) -> str | None:
+    if key in (13, 10):
+        return "valider"
+    if key == ord("n"):
+        return "passer"
+    if key == ord("o"):
+        return "affichage"
+    if key in (ord("q"), 27):
+        return "quitter"
+    return None
+
+
+def align_summary(views: list[str], results: dict[str, tuple[str, str]]) -> str:
+    lines = ["Bilan du recalage :"]
+    for view in views:
+        if view in results:
+            outcome, status = results[view]
+            lines.append(f"  {view} : {outcome} (dernier statut : {status})")
+        else:
+            lines.append(f"  {view} : pas vue")
+    return "\n".join(lines)
+
+
+def _align_one_view(view: str, index: int, reference, edges) -> tuple[str, str]:
+    """Live alignment of one camera, alone on the USB bus. Returns (action, last status)."""
     import cv2
-    import numpy as np
 
     from robot_control.hardware.cameras import open_camera
-    from robot_control.modes.photo import build_mosaic
+
+    capture = open_camera(index)
+    mode_index = 0
+    status = "pas d'image"
+    last_hint = None
+    last_frame_at = time.monotonic()
+    try:
+        while True:
+            ok, frame = capture.read()
+            if ok:
+                last_frame_at = time.monotonic()
+                alignment = estimate_alignment(reference, frame)
+                status = alignment_status(alignment)
+                tile = overlay(frame, reference, edges, OVERLAY_MODES[mode_index])
+                if alignment is None:
+                    text = "vue non reconnue"
+                else:
+                    text = f"{status}  dx {alignment.dx:+.0f}px dy {alignment.dy:+.0f}px  {alignment.angle:+.1f} deg"
+                color = STATUS_COLORS[status]
+                hint = movement_hints(alignment)[0]
+                if hint != last_hint:
+                    print(f"  [{view}] {hint}")
+                    last_hint = hint
+            else:
+                tile = reference.copy() // 4
+                text = "pas d'image : cable USB ou index (menu 3 -> 1)"
+                color = (0, 0, 255)
+                if time.monotonic() - last_frame_at > NO_FRAME_SECONDS:
+                    status = "pas d'image"
+            cv2.putText(tile, view, (8, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+            cv2.rectangle(tile, (0, tile.shape[0] - 34), (tile.shape[1], tile.shape[0]), (0, 0, 0), -1)
+            cv2.putText(tile, text, (8, tile.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+            cv2.imshow(ALIGN_WINDOW, tile)
+            action = align_key_action(cv2.waitKey(30) & 0xFF)
+            if cv2.getWindowProperty(ALIGN_WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                action = "quitter"
+            if action == "affichage":
+                mode_index = (mode_index + 1) % len(OVERLAY_MODES)
+            elif action is not None:
+                return action, status
+    finally:
+        capture.release()
+
+
+def run_align(config_path: Path, refs_dir: Path) -> int:
+    """One view at a time: only one camera is open, so a USB port shared by
+    several cameras cannot leave some of them black. The status is a guide;
+    the operator validates each view by eye."""
+    import cv2
 
     references = load_references(refs_dir)
     cameras = {view: index for view, index in load_cameras(config_path).items() if view in references}
@@ -105,52 +181,27 @@ def run_align(config_path: Path, refs_dir: Path) -> int:
         print("Références ou caméras manquantes : faites d'abord « Reconnaître les caméras ».")
         return 1
 
-    edges = {view: reference_edges(image) for view, image in references.items()}
-    captures = {view: open_camera(index) for view, index in cameras.items()}
     print(
-        "\nRecalage — dans la fenêtre :\n"
+        "\nRecalage, une vue à la fois — dans la fenêtre :\n"
         "  Les contours magenta montrent la scène de référence. Bougez la caméra jusqu'à ce qu'ils se superposent\n"
-        "  au tapis, aux scotchs et à la boîte, et que la vue indique « ok ». Le bras doit être en pose de repos.\n"
-        "  o = changer d'affichage (contours / mélange / direct)   q, Échap ou la croix = quitter\n"
+        "  aux repères fixes : scotchs, boîte, pied du bras. Le bras doit être en pose de repos.\n"
+        "  Le statut (ok / proche / à corriger) est une aide : c'est vous qui validez.\n"
+        "  Entrée = valider la vue   n = passer sans valider   o = affichage (contours / mélange / direct)\n"
+        "  q ou Échap = arrêter.  Cliquez d'abord dans la fenêtre pour que les touches arrivent.\n"
     )
-    mode_index = 0
-    last_hints: dict[str, str] = {}
+    views = list(cameras)
+    results: dict[str, tuple[str, str]] = {}
     try:
-        while True:
-            tiles = {}
-            for view, capture in captures.items():
-                ok, frame = capture.read()
-                if not ok:
-                    tiles[view] = None
-                    continue
-                alignment = estimate_alignment(references[view], frame)
-                status = alignment_status(alignment)
-                tile = overlay(frame, references[view], edges[view], OVERLAY_MODES[mode_index])
-                color = STATUS_COLORS[status]
-                if alignment is None:
-                    text = "vue non reconnue"
-                else:
-                    text = f"{status}  dx {alignment.dx:+.0f}px dy {alignment.dy:+.0f}px  {alignment.angle:+.1f} deg"
-                cv2.rectangle(tile, (0, tile.shape[0] - 34), (tile.shape[1], tile.shape[0]), (0, 0, 0), -1)
-                cv2.putText(tile, text, (8, tile.shape[0] - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
-                tiles[view] = tile
-                hint = movement_hints(alignment)[0]
-                if last_hints.get(view) != hint:
-                    print(f"  [{view}] {hint}")
-                    last_hints[view] = hint
-            mosaic = build_mosaic(tiles, tile_width=480)
-            cv2.imshow("Recalage des cameras", mosaic)
-            key = cv2.waitKey(30) & 0xFF
-            if key == ord("o"):
-                mode_index = (mode_index + 1) % len(OVERLAY_MODES)
-            closed = cv2.getWindowProperty("Recalage des cameras", cv2.WND_PROP_VISIBLE) < 1
-            if key in (ord("q"), 27) or closed:
+        for view in views:
+            print(f"\n--- {view} (caméra {cameras[view]}) ---")
+            action, status = _align_one_view(view, cameras[view], references[view], reference_edges(references[view]))
+            if action == "quitter":
                 break
+            results[view] = ("validée" if action == "valider" else "passée", status)
     finally:
-        for capture in captures.values():
-            capture.release()
         cv2.destroyAllWindows()
-    return 0
+    print("\n" + align_summary(views, results))
+    return 0 if all(results.get(view, ("",))[0] == "validée" for view in views) else 1
 
 
 def run_references_from_dataset(dataset_root: Path, refs_dir: Path, episode: int = 0) -> int:

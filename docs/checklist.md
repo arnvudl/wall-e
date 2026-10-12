@@ -20,7 +20,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [ ] Les 6 moteurs répondent : menu 2 → 1 (follower) et 2 → 2 (leader)
 - [ ] Garde-fou réussi : menu 2 → 3 (valable 30 min)
 - [ ] Caméras reconnues si un câble a été rebranché : menu 3 → 1
-- [ ] Caméras recalées, statut « ok » sur les 3 vues, bras au repos : menu 3 → 2 — §13.3
+- [ ] Caméras recalées une par une et **validées (Entrée)** à l'œil sur les repères fixes, bras au repos : menu 3 → 2 — §13.3
 - [ ] Même scène que pendant les enregistrements : tapis fixés, zones, boîte, lampe, rien d'autre dans le
       champ (ni main, ni téléphone, ni objet)
 - [ ] Le Stäubli ne travaille pas dans la zone d'échange
