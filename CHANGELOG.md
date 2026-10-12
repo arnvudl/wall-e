@@ -4,6 +4,12 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-12
+
+### Modifié
+- Recalage des caméras plus souple : « ok » jusqu'à 15 px / 2° / 3 %, « proche » jusqu'à 30 px / 5° / 5 %
+  (avant : 5 px / 0,5°, impossible à atteindre à la main). Reste dans ce que l'augmentation absorbe.
+
 ## 2026-10-06
 
 ### Ajouté

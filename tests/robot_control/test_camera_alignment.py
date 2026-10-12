@@ -44,15 +44,18 @@ def test_unrelated_image_is_not_recognised():
 
 def test_status_levels():
     assert alignment_status(Alignment(2, -3, 0.2, 1.0, 300, 400)) == "ok"
-    assert alignment_status(Alignment(10, 0, 0.0, 1.0, 300, 400)) == "proche"
+    # Within what training augmentation absorbs (~30 px, 5 degrees): good enough.
+    assert alignment_status(Alignment(12, -8, 1.5, 1.02, 300, 400)) == "ok"
+    assert alignment_status(Alignment(25, 0, 0.0, 1.0, 300, 400)) == "proche"
+    assert alignment_status(Alignment(0, 0, 4.0, 1.0, 300, 400)) == "proche"
     assert alignment_status(Alignment(40, 0, 0.0, 1.0, 300, 400)) == "à corriger"
-    assert alignment_status(Alignment(0, 0, 3.0, 1.0, 300, 400)) == "à corriger"
+    assert alignment_status(Alignment(0, 0, 6.0, 1.0, 300, 400)) == "à corriger"
 
 
 def test_hints_point_the_camera_toward_where_the_scene_drifted():
-    hints = " ".join(movement_hints(Alignment(20, -10, 1.5, 1.0, 300, 400)))
+    hints = " ".join(movement_hints(Alignment(40, -20, 3.0, 1.0, 300, 400)))
     assert "vers la droite" in hints and "vers le haut" in hints and "horaire" in hints
-    assert movement_hints(Alignment(1, 1, 0.1, 1.0, 300, 400)) == ["Caméra en place."]
+    assert movement_hints(Alignment(12, -8, 1.5, 1.02, 300, 400)) == ["Caméra en place."]
 
 
 def test_identifies_which_index_shows_which_view_and_ignores_the_laptop_webcam():

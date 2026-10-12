@@ -31,9 +31,11 @@ MIN_INLIERS = 40
 MIN_IDENTIFY_INLIERS = 80
 
 # Targets for "back in place". Training uses small random shifts (up to 5 %
-# of the image, i.e. ~30 px, and 5 degrees), so these are deliberately tighter.
-OK_PX, OK_DEG, OK_SCALE = 5.0, 0.5, 0.01
-CLOSE_PX, CLOSE_DEG, CLOSE_SCALE = 15.0, 2.0, 0.03
+# of the image, i.e. ~30 px, and 5 degrees): "ok" is half of that, "proche"
+# is still inside it. Tighter targets could not be reached by hand in the lab
+# (the mat grid also makes the estimate jump by about one cell).
+OK_PX, OK_DEG, OK_SCALE = 15.0, 2.0, 0.03
+CLOSE_PX, CLOSE_DEG, CLOSE_SCALE = 30.0, 5.0, 0.05
 
 
 @dataclass(frozen=True)
