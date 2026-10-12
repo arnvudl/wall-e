@@ -44,12 +44,26 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Premier essai OpenCV sur une photo du labo : les 4 couleurs et les positions sont trouvées sans
   entraînement ; la forme et les pièces collées demandent YOLO.
 
+### Modifié (documentation)
+- `docs/roadmap-entrainement.md` : le PC de Tim a **8 Go** de mémoire graphique (et non 12) ; résultats
+  mesurés de l'entraînement SmolVLA (§7.1) ; restes de pi0.5 corrigés (calendrier, §9.7, §11.3, risques) ;
+  téléchargement du modèle ≈ 0,9 Go. `docs/checklist.md` : sections 3 et 5 cochées.
+- `docs/journal-tim-smolvla.md` : journal de la séance (mesures, décisions, coûts, prochaines étapes).
+
 ### Hors dépôt
 - Cercle orange enregistré : `CERCLE_1`, 92 épisodes, sauvegardé sur Hugging Face. Les 4 formes conformes sont prêtes
   (390 épisodes).
 - Ancien dataset `so101_hexagone` supprimé de Hugging Face.
 - `formes_v1` préparé (352 / 38 épisodes, 4 consignes) et envoyé : `so101_formes_v1_train`, `so101_formes_v1_test` (privés, vérifiés) ; copies locales préparées à la corbeille.
 - Décision : pas de jeu « vers la poubelle » avant d'avoir testé le geste de base (§18).
+- **PC de Tim installé** (`scripts/setup.ps1`, « CUDA : True », calibrations des bras copiées, connexion
+  Hugging Face avec son propre jeton). Sa carte est une **RTX 4070 Laptop de 8 Go** (la roadmap disait 12 Go).
+- **SmolVLA entraîné sur `formes_v1`** (compte Runpod de Tim, H100 PCIe) : 7 100 étapes, ≈ 2 h 25, `loss`
+  ≈ 0,12, `eval_loss` 0,27 → ~0,21–0,23 (plateau). Modèle `Wall-E-Romo/smolvla_formes_v1` et sauvegardes
+  `_step1420`, `2840`, `4260`, `5680`, `7100` sur Hugging Face (privés, relus ; le modèle final est
+  identique à `step7100`). Coût ≈ 9,76 $, dont ≈ 1,7 $ de pod laissé allumé après la fin. Carte bancaire
+  retirée de Runpod. Détail : `docs/roadmap-entrainement.md` §7.1 et `docs/journal-tim-smolvla.md`.
+  **Pas encore testé sur le bras.**
 
 ## 2026-10-06
 
