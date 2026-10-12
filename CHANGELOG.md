@@ -11,8 +11,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   « Pick the defective <forme> and place it in the trash », à l'enregistrement et à la préparation.
 
 - `scripts/bench_smolvla.py` : mesure le temps de calcul d'un paquet de gestes SmolVLA (1 proposition,
-  8 propositions, contraste), sans le bras. Sur le processeur du PC d'Arnaud : ~47 s par paquet,
-  inutilisable ; à mesurer sur la carte graphique de Tim.
+  8 propositions, contraste), sans le bras. Sur RTX 4060 portable (8 Go) : 1 proposition 828 ms,
+  lot de 2 908 ms, lot de 8 ~1 090 ms, lot de 16 1 446 ms, 1,6 Go de mémoire graphique au maximum
+  (un paquet couvre 1,67 s de geste). Sur processeur : ~47 s, inutilisable.
 
 ### Corrigé
 - Envoi sur Hugging Face : coller l'adresse de l'organisation (`https://huggingface.co/Wall-E-Romo`) au
