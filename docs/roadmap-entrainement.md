@@ -1374,7 +1374,7 @@ Seuls `numpy` et `scipy` sont nécessaires.
   - **couleur** : teinte mesurée sur la pièce, comparée à la couleur attendue (hexagone jaune, étoile
     verte, triangle rouge, cercle orange).
 - **Geste vers la poubelle (décision du 12 octobre) : appris, pour les 4 formes.** ~25 à 30 épisodes par
-  forme, consigne « Pick the <couleur> <forme> and place it in the trash », en variant les défauts. Chaque
+  forme, consigne « Pick the defective <forme> and place it in the trash » (sans couleur : la couleur peut être le défaut), en variant les défauts. Chaque
   forme doit apparaître **avec les deux destinations** : sinon le modèle apprend « étoile = échange » au
   lieu de lire la consigne. Une pièce plus grande ou plus petite se saisit un peu différemment : ces
   épisodes l'apprennent aussi.

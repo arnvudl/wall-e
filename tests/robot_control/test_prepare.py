@@ -64,3 +64,12 @@ def test_reencoding_needed_when_any_video_setting_differs():
     target = {"video.codec": "h264", "video.preset": "ultrafast"}
     assert needs_reencoding({"video.codec": "av1", "video.preset": 12}, target)
     assert not needs_reencoding({"video.codec": "h264", "video.preset": "ultrafast", "video.g": 2}, target)
+
+
+def test_trash_recordings_get_the_trash_instruction_without_colour():
+    # A defect can be the colour itself, so the trash instruction names the shape only.
+    assert suggest_instruction("POUBELLE_HEX_1") == "Pick the defective hexagon and place it in the trash"
+    assert suggest_instruction("poubelle_cercle") == "Pick the defective circle and place it in the trash"
+    assert suggest_instruction("TRASH_STAR_1") == "Pick the defective star and place it in the trash"
+    recorded = "Pick the hexagon and place it in the exchange zone"
+    assert proposed_instruction(_source("POUBELLE_HEX_1", [recorded])) == "Pick the defective hexagon and place it in the trash"

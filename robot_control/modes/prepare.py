@@ -34,6 +34,11 @@ SHAPE_INSTRUCTIONS = {
     "cercle": "Pick the orange circle and place it in the exchange zone",
     "rond": "Pick the orange circle and place it in the exchange zone",
 }
+# Recordings of defective pieces going to the trash. A defect can be the colour itself, so these
+# instructions name the shape only; the orchestrator writes the same words.
+TRASH_KEYS = ("poubelle", "trash")
+SHAPE_NAMES = {"hex": "hexagon", "star": "star", "etoile": "star", "tri": "triangle",
+               "circle": "circle", "cercle": "circle", "rond": "circle"}
 TEST_EVERY = 10
 
 
@@ -49,6 +54,9 @@ class SourceDataset:
 
 def suggest_instruction(dataset_name: str) -> str:
     lowered = dataset_name.lower()
+    if any(key in lowered for key in TRASH_KEYS):
+        shape = next((name for key, name in SHAPE_NAMES.items() if key in lowered), "piece")
+        return f"Pick the defective {shape} and place it in the trash"
     for key, instruction in SHAPE_INSTRUCTIONS.items():
         if key in lowered:
             return instruction

@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-10-12
 
+### Ajouté
+- Enregistrements « poubelle » : un nom contenant `POUBELLE` (ou `TRASH`) et la forme reçoit la consigne
+  « Pick the defective <forme> and place it in the trash », à l'enregistrement et à la préparation.
+
 ### Corrigé
 - Envoi sur Hugging Face : coller l'adresse de l'organisation (`https://huggingface.co/Wall-E-Romo`) au
   lieu d'appuyer sur Entrée faisait planter le programme ; l'adresse ou le seul nom d'organisation sont

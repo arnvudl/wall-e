@@ -176,12 +176,14 @@ comme pour le bras. On rapporte surtout les pièces défectueuses **laissées pa
 ## 5. La poubelle
 
 - **Geste appris, pour les 4 formes :** ~25 à 30 épisodes par forme, pièces plus grandes / plus petites /
-  d'une autre couleur, consigne « Pick the <couleur> <forme> and place it in the trash ».
+  d'une autre couleur, consigne « Pick the defective <forme> and place it in the trash ».
+  Enregistrement nommé `POUBELLE_<FORME>_1` (ex. `POUBELLE_HEX_1`) : le programme propose cette consigne
+  tout seul, à l'enregistrement comme à la préparation.
 - Chaque forme apparaît **avec les deux destinations**, sinon le modèle associe la forme à la destination
   au lieu de lire la consigne.
 - Une pièce plus grande ou plus petite se saisit un peu différemment : ces épisodes l'apprennent aussi.
-- Pièce d'une **autre couleur** que celle de sa forme : la consigne nomme la **forme et la couleur vue**
-  (« Pick the red circle… in the trash »).
+- **Pas de couleur dans la consigne poubelle** : la couleur peut être justement le défaut. La forme suffit,
+  et la position (x, y) désigne la pièce (option A). L'orchestrateur écrit exactement les mêmes mots.
 
 ---
 

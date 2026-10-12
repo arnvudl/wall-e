@@ -34,7 +34,7 @@ flowchart LR
 
     CG --> Y
     R -- "liste des pièces :<br/>forme, conforme ?, x/y cm, confiance" --> O
-    O -- "consigne fixe<br/>« Pick the orange circle<br/>and place it in the trash »<br/>+ position (x₂, y₂)" --> S
+    O -- "consigne fixe<br/>« Pick the defective circle<br/>and place it in the trash »<br/>+ position (x₂, y₂)" --> S
     CG --> S
     CL --> S
     CD --> S
@@ -138,7 +138,7 @@ flowchart LR
     P2 --> V
     P3 --> V
     V --> O
-    O -- "« Pick the orange circle and place it in the trash »<br/>+ (x₂, y₂)" --> S
+    O -- "« Pick the defective circle and place it in the trash »<br/>+ (x₂, y₂)" --> S
     S -- "va chercher la pièce 2" --> P2
 ```
 

@@ -85,7 +85,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 ## 6 bis. Pendant l'entraînement de `formes_v1` — §16.4, §18
 
 - [ ] Poubelle : ~25 à 30 épisodes **par forme** (les 4), pièces plus grandes / plus petites / d'une autre
-      couleur, consigne « Pick the <couleur> <forme> and place it in the trash »
+      couleur, nom `POUBELLE_<FORME>_1` (ex. `POUBELLE_HEX_1`) : le programme propose « Pick the defective hexagon and place it in the trash »
 - [ ] Plusieurs pièces dans l'alimentation, une seule prise par épisode
 - [ ] Pièces superposées : prendre celle du dessus
 - [ ] Sauvegarde sur Hugging Face (menu 7 → 3), puis préparation `formes_v2` (tout) et réentraînement
