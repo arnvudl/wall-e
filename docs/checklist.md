@@ -34,7 +34,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [x] `2` = sauvegarder, `d` = annuler un raté
 - [x] Quitter avec `3` tous les 10 à 15 épisodes, puis relancer avec le même nom
 - [ ] Relire 2 ou 3 épisodes : menu 7 → 1
-- [ ] Sauvegarde sur Hugging Face : menu 7 → 3 (`so101_cercle_1`)
+- [x] Sauvegarde sur Hugging Face : menu 7 → 3 (`so101_cercle_1`)
 
 ## 3. Installer le PC de Tim — §14
 

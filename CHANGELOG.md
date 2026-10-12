@@ -22,7 +22,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Calendrier : le week-end d'entraînement n'a pas eu lieu ; tout glisse d'environ 3 jours.
 
 ### Hors dépôt
-- Cercle orange enregistré : `CERCLE_1`, 92 épisodes. Les 4 formes conformes sont prêtes
+- Cercle orange enregistré : `CERCLE_1`, 92 épisodes, sauvegardé sur Hugging Face. Les 4 formes conformes sont prêtes
   (390 épisodes).
 - Ancien dataset `so101_hexagone` supprimé de Hugging Face.
 - Décision : pas de jeu « vers la poubelle » avant d'avoir testé le geste de base (§18).
