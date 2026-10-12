@@ -36,7 +36,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [ ] Relire 2 ou 3 épisodes : menu 7 → 1
 - [ ] Sauvegarde sur Hugging Face : menu 7 → 3 (`so101_cercle_1`)
 
-## 3. Vendredi — installer le PC de Tim — §14
+## 3. Installer le PC de Tim — §14
 
 - [ ] Python 3.12 et Git installés
 - [ ] `git clone https://github.com/arnvudl/wall-e.git`, puis `cd wall-e`
@@ -45,13 +45,13 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [ ] Menu 1 « Installer ce PC » — **ne jamais recalibrer**
 - [ ] Menu 2 → 3 (garde-fou), puis menu 4 (téléopération)
 
-## 4. Vendredi — préparer et envoyer les données — §8
+## 4. Préparer et envoyer les données — §8
 
 - [ ] Menu 7 → 2 : les 4 enregistrements, Entrée pour les consignes proposées, nom `formes_v1`, puis `o`
-- [ ] Résultat attendu : 4 consignes, ~359 épisodes pour l'entraînement et ~39 pour le test
+- [ ] Résultat attendu : 4 consignes, **352** épisodes pour l'entraînement et **38** pour le test
 - [ ] Menu 7 → 3 : envoyer `formes_v1_train`, puis `formes_v1_test`
 
-## 5. Week-end — entraîner pi0.5 sur Runpod — §9
+## 5. Entraîner pi0.5 sur Runpod (week-end raté, à replanifier) — §9
 
 - [ ] Crédit suffisant : 4 à 7 $ estimés pour 7,51 $ disponibles → recharger, ou accepter 2 passages
 - [ ] Menu 7 → 4 : pi0.5, jeu `formes_v1` → `outputs/train/pi05_formes_v1_runpod.sh`
@@ -68,7 +68,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
       (jeton en écriture)
 - [ ] Journal d'expériences rempli : date, jeu, recette, étapes, coût, `eval_loss`, sauvegardes — §10.6
 
-## 6. Lundi 12 octobre — tester sur le bras (menu 6) — §10.4, §11
+## 6. Tester sur le bras (menu 6) — §10.4, §11
 
 - [ ] Section 1 faite (caméras recalées !)
 - [ ] Le modèle est déjà téléchargé sur le PC de Tim (fait à la maison)

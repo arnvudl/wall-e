@@ -7,10 +7,20 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-12
 
 ### Modifié
+- Préparation des données : une forme connue reçoit toujours sa consigne avec la couleur (cercle :
+  « Pick the orange circle and place it in the exchange zone »), même si la consigne tapée à
+  l'enregistrement diffère (`CERCLE_1` : sans couleur, « exchangezone »).
 - Recalage des caméras plus souple : « ok » jusqu'à 15 px / 2° / 3 %, « proche » jusqu'à 30 px / 5° / 5 %
   (avant : 5 px / 0,5°, impossible à atteindre à la main). Reste dans ce que l'augmentation absorbe.
 - Recalage une vue à la fois (une seule caméra ouverte) : `gauche` et `droite` restaient noires quand
   les 3 étaient ouvertes ensemble. Entrée = valider la vue à l'œil, `n` = passer, bilan à la fin.
+- Calendrier : le week-end d'entraînement n'a pas eu lieu ; tout glisse d'environ 3 jours.
+
+### Hors dépôt
+- Cercle orange enregistré : `CERCLE_1`, 92 épisodes. Les 4 formes conformes sont prêtes
+  (390 épisodes).
+- Ancien dataset `so101_hexagone` supprimé de Hugging Face.
+- Décision : pas de jeu « vers la poubelle » avant d'avoir testé le geste de base (§18).
 
 ## 2026-10-06
 
