@@ -51,7 +51,10 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [ ] Résultat attendu : 4 consignes, **352** épisodes pour l'entraînement et **38** pour le test
 - [ ] Menu 7 → 3 : envoyer `formes_v1_train`, puis `formes_v1_test`
 
-## 5. Entraîner pi0.5 sur Runpod (week-end raté, à replanifier) — §9
+## 5. Entraîner SmolVLA sur Runpod (remplace pi0.5 depuis le 12 octobre) — §9
+
+> Les lignes ci-dessous parlent de pi0.5 : même procédure avec **SmolVLA** au menu 7 → 4 (~2 à 4 $).
+
 
 - [ ] Crédit suffisant : 4 à 7 $ estimés pour 7,51 $ disponibles → recharger, ou accepter 2 passages
 - [ ] Menu 7 → 4 : pi0.5, jeu `formes_v1` → `outputs/train/pi05_formes_v1_runpod.sh`
@@ -78,6 +81,15 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [ ] 2 ou 3 sauvegardes testées, pas seulement la dernière
 - [ ] Test de perturbation : la main passe devant une caméra, **loin du bras** — §5.8
 - [ ] Bilan (menu 6 → 2) : citer l'intervalle **de Wilson**
+
+## 6 bis. Pendant l'entraînement de `formes_v1` — §16.4, §18
+
+- [ ] Poubelle : ~25 à 30 épisodes **par forme** (les 4), pièces plus grandes / plus petites / d'une autre
+      couleur, consigne « Pick the <couleur> <forme> and place it in the trash »
+- [ ] Plusieurs pièces dans l'alimentation, une seule prise par épisode
+- [ ] Pièces superposées : prendre celle du dessus
+- [ ] Sauvegarde sur Hugging Face (menu 7 → 3), puis préparation `formes_v2` (tout) et réentraînement
+- [ ] Photos des pièces pour YOLO (menu 8), dont les défectueuses
 
 ## 7. Après les premiers tests — §12
 

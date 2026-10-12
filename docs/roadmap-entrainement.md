@@ -1,6 +1,6 @@
 # Feuille de route — de la démonstration au modèle qui trie seul
 
-Pôle IA · Projet Robotique & IA (HELMo, G. Baltus) · état au **6 octobre 2026**
+Pôle IA · Projet Robotique & IA (HELMo, G. Baltus) · état au **12 octobre 2026**
 
 Ce document rassemble tout ce qui a été décidé, vérifié et mesuré pour entraîner le bras SO-101.
 Il couvre :
@@ -22,7 +22,8 @@ Fiabilité des affirmations :
 
 Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou si besoin · ❌ écartée.
 
-**Pour suivre la méthode au jour le jour : [checklist.md](checklist.md).**
+**Pour suivre la méthode au jour le jour : [checklist.md](checklist.md).** Schémas de l'architecture :
+[architecture.md](architecture.md).
 
 ---
 
@@ -57,16 +58,39 @@ Statut des pistes : ✅ retenue · 🔁 remplacée par mieux · ⏸ plus tard ou
 
 ## 0. En bref
 
-- **Données :** 298 démonstrations avec la nouvelle cellule (tapis verts, 3 caméras) : hexagone 103,
-  étoile 100, triangle 95. Le cercle s'enregistre **vendredi 9 octobre**.
+> ### Décisions du lundi 12 octobre (avec le professeur)
+>
+> - **Modèle principal : SmolVLA** (et non plus pi0.5). Les deux PC ont **8 Go** de mémoire graphique
+>   (Tim : 8 Go, et non 12 ; 32 Go de mémoire vive, qui ne servent pas pour un modèle en direct).
+>   pi0.5 pèse ~7,2 Go rien qu'en poids ✅ calculé : il ne tient pas. SmolVLA (~450 M) tient et lit
+>   aussi une consigne. **ACT** reste la base de comparaison.
+> - **La consigne n'est pas tapée par un humain :** l'orchestrateur l'écrit à partir de ce que voit
+>   YOLO, avec un gabarit fixe (« Pick the orange circle and place it in the exchange zone » / « … in
+>   the trash »). « take » au lieu de « pick » n'arrive donc jamais (§4).
+> - **Orchestrateur :** un programme Python fait le lien entre YOLO, SmolVLA, le bras et le P-Robo
+>   ([architecture.md](architecture.md)).
+> - **Défauts définis par le professeur :** pièce **plus grande, plus petite ou d'une autre couleur**.
+>   YOLO reconnaît la forme ; la taille (cm², quadrillage) et la teinte se **mesurent** (§18).
+> - **Poubelle par geste appris, pour les 4 formes** (~25 à 30 épisodes par forme) : chaque forme doit
+>   apparaître avec les deux destinations, sinon le modèle n'apprend pas à lire la consigne (§18).
+> - **Plus la situation est complexe, plus il y a de points :** pièces séparées → plusieurs pièces dans
+>   l'alimentation → pièces superposées (§16.4).
+> - **Ordre :** entraîner tout de suite SmolVLA sur les 4 formes conformes (`formes_v1`) ; **pendant**
+>   l'entraînement, enregistrer la poubelle et les scènes à plusieurs pièces ; puis `formes_v2` (tout) et
+>   réentraîner. Le jeu de test des 4 formes reste le même, donc v1 et v2 se comparent.
+> - **Traçabilité des données :** Hugging Face (chaque jeu est un dépôt versionné) ; DVC écarté (§10.8).
+
+- **Données :** 390 démonstrations avec la nouvelle cellule (tapis verts, 3 caméras) : hexagone 103,
+  étoile 100, triangle 95, cercle orange 92 (enregistré le 12 octobre). Préparées en `formes_v1` :
+  352 pour l'entraînement, 38 pour le test.
 - **Méthode :** apprentissage par **imitation** (recommandé par l'énoncé). Le modèle apprend à reproduire
   nos gestes à partir des 3 images et des positions des moteurs.
 - **Les modèles :**
-  - **principal : pi0.5** (Physical Intelligence, 2025, 3,6 milliards de paramètres). Il comprend une
-    consigne (« pick the green star… »).
-  - **plan B : SmolVLA** (Hugging Face, 2025, 450 millions).
+  - **principal : SmolVLA** (Hugging Face, 2025, 450 millions de paramètres). Il comprend une consigne
+    (« pick the green star… ») et tient dans 8 Go (décision du 12 octobre).
+  - ~~pi0.5~~ (3,6 milliards) : écarté le 12 octobre, trop gros pour nos cartes de 8 Go.
   - **base de comparaison : ACT**, entraîné gratuitement sur le serveur de l'école.
-- **Coût ⚠ :** pi0.5 ≈ 4 à 7 $ sur une L40S Runpod, pour un crédit de 7,51 $. Ça passe, mais c'est juste (§7).
+- **Coût ⚠ :** SmolVLA ≈ 2 à 4 $ sur une L40S Runpod, pour un crédit de 7,51 $ (§7).
 - **Résultats :** tout part sur **Hugging Face, en privé**, y compris chaque sauvegarde pendant
   l'entraînement. Rien à rapatrier sur un PC, et le pod est supprimé à la fin (§9.5).
 - **Garde-fous (§10) :**
@@ -237,7 +261,11 @@ la zone d'échange. On le mesure sur 10 essais par forme.
    coordonnées exactes + type de pièce ──► P-Robo (TCP/IP, handshake)
 ```
 
-- **YOLO** décide **quoi** prendre : quelle pièce, conforme ou non.
+- **L'orchestrateur** (programme Python, pas un modèle) fait parler les blocs : il reçoit la liste des
+  pièces, choisit, **écrit la consigne** avec un gabarit fixe, lance le geste, vérifie, prévient le
+  P-Robo. Schémas : [architecture.md](architecture.md).
+- **YOLO** décide **quoi** prendre : quelle pièce ; la taille et la teinte, mesurées, disent si elle est
+  conforme.
 - **Le modèle appris** décide **comment** aller la saisir. Il **voit** les 3 caméras en permanence.
 - **Le mouvement calculé** garantit une dépose **organisée** (demandée par l'énoncé) et des
   **coordonnées exactes** pour le Stäubli.
@@ -421,7 +449,7 @@ vrille.
 | Diffusion Policy | 2023 | — | ~8–14 Go | non | pas de consigne, pas prioritaire |
 | **SmolVLA** | 2025, Hugging Face | 450 M ✅ | ~10–16 Go (lots de 8) | **oui** | ✅ **plan B** : pré-entraîné sur des bras SO-100/101, **sans accès restreint**, ~1 à 2 Go à faire tourner |
 | pi0 | 2024, Physical Intelligence | ~3 Md | ~24–40 Go | oui | remplacé par pi0.5 |
-| **pi0.5** | 2025, Physical Intelligence | **3,6 Md** ✅ | ~24–40 Go ; **22 Go** mesurés avec l'expert seul et des lots de 32 (RTX 4090) 📖 | **oui** | ✅ **choix principal** : le meilleur en généralisation. Poids : 7,2 Go en bfloat16 ✅ calculé, ça tient sur la 4070 de Tim |
+| **pi0.5** | 2025, Physical Intelligence | **3,6 Md** ✅ | ~24–40 Go ; **22 Go** mesurés avec l'expert seul et des lots de 32 (RTX 4090) 📖 | **oui** | ❌ **écarté le 12 octobre** : le meilleur en généralisation, mais 7,2 Go de poids en bfloat16 ✅ calculé ne tiennent pas dans nos cartes de 8 Go |
 | GR00T N1.x | 2025, NVIDIA | ~3 Md | ~24–40 Go | oui | orienté humanoïdes ; plus lourd à mettre en place |
 | X-VLA, WALL-OSS | 2025 | 0,9 Md et plus | ~24–40 Go | oui | présents dans LeRobot, moins documentés sur SO-101 |
 | OpenVLA | 2024 | 7 Md | > 40 Go | oui | trop gros |
@@ -438,10 +466,16 @@ vrille.
 | Un modèle déjà affiné sur un SO-101 par quelqu'un d'autre (ex. `ViVi-AI/pi05_so101_pick_place`) | ❌ | Autre table, autres caméras, autres objets. Il sert seulement de repère de coût (2 h 46, 22 Go). |
 | ACT + SmolVLA seulement (premier conseil) | 🔁 | L'équipe veut le meilleur modèle pour le budget. pi0.5 devient abordable avec la recette « expert seul » (3 à 7 $ au lieu de 13 à 25 $). |
 | FLUX 3 | ❌ pour l'instant | Pas disponible publiquement. |
+| pi0.5 comme modèle principal | 🔁 SmolVLA (12 oct.) | Le PC de Tim a 8 Go, pas 12. Les 32 Go de mémoire vive ne remplacent pas la carte graphique pour un modèle qui pilote en direct. |
+| pi0.5 sur un GPU loué, le bras au labo (`policy_server` / `robot_client` de LeRobot 0.6.1 ✅ présents) | ⏸ | Possible, mais GPU payé pendant chaque test et dépendance au réseau de l'école ; pas testé. |
 
 ---
 
 ## 7. Le choix pour ce week-end
+
+> **12 octobre :** ce plan date du 6 octobre. Le week-end n'a pas eu lieu, et **SmolVLA remplace pi0.5**
+> (§0) : SmolVLA sur Runpod (L40S, ~2 à 4 $), ACT au serveur de l'école. Le tableau des coûts reste
+> valable.
 
 | | pi0.5 (principal) | SmolVLA (plan B) | ACT (base) |
 |---|---|---|---|
@@ -890,7 +924,7 @@ Le bilan (menu 6 → 2) affiche deux intervalles à 95 % ✅ (calculés par notr
 | Piste | Statut | Pourquoi |
 |---|---|---|
 | Weights & Biases (courbes en ligne) | ⏸ | Pratique pour montrer les courbes au prof, mais demande un compte et une clé API sur le pod ; le journal suffit. Activer : `wandb login`, puis `--wandb.enable=true`. |
-| MLflow, DVC | ❌ | Doublons : Hugging Face versionne déjà données et modèles. |
+| MLflow, DVC | ❌ | Doublons : Hugging Face versionne déjà données et modèles (chaque jeu est un dépôt git), et LeRobot lit directement depuis Hugging Face ; DVC ajouterait un outil et un stockage sans rien apporter (re-discuté le 12 octobre). |
 | Intégration continue (tests à chaque push, GitHub Actions) | ⏸ | Pas encore de dépôt distant ; à ajouter une fois sur GitHub. |
 | Recherche d'hyperparamètres (Optuna, balayages) | ❌ | Chaque essai est un entraînement payant ; on suit les recettes documentées. |
 | Validation croisée (k plis) | ❌ | k entraînements ; envisageable seulement pour YOLO. |
@@ -927,11 +961,11 @@ tourné sur le bras.
 
 ### 11.1 Quel modèle sur quel PC
 
-| | PC de Tim (RTX 4070, 12 Go) | PC d'Arnaud (RTX 4060 portable, 8 Go) |
+| | PC de Tim (8 Go, 32 Go de mémoire vive) | PC d'Arnaud (RTX 4060 portable, 8 Go) |
 |---|---|---|
 | ACT | ✅ | ✅ (même sur processeur) |
-| SmolVLA | ✅ | ✅ après installation de PyTorch CUDA |
-| pi0.5 | ✅ attendu : poids de 7,2 Go en bfloat16 ✅ calculé ; vitesse ⚠ à mesurer | ❌ trop juste |
+| SmolVLA | ✅ attendu ⚠ vitesse à mesurer | ✅ après installation de PyTorch CUDA |
+| pi0.5 | ❌ trop juste (corrigé le 12 octobre : la carte a 8 Go, pas 12) | ❌ trop juste |
 
 - **Installation :** PyTorch avec CUDA s'installe tout seul via `scripts/setup.ps1` si une carte NVIDIA est
   présente (✅ version 2.11.0 + CUDA 12.8 disponible pour Windows et Python 3.12).
@@ -1248,6 +1282,15 @@ met la pièce de côté.
 
 **Test gratuit à faire tôt :** poser 2 ou 3 pièces et regarder ce que fait le modèle actuel.
 
+**Décision du 12 octobre : enregistrer aussi des scènes à plusieurs pièces.** Plus la situation est
+complexe, plus elle rapporte de points. On monte par niveaux :
+1. pièces séparées (fait : `formes_v1`) ;
+2. **plusieurs pièces dans l'alimentation**, une seule prise par épisode, la consigne nomme la forme ;
+3. **pièces superposées** : on prend celle du dessus (l'orchestrateur la choisit).
+
+Les niveaux 2 et 3 s'enregistrent **pendant** l'entraînement de `formes_v1`, puis entrent dans
+`formes_v2`. Le masquage (point 1 ci-dessus) reste la solution de secours s'ils ne suffisent pas.
+
 ### 16.5 Pistes envisagées
 
 | Piste | Statut | Pourquoi |
@@ -1310,13 +1353,22 @@ Seuls `numpy` et `scipy` sont nécessaires.
 
 ## 18. Pièces non conformes
 
-- **Détection :** YOLO classe chaque pièce en **forme + état** (par exemple `etoile_ok`,
-  `etoile_defaut`). Pour la couleur, on peut ajouter un contrôle simple de la teinte par rapport à la
-  couleur attendue de la forme : facile à expliquer et chiffrable.
+- **Défauts (définis par le professeur le 12 octobre) :** pièce **plus grande**, **plus petite** ou
+  **d'une autre couleur**.
+- **Détection :** YOLO reconnaît **la forme**. Le reste se **mesure**, ce qui est simple, chiffrable et
+  facile à justifier :
+  - **taille** : surface de la pièce en cm² (caméra globale fixe, le quadrillage donne l'échelle),
+    comparée à la taille attendue pour la forme ;
+  - **couleur** : teinte mesurée sur la pièce, comparée à la couleur attendue (hexagone jaune, étoile
+    verte, triangle rouge, cercle orange).
+- **Geste vers la poubelle (décision du 12 octobre) : appris, pour les 4 formes.** ~25 à 30 épisodes par
+  forme, consigne « Pick the <couleur> <forme> and place it in the trash », en variant les défauts. Chaque
+  forme doit apparaître **avec les deux destinations** : sinon le modèle apprend « étoile = échange » au
+  lieu de lire la consigne. Une pièce plus grande ou plus petite se saisit un peu différemment : ces
+  épisodes l'apprennent aussi.
 - **Données :** photographier les pièces défectueuses (menu 8 → 2), absentes de nos épisodes.
-- **Dépose à la poubelle :** avec la couche calculée, **pas de nouvel enregistrement**. Saisir une pièce
-  défectueuse est le même geste, seule la destination change. ⚠ Une pièce **déformée** peut se saisir
-  différemment : à vérifier au test.
+- **Dépose calculée (V3) :** elle reste prévue pour poser précisément dans la zone d'échange et donner
+  les coordonnées au P-Robo ; la poubelle, elle, passe par le geste appris.
 
 **Pistes envisagées**
 
@@ -1324,7 +1376,9 @@ Seuls `numpy` et `scipy` sont nécessaires.
 |---|---|---|
 | Un entraînement séparé avec seulement des pièces non conformes, « vers la poubelle » (idée de départ) | 🔁 ⏸ (12 oct.) | Avec la dépose calculée, la destination change mais pas le geste. Il redeviendrait utile si une pièce déformée demande une autre prise. Décision du 12 octobre : pas avant d'avoir testé le geste de base sur les 4 formes. |
 | Laisser le modèle de geste juger les défauts | ❌ | §4 : il n'a vu que des pièces conformes. |
-| Contrôle de teinte en plus de YOLO | ⏸ | Simple et chiffrable ; à faire avec les photos de défauts. |
+| Contrôle de teinte en plus de YOLO | ✅ (12 oct.) | Retenu, avec la mesure de taille : ce sont exactement les défauts définis par le professeur. |
+| YOLO entraîné à reconnaître « conforme / défaut » | ❌ | La taille est relative (plus grand que quoi ?) : une mesure en cm est plus fiable et s'explique mieux. |
+| Poubelle seulement sur 1 ou 2 formes | ❌ | Le modèle associerait la forme à la destination au lieu de lire la consigne. |
 
 ---
 
@@ -1373,6 +1427,9 @@ Seuls `numpy` et `scipy` sont nécessaires.
   modèle → règle de sécurité, test de perturbation, limite de vitesse possible (§5.8).
 - **Statistiques de quantiles :** LeRobot les agrège de façon approchée lors de la fusion. C'est son
   comportement normal ; à garder en tête si pi0.5 se comporte bizarrement aux extrêmes.
+
+**Réponses du professeur (12 octobre) :** défaut = plus grand, plus petit ou autre couleur ; pièces
+séparées **et** superposées, plus la situation est complexe, plus il y a de points.
 
 **Questions pour le professeur (lundi) :**
 1. La démo finale comporte-t-elle des **pièces entassées** (énoncé général), ou seulement des pièces

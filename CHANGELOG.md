@@ -21,6 +21,18 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   les 3 étaient ouvertes ensemble. Entrée = valider la vue à l'œil, `n` = passer, bilan à la fin.
 - Calendrier : le week-end d'entraînement n'a pas eu lieu ; tout glisse d'environ 3 jours.
 
+### Ajouté
+- `docs/architecture.md` : schémas Mermaid (les blocs, le trajet d'une pièce, la boucle de
+  l'orchestrateur, de la donnée au modèle).
+
+### Décidé (avec le professeur)
+- **SmolVLA** remplace pi0.5 comme modèle principal : les deux PC ont 8 Go de mémoire graphique.
+- Orchestrateur Python entre YOLO, SmolVLA, le bras et le P-Robo ; consigne écrite par un gabarit fixe.
+- Défauts : plus grand, plus petit, autre couleur → taille et teinte mesurées, YOLO pour la forme.
+- Poubelle par geste appris pour les 4 formes ; scènes à plusieurs pièces et superposées.
+- Entraîner `formes_v1` maintenant, enregistrer poubelle et plusieurs pièces pendant ce temps, puis
+  `formes_v2`.
+
 ### Hors dépôt
 - Cercle orange enregistré : `CERCLE_1`, 92 épisodes, sauvegardé sur Hugging Face. Les 4 formes conformes sont prêtes
   (390 épisodes).
