@@ -30,9 +30,9 @@ SHAPE_INSTRUCTIONS = {
     "star": "Pick the green star and place it in the exchange zone",
     "etoile": "Pick the green star and place it in the exchange zone",
     "tri": "Pick the red triangle and place it in the exchange zone",
-    "circle": "Pick the circle and place it in the exchange zone",
-    "cercle": "Pick the circle and place it in the exchange zone",
-    "rond": "Pick the circle and place it in the exchange zone",
+    "circle": "Pick the orange circle and place it in the exchange zone",
+    "cercle": "Pick the orange circle and place it in the exchange zone",
+    "rond": "Pick the orange circle and place it in the exchange zone",
 }
 TEST_EVERY = 10
 
@@ -56,8 +56,12 @@ def suggest_instruction(dataset_name: str) -> str:
 
 
 def proposed_instruction(source: SourceDataset) -> str:
-    """The instruction typed when recording if it is a single English one; otherwise the
-    instruction of the shape (the old menu recorded a French "triangle" default everywhere)."""
+    """The instruction of the shape when the name gives it, so every shape is worded the same way
+    with its colour (the old menu recorded a French "triangle" default everywhere, CERCLE_1 has no
+    colour and a typo). Otherwise the instruction typed when recording, if it is a single English one."""
+    lowered = source.name.lower()
+    if any(key in lowered for key in SHAPE_INSTRUCTIONS):
+        return suggest_instruction(source.name)
     if len(source.tasks) == 1 and source.tasks[0].lower().startswith("pick"):
         return source.tasks[0]
     return suggest_instruction(source.name)

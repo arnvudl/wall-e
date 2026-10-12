@@ -23,9 +23,16 @@ def _source(name: str, tasks: list[str]) -> SourceDataset:
     return SourceDataset(name=name, root=Path(name), episodes=1, frames=1, video_info={}, tasks=tasks)
 
 
-def test_preparation_proposes_the_english_instruction_typed_when_recording():
-    typed = "Pick the blue circle and place it in the exchange zone"
-    assert proposed_instruction(_source("CERCLE_1", [typed])) == typed
+def test_known_shapes_get_the_shape_instruction_with_its_colour():
+    # CERCLE_1 was recorded without the colour and with a typo ("exchangezone").
+    recorded = "Pick the circle and place it in the exchangezone"
+    assert proposed_instruction(_source("CERCLE_1", [recorded])) == "Pick the orange circle and place it in the exchange zone"
+
+
+def test_unknown_names_keep_the_english_instruction_typed_when_recording():
+    typed = "Pick the blue square and place it in the exchange zone"
+    assert proposed_instruction(_source("PIECE_1", [typed])) == typed
+    assert proposed_instruction(_source("PIECE_1", ["Prendre la piece"])) == suggest_instruction("PIECE_1")
 
 
 def test_preparation_replaces_the_old_french_default_by_the_shape_instruction():

@@ -41,7 +41,7 @@ def test_teleoperation():
 def test_recording_asks_name_and_instruction_and_defaults_to_no_display():
     calls = _run(["5", "CERCLE_1", "", "", "q"])
     assert calls == [["rec", "--follower-id", "mon_bras_follower", "--leader-id", "mon_bras_leader",
-                      "--name", "CERCLE_1", "--task", "Pick the circle and place it in the exchange zone", "--no-display"]]
+                      "--name", "CERCLE_1", "--task", "Pick the orange circle and place it in the exchange zone", "--no-display"]]
 
 
 def test_recording_cleans_the_name_and_keeps_a_typed_instruction():

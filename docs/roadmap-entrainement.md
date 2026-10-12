@@ -191,6 +191,12 @@ testées sur le matériel au fur et à mesure.
 
 ## 3. Calendrier et rôles
 
+> **Mise à jour du lundi 12 octobre :** le cercle orange est enregistré aujourd'hui (`CERCLE_1`,
+> 92 épisodes) ; le week-end d'entraînement n'a pas eu lieu, faute de temps. Les 4 formes conformes sont
+> donc prêtes, et tout le plan ci-dessous glisse d'environ 3 jours : préparation et envoi, puis pi0.5 sur
+> Runpod et ACT au serveur de l'école, puis les tests sur le bras. Pas de jeu « vers la poubelle » pour
+> l'instant (§18).
+
 | Quand | Arnaud | Tim |
 |---|---|---|
 | **Aujourd'hui / demain** | ✅ licence PaliGemma acceptée ; ✅ dépôt GitHub créé ; y inviter Tim | lire ce document ; créer son compte Hugging Face et accepter lui aussi la licence PaliGemma ; accepter l'invitation GitHub |
@@ -1316,7 +1322,7 @@ Seuls `numpy` et `scipy` sont nécessaires.
 
 | Piste | Statut | Pourquoi |
 |---|---|---|
-| Un entraînement séparé avec seulement des pièces non conformes, « vers la poubelle » (idée de départ) | 🔁 | Avec la dépose calculée, la destination change mais pas le geste. Il redeviendrait utile si une pièce déformée demande une autre prise. |
+| Un entraînement séparé avec seulement des pièces non conformes, « vers la poubelle » (idée de départ) | 🔁 ⏸ (12 oct.) | Avec la dépose calculée, la destination change mais pas le geste. Il redeviendrait utile si une pièce déformée demande une autre prise. Décision du 12 octobre : pas avant d'avoir testé le geste de base sur les 4 formes. |
 | Laisser le modèle de geste juger les défauts | ❌ | §4 : il n'a vu que des pièces conformes. |
 | Contrôle de teinte en plus de YOLO | ⏸ | Simple et chiffrable ; à faire avec les photos de défauts. |
 

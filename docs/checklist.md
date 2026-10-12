@@ -11,7 +11,7 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
 - [x] Dépôt GitHub privé créé (`arnvudl/wall-e`)
 - [ ] Tim invité sur GitHub (Settings → Collaborators) et invitation acceptée
 - [x] Les 3 enregistrements sauvegardés sur Hugging Face (`so101_hex_1`, `so101_star_2`, `so101_triangle_1`)
-- [ ] Ancien dataset `Wall-E-Romo/so101_hexagone` supprimé (par un humain)
+- [x] Ancien dataset `Wall-E-Romo/so101_hexagone` supprimé (par un humain)
 - [ ] Ancien modèle `Wall-E-Romo/act_hexagone` supprimé ou passé en privé (il est public)
 
 ## 1. Au début de chaque séance au labo (sur chaque PC)
@@ -25,14 +25,14 @@ sur le dépôt sont dans [AGENTS.md](../AGENTS.md).
       champ (ni main, ni téléphone, ni objet)
 - [ ] Le Stäubli ne travaille pas dans la zone d'échange
 
-## 2. Vendredi 9 octobre — enregistrer le cercle (menu 5) — §15
+## 2. Enregistrer le cercle (menu 5) — §15 — fait le lundi 12 octobre
 
-- [ ] Section 1 faite
-- [ ] Nom `CERCLE_1` ; consigne en anglais, **avec la couleur** du cercle ; Rerun : non
-- [ ] ~100 épisodes : les 9 cases × ~11, orientations variées
-- [ ] Chaque épisode : bras au repos → saisie → dépose dans la zone d'échange → retour au repos
-- [ ] `2` = sauvegarder, `d` = annuler un raté
-- [ ] Quitter avec `3` tous les 10 à 15 épisodes, puis relancer avec le même nom
+- [x] Section 1 faite
+- [x] Nom `CERCLE_1` ; consigne en anglais (enregistrée sans la couleur : la préparation propose la bonne, « orange circle ») ; Rerun : non
+- [x] ~100 épisodes : les 9 cases × ~11, orientations variées (**92** enregistrés)
+- [x] Chaque épisode : bras au repos → saisie → dépose dans la zone d'échange → retour au repos
+- [x] `2` = sauvegarder, `d` = annuler un raté
+- [x] Quitter avec `3` tous les 10 à 15 épisodes, puis relancer avec le même nom
 - [ ] Relire 2 ou 3 épisodes : menu 7 → 1
 - [ ] Sauvegarde sur Hugging Face : menu 7 → 3 (`so101_cercle_1`)
 
