@@ -1,7 +1,8 @@
 # Le défi des 3 singes : notre problème, expliqué à tout le monde
 
 Ce document explique le problème central du projet **sans maths ni science**, sous forme d'un petit
-défi. On l'a d'abord écrit pour des personnes de 17 ans qui ne font pas de sciences : si elles trouvent
+défi. Ce problème tient en une question : **comment le bras va-t-il chercher la pièce qu'on a choisie,
+quand il y en a plusieurs ?** Le défi prend le cas le plus difficile, deux pièces identiques. On l'a d'abord écrit pour des personnes de 17 ans qui ne font pas de sciences : si elles trouvent
 des solutions, on les compare aux nôtres. La version pour le professeur est dans
 [strategie.md](strategie.md) ; la version scientifique dans [rapport-technique.md](rapport-technique.md).
 
@@ -29,8 +30,8 @@ Chacun n'a **qu'un seul talent** :
 ratée. Le singe du plafond prévient le chef : « La ratée, c'est celle du fond. » Le chef crie : « Prends
 l'étoile verte ! »… et le singe aux mains hésite. Un coup il part vers la bonne, un coup vers l'autre.
 
-**🎯 Ton défi :** comment le chef peut-il s'arranger pour que le singe aux mains attrape **la bonne**
-étoile ?
+**🎯 Ton défi :** comment le chef peut-il s'arranger pour que le singe aux mains aille chercher **la
+pièce que le chef a choisie**, ici la bonne étoile ?
 
 **Les règles :**
 1. On ne peut **pas redresser le singe** : ça coûte très cher et ça prend des jours.

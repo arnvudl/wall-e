@@ -7,6 +7,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-12
 
 ### Documentation refaite
+- `docs/tableau/tableau-3-singes.html` : tableau blanc animé (three.js), 8 tableaux qui vulgarisent les formules
+  du rapport (pile ou face, pixels → cm, conformité, gomme, propositions, carte de saisie, score et « pas
+  là », nombre d'essais interactif).
+- Problème reformulé partout : « comment le bras va-t-il chercher la pièce choisie quand il y en a
+  plusieurs ? » ; les pièces identiques n'en sont que le cas le plus difficile.
 - `strategie.md` (document du professeur) alignée sur le rapport : quatre idées sourcées (masquage,
   sélection, point cible, contraste), ce qui est à nous (la carte de saisie), masquage en premier.
 - Rapport technique : positionnement revu après recherche. Le contraste avec un objet effacé existe déjà

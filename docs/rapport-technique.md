@@ -42,11 +42,13 @@ forme. Conformément à l'énoncé du projet, le geste de saisie est appris par 
 déplace un bras « meneur » et le bras de travail le copie, ce qui produit des démonstrations sur
 lesquelles une politique est entraînée.
 
-**Le problème.** Nous avons affiné la politique SmolVLA [1] sur 315 démonstrations ne comportant *qu'une
-seule pièce*. Face à une seule pièce, la politique sait la trouver : elle la voit. Face à plusieurs
-pièces, en revanche, rien dans ce qu'elle reçoit ne lui indique laquelle est voulue. La consigne
-(« *pick the green star* ») ne lève pas l'ambiguïté lorsque deux étoiles vertes sont présentes, l'une
-conforme et l'autre trop grande : les deux répondent à la même description. Le module de vision, lui,
+**Le problème.** La question posée est simple : *comment le bras va-t-il chercher la pièce choisie par le
+système, lorsque plusieurs pièces sont présentes ?* Nous avons affiné la politique SmolVLA [1] sur 315
+démonstrations ne comportant *qu'une seule pièce*. Face à une seule pièce, la politique sait la trouver :
+elle la voit. Face à plusieurs pièces, en revanche, rien dans ce qu'elle reçoit ne lui indique laquelle
+est voulue, puisqu'elle n'a jamais eu à choisir. Le cas extrême est celui de pièces identiques : la
+consigne (« *pick the green star* ») ne lève pas l'ambiguïté lorsque deux étoiles vertes sont présentes,
+l'une conforme et l'autre trop grande, car les deux répondent à la même description. Le module de vision, lui,
 sait parfaitement laquelle est défectueuse et où elle se trouve, mais la politique ne comprend ni les
 coordonnées, ni les relations spatiales (« à gauche », « la plus grande »), qu'elle n'a jamais
 rencontrées à l'entraînement.

@@ -12,6 +12,7 @@ collaboration avec le pôle Robotique (P-Robo, bras Stäubli) sur la zone d'éch
 | [entrainement-runpod.md](docs/entrainement-runpod.md) | Entraîner sur Runpod : la procédure et les erreurs à ne pas refaire |
 | [strategie.md](docs/strategie.md) | La stratégie, en simple, avec schémas |
 | [rapport-technique.md](docs/rapport-technique.md) | **3-Monkeys**, version scientifique : formulation, formules expliquées, protocole, références |
+| [tableau/tableau-3-singes.html](docs/tableau/tableau-3-singes.html) | Le tableau blanc animé (three.js) : les formules en 8 tableaux vulgarisés ; à ouvrir dans un navigateur |
 | [defi-3-singes.md](docs/defi-3-singes.md) | Le problème expliqué à tout le monde, sous forme de défi, et les solutions |
 | [seance-2026-10-19.md](docs/seance-2026-10-19.md) | La prochaine séance : tester v1 et décider la suite |
 

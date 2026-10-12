@@ -43,10 +43,15 @@ flowchart LR
     O --> T["Table"]
 ```
 
-**Le problème, dit avec les singes :** celui qui parle sait que c'est l'étoile en (3, 3). Mais celui qui
-obéit ne comprend **ni les coordonnées, ni « gauche / droite », ni « la plus grande »** : il ne connaît
-que des phrases comme « prends l'étoile verte », et il a toujours été dressé avec **une seule pièce** sur
-la table. Avec une pièce, il la trouve ; avec deux étoiles presque identiques, il hésite.
+**Le problème, en une phrase : comment le bras va-t-il chercher LA pièce que le chef a choisie, quand il
+y en a plusieurs sur la table ?**
+
+Dit avec les singes : celui qui parle sait quelle pièce il veut (l'étoile en (3, 3)). Mais celui qui obéit
+ne comprend **ni les coordonnées, ni « gauche / droite », ni « la plus grande »** : il ne connaît que des
+phrases comme « prends l'étoile verte », et il a toujours été dressé avec **une seule pièce** sur la
+table. Avec une pièce, il la trouve. Avec plusieurs, rien ne lui dit laquelle prendre : il peut partir
+vers n'importe laquelle. Le cas le plus difficile est celui de deux pièces **identiques** (deux étoiles
+vertes, dont une trop grande), parce que même la consigne ne peut pas les départager.
 
 ## 3. Notre réponse (« 3-Monkeys ») : le bras propose, celui qui parle choisit
 
