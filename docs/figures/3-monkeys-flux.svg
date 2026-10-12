@@ -23,7 +23,7 @@
   <rect class="agent" x="290" y="30" width="220" height="66" rx="4"/>
   <text class="t" x="400" y="54">Perception</text>
   <text class="p" x="400" y="72">pièces 𝒫 en cm, conformité</text>
-  <text class="p" x="400" y="88">(éq. 4–5)</text>
+  <text class="p" x="400" y="88">(éq. 4, 5)</text>
 
   <rect class="agent" x="580" y="30" width="200" height="66" rx="4"/>
   <text class="t" x="680" y="54">Orchestrateur</text>
@@ -39,7 +39,7 @@
   <rect class="agent" x="290" y="170" width="220" height="66" rx="4"/>
   <text class="t" x="400" y="194">Politique gelée π<tspan baseline-shift="sub" font-size="10">θ</tspan></text>
   <text class="p" x="400" y="212">K propositions sur oₜ et sur õₜ</text>
-  <text class="p" x="400" y="228">mêmes tirages ε (éq. 7–8)</text>
+  <text class="p" x="400" y="228">mêmes tirages ε (éq. 7, 8)</text>
 
   <rect class="bloc" x="580" y="170" width="200" height="66" rx="4"/>
   <text class="t" x="680" y="194">Carte de saisie ĝ</text>
@@ -48,7 +48,7 @@
 
   <rect class="bloc" x="820" y="170" width="120" height="66" rx="4"/>
   <text class="t" x="880" y="194">Score sₖ</text>
-  <text class="p" x="880" y="214">(éq. 11–12)</text>
+  <text class="p" x="880" y="214">(éq. 11, 12)</text>
 
   <!-- Ligne 3 -->
   <rect class="bloc" x="580" y="320" width="200" height="66" rx="4"/>

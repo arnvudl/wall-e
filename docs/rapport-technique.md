@@ -299,11 +299,12 @@ renvoient aux équations.*
 La règle de décision complète, que les sections suivantes construisent pas à pas, s'écrit :
 
 $$
-k^\star = \arg\max_{k \in \{1,\dots,K\}}
-\Big[\, -\big\lVert W\big(q_H(A_k) - \hat g(p^\star)\big)\big\rVert
-\;+\; \lambda \min_{p_j \ne p^\star} \big\lVert W\big(q_H(A_k) - \hat g(p_j)\big)\big\rVert
-\;+\; \beta\, \big\langle \Delta_k,\, u^\star \big\rangle \,\Big],
-\qquad A_t = A_{k^\star}. \tag{3}
+\begin{aligned}
+k^\star = \arg\max_{k \in \{1,\dots,K\}} \Big[\;
+& -\big\lVert W\big(q_H(A_k) - \hat g(p^\star)\big)\big\rVert \\
+& +\, \lambda \min_{p_j \ne p^\star} \big\lVert W\big(q_H(A_k) - \hat g(p_j)\big)\big\rVert \\
+& +\, \beta\, \big\langle \Delta_k,\, u^\star \big\rangle \;\Big], \qquad A_t = A_{k^\star}.
+\end{aligned} \tag{3}
 $$
 
 Elle se lit ainsi : parmi K gestes que la politique propose d'elle-même, on exécute celui qui finit le
