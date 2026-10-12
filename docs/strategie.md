@@ -1,4 +1,4 @@
-# Stratégie — la version simple
+# Stratégie : la version simple
 
 Pôle IA · état au 12 octobre 2026. Ce qu'on veut construire et comment, sans jargon. Le détail et les
 sources sont dans [rapport-technique.md](rapport-technique.md) ; ce qui est déjà fait, dans [v1.md](v1.md).
@@ -51,12 +51,12 @@ la table. Avec une pièce, il la trouve ; avec deux étoiles presque identiques,
 ## 3. Notre réponse (« 3-Monkeys ») : le bras propose, celui qui parle choisit
 
 On ne lui apprend pas un nouveau langage (ce serait réentraîner) : **on le guide en choisissant parmi
-ce qu'il sait déjà faire**. Nom de travail : **3-Monkeys** — on ne le garde que si les tests confirment
+ce qu'il sait déjà faire**. Nom de travail : **3-Monkeys** : on ne le garde que si les tests confirment
 que ça marche. Version jeu, pour l'expliquer à n'importe qui : [defi-3-singes.md](defi-3-singes.md).
 
 ```mermaid
 flowchart TD
-    V["Vision : étoile 1 en (3, 1) cm<br/>étoile 2 en (3, 3) cm — trop grande"] --> O["Orchestrateur :<br/>« je veux l'étoile 2 »"]
+    V["Vision : étoile 1 en (3, 1) cm<br/>étoile 2 en (3, 3) cm, trop grande"] --> O["Orchestrateur :<br/>« je veux l'étoile 2 »"]
     O --> P["SmolVLA propose 8 gestes<br/>(au hasard : certains vers l'étoile 1,<br/>d'autres vers l'étoile 2)"]
     P --> C1["Contraste (idée de TAG) :<br/>on efface l'étoile 2 de l'image<br/>et on regarde où le bras irait SANS elle"]
     C1 --> S["On garde le geste qui va<br/>vers l'étoile 2 et PAS<br/>là où il irait sans elle"]
@@ -75,9 +75,21 @@ Trois idées, prises dans la recherche récente, **sans réentraîner le modèle
 **« Effacer »** = remplacer les pixels de la pièce par ceux d'une **photo de la table vide** prise en début
 de séance, comme une gomme. La pièce reste sur la table ; seule l'image donnée au modèle change.
 
-**Différence avec l'autre groupe :** eux effacent **toutes les autres** pièces (masquage) pour que le
-modèle n'en voie qu'une. Nous gardons la scène entière et nous **orientons** le choix. Le masquage reste
-notre filet de sécurité.
+**Et le masquage ?** Effacer **toutes les autres** pièces pour que le modèle n'en voie qu'une marche
+bien (de 43 à 77 % de réussite dans une publication de 2026), donc **on le fait aussi**, en premier,
+quand les pièces sont séparées. Mais il ne sait pas séparer deux pièces **collées** ou **empilées** :
+effacer la voisine abîmerait la bonne. C'est là que la sélection et le contraste prennent le relais.
+
+| Scène | Ce qu'on fait |
+|---|---|
+| Pièces séparées | masquage seul |
+| Une pièce collée à la cible | masquage des autres, puis sélection + contraste |
+| Pièces empilées | sélection + contraste, on prend celle du dessus |
+
+**Honnêtement :** chacune de ces briques existe déjà dans la recherche (voir
+[rapport-technique.md](rapport-technique.md) §4). Ce qui est à nous, c'est la façon de les assembler pour
+**deux pièces identiques**, et la « carte de saisie » apprise sur nos propres démonstrations, qui permet
+de le faire sans capteur 3D ni modèle du bras.
 
 **Coût mesuré ✅** sur nos cartes de 8 Go : 1 geste 828 ms, 8 propositions ~1,1 s, 16 propositions
 (8 + contraste) 1,4 s, pour 1,67 s de mouvement. Ça tient.
@@ -88,7 +100,7 @@ notre filet de sécurité.
 flowchart LR
     M["4 marqueurs ArUco<br/>collés sur le tapis"] --> H["OpenCV retrouve les marqueurs<br/>à chaque démarrage"]
     H --> T["Conversion<br/>pixel → cm sur la table"]
-    T --> Q["Position de chaque pièce<br/>+ case (1–3 × A–C)"]
+    T --> Q["Position de chaque pièce<br/>+ case (1 à 3 × A à C)"]
 ```
 
 Le matériel est remonté à chaque séance : la caméra n'est jamais au même endroit. Les marqueurs

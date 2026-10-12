@@ -1,4 +1,4 @@
-# Le défi des 3 singes — notre problème, expliqué à tout le monde
+# Le défi des 3 singes : notre problème, expliqué à tout le monde
 
 Ce document explique le problème central du projet **sans maths ni science**, sous forme d'un petit
 défi. On l'a d'abord écrit pour des personnes de 17 ans qui ne font pas de sciences : si elles trouvent
@@ -72,9 +72,9 @@ flowchart TD
 | Le laisser **essayer plusieurs fois** et crier « oui ! » quand il part vers la bonne | Le bras **propose 8 gestes**, on garde celui qui va vers la bonne pièce | **nous** | ✅ |
 | **Chaud-froid** : « tu chauffes, tu refroidis » | **Guidage** du geste pendant qu'il se construit | **nous**, variante plus avancée | ✅ |
 | Cacher **la bonne** étoile, regarder où il part, et lui dire « pas là, l'autre » | **Contraste** : on efface la pièce voulue pour voir où irait le bras sans elle, et on s'en écarte | **nous** | ✅ |
-| Retirer l'étoile en trop de la table | Personne ne peut aller à la table | — | ❌ règle 3 |
+| Retirer l'étoile en trop de la table | Personne ne peut aller à la table | aucun | ❌ règle 3 |
 | Le redresser avec deux étoiles | **Réentraîner** le modèle sur des scènes à plusieurs pièces | plus tard (v2) | ❌ règle 1 |
-| Lui apprendre « la plus grande » | Nouvelle consigne à apprendre | — | ❌ règle 2 |
+| Lui apprendre « la plus grande » | Nouvelle consigne à apprendre | aucun | ❌ règle 2 |
 
 **Ce que le défi montre :** le singe aux mains n'a pas besoin de devenir plus intelligent. Il suffit
 que celui qui parle **choisisse parmi ce que le singe aux mains sait déjà faire**. C'est exactement

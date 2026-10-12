@@ -1,4 +1,4 @@
-# Entraîner sur Runpod — la procédure et ce qui s'est passé
+# Entraîner sur Runpod : la procédure et ce qui s'est passé
 
 Ce document sert à **ne pas refaire les mêmes erreurs**. Il décrit la procédure qui a marché pour
 SmolVLA sur `formes_v1` (12 octobre 2026, lancé par Tim) et tout ce qui a coûté du temps ou de l'argent.
@@ -42,7 +42,7 @@ flowchart TD
 | Sauvegardes | `smolvla_formes_v1_step1420`, `2840`, `4260`, `5680`, `7100` + `smolvla_formes_v1` (= `step7100`, même fichier) |
 | Coût | **≈ 9,76 $** sur 10 $ rechargés : ≈ 8 $ utiles, ≈ 1,7 $ de pod resté allumé |
 
-**Lecture des courbes :** la validation baisse puis **plafonne** autour de 0,21–0,23 sans remonter
+**Lecture des courbes :** la validation baisse puis **plafonne** autour de 0,21 et 0,23 sans remonter
 nettement : pas de sur-apprentissage net. L'écart avec l'entraînement (~0,1) est normal avec 315
 épisodes. La meilleure validation (étape 5 200) n'a pas de sauvegarde : on testera **`step5680` et le
 modèle final**. Une `eval_loss` basse ne garantit pas la réussite sur le bras.
@@ -57,7 +57,7 @@ modèle final**. Une `eval_loss` basse ne garantit pas la réussite sur le bras.
 | **Jeton collé par erreur** dans une conversation | Jeton à révoquer | Le taper seulement dans `hf auth login` ; révoquer tout jeton exposé sur huggingface.co/settings/tokens |
 | Collage impossible dans le terminal web | Temps perdu | Passer directement par Jupyter (Upload) |
 | Coupure Wi-Fi de l'affichage Jupyter | Rien : l'entraînement tourne en `nohup` | Ne pas paniquer ; relire les journaux à la reconnexion |
-| `data_s` (chargement des vidéos) au double de `updt_s` au démarrage | Rien : ça s'est stabilisé seul (~0,5 s) | Relever l'étape 200–300 avant de décider de relancer |
+| `data_s` (chargement des vidéos) au double de `updt_s` au démarrage | Rien : ça s'est stabilisé seul (~0,5 s) | Relever l'étape 200 ou 300 avant de décider de relancer |
 
 **Sécurité du compte :** carte bancaire retirée de Runpod, **auto-pay désactivé**, solde 0 $. Recharger
 seulement le montant nécessaire, juste avant de lancer.

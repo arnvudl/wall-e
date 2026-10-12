@@ -1,4 +1,4 @@
-# SO-101 Robotic Project — Pôle IA
+# SO-101 Robotic Project, Pôle IA
 
 Projet « Intégration Robotique & IA » (HELMo, Bac 3 IA, cours de G. Baltus) :
 cellule de conditionnement pilotée par un bras SO-101 (LeRobot), en
@@ -41,13 +41,13 @@ calibrations versionnées dans [`calibration/`](calibration/).
 
 ## Structure
 
-- [`robot_control/`](robot_control/) — le programme `so101` (menu, garde-fou, enregistrement,
+- [`robot_control/`](robot_control/) : le programme `so101` (menu, garde-fou, enregistrement,
   préparation des données, commandes d'entraînement, test des modèles, recalage des caméras).
-- [`calibration/`](calibration/) — l'état de la cellule partagé entre les PC : calibrations des
+- [`calibration/`](calibration/) : l'état de la cellule partagé entre les PC : calibrations des
   bras, numéros de série des adaptateurs USB, image de référence de chaque caméra.
-- [`docs/`](docs/) — documentation (français).
-- [`tests/`](tests/) — tests automatisés (sans matériel).
-- [`vision/`](vision/), [`sorting/`](sorting/), [`communication/`](communication/) — à venir
+- [`docs/`](docs/) : documentation (français).
+- [`tests/`](tests/) : tests automatisés (sans matériel).
+- [`vision/`](vision/), [`sorting/`](sorting/), [`communication/`](communication/) : à venir
   (YOLO, tri, protocole TCP/IP avec le P-Robo).
 
 ## Tests

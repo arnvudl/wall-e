@@ -7,6 +7,12 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-12
 
 ### Documentation refaite
+- Rapport technique : positionnement revu après recherche. Le contraste avec un objet effacé existe déjà
+  sans entraînement (PCD, ICLR 2026) et le guidage vers un point issu de la perception aussi (OmniGuide,
+  2026) ; ajout de TACO, Guided Action Flow et DynaGuide. Notre apport est l'assemblage pour une instance
+  parmi des objets identiques et la carte de saisie apprise. Le masquage est intégré en premier mécanisme
+  (pièces séparées), la sélection et le contraste prennent le relais pour les pièces collées ou empilées ;
+  expérience E7 ajoutée. Formules du texte écrites en caractères simples, tirets longs retirés des docs.
 - **3-Monkeys** (nom de travail) : le problème et notre méthode racontés avec trois singes qui n'ont
   chacun qu'un talent (🙈 la vision voit, 🙊 l'orchestrateur décide, 🙉 le bras obéit). Ajoutés à
   `strategie.md` ; `rapport-technique.md` réécrit comme un article scientifique, sans emoji ni schéma
@@ -87,7 +93,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **PC de Tim installé** (`scripts/setup.ps1`, « CUDA : True », calibrations des bras copiées, connexion
   Hugging Face avec son propre jeton). Sa carte est une **RTX 4070 Laptop de 8 Go** (la roadmap disait 12 Go).
 - **SmolVLA entraîné sur `formes_v1`** (compte Runpod de Tim, H100 PCIe) : 7 100 étapes, ≈ 2 h 25, `loss`
-  ≈ 0,12, `eval_loss` 0,27 → ~0,21–0,23 (plateau). Modèle `Wall-E-Romo/smolvla_formes_v1` et sauvegardes
+  ≈ 0,12, `eval_loss` 0,27 → ~0,21 à 0,23 (plateau). Modèle `Wall-E-Romo/smolvla_formes_v1` et sauvegardes
   `_step1420`, `2840`, `4260`, `5680`, `7100` sur Hugging Face (privés, relus ; le modèle final est
   identique à `step7100`). Coût ≈ 9,76 $, dont ≈ 1,7 $ de pod laissé allumé après la fin. Carte bancaire
   retirée de Runpod. Détail : `docs/roadmap-entrainement.md` §7.1 et `docs/journal-tim-smolvla.md`.
@@ -109,7 +115,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   - les modèles partent dans des dépôts **privés** (`--policy.private=true`) ;
   - le script Runpod envoie chaque sauvegarde sur Hugging Face pendant l'entraînement ;
   - 5 sauvegardes, la dernière sur la dernière étape.
-- Bilan des essais : intervalle de Wilson affiché à côté du bootstrap (le bootstrap donnait « 100–100 % »
+- Bilan des essais : intervalle de Wilson affiché à côté du bootstrap (le bootstrap donnait « 100-100 % »
   à 10/10).
 - Préparation des données : propose la consigne tapée à l'enregistrement quand elle est en anglais.
 - Calendrier : cercle et PC de Tim le vendredi 9 octobre ; entraînement le week-end ; démo le lundi
