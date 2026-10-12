@@ -6,6 +6,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-10-12
 
+### Corrigé
+- Envoi sur Hugging Face : coller l'adresse de l'organisation (`https://huggingface.co/Wall-E-Romo`) au
+  lieu d'appuyer sur Entrée faisait planter le programme ; l'adresse ou le seul nom d'organisation sont
+  maintenant compris.
+
 ### Modifié
 - Préparation des données : une forme connue reçoit toujours sa consigne avec la couleur (cercle :
   « Pick the orange circle and place it in the exchange zone »), même si la consigne tapée à

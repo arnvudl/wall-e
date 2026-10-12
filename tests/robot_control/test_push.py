@@ -1,4 +1,4 @@
-from robot_control.modes.push import compare_upload, default_repo_id, list_local_datasets, local_file_sizes, run_push
+from robot_control.modes.push import compare_upload, default_repo_id, repo_id_from_answer, list_local_datasets, local_file_sizes, run_push
 
 
 def _make_dataset(home, name, episodes=3):
@@ -87,3 +87,12 @@ def test_cancel_before_upload(tmp_path):
     hub = _FakeHub()
     assert _run(tmp_path, ["1", "", "n"], hub) == 1
     assert hub.pushed == []
+
+
+def test_repo_answer_accepts_a_url_or_just_the_organisation():
+    suggested = "Wall-E-Romo/so101_cercle_1"
+    assert repo_id_from_answer("", suggested) == suggested
+    assert repo_id_from_answer("https://huggingface.co/Wall-E-Romo", suggested) == suggested
+    assert repo_id_from_answer("Wall-E-Romo", suggested) == suggested
+    assert repo_id_from_answer("https://huggingface.co/datasets/Wall-E-Romo/autre/", suggested) == "Wall-E-Romo/autre"
+    assert repo_id_from_answer("Wall-E-Romo/autre", suggested) == "Wall-E-Romo/autre"

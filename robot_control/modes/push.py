@@ -61,6 +61,22 @@ def compare_upload(local: dict[str, int], remote: dict[str, int]) -> tuple[list[
     return missing, different
 
 
+def repo_id_from_answer(answer: str, suggested: str) -> str:
+    """Accepts what people paste: empty (keep the suggestion), a Hugging Face URL, or just the
+    organisation; a lone organisation keeps the suggested dataset name."""
+    text = answer.strip().rstrip("/")
+    for prefix in ("https://huggingface.co/", "http://huggingface.co/", "huggingface.co/"):
+        if text.startswith(prefix):
+            text = text[len(prefix):]
+    if text.startswith("datasets/"):
+        text = text[len("datasets/"):]
+    if not text:
+        return suggested
+    if "/" not in text:
+        return f"{text}/{suggested.split('/')[-1]}"
+    return text
+
+
 class Hub(Protocol):
     def push(self, root: Path, repo_id: str) -> None: ...
     def remote_sizes(self, repo_id: str) -> dict[str, int]: ...
@@ -83,7 +99,7 @@ def run_push(home: Path, org: str, hub: Hub, input_fn: Callable[[str], str] = in
     ds = datasets[int(choice) - 1]
 
     suggested = default_repo_id(ds.name, org)
-    repo_id = input_fn(f"Dépôt Hugging Face [{suggested}] : ").strip() or suggested
+    repo_id = repo_id_from_answer(input_fn(f"Dépôt Hugging Face [{suggested}] (Entrée = proposé) : "), suggested)
     if input_fn(f"Envoyer '{ds.name}' vers {repo_id} (privé) ? (o/N) : ").strip().lower() != "o":
         print("Annulé.")
         return 1
