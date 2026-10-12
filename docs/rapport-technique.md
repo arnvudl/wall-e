@@ -1,436 +1,646 @@
 # 3-Monkeys : désigner l'objet à saisir à une politique vision-langage-action gelée, sans réentraînement
 
-**Pôle IA · Projet Robotique & IA (HELMo, G. Baltus) · Arnaud, Tim · état au 12 octobre 2026**
-
-Version simple pour le professeur : [strategie.md](strategie.md) · version grand public :
-[defi-3-singes.md](defi-3-singes.md) · travail réalisé : [v1.md](v1.md).
-
-Fiabilité des affirmations : ✅ mesuré ou vérifié dans le code de LeRobot 0.6.1 · 📖 publié (références
-§10) · ⚠ hypothèse, à tester. **3-Monkeys est un nom de travail** : il ne sera conservé que si les
-expériences du §6 confirment l'hypothèse centrale (H3).
+**Arnaud, Tim** — Pôle IA, projet « Intégration Robotique & IA », HELMo (Liège). Encadrement : G. Baltus.
+Document de travail, 12 octobre 2026.
 
 ---
 
-## Résumé
+### Résumé
 
-Une politique vision-langage-action (VLA), SmolVLA [1], affinée sur 315 démonstrations ne contenant
-**qu'un seul objet**, sait saisir une pièce mais **ne peut pas savoir laquelle** prendre lorsque plusieurs
-pièces, éventuellement visuellement identiques, sont présentes : elle ne reçoit aucune information sur
-la cible. Plutôt que de réentraîner la politique (coût, nouvelles données), nous proposons **3-Monkeys**,
-un schéma d'**orientation au moment de l'inférence** qui répartit le problème entre trois agents : une
-**perception** qui localise les pièces et juge leur conformité, un **orchestrateur** qui choisit la cible,
-et la **politique gelée** qui ne fait que proposer des gestes. La cible est désignée **sans modifier la
-politique** : (i) on tire $K$ propositions de geste grâce au caractère stochastique du *flow matching* ;
-(ii) on les classe par un **score géométrique** fondé sur une carte position → posture de saisie apprise
-sur nos propres démonstrations ; (iii) on ajoute un **contraste contrefactuel** — la prédiction obtenue
-quand la cible est effacée de l'image indique où le bras irait *sans* elle. Le coût mesuré est de
-$T(K) \approx 800 + 40\,K$ ms sur une carte de 8 Go, compatible avec l'exécution en temps réel ✅.
+Les politiques vision-langage-action (VLA) affinées par imitation apprennent à reproduire un geste à
+partir d'images, de l'état du robot et d'une consigne en langage naturel. Lorsque les démonstrations ne
+contiennent qu'un seul objet, la politique ne reçoit, au moment de l'exécution, aucune information lui
+permettant de savoir *lequel* de plusieurs objets saisir ; le problème devient insoluble dès que deux
+objets sont visuellement indiscernables. Nous formalisons ce problème de *désignation de cible* et
+montrons que, sans canal supplémentaire, le taux de réussite d'une politique est borné par $1/n$ pour
+$n$ objets également probables comme cibles. Nous proposons **3-Monkeys**, une méthode d'orientation
+*au moment de l'inférence* qui ne modifie aucun paramètre de la politique. Elle répartit la tâche entre
+trois agents — une perception qui localise et contrôle les pièces, un orchestrateur qui choisit la
+cible, et la politique qui ne fait que proposer des gestes — et transmet la cible par deux mécanismes :
+(i) la *sélection* parmi $K$ propositions tirées grâce au caractère stochastique du *flow matching*,
+notées par un score géométrique fondé sur une carte position → posture de saisie apprise sur les
+démonstrations du robot lui-même ; (ii) un *contraste contrefactuel* qui compare chaque proposition à
+celle obtenue lorsque la cible est effacée de l'image. Sur une carte graphique grand public de 8 Go, le
+coût mesuré est $T(B) \approx 800 + 40\,B$ ms pour un lot de $B$ propositions, compatible avec une
+exécution en temps réel. Nous décrivons le protocole qui permettra de valider l'hypothèse centrale de la
+méthode : la multimodalité des propositions face à plusieurs objets.
+
+*Le nom 3-Monkeys est provisoire : il ne sera conservé que si les expériences de la section 7
+confirment l'hypothèse de multimodalité.*
 
 ---
 
 ## 1. Introduction
 
-### 1.1 Contexte
+**Contexte.** Notre cellule de conditionnement associe un bras à bas coût SO-101 à un bras industriel
+Stäubli. Le SO-101 prend une pièce posée dans une zone d'alimentation de $3 \times 3$ cases et la dépose
+soit dans une zone d'échange, où le Stäubli la reprend, soit dans une poubelle lorsqu'elle est non
+conforme. Une pièce est non conforme si elle est plus grande, plus petite, ou d'une autre couleur que
+prévu pour sa forme. Conformément à l'énoncé du projet, le geste de saisie est appris par *imitation* :
+un opérateur déplace un bras « meneur » et le bras de travail le copie, ce qui produit des démonstrations
+sur lesquelles une politique est entraînée.
 
-Cellule de conditionnement : un bras SO-101 prend une pièce dans une zone d'alimentation 3 × 3 et la
-dépose dans une zone d'échange (reprise par un bras Stäubli) ou à la poubelle si elle est non conforme
-(plus grande, plus petite, ou d'une autre couleur que prévu). La politique de saisie est apprise par
-imitation (téléopération leader → follower), selon la recommandation de l'énoncé.
+**Le problème.** Nous avons affiné la politique SmolVLA [1] sur 315 démonstrations ne comportant *qu'une
+seule pièce*. Face à une seule pièce, la politique sait la trouver : elle la voit. Face à plusieurs
+pièces, en revanche, rien dans ce qu'elle reçoit ne lui indique laquelle est voulue. La consigne
+(« *pick the green star* ») ne lève pas l'ambiguïté lorsque deux étoiles vertes sont présentes, l'une
+conforme et l'autre trop grande : les deux répondent à la même description. Le module de vision, lui,
+sait parfaitement laquelle est défectueuse et où elle se trouve, mais la politique ne comprend ni les
+coordonnées, ni les relations spatiales (« à gauche », « la plus grande »), qu'elle n'a jamais
+rencontrées à l'entraînement.
 
-### 1.2 Le problème, avec les 3 singes
+**L'image des trois singes.** Nous décrivons le système comme trois agents qui ne possèdent chacun
+qu'une seule compétence. La *perception* voit toutes les pièces mais ignore la mission et ne peut pas
+agir. L'*orchestrateur* connaît la mission et décide, mais ne voit pas les images et ne peut pas agir. La
+*politique* agit, mais regarde la scène sans savoir ce qu'elle doit y chercher. La difficulté tient
+entièrement au canal entre l'orchestrateur et la politique : il transporte une consigne, pas une
+désignation.
 
-| Agent | Rôle | Voit | Décide | Agit |
-|---|---|:---:|:---:|:---:|
-| 🙈 Perception (caméras + YOLO + OpenCV) | localise, classe, juge la conformité | ✅ | ❌ | ❌ |
-| 🙊 Orchestrateur (humain en test, puis programme) | connaît la mission, choisit la cible | ❌ | ✅ | ❌ |
-| 🙉 Politique (SmolVLA, gelée) | produit le geste | ✅ *pixels, sans savoir quoi chercher* | ❌ | ✅ |
+| Agent | Voit la scène | Connaît la mission et décide | Agit |
+|---|:---:|:---:|:---:|
+| Perception (caméras, YOLO, OpenCV) | oui | non | non |
+| Orchestrateur (opérateur en essai, programme ensuite) | non | oui | non |
+| Politique (SmolVLA, paramètres gelés) | oui, sans savoir quoi y chercher | non | oui |
 
-L'orchestrateur connaît la cible **en coordonnées de table** ; la politique ne comprend que des images,
-des angles et des consignes en langage naturel apprises sur des scènes à un seul objet. **Le canal entre
-🙊 et 🙉 ne transporte pas l'information « laquelle ».**
+*Tableau 1 — Les trois agents et leur unique compétence.*
 
-### 1.3 Contributions
+**Approche.** La solution la plus directe consisterait à réentraîner la politique sur des scènes à
+plusieurs objets, en lui fournissant explicitement la cible. Elle exige de nouvelles démonstrations et
+un nouvel entraînement payant. Une autre solution, adoptée par d'autres équipes et proche de [7],
+consiste à effacer de l'image tous les objets non désirés. Nous proposons une troisième voie : *laisser
+la politique inchangée et choisir parmi ce qu'elle sait déjà faire*. Une politique fondée sur le *flow
+matching* produit un geste différent pour chaque tirage aléatoire ; face à deux pièces, ses propositions
+devraient se répartir entre les deux. Il suffit alors d'en tirer plusieurs, de reconnaître celle qui se
+dirige vers la cible, et de l'exécuter.
 
-1. Une formulation du problème de **désignation de cible** pour une politique gelée (§2).
-2. **3-Monkeys** : sélection parmi $K$ propositions par un score géométrique **appris sur nos
-   démonstrations** (sans modèle 3D du bras), et contraste contrefactuel **sans entraînement** (§4).
-3. Une mesure de coût sur matériel grand public (§5) et un protocole expérimental (§6).
+**Contributions.**
+1. Une formulation du problème de désignation de cible pour une politique gelée, et une borne montrant
+   qu'il est insoluble sans canal supplémentaire (section 3).
+2. **3-Monkeys**, qui combine une sélection parmi $K$ propositions, notées par une carte position →
+   posture apprise sur les démonstrations du robot, et un contraste contrefactuel sans entraînement
+   (section 5).
+3. Une analyse du nombre de propositions nécessaires et une mesure du coût de calcul sur du matériel
+   grand public (section 6).
+4. Un protocole expérimental fondé sur six expériences, dont une réalisable sans mouvement du robot
+   (section 7).
 
 ---
 
-## 2. Formulation du problème
+## 2. Cadre expérimental
 
-### 2.1 Notations
+**Matériel.** Le bras SO-101 possède six moteurs (base, épaule, coude, deux axes de poignet, pince). La
+scène est filmée par trois caméras de $640 \times 480$ pixels à 30 images par seconde : une vue globale
+au-dessus de la table et deux vues latérales. Le matériel est démonté et remonté à chaque séance ; les
+caméras ne reviennent donc jamais exactement à la même position.
 
-| Symbole | Signification |
-|---|---|
-| $o_t$ | observation à l'instant $t$ : 3 images, état $q_t$, consigne $\ell$ |
-| $q_t \in \mathbb{R}^6$ | angles des 6 moteurs (base, épaule, coude, poignet ×2, pince) |
-| $\ell$ | consigne en anglais (« Pick the green star and place it in the exchange zone ») |
-| $A \in \mathbb{R}^{H \times 6}$ | paquet d'actions, $H = 50$ pas (1,67 s à 30 Hz) |
-| $\pi_\theta$ | politique SmolVLA, paramètres $\theta$ **gelés** |
-| $\mathcal{P} = \{p_1, \dots, p_n\}$ | positions des pièces sur la table, en cm |
-| $p^\star \in \mathcal{P}$ | position de la pièce cible, choisie par l'orchestrateur |
-| $\tilde o_t$ | observation contrefactuelle : $o_t$ où la cible a été effacée |
-| $K$ | nombre de propositions tirées |
+**Données.** Nous avons enregistré 390 démonstrations réparties sur quatre formes (hexagone jaune, étoile
+verte, triangle rouge, cercle orange), chacune avec une seule pièce. Un épisode sur dix de chaque forme
+est réservé au test final (38 épisodes) ; la bibliothèque LeRobot [12] réserve en outre 10 % des 352
+épisodes restants pour la validation, soit 315 épisodes d'apprentissage et 100 551 images au total.
+L'analyse des premières images montre que les pièces ont été posées sur neuf positions très resserrées,
+une par case, et que les trois premières formes et le cercle ont été filmés avec des montages de caméras
+différents. Ces deux constats limitent la généralisation spatiale de la politique ; nous y revenons en
+section 8.
 
-### 2.2 Énoncé
+**Politique.** SmolVLA [1] compte environ 450 millions de paramètres. Un modèle vision-langage compact
+encode les trois images, la consigne et l'état du robot ; un « expert d'action » produit un paquet de
+$H = 50$ actions (1,67 s de mouvement) par *flow matching* [5]. Nous avons gelé le modèle vision-langage
+et entraîné l'expert (environ 100 millions de paramètres) pendant 7 100 étapes par lots de 64. La perte
+de validation décroît de 0,271 à un minimum de 0,209, puis plafonne entre 0,21 et 0,23 sans remonter
+nettement, ce qui n'indique pas de sur-apprentissage marqué. L'entraînement a duré environ 2 h 25 sur
+une carte H100 louée.
 
-On cherche une règle de décision $\mathcal{D}$ qui, à partir de $o_t$, de $\mathcal{P}$ et de $p^\star$,
-produit un paquet $A_t$ tel que le bras saisisse la pièce en $p^\star$ :
+---
+
+## 3. Formulation du problème
+
+**Notations.** À l'instant $t$, l'observation $o_t$ regroupe les trois images, l'état
+$q_t \in \mathbb{R}^6$ (angles des moteurs) et la consigne $\ell$. La politique $\pi_\theta$, de
+paramètres $\theta$ *gelés*, produit un paquet $A \in \mathbb{R}^{H \times 6}$, c'est-à-dire la suite des
+50 postures que le bras doit atteindre. La table porte $n$ pièces de positions
+$\mathcal{P} = \{p_1, \dots, p_n\} \subset \mathbb{R}^2$, exprimées en centimètres dans le repère de la
+table. L'orchestrateur choisit une cible $p^\star \in \mathcal{P}$. L'ensemble des notations est
+récapitulé en annexe B.
+
+**Définition 1 (désignation de cible).** On cherche une règle de décision $\mathcal{D}$ qui, sans
+modifier $\theta$, produit à chaque instant un paquet
 
 $$
-A_t = \mathcal{D}\big(\pi_\theta,\; o_t,\; \mathcal{P},\; p^\star\big)
-\qquad\text{avec } \theta \text{ inchangé.}
+A_t = \mathcal{D}\big(\pi_\theta,\; o_t,\; \mathcal{P},\; p^\star\big) \tag{1}
 $$
 
-**En clair :** on n'a pas le droit de toucher au modèle. On cherche seulement une façon de **l'utiliser**
-pour qu'il aille vers la pièce voulue.
+tel que la séquence des paquets exécutés conduise à la saisie de la pièce située en $p^\star$.
 
-### 2.3 Pourquoi la politique seule échoue
+La règle triviale $\mathcal{D} = \pi_\theta(o_t)$ ignore $p^\star$. La proposition suivante montre
+qu'elle ne peut pas faire mieux que le hasard.
 
-Pendant l'entraînement, chaque scène contient une seule pièce $p$ : la consigne et l'image désignent
-**toujours le même objet**. Rien n'oblige donc la politique à associer une entrée à **une** pièce parmi
-plusieurs. Avec deux pièces de même forme et même couleur, la consigne $\ell$ est identique pour les
-deux : l'information « laquelle » est **absente de l'entrée**. Aucun modèle, si bon soit-il, ne peut la
-deviner.
+**Proposition 1 (borne sans canal de désignation).** Soit $G \in \{1, \dots, n\}$ l'indice de la pièce
+saisie par la politique et $J$ l'indice de la cible. Si la politique ne reçoit pas $J$, alors $G$ et $J$
+sont indépendants sachant $o_t$, et
 
----
+$$
+\Pr(G = J \mid o_t) \;=\; \sum_{i=1}^{n} \Pr(G = i \mid o_t)\,\Pr(J = i \mid o_t) \;\le\; \max_i \Pr(J = i \mid o_t). \tag{2}
+$$
 
-## 3. Travaux liés
+En particulier, si toutes les pièces ont la même probabilité d'être la cible, le taux de réussite est au
+plus $1/n$.
 
-| Travail | Mécanisme | Ce qui est appris | Entraînement de la politique | Lien avec 3-Monkeys |
-|---|---|---|---|---|
-| **V-GPS** [2] (CoRL 2024) | tirer $K$ actions, les **re-classer** | une fonction de valeur (RL hors ligne) | aucun | même principe ; notre score est **géométrique** au lieu d'une valeur apprise |
-| **ITPS** [3] (ICRA 2025) | orienter l'échantillonnage vers un **point**, un tracé ou une correction | rien | aucun | le point cible vient chez nous de la perception, pas d'un humain |
-| **TAG** [4] (2026) | différence entre prédiction normale et prédiction sur **objet effacé**, utilisée comme guidage | la politique, sur des données contrefactuelles | **oui** | nous reprenons le contraste **sans** entraînement |
-| **CGVD** [7] (2026) | **effacer les distracteurs** par inpainting | rien | aucun | le masquage : notre **référence** (43,0 % → 77,5 % 📖) |
-| **FM-Steer** [8] (CVPR 2026, à confirmer) | sélection guidée par valeur pour politiques à *flow matching* | un vérificateur | aucun | même famille de politique que SmolVLA |
-| **CFG** [6] | combinaison de deux prédictions (avec / sans condition) | rien de plus | — | forme de la variante « guidage du champ » (§4.7) |
-| **RTC** [9] (NeurIPS 2025) | calcul du paquet suivant pendant l'exécution | rien | aucun | absorbe le surcoût de calcul (§5) |
+*Démonstration.* La politique calcule $G$ à partir de $o_t$ seulement ; la cible $J$ n'intervient pas
+dans ce calcul. Les deux variables sont donc indépendantes conditionnellement à $o_t$, d'où l'égalité. La
+somme est une moyenne des $\Pr(J = i \mid o_t)$ pondérée par des poids positifs de somme au plus 1 ; elle
+est donc inférieure à leur maximum. $\square$
 
-**Positionnement :** à notre connaissance, aucun de ces travaux ne combine (a) un score de ciblage
-**appris sur les démonstrations du robot lui-même**, (b) un contraste contrefactuel **sans
-entraînement**, (c) sur un bras à bas coût avec des cartes grand public. Cette affirmation reste à
-vérifier par une recherche bibliographique plus large.
+*Interprétation.* Si l'on ne transmet pas d'une manière ou d'une autre la cible à la politique, celle-ci
+« tire à pile ou face » entre les pièces, aussi performante soit-elle. Le problème ne se résout pas par
+un meilleur modèle, mais par un meilleur *canal*. 3-Monkeys construit ce canal sans toucher à la
+politique : il ne lui transmet pas la cible, il agit sur le choix parmi ses propositions.
 
 ---
 
-## 4. Méthode
+## 4. Travaux connexes
 
-### 4.1 Vue d'ensemble
+**Orienter une politique gelée au moment de l'inférence (ITPS).** Wang *et al.* [3] étudient comment un
+humain peut corriger l'intention d'une politique générative pré-entraînée sans la réentraîner.
+L'utilisateur fournit un point cible, un tracé ou une correction physique ; ces indications servent à
+biaiser le processus d'échantillonnage de la politique pour qu'il produise des trajectoires proches de
+l'intention, par exemple en minimisant la distance moyenne entre les états de la trajectoire et le point
+désigné. Les auteurs montrent qu'une intervention naïve fait sortir la politique de sa distribution
+d'entraînement et provoque des échecs, et que l'échantillonnage stochastique offre le meilleur
+compromis entre respect de l'intention et stabilité. *Dans notre cas*, le point cible ne vient pas d'un
+humain mais de la perception : c'est $p^\star$. Nous reprenons l'idée de mesurer l'accord entre une
+trajectoire proposée et un point, mais la distance est calculée dans l'espace des postures du bras,
+grâce à la carte $\hat g$ de la section 5.5, car nous ne disposons pas de la position de la pince en
+coordonnées cartésiennes.
 
-```mermaid
-flowchart TD
-    O["Observation oₜ<br/>(3 images, angles, consigne)"] --> V["🙈 Perception<br/>pièces p₁…pₙ en cm, conformité"]
-    V --> T["🙊 Orchestrateur<br/>cible p*"]
-    O --> K["🙉 Politique gelée<br/>K paquets, bruits ε₁…ε_K"]
-    O --> E["Effacement de la cible<br/>→ õₜ"]
-    E --> KE["🙉 Politique gelée<br/>K paquets, MÊMES bruits"]
-    T --> G["Posture de saisie attendue g(p*)"]
-    K --> S["Score sₖ"]
-    KE --> S
-    G --> S
-    S --> X["Exécuter argmax sₖ<br/>puis recommencer au paquet suivant"]
-```
+**Re-classer des actions candidates (V-GPS, FM-Steer).** Nakamoto *et al.* [2] améliorent des politiques
+généralistes en tirant plusieurs actions candidates et en exécutant celle qu'une fonction de valeur,
+apprise par apprentissage par renforcement hors ligne, juge la meilleure. La politique n'est ni modifiée
+ni même inspectée ; la seule condition est qu'elle soit stochastique. FM-Steer [8] applique la même
+logique aux politiques à *flow matching*, la famille de SmolVLA. *Dans notre cas*, nous reprenons le
+principe « proposer $K$, garder le meilleur », mais le critère n'est pas une valeur générale de
+réussite : c'est la *cohérence avec la cible* $p^\star$. Il ne s'apprend pas par renforcement : il se
+calcule directement à partir des positions données par la perception.
 
-### 4.2 Génération des gestes par la politique (rappel)
+**Contrefactuels et guidage (CFG, TAG).** Le *classifier-free guidance* [6] combine, dans un modèle
+génératif, une prédiction conditionnée et une prédiction non conditionnée, et amplifie leur différence
+pour renforcer l'effet de la condition. Zhou *et al.* [4] transposent cette idée aux VLA avec TAG : ils
+construisent, pour chaque démonstration, une version où l'objet cible est effacé de la vidéo (détection,
+segmentation puis effacement automatiques), entraînent la politique à prédire à partir des deux
+observations, et utilisent au moment de l'inférence la différence entre la prédiction normale et la
+prédiction « sans cible » comme guidage résiduel. Cette différence isole l'influence de l'objet visé et
+réduit les saisies de l'objet voisin. *Dans notre cas*, nous reprenons le contraste mais *sans
+entraînement* : nous effaçons la cible au moment de l'exécution, nous observons où la politique irait
+sans elle, et nous favorisons les propositions qui s'en écartent dans la direction de la cible. Comme nos
+caméras restent fixes pendant une séance, l'effacement se réduit à recopier les pixels d'une photo de la
+table vide.
 
-SmolVLA produit un paquet par *flow matching* [5] : partant d'un bruit, il le transforme
-progressivement en geste en suivant un champ de vitesse appris.
+**Supprimer les distracteurs.** Song *et al.* [7] effacent de l'image les objets qui ne sont pas visés,
+par inpainting, avant de la donner à la politique ; le taux de réussite en scène encombrée passe de
+43,0 % à 77,5 %. C'est l'approche dite de masquage. Elle a l'avantage de remettre la politique dans ses
+conditions d'entraînement, mais modifie l'entrée sur les trois vues et ne traite pas les objets
+superposés. Elle constitue notre méthode de référence.
+
+**Exécution en temps réel.** Black *et al.* [9] calculent le paquet suivant pendant l'exécution du
+paquet courant, ce qui supprime les pauses aux frontières entre paquets. Cette technique absorbe le
+surcoût de calcul de notre méthode (section 6.2).
+
+**Positionnement.** À notre connaissance, aucun de ces travaux ne combine une notation des propositions
+fondée sur une carte posture–position apprise sur les démonstrations du robot lui-même et un contraste
+contrefactuel appliqué sans entraînement, sur un bras à bas coût. Cette affirmation devra être confirmée
+par une recherche bibliographique plus large.
+
+| Travail | Mécanisme | Composant appris | Réentraîne la politique | Emprunt de 3-Monkeys |
+|---|---|---|:---:|---|
+| ITPS [3] | biais de l'échantillonnage vers un point | aucun | non | accord trajectoire–point |
+| V-GPS [2] | re-classement de $K$ candidats | fonction de valeur | non | proposer $K$, garder le meilleur |
+| FM-Steer [8] | idem, politiques à *flow matching* | vérificateur | non | même famille de politique |
+| CFG [6] | différence conditionné / non conditionné | aucun | — | forme du guidage (éq. 13) |
+| TAG [4] | contraste avec la cible effacée | la politique | oui | contraste, sans entraînement |
+| Masquage [7] | effacement des distracteurs | aucun | non | méthode de référence |
+| RTC [9] | calcul pendant l'exécution | aucun | non | absorbe le surcoût |
+
+*Tableau 2 — Positionnement de 3-Monkeys par rapport aux travaux connexes.*
+
+---
+
+## 5. La méthode 3-Monkeys
+
+### 5.1 Vue d'ensemble
+
+La figure 1 résume le flux complet d'une décision. La perception transforme les images en une liste de
+pièces localisées et contrôlées (section 5.2). L'orchestrateur choisit la cible $p^\star$
+(section 5.3). La politique, inchangée, produit $K$ propositions sur l'observation réelle et $K$
+propositions sur une observation où la cible a été effacée, avec les mêmes tirages aléatoires
+(section 5.4). Chaque proposition reçoit un score qui mesure si elle se dirige vers la cible
+(section 5.6) et si la présence de la cible l'y attire (section 5.7). La meilleure est exécutée, puis tout
+recommence au paquet suivant. Lorsque la pince s'est refermée sur une pièce, un trajet enregistré prend
+le relais pour la dépose (section 5.8).
+
+![Figure 1](figures/3-monkeys-flux.svg)
+
+*Figure 1 — Flux d'une décision de 3-Monkeys. Les blocs grisés sont les trois agents ; les numéros
+renvoient aux équations.*
+
+La règle de décision complète, que les sections suivantes construisent pas à pas, s'écrit :
+
+$$
+k^\star = \arg\max_{k \in \{1,\dots,K\}}
+\Big[\, -\big\lVert W\big(q_H(A_k) - \hat g(p^\star)\big)\big\rVert
+\;+\; \lambda \min_{p_j \ne p^\star} \big\lVert W\big(q_H(A_k) - \hat g(p_j)\big)\big\rVert
+\;+\; \beta\, \big\langle \Delta_k,\, u^\star \big\rangle \,\Big],
+\qquad A_t = A_{k^\star}. \tag{3}
+$$
+
+Elle se lit ainsi : parmi $K$ gestes que la politique propose d'elle-même, on exécute celui qui finit le
+plus près de la posture de saisie de la cible (premier terme), le plus loin de celle des autres pièces
+(deuxième terme), et dont la direction est le plus clairement due à la présence de la cible (troisième
+terme). Les sections 5.2 à 5.8 définissent chaque élément, dans l'ordre où il est calculé.
+
+### 5.2 Perception : des pixels aux centimètres
+
+Quatre marqueurs fiduciaires ArUco [10], collés aux coins du tapis à des positions mesurées, sont
+détectés dans l'image globale à chaque démarrage. Ils déterminent une homographie
+$\Phi \in \mathbb{R}^{3 \times 3}$ qui convertit un point de l'image $(u, v)$ en un point de la table
+$(x, y)$ :
+
+$$
+\begin{pmatrix} x \\ y \\ 1 \end{pmatrix} \sim \Phi \begin{pmatrix} u \\ v \\ 1 \end{pmatrix}, \tag{4}
+$$
+
+où $\sim$ signifie « égal à un facteur près » : on divise par la troisième coordonnée. Comme les
+marqueurs sont solidaires du tapis, cette conversion reste juste lorsque la caméra a été déplacée entre
+deux séances. Un détecteur YOLO localise chaque pièce et reconnaît sa forme $c$ ; son centre, converti
+par (4), donne $p_i$.
+
+La conformité se décide par deux mesures, qui correspondent exactement aux défauts définis par
+l'encadrant :
+
+$$
+\text{conforme}(i) \iff \big| S_i - \bar S_c \big| \le \delta_S \;\;\text{et}\;\; d_h\big(h_i, \bar h_c\big) \le \delta_h . \tag{5}
+$$
+
+$S_i$ est la surface de la pièce en cm², obtenue en convertissant son contour par (4) ; $\bar S_c$ est la
+surface habituelle d'une pièce de forme $c$ et $\delta_S$ l'écart toléré, tous deux mesurés sur nos 390
+démonstrations. $h_i$ est la teinte mesurée, $\bar h_c$ la teinte attendue et $d_h$ l'écart angulaire
+sur le cercle des teintes. Une pièce trop grande ou trop petite échoue au premier test, une pièce d'une
+autre couleur au second.
+
+### 5.3 Choix de la cible
+
+L'orchestrateur applique la mission : traiter d'abord les pièces non conformes (vers la poubelle), puis
+les pièces conformes (vers la zone d'échange), en commençant par la pièce la plus accessible, mesurée par
+la distance au pied du bras $b_0$ :
+
+$$
+p^\star = \arg\min_{p_i \in \mathcal{P}_{\text{prio}}} \lVert p_i - b_0 \rVert,
+\qquad
+\mathcal{P}_{\text{prio}} =
+\begin{cases}
+\{ p_i : \lnot\,\text{conforme}(i) \} & \text{s'il en existe,} \\
+\mathcal{P} & \text{sinon.}
+\end{cases} \tag{6}
+$$
+
+La consigne est écrite à partir d'un gabarit fixe (« *Pick the defective star and place it in the
+trash* ») : elle n'est jamais rédigée librement, ce qui évite toute formulation que la politique
+n'aurait pas vue. Pendant les essais, ce rôle est tenu par un opérateur humain.
+
+### 5.4 Propositions de la politique
+
+SmolVLA construit un paquet en partant d'un bruit gaussien qu'il transforme progressivement, en suivant
+un champ de vitesse appris $v_\theta$, en $N = 10$ pas d'Euler :
 
 $$
 A^{(0)} = \varepsilon \sim \mathcal{N}(0, I), \qquad
-A^{(i+1)} = A^{(i)} + \Delta\tau \; v_\theta\big(A^{(i)}, \tau_i \mid o_t, \ell\big), \qquad
-A = A^{(N)}
+A^{(i+1)} = A^{(i)} + \tfrac{1}{N}\, v_\theta\big(A^{(i)}, \tau_i \,\big|\, o_t\big), \qquad
+A = A^{(N)} =: \pi_\theta(o_t, \varepsilon). \tag{7}
 $$
 
-| Élément | En français |
-|---|---|
-| $\varepsilon \sim \mathcal{N}(0, I)$ | un tirage au hasard (bruit gaussien) de la même taille que le paquet |
-| $v_\theta(\cdot)$ | la « flèche » que le modèle indique : dans quelle direction modifier le geste brouillon |
-| $\Delta\tau$, $N = 10$ | on avance par 10 petits pas ✅ (`num_steps = 10`) |
-| $A$ | le geste final : 50 positions successives des 6 moteurs |
-
-**Conséquence clé ✅** (vérifié dans `modeling_smolvla.py` : `sample_actions(..., noise=None)`) : un
-autre bruit $\varepsilon$ donne un autre geste ; et le bruit peut être **imposé**. On peut donc tirer $K$
-gestes différents, et comparer deux observations **avec les mêmes tirages**.
-
-### 4.3 Perception : des pixels aux centimètres
-
-Quatre marqueurs ArUco [10] de positions connues sur le tapis donnent une **homographie** $H$ de l'image
-vers la table, recalculée à chaque démarrage (le montage change à chaque séance).
+Le geste final dépend donc du tirage $\varepsilon$. Nous avons vérifié dans l'implémentation de LeRobot
+0.6.1 que ce tirage est refait à chaque appel et qu'il peut être imposé. Nous exploitons ces deux
+propriétés en tirant $K$ bruits et en les utilisant deux fois :
 
 $$
-\begin{pmatrix} x \\ y \\ 1 \end{pmatrix} \sim H \begin{pmatrix} u \\ v \\ 1 \end{pmatrix},
-\qquad H \in \mathbb{R}^{3 \times 3}
+A_k = \pi_\theta(o_t, \varepsilon_k), \qquad \tilde A_k = \pi_\theta(\tilde o_t, \varepsilon_k), \qquad k = 1, \dots, K, \tag{8}
 $$
 
-| Élément | En français |
-|---|---|
-| $(u, v)$ | position d'un point dans l'image, en pixels |
-| $(x, y)$ | la même position sur la table, en cm |
-| $H$ | la « règle de conversion » image → table, calculée à partir des 4 marqueurs |
-| $\sim$ | égal à un facteur près (on divise par la 3ᵉ coordonnée à la fin) |
-
-La conformité d'une pièce de forme $c$ se juge par deux mesures (défauts définis par le professeur) :
+où $\tilde o_t$ est l'observation dans laquelle la cible a été effacée :
 
 $$
-\text{conforme}(i) \iff \big|\,S_i - \bar S_c\,\big| \le \delta_S \;\;\wedge\;\; d_{\text{teinte}}(h_i, \bar h_c) \le \delta_h
+\tilde o_t = \mathcal{E}(o_t, p^\star), \qquad
+\mathcal{E}(o, p^\star)[u, v] =
+\begin{cases}
+I_{\text{vide}}[u, v] & \text{si } (u, v) \in \Omega(p^\star), \\
+o[u, v] & \text{sinon,}
+\end{cases} \tag{9}
 $$
 
-| Élément | En français |
-|---|---|
-| $S_i$ | surface de la pièce $i$ en cm² (pixels convertis par $H$) |
-| $\bar S_c$, $\delta_S$ | surface normale d'une pièce de forme $c$ et marge tolérée, **mesurées** sur nos 390 épisodes |
-| $h_i$, $\bar h_c$ | teinte mesurée et teinte attendue (hexagone jaune, étoile verte, triangle rouge, cercle orange) |
-| $d_{\text{teinte}}$, $\delta_h$ | écart de couleur sur le cercle des teintes, et écart toléré |
-| $\wedge$ | « et » : la pièce est conforme si **les deux** tests passent |
+avec $\Omega(p^\star)$ l'ensemble des pixels de la cible dans chaque vue et $I_{\text{vide}}$ une photo de
+la table sans pièce, prise au début de la séance. Utiliser *les mêmes* tirages pour $o_t$ et $\tilde o_t$
+est essentiel : la seule différence entre $A_k$ et $\tilde A_k$ est alors la présence de la cible. Les
+$2K$ calculs sont regroupés en un seul lot, ce qui est déterminant pour le coût (section 6.2).
 
-### 4.4 La carte de saisie $g$ : rétro-ingénierie du bras par les données
+### 5.5 Carte de saisie apprise sur les démonstrations
 
-Pour chaque démonstration $j$ : la position de la pièce $p_j$ (première image) et la posture du bras au
-moment où la pince se ferme, $q^{\text{saisie}}_j$. On ajuste :
-
-$$
-\hat g = \arg\min_{g \in \mathcal{G}} \sum_{j=1}^{M} \big\lVert\, g(p_j) - q^{\text{saisie}}_j \big\rVert^2
-\qquad\text{avec}\qquad g_{\text{base}}(p) = \operatorname{atan2}(y - y_0,\; x - x_0) + b
-$$
-
-| Élément | En français |
-|---|---|
-| $M$ | nombre de démonstrations utilisées (jusqu'à 390) |
-| $g(p)$ | la posture que le bras prend **d'habitude** pour saisir une pièce posée en $p$ |
-| $\arg\min \sum \lVert \cdot \rVert^2$ | on choisit la carte qui se trompe le moins sur nos exemples (moindres carrés) |
-| $\mathcal{G}$ | la famille de cartes autorisées : une forme physique + une petite correction |
-| $\operatorname{atan2}(\cdot)$ | l'angle vers la pièce vu depuis le pied du bras $(x_0, y_0)$ : la rotation de la base suit la géométrie |
-| $b$ | décalage de calibration de la base |
-
-Pas de modèle 3D du bras ni de bibliothèque de cinématique (`placo` n'existe pas sous Windows) : c'est
-le bras **lui-même**, à travers nos démonstrations, qui nous apprend sa géométrie. La précision requise
-est faible : $g$ doit seulement **séparer** des pièces distantes de quelques cm.
-
-### 4.5 Sélection parmi $K$ propositions (inspirée de V-GPS et ITPS)
+Pour juger si une proposition se dirige vers la cible, il faut savoir quelle posture le bras adopte pour
+saisir une pièce posée en $p$. Plutôt que d'utiliser un modèle géométrique du bras, nous l'apprenons sur
+nos propres démonstrations. Pour chaque épisode $j$, on relève la position de la pièce $p_j$ (première
+image) et la posture $q^{\text{s}}_j$ à l'instant où la pince se ferme, puis on ajuste
 
 $$
-A_k = \pi_\theta(o_t, \varepsilon_k), \quad k = 1, \dots, K
+\hat g = \arg\min_{g \in \mathcal{G}} \sum_{j=1}^{M} \big\lVert g(p_j) - q^{\text{s}}_j \big\rVert^2,
+\qquad
+g_{\text{base}}(p) = \operatorname{atan2}\big(y - y_0,\; x - x_0\big) + b . \tag{10}
 $$
 
-$$
-s^{\text{cible}}_k = -\,\big\lVert W \big(q_H(A_k) - \hat g(p^\star)\big) \big\rVert
-\;+\; \lambda \min_{p_j \ne p^\star} \big\lVert W \big(q_H(A_k) - \hat g(p_j)\big) \big\rVert
-$$
+La famille $\mathcal{G}$ impose une forme physique : l'angle de la base est l'angle sous lequel le pied
+du bras $(x_0, y_0)$ voit la pièce, à un décalage $b$ près, tandis que l'épaule et le coude dépendent
+surtout de la distance. Une petite régression corrige le reste. Cette carte est une *rétro-ingénierie du
+bras par les données* : c'est le bras, à travers les démonstrations, qui nous enseigne sa géométrie. Elle
+n'a pas besoin d'être précise au millimètre, seulement de séparer des pièces distantes de quelques
+centimètres.
 
-| Élément | En français |
-|---|---|
-| $A_k$ | la $k$-ième proposition de geste (même image, tirage différent) |
-| $q_H(A_k)$ | où se trouve le bras **à la fin** de ce paquet de 50 pas |
-| $\hat g(p^\star)$ | où il **devrait** aller pour saisir la cible |
-| $W$ | poids : on regarde surtout la base, l'épaule et le coude, pas la pince |
-| 1ᵉʳ terme | **pénalité** : plus le geste finit loin de la cible, plus le score baisse |
-| 2ᵉ terme | **bonus** : plus il finit loin des **autres** pièces, mieux c'est ($\lambda$ règle l'importance) |
+### 5.6 Score de ciblage
 
-### 4.6 Contraste contrefactuel « pas là » (inspiré de TAG, sans entraînement)
-
-On efface la cible de l'image (pixels remplacés par la photo de la table vide prise en début de séance),
-puis on rejoue **les mêmes tirages** :
+Notons $q_H(A)$ la posture atteinte à la fin du paquet $A$. Le score de ciblage compare cette posture à
+celle qu'il faudrait pour saisir la cible, et à celles des autres pièces :
 
 $$
-\tilde A_k = \pi_\theta(\tilde o_t, \varepsilon_k), \qquad
-\Delta_k = q_H(A_k) - q_H(\tilde A_k)
+s^{\text{c}}_k = -\big\lVert W\big(q_H(A_k) - \hat g(p^\star)\big)\big\rVert
++ \lambda \min_{p_j \ne p^\star} \big\lVert W\big(q_H(A_k) - \hat g(p_j)\big)\big\rVert . \tag{11}
 $$
 
-$$
-s_k = s^{\text{cible}}_k + \beta \,\Big\langle \Delta_k ,\; \frac{\hat g(p^\star) - q_t}{\lVert \hat g(p^\star) - q_t \rVert} \Big\rangle,
-\qquad A_t = A_{k^\star}, \;\; k^\star = \arg\max_k s_k
-$$
+La matrice diagonale $W$ donne du poids à la base, à l'épaule et au coude, qui déterminent l'endroit
+visé, et peu au poignet et à la pince. Le premier terme pénalise les gestes qui finissent loin de la
+cible ; le second, pondéré par $\lambda$, récompense ceux qui s'éloignent des autres pièces, ce qui
+tranche entre deux propositions également proches de la cible.
 
-| Élément | En français |
-|---|---|
-| $\tilde A_k$ | le geste que le bras ferait **si la cible n'était pas là** (même tirage) |
-| $\Delta_k$ | **l'effet de la cible** : de combien la présence de la cible a déplacé le geste |
-| $\frac{\hat g(p^\star) - q_t}{\lVert \cdot \rVert}$ | la direction « d'ici vers la cible » (longueur 1) |
-| $\langle \cdot , \cdot \rangle$ | produit scalaire : grand si l'effet de la cible pousse **vers** la cible |
-| $\beta$ | importance donnée à ce contraste |
-| $k^\star$ | la proposition gagnante, exécutée par le bras |
+### 5.7 Contraste contrefactuel
 
-**Pourquoi ça peut marcher sans entraînement ⚠ :** dans nos démonstrations, la zone d'alimentation
-devient vide à la fin de chaque épisode ; la politique a donc déjà vu des scènes « sans pièce ». TAG
-apprend ce contraste ; nous faisons l'hypothèse qu'il existe déjà, faiblement, dans la politique.
-
-### 4.7 Variante : guidage du champ de vitesse (à essayer ensuite)
-
-Au lieu de comparer des gestes finis, on mélange les deux « flèches » à chaque pas, comme le
-*classifier-free guidance* [6] :
+Le score (11) évalue *où* va un geste, pas *pourquoi*. Le contraste ajoute cette information. Pour un
+même tirage $\varepsilon_k$, la différence entre le geste produit avec et sans la cible mesure
+l'influence de la cible sur la décision de la politique :
 
 $$
-\hat v = v_\theta(\cdot \mid o_t) + w \,\big( v_\theta(\cdot \mid o_t) - v_\theta(\cdot \mid \tilde o_t) \big)
+\Delta_k = q_H(A_k) - q_H(\tilde A_k), \qquad
+u^\star = \frac{\hat g(p^\star) - q_t}{\lVert \hat g(p^\star) - q_t \rVert}, \qquad
+s_k = s^{\text{c}}_k + \beta\, \langle \Delta_k, u^\star \rangle . \tag{12}
 $$
 
-| Élément | En français |
-|---|---|
-| $v_\theta(\cdot \mid o_t)$ | la direction proposée en voyant la scène réelle |
-| $v_\theta(\cdot \mid \tilde o_t)$ | la direction proposée **sans** la cible |
-| la différence | « ce que la cible attire » |
-| $w$ | on **exagère** cette attraction ($w = 0$ : modèle normal) |
+$u^\star$ est la direction, dans l'espace des postures, qui mène de la posture actuelle à celle de
+saisie de la cible. Le produit scalaire est grand lorsque la présence de la cible déplace le geste dans
+cette direction : la politique va *là parce que la cible y est*, et non par hasard ou attirée par une
+autre pièce. Inversement, un geste qui part au même endroit avec ou sans la cible ($\Delta_k \approx 0$)
+n'apporte aucune preuve d'avoir « vu » la cible. Le paramètre $\beta$ règle l'importance de ce critère.
 
-Demande de modifier la boucle d'intégration de SmolVLA dans LeRobot ; risque de sortir de la zone où le
-modèle est fiable si $w$ est trop grand (observé par ITPS [3]).
+Ce contraste repose sur une hypothèse que TAG [4] n'a pas besoin de faire, puisqu'il entraîne la
+politique sur des observations effacées : nous supposons que $\pi_\theta$ réagit de manière sensée à
+une scène dont la cible a disparu. Elle est plausible chez nous, car la zone d'alimentation devient vide
+à la fin de chaque démonstration ; la politique a donc déjà vu des scènes sans pièce.
 
-### 4.8 Algorithme
+**Variante : guidage du champ de vitesse.** Plutôt que de comparer des gestes achevés, on peut combiner
+les deux champs de vitesse à chaque pas de (7), à la manière du *classifier-free guidance* [6] :
 
-```
-Entrées : politique gelée π, observation o, positions P, cible p*, K, β, λ
-1. õ ← effacer(o, p*)                         # table vide de la séance
-2. tirer ε₁ … ε_K ~ N(0, I)
-3. [A₁…A_K, Ã₁…Ã_K] ← π([o…o, õ…õ], [ε₁…ε_K, ε₁…ε_K])   # un seul lot de 2K
-4. pour k = 1…K : s_k ← score (§4.5 + §4.6)
-5. exécuter A_{argmax s_k} ; au paquet suivant, recommencer en 1
-6. si la pince est fermée sur une pièce : couper π, rejouer le trajet vers poubelle / case d'échange
-```
+$$
+\hat v = v_\theta(\cdot \mid o_t) + w\, \big( v_\theta(\cdot \mid o_t) - v_\theta(\cdot \mid \tilde o_t) \big). \tag{13}
+$$
 
-### 4.9 Dépose
+Pour $w = 0$, on retrouve la politique d'origine ; pour $w > 0$, on amplifie l'attraction de la cible.
+Cette variante agit plus tôt que la sélection, mais un $w$ trop grand peut faire sortir la politique de
+sa distribution, comme l'observent Wang *et al.* [3]. Elle demande de modifier la boucle d'intégration
+de SmolVLA et sera évaluée après la sélection.
 
-Une fois la pince fermée sur la pièce (le moteur de la pince s'arrête avant la fermeture complète), un
-trajet enregistré une fois au leader est **rejoué** vers la poubelle ou la case $k$ de la zone d'échange.
-Dépose répétable, coordonnées exactes pour le P-Robo, aucune donnée supplémentaire.
+### 5.8 Décision, exécution et dépose
+
+La proposition retenue est
+
+$$
+k^\star = \arg\max_k s_k, \qquad A_t = A_{k^\star}, \tag{14}
+$$
+
+ce qui, en développant (11) et (12), redonne la règle complète (3). Le paquet est exécuté et la
+procédure recommence sur la nouvelle observation (commande à horizon glissant). Lorsque le bras approche
+de la cible, la scène et l'état du robot favorisent naturellement la cible : nous attendons que les
+propositions s'y concentrent d'elles-mêmes au fil des paquets.
+
+La saisie est détectée sur le moteur de la pince : lorsque la fermeture commandée dépasse un seuil mais
+que la position mesurée reste en deçà de la fermeture complète, un objet est tenu :
+
+$$
+\text{saisie} \iff q^{\text{pince}}_{\text{cmd}} < \kappa \;\;\text{et}\;\; q^{\text{pince}}_{\text{mes}} - q^{\text{pince}}_{\text{fermée}} > \eta . \tag{15}
+$$
+
+La politique est alors interrompue et un trajet enregistré une fois au bras meneur est rejoué vers la
+poubelle ou vers une case de la zone d'échange. La dépose est répétable, et la case est connue
+exactement, ce que le Stäubli exige.
+
+### 5.9 Algorithme
+
+**Algorithme 1 — Une décision de 3-Monkeys.**
+
+> **Entrées :** politique gelée $\pi_\theta$, observation $o_t$, image de table vide
+> $I_{\text{vide}}$, carte $\hat g$, paramètres $K, \lambda, \beta, W$.
+> **Sortie :** paquet d'actions $A_t$.
+>
+> 1. $\mathcal{P}$, conformité ← perception($o_t$) — éq. (4), (5)
+> 2. $p^\star$ ← choix de la cible — éq. (6)
+> 3. $\tilde o_t \leftarrow \mathcal{E}(o_t, p^\star)$ — éq. (9)
+> 4. tirer $\varepsilon_1, \dots, \varepsilon_K \sim \mathcal{N}(0, I)$
+> 5. calculer en **un seul lot** $A_k = \pi_\theta(o_t, \varepsilon_k)$ et
+>    $\tilde A_k = \pi_\theta(\tilde o_t, \varepsilon_k)$ pour $k = 1, \dots, K$ — éq. (8)
+> 6. pour chaque $k$ : $s_k \leftarrow s^{\text{c}}_k + \beta \langle \Delta_k, u^\star \rangle$ — éq. (11), (12)
+> 7. renvoyer $A_{\arg\max_k s_k}$ — éq. (14)
+>
+> Au paquet suivant, recommencer en 1. Si (15) est vérifiée, interrompre la politique et rejouer la
+> dépose.
 
 ---
 
-## 5. Coût de calcul (✅ mesuré, RTX 4060 portable 8 Go, `scripts/bench_smolvla.py`)
+## 6. Analyse
 
-| Taille du lot $B$ | Usage | Temps mesuré |
+### 6.1 Combien de propositions ?
+
+Soit $f^\star$ la probabilité qu'une proposition prise au hasard se dirige vers la cible. Si les $K$
+tirages sont indépendants, la probabilité qu'au moins l'un d'eux le fasse est
+
+$$
+\Pr(\text{au moins une proposition vers la cible}) = 1 - (1 - f^\star)^K . \tag{16}
+$$
+
+Avec deux pièces et une politique qui hésite de façon équilibrée ($f^\star = 0{,}5$), $K = 8$ donne
+99,6 %. Si la politique préfère nettement l'autre pièce ($f^\star = 0{,}2$), $K = 8$ donne encore 83 % et
+$K = 16$ donne 97 %. La sélection ne peut en revanche rien si $f^\star = 0$, c'est-à-dire si la politique
+ne propose jamais la cible : c'est pourquoi l'hypothèse de multimodalité (section 7) est centrale.
+Lorsque le score est parfait, le taux de réussite de 3-Monkeys est donc approximativement (16) multiplié
+par le taux de réussite de la saisie elle-même, à comparer à la borne $1/n$ de la proposition 1.
+
+### 6.2 Coût de calcul
+
+Nous avons mesuré le temps d'un appel à la politique pour plusieurs tailles de lot $B$ sur une carte
+RTX 4060 portable de 8 Go (tableau 3). Un ajustement par moindres carrés donne
+
+$$
+T(B) \approx 800~\text{ms} + 40~\text{ms} \times B . \tag{17}
+$$
+
+La partie fixe (environ 800 ms) correspond au traitement des images et de la consigne ; chaque
+proposition supplémentaire ne coûte qu'environ 40 ms, car la carte les calcule en parallèle. La
+configuration complète ($K = 8$ avec contraste, soit $B = 16$) prend 1,45 s, en deçà des 1,67 s que dure
+un paquet. Avec l'exécution asynchrone de [9], le bras n'a donc pas à attendre. La mémoire graphique
+maximale est de 1,6 Go. Sur processeur, un seul appel prend environ 47 s, ce qui exclut ce mode.
+
+| $B$ | Usage | Temps mesuré |
 |---:|---|---:|
 | 1 | politique seule | 828 ms |
-| 2 | contraste sur 1 tirage | 908 ms |
-| 8 | $K = 8$ (§4.5) | ~1 090 ms |
-| 16 | $K = 8$ + contraste (§4.6) | 1 446 ms |
+| 2 | contraste sur un tirage | 908 ms |
+| 8 | sélection, $K = 8$ | 1 090 ms |
+| 16 | sélection et contraste, $K = 8$ | 1 446 ms |
 
-Ajustement linéaire par moindres carrés sur ces 4 points :
-
-$$
-T(B) \approx 800 \text{ ms} + 40 \text{ ms} \times B
-$$
-
-| Élément | En français |
-|---|---|
-| 800 ms | la partie **fixe** : lire les images et la consigne |
-| 40 ms par geste | ce que coûte **chaque proposition en plus** : la carte graphique les calcule en parallèle |
-
-Un paquet couvre $H / 30 = 1{,}67$ s de mouvement. Pour $B = 16$, $T \approx 1{,}44$ s $< 1{,}67$ s : avec
-RTC [9] (calcul du paquet suivant pendant l'exécution), le bras n'attend pas. Mémoire maximale : 1,6 Go.
-Mesure faite avec des images aléatoires : elle porte sur la **vitesse**, pas sur la qualité.
+*Tableau 3 — Temps d'un appel à SmolVLA selon la taille du lot (RTX 4060 portable, 8 Go). Mesures
+réalisées avec des images aléatoires : elles portent sur la vitesse, pas sur la qualité des gestes.*
 
 ---
 
-## 6. Protocole expérimental
+## 7. Protocole expérimental
 
-### 6.1 Hypothèses
+**Hypothèse 1 (multimodalité).** Face à deux pièces, les $K$ propositions de la politique se répartissent
+entre elles plutôt que de converger vers un geste intermédiaire.
 
-| # | Hypothèse | Test | Bras en mouvement ? |
-|---|---|---|---|
-| H1 | v1 saisit une pièce seule (≥ 7/10 par forme) | E1 | oui |
-| H2 | Avec des pièces **différentes**, la consigne seule désigne la bonne | E2 | oui |
-| **H3** | **Face à deux pièces, les $K$ tirages sont multimodaux** (certains vers chaque pièce) | E3 | **non** |
-| H4 | La sélection (§4.5) augmente le taux de bonne pièce | E4 vs E2 | oui |
-| H5 | Le contraste (§4.6) apporte un gain en plus de H4 | E5 vs E4 | oui |
-| H6 | 3-Monkeys est au moins aussi bon que le masquage | E6 vs E5 | oui |
-
-**H3 est l'hypothèse centrale** : si la politique « moyenne » au lieu de choisir, la sélection n'a rien
-de bon à choisir. Elle se teste **sans faire bouger le bras** (on calcule les propositions et on regarde
-où elles finissent).
-
-### 6.2 Mesures
-
-Pour chaque essai : **bonne pièce saisie** ($r$), **mauvaise pièce** ($m$), **raté** ($e$), comptés
-séparément.
+Cette hypothèse conditionne toute la méthode. Elle se teste *sans mouvement du bras* : on calcule les
+propositions sur des scènes réelles et on regarde où elles finissent. Pour une scène à deux pièces, on
+définit la part $f_i$ des propositions qui finissent plus près de $\hat g(p_i)$ que de l'autre pièce, et
+l'indice
 
 $$
-\hat\rho = \frac{r}{n}, \qquad
-\text{IC}_{95\%} = \frac{\hat\rho + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat\rho(1-\hat\rho)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}},
-\quad z = 1{,}96
+\mu = \min(f_1, f_2) \in \big[0, \tfrac{1}{2}\big]. \tag{18}
 $$
 
-| Élément | En français |
-|---|---|
-| $\hat\rho$ | taux de réussite observé ($r$ réussites sur $n$ essais) |
-| $\text{IC}_{95\%}$ | **intervalle de Wilson** [11] : la plage où se trouve probablement le vrai taux |
-| $z = 1{,}96$ | valeur pour une confiance de 95 % |
-| pourquoi Wilson | avec 10 essais, « 10/10 » ne veut pas dire 100 % : Wilson donne 72–100 % |
+$\mu = 0$ signifie que la politique va toujours vers la même pièce ; $\mu = 1/2$ qu'elle partage
+parfaitement. L'hypothèse est retenue si $\mu \ge 1/K$ dans la grande majorité des scènes.
 
-**Indice de multimodalité (E3).** Pour une scène à deux pièces $p_1, p_2$ :
+**Expériences.** Le tableau 4 décrit les six expériences. Chaque essai est classé en saisie de la bonne
+pièce, saisie d'une autre pièce, ou échec ; distinguer les deux derniers cas est indispensable pour
+savoir si la méthode corrige le choix de la cible ou seulement le geste. Les mêmes positions, tirées au
+sort et comprenant des bords et des coins, sont utilisées pour toutes les méthodes, dans un ordre
+alterné.
 
-$$
-\mu = \min\big(f_1, f_2\big), \qquad f_i = \frac{1}{K}\,\#\Big\{k : \big\lVert q_H(A_k) - \hat g(p_i)\big\rVert < \big\lVert q_H(A_k) - \hat g(p_{3-i})\big\rVert\Big\}
-$$
-
-| Élément | En français |
-|---|---|
-| $f_i$ | la part des $K$ propositions qui vont plutôt vers la pièce $i$ |
-| $\mu$ | la plus petite des deux parts : 0 = il va toujours vers la même, 0,5 = il partage parfaitement |
-| critère | H3 acceptée si $\mu \ge 1/K$ dans la plupart des scènes (au moins une proposition vers chaque pièce) |
-
-### 6.3 Plan
-
-Mêmes positions tirées pour toutes les méthodes ; 10 essais par condition ; ordre des méthodes
-alterné pour éviter l'effet d'usure ou de lumière. Détail de la séance du 19 octobre :
-[seance-2026-10-19.md](seance-2026-10-19.md).
-
----
-
-## 7. Menaces à la validité
-
-| Type | Menace | Parade |
+| | Condition | Question |
 |---|---|---|
-| Interne | Montage des caméras différent entre les données (✅ constaté : le cercle filmé autrement) | Résultats **par forme** ; ArUco ; v2 sur plusieurs montages |
-| Interne | Lumière qui change entre méthodes | Ordre alterné, même séance |
-| Interne | Effacement imparfait (ombres, pièces collées) | Contour précis, table vide de la séance |
-| Construction | « Réussite » mal définie | Bonne / mauvaise pièce / raté séparés |
-| Externe | Positions jamais vues (✅ nos pièces sont sur 9 points) | Positions tirées incluant coins et bords |
-| Statistique | 10 essais = intervalles larges | Wilson ; ne conclure qu'aux écarts nets |
+| E1 | une pièce seule | la politique saisit-elle une pièce (au moins 7 sur 10 par forme) ? |
+| E2 | pièces de formes différentes, consigne seule | la consigne suffit-elle quand les pièces se distinguent ? |
+| E3 | deux pièces, bras immobile | l'hypothèse 1 est-elle vérifiée (indice $\mu$) ? |
+| E4 | E2 avec sélection, éq. (11) | la sélection augmente-t-elle le taux de bonne pièce ? |
+| E5 | E4 avec contraste, éq. (12) | le contraste apporte-t-il un gain supplémentaire ? |
+| E6 | mêmes scènes, masquage [7] | 3-Monkeys fait-il au moins aussi bien que la référence ? |
 
-## 8. Limites
+*Tableau 4 — Expériences prévues. E3 ne fait pas bouger le robot.*
 
-- **Pièces superposées :** l'effacement de la pièce du dessous est mal défini ; on prend celle du dessus.
-- **Si H3 est rejetée**, 3-Monkeys n'a rien à sélectionner : repli sur le masquage, puis réentraînement
-  sur des scènes à plusieurs pièces (v2).
-- $\hat g$ est moins sûre dans les zones peu couvertes par nos démonstrations.
+**Incertitude.** Avec dix essais par condition, un taux observé $\hat\rho = r/n$ est très incertain.
+Nous rapportons l'intervalle de Wilson [11] à 95 % :
 
-## 9. Travaux futurs
+$$
+\frac{\hat\rho + \frac{z^2}{2n} \pm z \sqrt{\frac{\hat\rho (1 - \hat\rho)}{n} + \frac{z^2}{4 n^2}}}{1 + \frac{z^2}{n}},
+\qquad z = 1{,}96, \tag{19}
+$$
 
-1. Réentraînement unique (v2) : plusieurs montages, formes mélangées, marqueurs en place, pièces
-   partout, augmentation géométrique plus forte. 3-Monkeys s'applique ensuite tel quel.
-2. Remplacer le score géométrique par une petite fonction de valeur apprise (comme V-GPS [2]).
-3. Guidage du champ de vitesse (§4.7).
+qui reste informatif aux extrêmes : un résultat de 10 sur 10 correspond à un taux réel compris entre 72 et
+100 %, et non à une certitude. Nous ne concluons qu'aux écarts qui dépassent ces intervalles.
 
-## 10. Références
+---
 
-1. M. Shukor, R. Cadene et al., *SmolVLA: A Vision-Language-Action Model for Affordable and Efficient
-   Robotics*, 2025. [arXiv:2506.01844](https://arxiv.org/abs/2506.01844)
-2. M. Nakamoto, O. Mees, A. Kumar, S. Levine, *Steering Your Generalists: Improving Robotic Foundation
-   Models via Value Guidance* (V-GPS), CoRL 2024. [arXiv:2410.13816](https://arxiv.org/abs/2410.13816) ·
-   [PMLR](https://proceedings.mlr.press/v270/nakamoto25a.html)
-3. Y. Wang et al., *Inference-Time Policy Steering through Human Interactions* (ITPS), ICRA 2025.
-   [arXiv:2411.16627](https://arxiv.org/abs/2411.16627)
-4. J. Zhou et al., *TAG: Target-Agnostic Guidance for Stable Object-Centric Inference in
-   Vision-Language-Action Models*, 2026. [arXiv:2603.24584](https://arxiv.org/abs/2603.24584)
-5. Y. Lipman et al., *Flow Matching for Generative Modeling*, ICLR 2023.
-   [arXiv:2210.02747](https://arxiv.org/abs/2210.02747)
-6. J. Ho, T. Salimans, *Classifier-Free Diffusion Guidance*, 2022.
-   [arXiv:2207.12598](https://arxiv.org/abs/2207.12598)
-7. S. Song, S. Kodagoda, M. Carmichael, K. Thiyagarajan, *Overcoming Visual Clutter in Vision Language
-   Action Models via Concept-Gated Visual Distillation*, 2026.
-   [arXiv:2603.10340](https://arxiv.org/abs/2603.10340)
-8. *FM-Steer: Enhance Generalist Policies with Value-Guided Cascaded Denoising*, CVPR 2026 (venue à
-   confirmer). [chatpaper](https://chatpaper.com/paper/293668)
-9. K. Black, M. Y. Galliker, S. Levine, *Real-Time Execution of Action Chunking Flow Policies* (RTC),
-   NeurIPS 2025. [arXiv:2506.07339](https://arxiv.org/abs/2506.07339)
-10. S. Garrido-Jurado et al., *Automatic generation and detection of highly reliable fiducial markers
-    under occlusion* (ArUco), Pattern Recognition 47(6), 2014.
-11. E. B. Wilson, *Probable Inference, the Law of Succession, and Statistical Inference*, JASA 22, 1927.
-12. Physical Intelligence, *π0.5: a Vision-Language-Action Model with Open-World Generalization*, CoRL
-    2025. [arXiv:2504.16054](https://arxiv.org/abs/2504.16054) — écarté (trop gros pour 8 Go).
-13. T. Zhao et al., *Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware* (ACT), 2023.
-    [arXiv:2304.13705](https://arxiv.org/abs/2304.13705) — base de comparaison.
-14. S. Ross, G. Gordon, D. Bagnell, *A Reduction of Imitation Learning and Structured Prediction to
-    No-Regret Online Learning* (DAgger), AISTATS 2011. [arXiv:1011.0686](https://arxiv.org/abs/1011.0686)
+## 8. Discussion et limites
+
+**Couverture des données.** Les pièces des démonstrations occupent neuf positions resserrées. La
+politique comme la carte $\hat g$ sont donc moins sûres entre les cases et dans les coins ; la forme
+physique imposée à $\hat g$ limite ce défaut pour la carte, pas pour la politique.
+
+**Montage des caméras.** Le cercle a été filmé avec un montage différent des trois autres formes, et le
+montage change à chaque séance. Les résultats seront rapportés par forme, et un réentraînement unique
+sur plusieurs montages est prévu ; 3-Monkeys s'appliquera tel quel au modèle obtenu.
+
+**Objets superposés.** L'effacement d'un objet partiellement caché est mal défini ; nous saisissons alors
+l'objet du dessus. Ce cas reste ouvert.
+
+**Si l'hypothèse 1 est rejetée.** La sélection n'a alors rien à choisir. Le guidage (13) peut créer une
+préférence que la politique n'exprime pas spontanément ; à défaut, le masquage, puis un réentraînement
+sur des scènes à plusieurs objets, restent possibles.
+
+---
+
+## 9. Conclusion
+
+Une politique entraînée sur des scènes à un seul objet ne peut pas, par construction, choisir entre
+plusieurs objets : sa réussite est bornée par le hasard. 3-Monkeys rétablit ce choix sans réentraîner la
+politique, en confiant la décision à la perception et à l'orchestrateur et en n'utilisant la politique
+que pour proposer des gestes. Les propositions sont notées par leur cohérence avec la cible, mesurée
+grâce à une carte apprise sur les démonstrations du robot, et par l'influence que la cible exerce sur
+elles. La méthode tient dans le budget de calcul d'une carte grand public. Sa validité repose sur une
+hypothèse de multimodalité que nous testerons en priorité, sans faire bouger le robot.
+
+---
+
+## Annexe A. Le problème raconté simplement : le défi des trois singes
+
+Trois singes trient des étoiles dans une usine. Le premier, au plafond, voit toute la table mais ignore
+la mission et n'a pas de bras. Le deuxième, le chef, connaît la mission (« jeter les étoiles ratées »)
+mais se trouve dans une autre pièce. Le troisième est le seul à pouvoir attraper les pièces ; il a été
+dressé avec une seule étoile sur la table et ne comprend qu'une phrase, « prends l'étoile verte ». Le
+jour où deux étoiles vertes presque identiques sont sur la table, il hésite. Comment le chef peut-il
+obtenir la bonne étoile sans redresser le singe ni lui apprendre de nouveaux mots ?
+
+On peut cacher l'autre étoile : c'est le masquage. On peut laisser le singe esquisser plusieurs gestes et
+approuver celui qui part vers la bonne : c'est la sélection (11). On peut cacher la *bonne* étoile,
+regarder où il partirait sans elle, et lui dire « pas là » : c'est le contraste (12). Aucune de ces
+solutions ne rend le singe plus intelligent ; toutes consistent à choisir parmi ce qu'il sait déjà faire.
+La version complète du défi, destinée au grand public, se trouve dans [defi-3-singes.md](defi-3-singes.md).
+
+## Annexe B. Notations
+
+| Symbole | Signification |
+|---|---|
+| $o_t$, $\tilde o_t$ | observation réelle ; observation où la cible est effacée |
+| $q_t \in \mathbb{R}^6$ | angles des six moteurs à l'instant $t$ |
+| $\pi_\theta$ | politique SmolVLA, paramètres $\theta$ gelés |
+| $A$, $H = 50$ | paquet d'actions ; nombre de pas par paquet (1,67 s) |
+| $q_H(A)$ | posture atteinte à la fin du paquet $A$ |
+| $\varepsilon_k$ | $k$-ième tirage aléatoire, utilisé pour $o_t$ et pour $\tilde o_t$ |
+| $\mathcal{P}$, $p^\star$ | positions des pièces sur la table (cm) ; position de la cible |
+| $\Phi$ | homographie image → table, éq. (4) |
+| $S_i$, $h_i$ | surface (cm²) et teinte mesurées de la pièce $i$ |
+| $\hat g(p)$ | posture de saisie attendue pour une pièce en $p$, éq. (10) |
+| $W$, $\lambda$, $\beta$, $w$ | poids des articulations ; poids de l'éloignement, du contraste, du guidage |
+| $\Delta_k$, $u^\star$ | effet de la cible sur le geste $k$ ; direction vers la cible |
+| $K$, $B$ | nombre de propositions ; taille du lot de calcul ($B = 2K$ avec contraste) |
+
+---
+
+## Références
+
+1. M. Shukor, R. Cadene *et al.* SmolVLA: A Vision-Language-Action Model for Affordable and Efficient
+   Robotics. [arXiv:2506.01844](https://arxiv.org/abs/2506.01844), 2025.
+2. M. Nakamoto, O. Mees, A. Kumar, S. Levine. Steering Your Generalists: Improving Robotic Foundation
+   Models via Value Guidance. *Conference on Robot Learning (CoRL)*, 2024.
+   [arXiv:2410.13816](https://arxiv.org/abs/2410.13816).
+3. Y. Wang *et al.* Inference-Time Policy Steering through Human Interactions. *IEEE International
+   Conference on Robotics and Automation (ICRA)*, 2025. [arXiv:2411.16627](https://arxiv.org/abs/2411.16627).
+4. J. Zhou, Z. Zhan, R. Zhai, Q. Lyu, H. Liu, K. Wang, L. Lin, G. Wang. TAG: Target-Agnostic Guidance for
+   Stable Object-Centric Inference in Vision-Language-Action Models.
+   [arXiv:2603.24584](https://arxiv.org/abs/2603.24584), 2026.
+5. Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, M. Le. Flow Matching for Generative Modeling.
+   *International Conference on Learning Representations (ICLR)*, 2023.
+   [arXiv:2210.02747](https://arxiv.org/abs/2210.02747).
+6. J. Ho, T. Salimans. Classifier-Free Diffusion Guidance.
+   [arXiv:2207.12598](https://arxiv.org/abs/2207.12598), 2022.
+7. S. Song, S. Kodagoda, M. Carmichael, K. Thiyagarajan. Overcoming Visual Clutter in Vision Language
+   Action Models via Concept-Gated Visual Distillation. [arXiv:2603.10340](https://arxiv.org/abs/2603.10340), 2026.
+8. FM-Steer: Enhance Generalist Policies with Value-Guided Cascaded Denoising. *CVPR*, 2026 (référence
+   à confirmer).
+9. K. Black, M. Y. Galliker, S. Levine. Real-Time Execution of Action Chunking Flow Policies. *NeurIPS*,
+   2025. [arXiv:2506.07339](https://arxiv.org/abs/2506.07339).
+10. S. Garrido-Jurado, R. Muñoz-Salinas, F. J. Madrid-Cuevas, M. J. Marín-Jiménez. Automatic generation
+    and detection of highly reliable fiducial markers under occlusion. *Pattern Recognition*,
+    47(6):2280–2292, 2014.
+11. E. B. Wilson. Probable Inference, the Law of Succession, and Statistical Inference. *Journal of the
+    American Statistical Association*, 22(158):209–212, 1927.
+12. R. Cadene *et al.* LeRobot: State-of-the-art Machine Learning for Real-World Robotics in PyTorch.
+    <https://github.com/huggingface/lerobot>, 2024.

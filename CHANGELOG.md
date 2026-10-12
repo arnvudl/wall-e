@@ -9,9 +9,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ### Documentation refaite
 - **3-Monkeys** (nom de travail) : le problème et notre méthode racontés avec trois singes qui n'ont
   chacun qu'un talent (🙈 la vision voit, 🙊 l'orchestrateur décide, 🙉 le bras obéit). Ajoutés à
-  `strategie.md` ; `rapport-technique.md` réécrit en format d'article (résumé, formulation, formules
-  décomposées en français, algorithme, coût $T(B) pprox 800 + 40B$ ms, hypothèses H1–H6, indice de
-  multimodalité, menaces à la validité) ; nouveau `defi-3-singes.md` (défi grand public, indices,
+  `strategie.md` ; `rapport-technique.md` réécrit comme un article scientifique, sans emoji ni schéma
+  Mermaid : résumé, introduction, borne $1/n$ sans canal de désignation (proposition 1), travaux connexes
+  rédigés (ITPS, V-GPS, TAG, masquage, RTC) et rapportés à notre cas, méthode en 19 équations reliées
+  par une règle de décision complète, figure du flux (`docs/figures/3-monkeys-flux.svg`), algorithme,
+  analyse du nombre de propositions et du coût ($T(B) pprox 800 + 40B$ ms), protocole, limites ; nouveau `defi-3-singes.md` (défi grand public, indices,
   solutions et leur équivalent dans le projet).
 - Le dossier `docs/` ne garde que 5 documents : `v1.md` (tout ce qui est fait jusqu'au premier modèle),
   `entrainement-runpod.md` (procédure et erreurs à ne pas refaire), `strategie.md` (simple, schémas
