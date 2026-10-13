@@ -4,6 +4,26 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-13
+
+### Ajouté
+- `scripts/traducteur_saisie.py` (+ tests) : extrait de chaque démonstration la position de la pièce et la
+  posture de saisie (instant où la pince se ferme sur la pièce, lu sur le moteur de la pince), puis teste
+  le traducteur position → posture sur des positions jamais vues. Résultat : erreur sur la base de 1,7°
+  pour le cercle (7,9° entre positions voisines) et 4,1° pour les trois autres formes (6,4°).
+
+### Modifié
+- Rapport technique et stratégie refondus après la discussion avec ChatGPT : le problème est posé comme
+  une communication entre deux intelligences (vision et SmolVLA) ; quatre canaux (voir, choisir,
+  accepter, corriger) ; sélection par la **progression** vers la cible plutôt que la posture en fin de
+  paquet ; regroupement des propositions par destination ; règle d'**abstention** ; masquage progressif
+  et cohérence entre versions de l'image ; contrôle de sécurité sur la scène réelle ; contrôle en boucle
+  fermée par stéréovision (caméras gauche et droite, pour la hauteur) ; correction bornée ; traducteur
+  validé hors ligne (section 6.3) ; cartes de préférences et de compétences ; SmolVLA démarre toujours
+  du repos. Figure et numéros d'équations mis à jour.
+- Séance du 19 octobre : test T8 (32 propositions face à 2 pièces, sans faire bouger le bras) et carte de
+  réussite par position.
+
 ## 2026-10-12
 
 ### Documentation refaite
