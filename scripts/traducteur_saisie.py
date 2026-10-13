@@ -11,7 +11,8 @@ entière (validation « position jamais vue »).
 Les enregistrements HEX_1, STAR_2 et TRIANGLE_1 partagent le même montage de caméras ; CERCLE_1 a été
 filmé autrement : il est analysé à part.
 
-Usage : .venv\Scripts\python.exe scripts/traducteur_saisie.py   (aucun matériel, rien n'est envoyé)
+Usage : .venv\Scripts\python.exe scripts/traducteur_saisie.py [dossier] [--export]   (aucun matériel, rien n'est envoyé)
+--export écrit calibration/traducteur_cercle.json (traducteur du montage de référence).
 """
 from __future__ import annotations
 
@@ -134,7 +135,8 @@ def evaluate(rows: list[dict], title: str) -> dict:
 
 
 def main() -> int:
-    out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("outputs") / "traducteur"
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    out_dir = Path(args[0]) if args else Path("outputs") / "traducteur"
     out_dir.mkdir(parents=True, exist_ok=True)
     cache = out_dir / "saisies.json"
     if cache.exists():
@@ -149,8 +151,30 @@ def main() -> int:
     results = [evaluate([r for r in rows if r["jeu"] != "CERCLE_1"], "HEX_1 + STAR_2 + TRIANGLE_1 (même montage)"),
                evaluate([r for r in rows if r["jeu"] == "CERCLE_1"], "CERCLE_1 (autre montage)")]
     (out_dir / "resultats.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    if "--export" in sys.argv:
+        export_translator(rows, Path("calibration") / "traducteur_cercle.json")
+        print("Traducteur exporté : calibration/traducteur_cercle.json")
     print(json.dumps(results, ensure_ascii=False, indent=1))
     return 0
+
+
+
+def export_translator(rows: list[dict], path: Path, name: str = "CERCLE_1", degree: int = 3) -> dict:
+    """Traducteur du montage de référence (vue globale du cercle) : coefficients du polynôme pour la base,
+    l'épaule, le coude et la flexion du poignet, plus la posture de repos moyenne au début des épisodes."""
+    ok = [r for r in rows if r["jeu"] == name and r["u"] is not None and r["posture"] is not None]
+    uv = np.array([[r["u"], r["v"]] for r in ok]); q = np.array([r["posture"] for r in ok])[:, :4]
+    model = fit_poly(uv, q, degree)
+    root = HOME / f"so101_{name}"
+    data = pd.concat(pd.read_parquet(f) for f in sorted(glob.glob(str(root / "data" / "*" / "*.parquet"))))
+    first = data.sort_values("frame_index").groupby("episode_index").head(1)
+    rest = np.stack(first["observation.state"].values).mean(axis=0)
+    out = {"source": f"so101_{name}, {len(ok)} démonstrations", "degree": degree,
+           "joints": ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex"],
+           "coefficients": model.tolist(), "rest_state": rest.round(2).tolist(),
+           "pixel_range": [[float(uv[:, 0].min()), float(uv[:, 0].max())], [float(uv[:, 1].min()), float(uv[:, 1].max())]]}
+    path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    return out
 
 
 if __name__ == "__main__":

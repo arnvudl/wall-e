@@ -27,3 +27,24 @@ def test_polynomial_translator_recovers_a_smooth_mapping_on_unseen_points():
     model = tr.fit_poly(uv[:150], q[:150], 3)
     err = np.abs(tr.predict(model, uv[150:], 3) - q[150:]).mean(axis=0)
     assert err[0] < 0.5 and err[1] < 0.1
+
+
+_t8spec = importlib.util.spec_from_file_location("t8_propositions", Path(__file__).parents[2] / "scripts" / "t8_propositions.py")
+t8 = importlib.util.module_from_spec(_t8spec)
+_t8spec.loader.exec_module(t8)
+
+
+def test_progress_rewards_the_chunk_that_gets_closest_to_the_target():
+    q0 = np.zeros(6)
+    target = np.array([30.0, 0, 0, 0])
+    toward = np.zeros((1, 3, 6)); toward[0, :, 0] = [10, 20, 30]
+    away = np.zeros((1, 3, 6)); away[0, :, 0] = [-10, -20, -30]
+    assert t8.progress(toward, q0, target)[0] == 30
+    assert t8.progress(away, q0, target)[0] < 0      # moving away is a negative progress
+
+
+def test_destinations_and_multimodality():
+    rho = np.array([[5.0, 0.0, 3.0, -1.0], [1.0, 4.0, 2.0, -2.0]])   # 2 pièces, 4 propositions
+    dest = t8.destinations(rho)
+    assert dest.tolist() == [0, 1, 0, -1]
+    assert t8.multimodality(dest, 2) == 1 / 3

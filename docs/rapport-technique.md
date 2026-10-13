@@ -737,6 +737,21 @@ L'hypothèse est retenue si μ ≥ 1/K dans la grande majorité des scènes. La 
 le masquage d'une des deux pièces, mesure la sensibilité de la politique au masquage : si elle est forte,
 la solution principale peut être plus simple que prévu.
 
+**Premier essai hors ligne (13 octobre).** En attendant la séance au laboratoire, nous avons fabriqué
+trois scènes à deux cercles en collant, sur les trois vues, la pièce d'une démonstration dans la scène
+d'une autre (même montage), puis tiré 32 propositions depuis la posture de repos
+(`scripts/t8_propositions.py --test-deux`). Dans les trois scènes, **les 32 propositions sont attribuées
+à la même pièce** (μ = 0), et effacer une pièce de la seule vue globale ne change rien. Deux réserves
+empêchent d'en conclure que l'hypothèse 1 est fausse. D'une part, le premier paquet (1,67 s) est surtout
+un mouvement commun de levée et de rotation : depuis la posture de repos (base à −11°), les deux pièces
+(base attendue entre 23° et 59°) sont dans la même direction, et le paquet n'atteint encore aucune des
+deux (base finale de 24° à 50° selon les scènes, écart-type de 3° à 5° entre propositions). La
+destination n'est donc pas encore décidée, et le critère (13) la mesure mal à ce stade. D'autre part,
+les vues latérales montraient toujours les deux pièces : le masquage doit porter sur les trois vues. Ces
+observations renforcent la limite relevée par DynaGuide [16] et justifient de juger la destination sur
+plusieurs paquets successifs, ce qui demande le robot en mouvement ; c'est l'objet de la séance du
+19 octobre.
+
 **Cartes de diagnostic.** Deux cartes sur la zone d'alimentation accompagnent les expériences : une
 *carte des préférences* (où la politique dirige spontanément ses propositions : centre, pièce la plus
 proche, positions fréquentes à l'entraînement) et une *carte de compétences* (taux de réussite de saisie

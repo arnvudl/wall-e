@@ -7,6 +7,14 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-13
 
 ### Ajouté
+- `scripts/t8_propositions.py` (+ tests) : test T8, bras immobile. Prend la zone vide puis la scène avec
+  les caméras, trouve les pièces, tire K propositions de SmolVLA depuis le repos et compte vers quelle
+  pièce chacune progresse (traducteur `calibration/traducteur_cercle.json`, exporté par
+  `scripts/traducteur_saisie.py --export`) ; recommence en effaçant chaque pièce. Modes sans caméra :
+  `--test-enregistrement`, `--test-deux` (scène à 2 cercles fabriquée).
+- Premier essai sur 3 scènes fabriquées : les 32 propositions vont toutes vers la même pièce (μ = 0),
+  mais le premier paquet est un mouvement commun qui n'atteint encore aucune pièce : non concluant, à
+  refaire sur le robot en mouvement (rapport §7).
 - Plan de la v2 (`docs/seance-2026-10-19.md`) : tests de v1 d'abord, puis ArUco, puis ≈ 345 épisodes
   (60 par forme pour l'hexagone, l'étoile et le triangle, 25 positions extrêmes pour le cercle, 80 à
   plusieurs pièces, 60 non conformes), formes mélangées et micro-variations des caméras tous les 10
@@ -28,7 +36,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   fermée par stéréovision (caméras gauche et droite, pour la hauteur) ; correction bornée ; traducteur
   validé hors ligne (section 6.3) ; cartes de préférences et de compétences ; SmolVLA démarre toujours
   du repos. Figure et numéros d'équations mis à jour.
-- Séance du 19 octobre : test T8 (32 propositions face à 2 pièces, sans faire bouger le bras) et carte de
+- Séance du 19 octobre : plusieurs pièces ramenées à 40 épisodes au total (pièces collées et empilées,
+  le masquage gère les séparées), non conformes à 40 ; table vide prise par les caméras ; test T8 (32 propositions face à 2 pièces, sans faire bouger le bras) et carte de
   réussite par position.
 
 ## 2026-10-12
