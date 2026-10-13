@@ -7,12 +7,19 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-13
 
 ### Ajouté
+- Plan de la v2 (`docs/seance-2026-10-19.md`) : tests de v1 d'abord, puis ArUco, puis ≈ 345 épisodes
+  (60 par forme pour l'hexagone, l'étoile et le triangle, 25 positions extrêmes pour le cercle, 80 à
+  plusieurs pièces, 60 non conformes), formes mélangées et micro-variations des caméras tous les 10
+  épisodes ; trajets de dépose, calibration du traducteur, photos YOLO.
 - `scripts/traducteur_saisie.py` (+ tests) : extrait de chaque démonstration la position de la pièce et la
   posture de saisie (instant où la pince se ferme sur la pièce, lu sur le moteur de la pince), puis teste
   le traducteur position → posture sur des positions jamais vues. Résultat : erreur sur la base de 1,7°
   pour le cercle (7,9° entre positions voisines) et 4,1° pour les trois autres formes (6,4°).
 
 ### Modifié
+- **Montage de référence = celui du cercle.** Images de référence des caméras (`calibration/cameras/`)
+  remplacées par `CERCLE_1`, épisode 0 (elles venaient de `TRIANGLE_1`). `v1.md` §8 : la vue globale du
+  5 octobre est mal cadrée (zone coupée au bord, bras trop présent) ; le cercle est le meilleur jeu.
 - Rapport technique et stratégie refondus après la discussion avec ChatGPT : le problème est posé comme
   une communication entre deux intelligences (vision et SmolVLA) ; quatre canaux (voir, choisir,
   accepter, corriger) ; sélection par la **progression** vers la cible plutôt que la posture en fin de
