@@ -65,8 +65,12 @@ flowchart LR
 ## 3. Notre réponse : l'interface « 3-Monkeys »
 
 **Notre position :** SmolVLA est un **outil**, pas le cerveau de la cellule. Il part toujours de sa
-position de repos, comme à l'entraînement, et on ne le réentraîne pas. Notre programme peut **choisir**
-parmi ses gestes, les **vérifier**, les **refuser**, et en dernier recours les **corriger un peu**.
+position de repos, comme à l'entraînement.
+
+- **Avec le modèle actuel (v1)**, qu'on ne réentraîne pas, notre programme **choisit** parmi ses gestes,
+  les **vérifie**, les **refuse**, et en dernier recours les **corrige un peu**. C'est « faire obéir ».
+- **Pour la v2, le plan principal est de lui apprendre à lire la cible** (section 6). C'est « faire
+  comprendre ». Les mécanismes ci-dessous restent comme garde-fous.
 
 Nom de travail : **3-Monkeys** ; on ne le garde que si les tests confirment que ça marche. Version jeu,
 pour l'expliquer à n'importe qui : [defi-3-singes.md](defi-3-singes.md).
@@ -147,12 +151,42 @@ Le modèle **saisit** (le même geste pour une pièce conforme ou non). Dès que
 pièce (on le lit sur le moteur de la pince, le signal est très net), on coupe le modèle et on **rejoue un
 trajet enregistré une fois** : vers la poubelle, ou vers la case k de la zone d'échange.
 
-## 6. Ce qui demandera un (seul) réentraînement
+## 6. La v2 : apprendre au bras à lire la cible (plan principal)
 
-Le modèle v1 a appris avec un seul montage par forme et des pièces posées sur 9 points. Pour qu'il
-**tolère** un montage différent à chaque séance, **un** réentraînement (v2) regroupera tout :
+**Pourquoi.** Trier les gestes de SmolVLA ne marche que s'il propose des gestes vers plusieurs pièces.
+Le premier essai (13 octobre, sur des scènes fabriquées) montre l'inverse : ses 32 propositions partaient
+toutes dans la même direction. Plutôt que de trier des gestes aveugles, on va **lui dire où aller**.
 
-- des enregistrements sur **plusieurs séances**, formes mélangées, marqueurs ArUco en place ;
+**Comment.** SmolVLA ne comprend pas « la pièce est en (8 ; 3) cm » : il n'a jamais vu de centimètres.
+Mais il lit à chaque instant **les angles de ses propres moteurs**. Le traducteur convertit donc la
+position de la pièce en **posture cible** : « pour la saisir, tes moteurs doivent être à base 40°,
+épaule −20°, coude 55°, poignet 30° ». Cette posture est ajoutée à ce que SmolVLA reçoit, à côté de sa
+posture actuelle.
+
+```mermaid
+flowchart LR
+    V["Vision + ArUco<br/>« pièce en (8 ; 3) cm »"] --> T["Traducteur<br/>« base 40°, épaule −20°,<br/>coude 55°, poignet 30° »"]
+    T --> S["SmolVLA v2<br/>posture actuelle<br/>+ posture cible<br/>→ « pour moi, c'est là »"]
+    S --> B["Bras"]
+```
+
+**Ce qu'il faut pour qu'il apprenne :**
+- **Un entraînement**, de toute façon prévu pour la v2. SmolVLA accepte jusqu'à 32 valeurs d'état et
+  n'en utilise que 6 : on en ajoute 4, sans rien changer à sa structure (vérifié dans le code).
+- **Les postures cibles d'entraînement sont gratuites** : dans chaque démo, on connaît la vraie posture
+  au moment où la pince se ferme.
+- **Des scènes où la posture cible est indispensable**, sinon il l'ignore (avec une seule pièce,
+  l'image suffit) : les épisodes à plusieurs pièces, et des **pièces collées dans les images** des
+  démos existantes, comme pour le premier essai.
+- **Une partie des postures cibles venant du traducteur** plutôt que de la vraie posture, pour qu'il
+  tolère ses petites erreurs.
+
+**Comment on saura que ça marche :** on entraîne deux v2, une avec la posture cible et une sans, et on
+compare leur taux de bonne pièce sur les mêmes scènes à plusieurs pièces.
+
+La v2 regroupe aussi le reste :
+- des enregistrements dans le **montage de référence** (celui du cercle), formes mélangées, marqueurs
+  ArUco en place, micro-variations des caméras ;
 - des pièces posées **partout**, coins compris ;
 - une augmentation d'images plus forte.
 
@@ -162,14 +196,10 @@ On ne paie pas avant d'avoir **testé v1** (séance du 19 octobre : [seance-2026
 
 ```mermaid
 flowchart LR
-    A["✅ Traducteur<br/>testé sur les démos"] --> B["19 oct.<br/>Tester v1<br/>+ carte de réussite<br/>par position"]
-    B --> C["Sans bouger le bras :<br/>32 propositions face<br/>à 2 pièces"]
-    C --> D["Coller ArUco<br/>calibrer à la main"]
-    D --> E["Sélection<br/>+ « pas là »<br/>+ dire non"]
-    E --> F["Contrôle 3D<br/>caméras gauche/droite"]
-    F --> G["v2 : 1 entraînement<br/>puis P-Robo"]
+    A["✅ Traducteur<br/>testé sur les démos"] --> B["19 oct.<br/>Tester v1 par forme<br/>+ T8 bras en mouvement"]
+    B --> C["Coller ArUco<br/>calibrer les 20 points"]
+    C --> D["Enregistrer la v2<br/>montage du cercle"]
+    D --> E["Préparer : posture cible<br/>+ pièces collées"]
+    E --> F["Entraîner v2<br/>avec et sans cible"]
+    F --> G["Garde-fous 3-Monkeys<br/>+ contrôle 3D<br/>puis P-Robo"]
 ```
-
-Le test décisif est le troisième : **face à deux pièces, est-ce que SmolVLA propose des gestes vers
-les deux ?** S'il ne propose jamais la bonne, choisir parmi ses gestes ne sert à rien. On le saura sans
-même faire bouger le bras.

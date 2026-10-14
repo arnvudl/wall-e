@@ -23,7 +23,9 @@ capteur de profondeur. Validé hors ligne sur des positions jamais vues, il pré
 à 1,7° près sur un jeu homogène, alors que deux positions voisines diffèrent de 7,9°. Le coût de calcul
 mesuré, T(B) ≈ 800 + 40·B ms pour un lot de B propositions sur une carte de 8 Go, est compatible avec une
 exécution en temps réel. L'hypothèse centrale, la multimodalité des propositions face à plusieurs pièces,
-sera testée en priorité, sans faire bouger le robot.
+sera testée en priorité, sans faire bouger le robot. Un premier essai hors ligne suggérant que la
+politique propose toujours la même destination, la v2 donnera directement la cible à la politique : le
+traducteur la convertit en une posture que la politique sait lire, et elle apprend à s'en servir.
 
 *Le nom 3-Monkeys est provisoire : il ne sera conservé que si les expériences de la section 7 confirment
 l'hypothèse de multimodalité.*
@@ -72,9 +74,11 @@ entrées pour qu'elle choisisse d'elle-même), ou à la *faire obéir* (l'utilis
 gestes et orienter ses actions par un contrôle externe). Nous adoptons une position intermédiaire et
 explicite : **SmolVLA est un outil de manipulation, pas le cerveau de la cellule**. Il produit toujours
 ses gestes à partir de la position de repos, comme pendant l'entraînement, et n'est jamais démarré dans
-une situation qu'il n'a pas vue. L'orchestrateur, lui, peut sélectionner ses propositions, les vérifier,
-les refuser et, dans des limites strictes, les corriger. Les poids de la politique ne sont jamais
-modifiés.
+une situation qu'il n'a pas vue. Avec le modèle actuel (v1), qu'on ne réentraîne pas, l'orchestrateur
+peut sélectionner ses propositions, les vérifier, les refuser et, dans des limites strictes, les
+corriger : c'est *faire obéir*. Pour la v2, réentraînée de toute façon, nous passons à *faire
+comprendre* : la cible est donnée à la politique sous la forme d'une posture qu'elle sait lire
+(section 8), et les mécanismes précédents restent comme garde-fous.
 
 **Contributions.** Les mécanismes que nous utilisons existent séparément dans la littérature
 (section 4). Notre apport est leur assemblage pour un cas précis et peu étudié :
@@ -87,7 +91,10 @@ modifiés.
    regroupement des propositions par destination et une **règle d'abstention** (sections 5.6 à 5.9) ;
 4. une architecture qui **sépare ce que la politique voit et ce qui existe réellement**, avec un contrôle
    de sécurité et un contrôle en boucle fermée par stéréovision (section 5.11) ;
-5. une mesure du coût sur une carte grand public de 8 Go et un protocole expérimental (sections 6 et 7).
+5. une mesure du coût sur une carte grand public de 8 Go et un protocole expérimental (sections 6 et 7) ;
+6. le plan de la v2 : **apprendre à la politique à lire la cible**, exprimée par le traducteur comme une
+   posture de son propre corps, avec des postures cibles d'entraînement obtenues gratuitement et des
+   distracteurs ajoutés aux démonstrations existantes (section 8).
 
 ---
 
@@ -107,7 +114,7 @@ Chaque image enregistre, pour la pince, la position *commandée* par le bras men
 *mesurée* du moteur ; leur écart signale de façon nette l'instant où la pince se referme sur une pièce
 (section 5.13). Deux constats limitent la généralisation : les pièces ont été posées sur neuf positions
 resserrées, une par case, et le cercle a été filmé avec un montage de caméras différent des trois autres
-formes (section 8).
+formes (section 9).
 
 **Politique.** SmolVLA [1] compte environ 450 millions de paramètres. Un modèle vision-langage compact
 encode les trois images, la consigne et l'état du robot ; un « expert d'action » produit un paquet de
@@ -790,7 +797,71 @@ qui reste informatif aux extrêmes : un résultat de 10 sur 10 correspond à un 
 
 ---
 
-## 8. Discussion et limites
+## 8. Plan de la v2 : apprendre à la politique à lire la cible
+
+Les sections précédentes contournent l'ignorance de la politique sans la réentraîner : elle ne reçoit
+jamais la cible, et l'interface trie ce qu'elle propose. Le premier essai hors ligne (section 7) montre
+la fragilité de ce contournement : si toutes les propositions partent vers la même pièce, il n'y a rien
+à trier. Puisqu'un réentraînement est de toute façon prévu (nouveau montage, positions extrêmes), nous
+en faisons le **plan principal de la v2** : donner la cible à la politique, dans une langue qu'elle
+comprend déjà.
+
+**Traduire la cible dans la langue du bras.** La politique ne connaît pas les centimètres de la table,
+mais elle lit à chaque instant les angles de ses propres moteurs. Le traducteur ĝ convertit donc la
+position de la cible en **posture de saisie cible** q\* = ĝ(p\*), exprimée en degrés comme l'état du
+robot, et cette posture est ajoutée à l'état donné à la politique :
+
+$$
+\bar q_t = \big[\, q_t \;;\; q^\star \,\big] \in \mathbb{R}^{6+4}, \qquad q^\star = \hat g(p^\star). \tag{25}
+$$
+
+La politique reçoit ainsi, en plus de « où je suis », « où je dois aller pour saisir ». SmolVLA accepte
+jusqu'à 32 valeurs d'état, complétées par des zéros, et la couche qui projette l'état
+(`state_proj`) est entraînée dans notre recette même lorsque la vision est gelée (vérifié dans
+LeRobot 0.6.1) : l'ajout ne demande aucune modification de l'architecture.
+
+**Les postures cibles d'entraînement sont gratuites.** Pour chaque démonstration j, la posture de saisie
+réelle q<sup>s</sup><sub>j</sub> est connue grâce au signal de la pince (éq. 20) ; elle est ajoutée à
+toutes les images de l'épisode. Pour que la politique tolère les erreurs du traducteur au moment de
+l'utilisation, une fraction η des épisodes reçoit plutôt la posture prédite :
+
+$$
+q^\star_j =
+\begin{cases}
+q^{\text{s}}_j & \text{avec une probabilité } 1 - \eta, \\
+\hat g(p_j) & \text{avec une probabilité } \eta .
+\end{cases} \tag{26}
+$$
+
+**Rendre la cible indispensable.** Avec une seule pièce dans la scène, l'image suffit à trouver la
+cible, et rien n'oblige la politique à lire q\* : elle pourrait l'ignorer. Il faut donc des scènes où
+*seule* la posture cible désigne la pièce à prendre. Deux sources : (i) les démonstrations à plusieurs
+pièces (pièces collées et empilées, prévues à la séance du 19 octobre) ; (ii) des **distracteurs
+ajoutés** aux 390 démonstrations existantes, en collant sur les trois vues des pièces prises dans
+d'autres épisodes, comme pour le premier essai hors ligne. Une pièce collée ne doit pas apparaître
+par-dessus le bras : on ne la colle que sur les images où la région du bras Ω<sub>bras</sub>(t) ne
+recouvre pas la région collée Ω<sub>colle</sub>,
+
+$$
+\Omega_{\text{colle}} \cap \Omega_{\text{bras}}(t) = \varnothing , \tag{27}
+$$
+
+ce que l'on vérifie par différence avec l'image de la zone vide.
+
+**Ce qui reste de 3-Monkeys.** La v2 change la philosophie : on passe de *faire obéir* (choisir parmi
+des gestes aveugles) à *faire comprendre* (la politique sait où aller). Les autres mécanismes restent
+utiles comme garde-fous : le masquage réduit les distracteurs, la sélection et le contraste vérifient que
+les propositions vont bien vers q\*, l'abstention empêche un geste douteux, et le contrôle stéréo vérifie
+le résultat.
+
+**Expérience E8.** Deux modèles v2 sont entraînés sur les mêmes données, l'un avec la posture cible
+(25), l'autre sans. On compare, sur les mêmes scènes à plusieurs pièces, le taux de saisie de la bonne
+pièce. Si le modèle avec cible ne fait pas mieux, c'est qu'il ignore q\* : il faut alors davantage de
+scènes où la cible est indispensable.
+
+---
+
+## 9. Discussion et limites
 
 **Nouveauté.** Les mécanismes de 3-Monkeys sont empruntés : le point cible à ITPS et OmniGuide, la
 sélection à V-GPS, le contraste à PCD et TAG, le masquage à CGVD, la boucle fermée à l'asservissement
@@ -821,17 +892,18 @@ l'objet du dessus. Ce cas reste ouvert.
 
 ---
 
-## 9. Conclusion
+## 10. Conclusion
 
 Une politique entraînée sur des scènes à un seul objet ne peut pas, par construction, choisir entre
 plusieurs objets : sa réussite est bornée par le hasard. Le problème n'est pas l'intelligence de la
-politique mais la communication entre elle et la perception. 3-Monkeys établit cette communication sans
-réentraîner la politique : il agit sur ce qu'elle voit, choisit parmi ce qu'elle propose selon la
-progression vers la cible, refuse ce qui n'est pas crédible ou pas sûr, et ne corrige qu'en dernier
-recours. Son cœur géométrique, un traducteur appris sur les démonstrations du robot, distingue déjà des
-positions voisines hors ligne. La méthode tient dans le budget de calcul d'une carte grand public. Sa
-validité repose sur une hypothèse de multimodalité que nous testerons en priorité, sans faire bouger le
-robot.
+politique mais la communication entre elle et la perception. Sans réentraîner la politique, 3-Monkeys
+établit cette communication en agissant sur ce qu'elle voit, en choisissant parmi ce qu'elle propose,
+en refusant ce qui n'est pas crédible ou pas sûr, et en ne corrigeant qu'en dernier recours. Le premier
+essai hors ligne montre la limite de ce contournement quand la politique propose toujours la même
+destination. La v2 attaque donc le problème à la source : le traducteur, appris sur les démonstrations
+du robot et déjà capable de distinguer des positions voisines, convertit la position de la cible en une
+posture que la politique sait lire, et la politique apprend à s'en servir. Les mécanismes de 3-Monkeys
+restent en place comme garde-fous.
 
 ---
 
@@ -864,6 +936,7 @@ destinée au grand public, se trouve dans [defi-3-singes.md](defi-3-singes.md).
 | Φ | homographie image → table, éq. (4) |
 | S<sub>i</sub>, h<sub>i</sub> | surface (cm²) et teinte mesurées de la pièce i |
 | ĝ(p), f̂(q) | traducteur position → posture de saisie, éq. (10) ; correspondance inverse |
+| q\*, q̄<sub>t</sub>, η | posture de saisie cible (v2) ; état augmenté, éq. (25) ; part des postures prédites à l'entraînement, éq. (26) |
 | ρ<sub>k</sub>(p), Δ<sub>k</sub> | progression du paquet k vers p, éq. (11) ; effet de la cible, éq. (14) |
 | 𝒞\*, κ, m | propositions qui visent la cible ; leur part ; marge du meilleur score, éq. (13) et (16) |
 | W, λ, β, w, τ | poids des articulations ; poids de l'éloignement, du contraste, du guidage ; seuil de marge |

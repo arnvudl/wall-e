@@ -4,6 +4,16 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-14
+
+### Décidé
+- **Plan principal de la v2 : apprendre à SmolVLA à lire la cible** (idée d'Arnaud). Le traducteur
+  convertit la position de la pièce (vision + ArUco) en posture de saisie cible, ajoutée à l'état du
+  robot (6 + 4 valeurs, SmolVLA en accepte 32 et entraîne la couche qui les lit). Postures cibles
+  d'entraînement tirées du signal de la pince ; scènes où la cible est indispensable (épisodes à
+  plusieurs pièces, pièces collées dans les images) ; comparaison v2 avec et sans cible (E8). La sélection
+  de 3-Monkeys reste pour le modèle v1 et comme garde-fou. Rapport §8, stratégie §6.
+
 ## 2026-10-13
 
 ### Ajouté
