@@ -7,6 +7,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-14
 
 ### Modifié
+- Tableau blanc : nouveau tableau 9 « Notre démarche, de bout en bout » (voir, choisir, gommer sur les
+  3 caméras OU donner la posture cible, saisir, vérifier, déposer), les deux chemins s'allumant tour à
+  tour ; tableau de la gomme précisé (3 caméras, sans réentraîner). Emoji retiré du rapport technique.
 - Le masquage et la posture cible se partagent les scènes (rapport §5.8, stratégie §3) : pièces séparées,
   même identiques, effacées **sur les 3 caméras**, sans réentraîner ; posture cible pour les pièces
   collées, empilées, ou identiques et proches. Le réentraînement de la v2 sert d'abord au nouveau montage

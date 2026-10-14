@@ -747,7 +747,7 @@ collées, superposées.
 
 | | Condition | Question | Statut |
 |---|---|---|---|
-| E0 | traducteur hors ligne | ĝ distingue-t-il des positions voisines ? | ✅ fait (section 6.3) |
+| E0 | traducteur hors ligne | ĝ distingue-t-il des positions voisines ? | fait (section 6.3) |
 | E1 | v1, une pièce seule | le geste de base fonctionne-t-il, forme par forme ? | séance du 19 octobre |
 | E2 | v1, plusieurs pièces, 32 propositions | une politique sans cible propose-t-elle plusieurs destinations ? | premier essai fait (section 6.4) |
 | E3 | v2 avec posture cible, une pièce seule | le conditionnement dégrade-t-il le geste de base ? | après la v2 |
