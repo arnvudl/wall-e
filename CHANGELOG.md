@@ -7,6 +7,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-14
 
 ### Modifié
+- Le masquage et la posture cible se partagent les scènes (rapport §5.8, stratégie §3) : pièces séparées,
+  même identiques, effacées **sur les 3 caméras**, sans réentraîner ; posture cible pour les pièces
+  collées, empilées, ou identiques et proches. Le réentraînement de la v2 sert d'abord au nouveau montage
+  et aux positions extrêmes. Le traducteur reste valable tant que la calibration du bras et la position
+  du pied du bras sur le tapis ne changent pas.
 - Tous les documents décrivent maintenant **la v2 seule** : rapport technique réécrit (politique
   conditionnée sur la posture cible donnée par le traducteur ; postures d'entraînement déduites du signal
   de la pince, comme le relabelling a posteriori ; distracteurs ajoutés ; vérification, « pas là » pour

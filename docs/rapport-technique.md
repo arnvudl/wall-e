@@ -405,7 +405,11 @@ $$
 
 Le traducteur est une *rétro-ingénierie du bras par les données* : c'est le bras, à travers les
 démonstrations, qui nous enseigne sa géométrie. Il remplace le repère cartésien de la pince dont
-disposent ITPS et OmniGuide.
+disposent ITPS et OmniGuide. Construit sur des angles de moteurs déjà enregistrés, il reste valable aussi
+longtemps que la calibration du bras (versionnée) et la position du pied du bras sur le tapis ne changent
+pas ; les caméras peuvent bouger, puisque la position des pièces est recalculée à chaque séance par les
+marqueurs. Pour les enregistrements antérieurs aux marqueurs, la conversion en centimètres se fait une
+fois par montage, à partir de quatre points connus du tapis repérés à la main.
 
 ### 5.5 Conditionner la politique sur la posture cible
 
@@ -556,6 +560,24 @@ $$
 
 Pour les pièces superposées, la cible est la pièce du dessus, et la posture cible suffit à la désigner.
 
+**Quand le masquage suffit.** Lorsque toutes les autres pièces sont assez éloignées pour être effacées,
+l'observation masquée ne contient plus qu'une pièce, comme pendant l'entraînement : la désignation est
+alors résolue **sans posture cible**, et même avec le modèle v1, à condition que l'effacement porte sur
+**les trois vues**. Le premier essai (section 6.4) montre en effet qu'effacer une pièce de la seule vue
+globale ne modifie pas les propositions, les vues latérales la montrant toujours ; il faut donc localiser
+chaque pièce dans chaque vue. La posture cible devient indispensable dans les cas où l'effacement n'est
+pas possible : pièces collées ou empilées, et pièces identiques proches l'une de l'autre.
+
+| Situation | Mécanisme qui désigne la cible | Réentraînement nécessaire pour la désignation |
+|---|---|---|
+| Pièces séparées, même identiques | masquage sur les trois vues | non |
+| Pièces collées, empilées, identiques et proches | posture cible (9) | oui |
+
+*Tableau 4. Le masquage et la posture cible se partagent les scènes.*
+
+Le réentraînement de la v2 est par ailleurs nécessaire pour une autre raison (nouveau montage de
+caméras, positions extrêmes, section 8) ; y ajouter la posture cible n'en augmente pas le coût.
+
 ### 5.9 Sécurité et contrôle en boucle fermée
 
 **Ce que la politique voit et ce qui existe.** Les pièces effacées de l'image restent sur la table.
@@ -645,7 +667,7 @@ conduit alors à s'abstenir plutôt qu'à exécuter un mauvais geste.
 ### 6.2 Coût de calcul
 
 Nous avons mesuré le temps d'un appel à la politique pour plusieurs tailles de lot B sur une carte
-RTX 4060 portable de 8 Go (tableau 4). Un ajustement par moindres carrés donne
+RTX 4060 portable de 8 Go (tableau 5). Un ajustement par moindres carrés donne
 
 $$
 T(B) \approx 800~\text{ms} + 40~\text{ms} \times B . \tag{25}
@@ -664,7 +686,7 @@ coût. La mémoire graphique maximale est de 1,6 Go. Sur processeur, un seul app
 | 8 | K = 4 avec contraste | 1 090 ms |
 | 16 | K = 8 avec contraste | 1 446 ms |
 
-*Tableau 4. Temps d'un appel à SmolVLA selon la taille du lot (RTX 4060 portable, 8 Go). Mesures
+*Tableau 5. Temps d'un appel à SmolVLA selon la taille du lot (RTX 4060 portable, 8 Go). Mesures
 réalisées avec des images aléatoires : elles portent sur la vitesse, pas sur la qualité des gestes.*
 
 ### 6.3 Validation hors ligne du traducteur
@@ -682,7 +704,7 @@ autres : elle mesure la capacité à traiter une position jamais vue.
 | Cercle (montage homogène) | 73 / 92 | **1,7°** | 6,2° | 9,0° | 7,9° | 1,5° |
 | Hexagone, étoile, triangle | 279 / 298 | 4,1° | 10,7° | 15,3° | 6,4° | 6,0° |
 
-*Tableau 5. Erreur moyenne absolue du traducteur (polynôme de degré 3) sur des positions jamais vues,
+*Tableau 6. Erreur moyenne absolue du traducteur (polynôme de degré 3) sur des positions jamais vues,
 comparée à l'écart réel entre les postures de deux positions voisines et à la variabilité des
 démonstrations pour une même position. Rotation du poignet exclue.*
 
@@ -734,7 +756,7 @@ collées, superposées.
 | E6 | v2 avec vérification et abstention | la vérification évite-t-elle des mauvaises saisies ? | après la v2 |
 | E7 | 3-Monkeys complet, avec masquage et contrôle de sécurité | pièces collées et empilées | après la v2 |
 
-*Tableau 6. Expériences prévues.*
+*Tableau 7. Expériences prévues.*
 
 **Carte de compétences.** Le taux de réussite par position, comparé à la couverture des démonstrations,
 distingue deux échecs : la politique a-t-elle visé la mauvaise pièce, ou ne sait-elle pas atteindre cette
@@ -767,7 +789,7 @@ que la politique tolère un montage qui n'est jamais exactement le même d'une s
 | Pièces non conformes | 40 | saisir une pièce plus grande ou plus petite |
 | Distracteurs ajoutés | à volonté | pièces collées dans les images des démonstrations, éq. (11) |
 
-*Tableau 7. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la
+*Tableau 8. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la
 pince, éq. (10).*
 
 ---

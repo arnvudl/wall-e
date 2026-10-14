@@ -110,6 +110,31 @@ La posture cible désigne donc bien une pièce parmi ses voisines, très netteme
 sont régulières. Pour l'améliorer : une **calibration à la main** sur 15 à 20 points du quadrillage,
 coins compris, **toujours à la même hauteur et avec la même orientation de pince**.
 
+### Quand faut-il la posture cible ?
+
+Pas toujours. Si on **efface les autres pièces** de l'image, le bras voit une scène à une seule pièce,
+exactement comme à l'entraînement, et il sait faire. La posture cible ne sert que quand on ne peut pas
+effacer.
+
+| Situation | Solution | Réentraîner ? |
+|---|---|---|
+| Pièces séparées, même identiques | Effacer les autres pièces **sur les 3 caméras** | **Non** |
+| Pièces collées, empilées, ou identiques et proches | Posture cible (v2) | Oui |
+| Poubelle | Trajet rejoué ; la saisie d'une pièce plus grande ou plus petite est à vérifier (test T6) | Seulement si T6 échoue |
+| Nouveau montage, positions extrêmes | Nouvelles données | Oui, déjà prévu |
+
+Effacer sur **les 3 caméras** est indispensable : le premier essai a montré qu'effacer seulement sur la
+vue globale ne change rien, les caméras gauche et droite voyant toujours la pièce. Il faut donc retrouver
+chaque pièce dans chaque vue (YOLO sur les 3 images) : c'est du code, pas un entraînement.
+
+Le réentraînement a donc d'abord une autre raison : le bon montage de caméras et toute la zone couverte.
+Y ajouter la posture cible ne coûte rien de plus.
+
+**Le traducteur reste valable dans le temps.** Il est construit sur les angles des moteurs déjà
+enregistrés dans nos datasets. Il reste juste tant que la **calibration du bras** ne change pas (elle est
+versionnée, on ne recalibre jamais) et que **le pied du bras reste au même endroit sur le tapis**. Les
+caméras, elles, peuvent bouger : les marqueurs ArUco recalculent la position des pièces à chaque séance.
+
 ### Les garde-fous autour
 
 | Garde-fou | Ce qu'on fait |
