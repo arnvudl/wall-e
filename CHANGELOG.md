@@ -7,6 +7,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-14
 
 ### Modifié
+- Choix de la cible automatique par **file d'attente** (rapport §5.3, éq. 6 ; stratégie §3) : ordre de
+  départ (non conformes puis conformes, du plus proche au plus loin), appariement d'une image à l'autre
+  (1 à 2 cm, même forme et couleur), nouvelles pièces en fin de file, pièce refusée remise en fin de file,
+  signalée après trois refus. Le choix manuel ne sert qu'aux tests.
 - Tableau blanc : nouveau tableau 9 « Notre démarche, de bout en bout » (voir, choisir, gommer sur les
   3 caméras OU donner la posture cible, saisir, vérifier, déposer), les deux chemins s'allumant tour à
   tour ; tableau de la gomme précisé (3 caméras, sans réentraîner). Emoji retiré du rapport technique.

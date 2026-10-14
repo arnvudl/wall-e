@@ -54,7 +54,7 @@ fait le travail.
 | Singe | Qui | Son seul talent | Ce qui lui manque |
 |---|---|---|---|
 | 🙈 **Celui qui voit** | La vision (caméras + YOLO + OpenCV) | Voit **toutes** les pièces, où elles sont, lesquelles sont bonnes | Ne connaît pas la mission, ne bouge pas |
-| 🙊 **Celui qui parle** | L'orchestrateur : **vous** pendant les tests, puis notre programme | Connaît la mission, **décide**, donne les ordres | Ne voit pas les images, ne bouge pas |
+| 🙊 **Celui qui parle** | L'orchestrateur, notre programme (pendant les premiers tests, c'est vous qui choisissez la pièce) | Connaît la mission, **décide** l'ordre, donne les ordres | Ne voit pas les images, ne bouge pas |
 | 🙉 **Celui qui obéit** | Le bras (SmolVLA) | **Exécute** le geste | **Regarde sans savoir quelle pièce on veut** |
 
 ```mermaid
@@ -109,6 +109,19 @@ dessus (on le lit sur le moteur de la pince).
 La posture cible désigne donc bien une pièce parmi ses voisines, très nettement quand les démonstrations
 sont régulières. Pour l'améliorer : une **calibration à la main** sur 15 à 20 points du quadrillage,
 coins compris, **toujours à la même hauteur et avec la même orientation de pince**.
+
+### Le robot choisit tout seul : une file d'attente
+
+Le système est **entièrement automatique**. L'orchestrateur tient une **file d'attente** des pièces à
+traiter et prend toujours la première :
+- **au démarrage**, les pièces présentes sont rangées : d'abord les non conformes (poubelle), puis les
+  conformes, chaque fois de la plus proche à la plus loin du bras ;
+- **à chaque image**, une pièce retrouvée au même endroit (à 1 ou 2 cm près, même forme, même couleur)
+  garde sa place ; une **nouvelle pièce est ajoutée à la fin** ; une pièce disparue est retirée ;
+- si le robot **refuse** une pièce (trop risquée), elle repart en fin de file au lieu de tout bloquer ;
+  après trois refus, on prévient l'opérateur.
+
+Choisir la pièce à la main ne sert qu'aux **premiers tests**, pour contrôler chaque situation.
 
 ### Quand faut-il la posture cible ?
 

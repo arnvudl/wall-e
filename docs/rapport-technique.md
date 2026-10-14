@@ -356,25 +356,29 @@ S̄<sub>c</sub> est la surface habituelle d'une pièce de forme c et δ<sub>S</s
 deux mesurés sur nos démonstrations. h<sub>i</sub> est la teinte mesurée, h̄<sub>c</sub> la teinte
 attendue et d<sub>h</sub> l'écart angulaire sur le cercle des teintes.
 
-### 5.3 Choix de la cible
+### 5.3 Choix de la cible : une file d'attente
 
-L'orchestrateur applique la mission : traiter d'abord les pièces non conformes (vers la poubelle), puis
-les pièces conformes (vers la zone d'échange), en commençant par la pièce la plus accessible, mesurée par
-la distance au pied du bras b<sub>0</sub> :
+Le système est entièrement automatique : l'orchestrateur tient une **file d'attente** 𝒬 des pièces à
+traiter et prend toujours la première. Au démarrage, les pièces présentes sont rangées selon la mission,
+d'abord les non conformes (vers la poubelle), puis les conformes (vers la zone d'échange), et dans
+chaque groupe de la plus proche à la plus éloignée du pied du bras b<sub>0</sub> :
 
 $$
-p^\star = \arg\min_{p_i \in \mathcal{P}_{\text{prio}}} \lVert p_i - b_0 \rVert,
-\qquad
-\mathcal{P}_{\text{prio}} =
-\begin{cases}
-\{ p_i : \lnot\,\text{conforme}(i) \} & \text{s'il en existe,} \\
-\mathcal{P} & \text{sinon.}
-\end{cases} \tag{6}
+\mathcal{Q}_0 = \operatorname{tri}\big(\mathcal{P};\; \text{conforme}(i),\; \lVert p_i - b_0 \rVert\big),
+\qquad p^\star = \text{tête}(\mathcal{Q}). \tag{6}
 $$
+
+À chaque nouvelle image de la vue globale, la file est mise à jour par appariement avec les pièces
+détectées : une pièce retrouvée à moins de r<sub>a</sub> (1 à 2 cm) d'une pièce connue, de même forme et
+de même couleur, est la même pièce, dont on met la position à jour (le bras peut l'avoir légèrement
+déplacée) ; une pièce nouvelle est **ajoutée en fin de file** ; une pièce disparue (saisie, ou retirée à
+la main) est retirée. Lorsque la vérification conduit à s'abstenir sur une pièce (section 5.7), celle-ci
+est remise en fin de file plutôt que de bloquer le tri ; après trois abstentions, elle est signalée à
+l'opérateur.
 
 La consigne est écrite à partir d'un gabarit fixe (« *Pick the defective star and place it in the
-trash* ») : elle n'est jamais rédigée librement. Pendant les essais, ce rôle est tenu par un opérateur
-humain.
+trash* ») : elle n'est jamais rédigée librement. Le choix manuel de la cible ne sert qu'aux phases de
+test, pour contrôler chaque situation une par une.
 
 ### 5.4 Traducteur de coordonnées
 
