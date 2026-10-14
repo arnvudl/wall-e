@@ -41,6 +41,10 @@ pièce que le chef a choisie**, ici la bonne étoile ?
 
 **Bonus :** et s'il y avait trois étoiles ? Et si deux étoiles étaient **empilées** ?
 
+**Partie 2 :** maintenant, tu as droit à **un seul** court dressage, mais toujours pas de nouveaux mots.
+Le singe aux mains connaît très bien une chose : **la position de ses propres bras**. Comment t'en
+servirais-tu pour lui dire quelle étoile prendre ?
+
 ---
 
 ## 2. Les indices (à donner un par un, seulement si ça bloque)
@@ -55,36 +59,35 @@ pièce que le chef a choisie**, ici la bonne étoile ?
 
 ```mermaid
 flowchart TD
-    D["Deux étoiles vertes :<br/>le singe aux mains hésite"] --> A["Cacher l'autre étoile"]
-    D --> B["Le laisser essayer plusieurs fois<br/>et dire « oui ! » au bon essai"]
-    D --> C["Chaud-froid pendant le geste"]
-    D --> E["Cacher la BONNE étoile pour voir<br/>où il irait sans elle :<br/>« pas là, l'autre ! »"]
-    D --> F["Le redresser avec deux étoiles"]
-    A --> A2["Masquage<br/>(l'autre groupe)"]
-    B --> B2["8 propositions, on garde la bonne<br/>V-GPS + ITPS (nous)"]
-    C --> C2["Guidage pendant le geste<br/>ITPS (nous, plus tard)"]
-    E --> E2["Contraste inspiré de TAG<br/>(nous)"]
-    F --> F2["Réentraînement<br/>interdit par la règle 1 (~10 $)"]
+    D["Deux étoiles vertes :<br/>le singe aux mains hésite"] --> M["Partie 2 : lui MONTRER<br/>la position de bras<br/>qu'il aurait en saisissant<br/>la bonne étoile"]
+    M --> M2["Notre solution :<br/>le traducteur donne la posture<br/>cible, SmolVLA apprend à la lire"]
+    D --> A["Cacher l'autre étoile"]
+    D --> B["Le laisser essayer et dire<br/>« oui » ou « stop »"]
+    D --> E["Cacher la BONNE étoile<br/>pour voir s'il la regardait"]
+    A --> A2["Masquage<br/>(garde-fou)"]
+    B --> B2["Vérification et abstention<br/>(garde-fou)"]
+    E --> E2["Test du « pas là »<br/>(garde-fou)"]
 ```
 
-| Idée des singes | Dans le projet | Qui | Ça respecte les règles ? |
-|---|---|---|---|
-| **Cacher** l'autre étoile sous un drap | **Masquage** : on efface les autres pièces de l'image envoyée au bras | l'autre groupe | ✅ |
-| Le laisser **essayer plusieurs fois** et crier « oui ! » quand il part vers la bonne | Le bras **propose 8 gestes**, on garde celui qui va vers la bonne pièce | **nous** | ✅ |
-| **Chaud-froid** : « tu chauffes, tu refroidis » | **Guidage** du geste pendant qu'il se construit | **nous**, variante plus avancée | ✅ |
-| Cacher **la bonne** étoile, regarder où il part, et lui dire « pas là, l'autre » | **Contraste** : on efface la pièce voulue pour voir où irait le bras sans elle, et on s'en écarte | **nous** | ✅ |
-| Retirer l'étoile en trop de la table | Personne ne peut aller à la table | aucun | ❌ règle 3 |
-| Le redresser avec deux étoiles | **Réentraîner** le modèle sur des scènes à plusieurs pièces | plus tard (v2) | ❌ règle 1 |
-| Lui apprendre « la plus grande » | Nouvelle consigne à apprendre | aucun | ❌ règle 2 |
+| Idée des singes | Dans le projet | Rôle |
+|---|---|---|
+| **Lui montrer la position de bras** qu'il aurait en saisissant la bonne étoile (partie 2) | Le **traducteur** convertit la position de la pièce en **posture cible** (les angles des moteurs) ; SmolVLA, réentraîné une fois, apprend à aller vers cette posture | **notre solution** |
+| **Cacher** l'autre étoile sous un drap | **Masquage** : on efface les pièces éloignées de l'image envoyée au bras | garde-fou |
+| Le laisser **esquisser** quelques gestes et dire « oui » ou « stop » | **Vérification** : on contrôle que ses gestes vont vers la cible, sinon **on ne bouge pas** | garde-fou |
+| Cacher **la bonne** étoile, et voir si son geste change | **« Pas là »** : on vérifie qu'il regarde vraiment la pièce et ne se contente pas de suivre la posture | garde-fou |
+| Le laisser **essayer plein de fois** sans lui montrer quoi que ce soit, et garder le bon essai | Essayé : sans posture cible, ses essais partaient **tous vers la même étoile**, il n'y avait rien à garder | abandonné |
+| Retirer l'étoile en trop de la table | Personne ne peut aller à la table | interdit (règle 3) |
+| Lui apprendre « la plus grande » | Nouvelle consigne à apprendre | interdit (règle 2) |
 
-**Ce que le défi montre :** le singe aux mains n'a pas besoin de devenir plus intelligent. Il suffit
-que celui qui parle **choisisse parmi ce que le singe aux mains sait déjà faire**. C'est exactement
-l'idée de notre méthode (nom de travail : **3-Monkeys**).
+**Ce que le défi montre :** le singe aux mains n'a pas besoin de devenir plus intelligent. Il faut lui
+parler **dans une langue qu'il connaît déjà**. Il ne comprend pas « l'étoile du fond », mais il comprend
+« mets ton bras comme ça ». C'est l'idée de notre méthode (nom de travail : **3-Monkeys**). Le reste
+(cacher les autres étoiles, dire « stop ») sert de garde-fou.
 
 **Les cas bonus :**
-- **Trois étoiles :** même solution, on choisit parmi plus d'essais (c'est pour ça qu'on en tire 8).
-- **Étoiles empilées :** le cas difficile. Cacher celle du dessous est impossible proprement ; on prend
-  celle du dessus. C'est aussi notre limite (voir [rapport-technique.md](rapport-technique.md) §8).
+- **Trois étoiles :** même solution : on montre la position de bras de la bonne étoile.
+- **Étoiles empilées :** le cas difficile. On vise celle du dessus ; cacher celle du dessous est
+  impossible proprement (voir [rapport-technique.md](rapport-technique.md) §9).
 
 ---
 

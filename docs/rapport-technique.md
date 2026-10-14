@@ -1,7 +1,7 @@
-# 3-Monkeys : faire communiquer une intelligence perceptive et une politique motrice gelée
+# 3-Monkeys : apprendre à une politique vision-langage-action à lire la cible désignée par la perception
 
 **Arnaud, Tim**, Pôle IA, projet « Intégration Robotique & IA », HELMo (Liège). Encadrement : G. Baltus.
-Document de travail, 13 octobre 2026.
+Document de travail, 14 octobre 2026.
 
 ---
 
@@ -13,22 +13,22 @@ lesquelles sont défectueuses. La seconde, *motrice* (la politique vision-langag
 par imitation sur des démonstrations ne comportant qu'une seule pièce), sait saisir une pièce mais n'a
 aucun moyen de savoir laquelle est voulue. Nous formalisons ce problème de *désignation de cible* et
 rappelons que, sans canal de communication, la réussite est bornée par 1/n pour n pièces. Nous proposons
-**3-Monkeys**, une interface qui transmet la décision de la perception à la politique **sans modifier
-ses paramètres**, par quatre canaux complémentaires : ce que la politique voit (masquage sélectif), le
-choix parmi ses propositions (sélection par la progression vers la cible, regroupement par
-destination), un contraste avec la cible effacée, et un contrôle externe qui vérifie, corrige ou refuse.
-Le cœur géométrique de l'interface est un **traducteur de coordonnées** qui associe une position sur la
-table à la posture de saisie du bras, appris sur nos propres démonstrations, sans modèle cinématique ni
-capteur de profondeur. Validé hors ligne sur des positions jamais vues, il prédit la rotation de la base
-à 1,7° près sur un jeu homogène, alors que deux positions voisines diffèrent de 7,9°. Le coût de calcul
-mesuré, T(B) ≈ 800 + 40·B ms pour un lot de B propositions sur une carte de 8 Go, est compatible avec une
-exécution en temps réel. L'hypothèse centrale, la multimodalité des propositions face à plusieurs pièces,
-sera testée en priorité, sans faire bouger le robot. Un premier essai hors ligne suggérant que la
-politique propose toujours la même destination, la v2 donnera directement la cible à la politique : le
-traducteur la convertit en une posture que la politique sait lire, et elle apprend à s'en servir.
+**3-Monkeys**, qui établit ce canal dans la langue de la politique : un **traducteur**, appris sur les
+démonstrations du robot sans modèle cinématique ni capteur de profondeur, convertit la position de la
+cible sur la table en **posture de saisie cible**, exprimée en angles de moteurs comme l'état du robot ;
+la politique, réentraînée une fois avec cette posture en entrée, apprend à aller là où on la lui
+indique. Les postures cibles d'entraînement sont obtenues gratuitement à partir du signal de la pince,
+et des pièces ajoutées aux images rendent la cible indispensable. À l'exécution, une couche de
+vérification contrôle que les gestes proposés vont bien vers la cible, s'abstient sinon, et s'appuie sur
+le masquage, un contrôle de sécurité et une mesure stéréo de la pince. Validé hors ligne sur des
+positions jamais vues, le traducteur prédit la rotation de la base à 1,7° près sur un jeu homogène, alors
+que deux positions voisines diffèrent de 7,9°. Un premier essai montre que la politique actuelle, sans
+cible en entrée, propose toujours la même destination face à deux pièces, ce qui motive le
+conditionnement. Le coût de calcul mesuré, T(B) ≈ 800 + 40·B ms pour un lot de B propositions sur une
+carte de 8 Go, est compatible avec une exécution en temps réel.
 
-*Le nom 3-Monkeys est provisoire : il ne sera conservé que si les expériences de la section 7 confirment
-l'hypothèse de multimodalité.*
+*Le nom 3-Monkeys est provisoire : il ne sera conservé que si l'expérience E4 (section 7) montre que la
+politique se sert de la cible.*
 
 ---
 
@@ -66,35 +66,32 @@ manque, c'est le moyen de lui faire savoir *laquelle*.
 **L'image des trois singes.** Nous décrivons le système comme trois agents qui ne possèdent chacun
 qu'une seule compétence. La *perception* voit toutes les pièces mais ignore la mission et ne peut pas
 agir. L'*orchestrateur* connaît la mission et décide, mais ne voit pas les images et ne peut pas agir. La
-*politique* agit, mais regarde la scène sans savoir ce qu'elle doit y chercher. 3-Monkeys est
-l'interface entre l'orchestrateur et la politique.
+*politique* agit, mais regarde la scène sans savoir ce qu'elle doit y chercher. 3-Monkeys est l'interface
+qui permet à l'orchestrateur de dire à la politique où aller.
 
-**Deux philosophies.** On peut chercher à *faire comprendre* la cible à la politique (modifier ses
-entrées pour qu'elle choisisse d'elle-même), ou à la *faire obéir* (l'utiliser comme générateur de
-gestes et orienter ses actions par un contrôle externe). Nous adoptons une position intermédiaire et
-explicite : **SmolVLA est un outil de manipulation, pas le cerveau de la cellule**. Il produit toujours
-ses gestes à partir de la position de repos, comme pendant l'entraînement, et n'est jamais démarré dans
-une situation qu'il n'a pas vue. Avec le modèle actuel (v1), qu'on ne réentraîne pas, l'orchestrateur
-peut sélectionner ses propositions, les vérifier, les refuser et, dans des limites strictes, les
-corriger : c'est *faire obéir*. Pour la v2, réentraînée de toute façon, nous passons à *faire
-comprendre* : la cible est donnée à la politique sous la forme d'une posture qu'elle sait lire
-(section 8), et les mécanismes précédents restent comme garde-fous.
+**Faire comprendre plutôt que faire obéir.** On peut chercher à *faire obéir* la politique : l'utiliser
+comme un générateur de gestes aveugles et trier ce qu'elle propose. Notre premier essai (section 6.4)
+montre la fragilité de cette voie : sans indication de la cible, la politique propose toujours la même
+destination, et il n'y a rien à trier. Nous choisissons donc de *faire comprendre* : donner la cible à la
+politique, dans une langue qu'elle sait déjà lire, et l'entraîner une fois à s'en servir. Le tri, le
+masquage et les contrôles restent, mais comme garde-fous. **SmolVLA reste un outil de manipulation, pas
+le cerveau de la cellule** : il produit ses gestes à partir de la position de repos, comme pendant
+l'entraînement, et ne décide jamais de la pièce à prendre.
 
-**Contributions.** Les mécanismes que nous utilisons existent séparément dans la littérature
-(section 4). Notre apport est leur assemblage pour un cas précis et peu étudié :
+**Contributions.** Plusieurs mécanismes que nous utilisons existent séparément dans la littérature
+(section 4). Notre apport est leur adaptation à un cas précis et peu étudié :
 1. une formulation du problème de désignation de cible comme un **problème de communication** entre une
-   perception et une politique gelée, avec une borne en l'absence de canal (section 3) ;
+   perception et une politique, avec une borne en l'absence de canal (section 3) ;
 2. un **traducteur de coordonnées** position → posture de saisie, appris sur les démonstrations du robot,
-   qui permet de raisonner dans l'espace articulaire sans capteur de profondeur ni modèle cinématique,
-   validé hors ligne sur des positions jamais vues (sections 5.5 et 6.3) ;
-3. une **sélection fondée sur la progression** vers la cible plutôt que sur la posture finale, avec
-   regroupement des propositions par destination et une **règle d'abstention** (sections 5.6 à 5.9) ;
-4. une architecture qui **sépare ce que la politique voit et ce qui existe réellement**, avec un contrôle
-   de sécurité et un contrôle en boucle fermée par stéréovision (section 5.11) ;
-5. une mesure du coût sur une carte grand public de 8 Go et un protocole expérimental (sections 6 et 7) ;
-6. le plan de la v2 : **apprendre à la politique à lire la cible**, exprimée par le traducteur comme une
-   posture de son propre corps, avec des postures cibles d'entraînement obtenues gratuitement et des
-   distracteurs ajoutés aux démonstrations existantes (section 8).
+   qui exprime la cible dans l'espace articulaire sans capteur de profondeur ni modèle cinématique,
+   validé hors ligne sur des positions jamais vues (sections 5.4 et 6.3) ;
+3. un **conditionnement de la politique sur la posture cible**, avec des postures d'entraînement obtenues
+   gratuitement à partir du signal de la pince et des distracteurs ajoutés aux démonstrations existantes
+   pour rendre la cible indispensable (section 5.5) ;
+4. une **couche de vérification** qui contrôle la progression des gestes vers la cible, l'influence de
+   l'image sur la décision, et s'abstient en cas de doute, complétée par le masquage, un contrôle de
+   sécurité sur la scène réelle et une mesure stéréo de la pince (sections 5.7 à 5.9) ;
+5. une mesure du coût sur une carte grand public de 8 Go et un protocole expérimental (sections 6 et 7).
 
 ---
 
@@ -112,31 +109,31 @@ est réservé au test final (38 épisodes) ; la bibliothèque LeRobot [12] rése
 épisodes restants pour la validation, soit 315 épisodes d'apprentissage et 100 551 images au total.
 Chaque image enregistre, pour la pince, la position *commandée* par le bras meneur et la position
 *mesurée* du moteur ; leur écart signale de façon nette l'instant où la pince se referme sur une pièce
-(section 5.13). Deux constats limitent la généralisation : les pièces ont été posées sur neuf positions
+(section 5.11). Deux constats limitent la généralisation : les pièces ont été posées sur neuf positions
 resserrées, une par case, et le cercle a été filmé avec un montage de caméras différent des trois autres
-formes (section 9).
+formes. Le montage du cercle, mieux cadré, devient le montage de référence pour les nouvelles données
+(section 8).
 
 **Politique.** SmolVLA [1] compte environ 450 millions de paramètres. Un modèle vision-langage compact
 encode les trois images, la consigne et l'état du robot ; un « expert d'action » produit un paquet de
-H = 50 actions (1,67 s de mouvement) par *flow matching* [5]. Nous avons gelé le modèle vision-langage
-et entraîné l'expert (environ 100 millions de paramètres) pendant 7 100 étapes par lots de 64. La perte
-de validation décroît de 0,271 à un minimum de 0,209, puis plafonne entre 0,21 et 0,23 sans remonter
-nettement. L'entraînement a duré environ 2 h 25 sur une carte H100 louée.
+H = 50 actions (1,67 s de mouvement) par *flow matching* [5]. La version actuelle (v1) a été entraînée en
+gelant le modèle vision-langage, pendant 7 100 étapes par lots de 64 ; la perte de validation décroît de
+0,271 à un minimum de 0,209, puis plafonne entre 0,21 et 0,23. La méthode décrite ici repose sur un
+réentraînement (v2) avec la posture cible en entrée.
 
 ---
 
 ## 3. Formulation du problème
 
 **Notations.** À l'instant t, l'observation o<sub>t</sub> regroupe les trois images, l'état
-q<sub>t</sub> ∈ ℝ<sup>6</sup> (angles des moteurs) et la consigne ℓ. La politique π<sub>θ</sub>, de
-paramètres θ *gelés*, produit un paquet A ∈ ℝ<sup>H×6</sup>, c'est-à-dire la suite des 50 postures que
-le bras doit atteindre ; on note q<sub>h</sub>(A) la h-ième. La table porte n pièces de positions
-𝒫 = {p<sub>1</sub>, …, p<sub>n</sub>}, exprimées en centimètres dans le repère de la table. La perception
-fournit 𝒫 et la conformité de chaque pièce ; l'orchestrateur choisit une cible p\* ∈ 𝒫. L'ensemble des
-notations est récapitulé en annexe B.
+q<sub>t</sub> ∈ ℝ<sup>6</sup> (angles des moteurs) et la consigne ℓ. La politique π<sub>θ</sub> produit
+un paquet A ∈ ℝ<sup>H×6</sup>, c'est-à-dire la suite des 50 postures que le bras doit atteindre ; on note
+q<sub>h</sub>(A) la h-ième. La table porte n pièces de positions 𝒫 = {p<sub>1</sub>, …, p<sub>n</sub>},
+exprimées en centimètres dans le repère de la table. La perception fournit 𝒫 et la conformité de chaque
+pièce ; l'orchestrateur choisit une cible p\* ∈ 𝒫. L'ensemble des notations est récapitulé en annexe B.
 
-**Définition 1 (désignation de cible).** On cherche une règle de décision 𝒟 qui, sans modifier θ,
-produit à chaque instant un paquet
+**Définition 1 (désignation de cible).** On cherche une règle de décision 𝒟 qui produit à chaque instant
+un paquet
 
 $$
 A_t = \mathcal{D}\big(\pi_\theta,\; o_t,\; \mathcal{P},\; p^\star\big) \tag{1}
@@ -164,179 +161,172 @@ pas dans ce calcul. Les deux variables sont donc indépendantes conditionnelleme
 l'égalité. La somme est une moyenne des Pr(J = i | o<sub>t</sub>) pondérée par des poids positifs de
 somme au plus 1 ; elle est donc inférieure à leur maximum. ∎
 
-*Interprétation.* Si l'on ne transmet pas d'une manière ou d'une autre la cible à la politique, celle-ci
-« tire à pile ou face » entre les pièces, aussi performante soit-elle. Le problème ne se résout pas par
-un meilleur modèle, mais par un meilleur *canal*. 3-Monkeys construit ce canal sans toucher à la
-politique : il agit sur ce qu'elle voit, sur le choix parmi ses propositions, et sur le contrôle de ce
-qui est finalement exécuté.
+*Interprétation.* Si l'on ne transmet pas la cible à la politique, celle-ci « tire à pile ou face » entre
+les pièces, aussi performante soit-elle. Le problème ne se résout pas par un meilleur modèle, mais par un
+*canal* qui lui transmet J. 3-Monkeys crée ce canal en ajoutant la cible à l'entrée de la politique, sous
+une forme qu'elle sait lire.
 
 ---
 
 ## 4. Travaux connexes
 
-Nous regroupons les travaux proches en cinq familles. Pour chacune, nous décrivons le mécanisme, puis ce
+Nous regroupons les travaux proches en six familles. Pour chacune, nous décrivons le mécanisme, puis ce
 qu'il devient dans notre cas.
 
-### 4.1 Orienter une politique gelée vers un point
+### 4.1 Politiques conditionnées par un but
+
+Les politiques conditionnées par un but reçoivent, en plus de l'observation, une description de l'état à
+atteindre, et apprennent par imitation à l'atteindre [19]. Le *relabelling a posteriori* (HER [20])
+montre qu'il n'est pas nécessaire de connaître le but à l'avance : on peut le déduire de ce qui a été
+effectivement atteint dans chaque trajectoire et l'utiliser comme but d'entraînement. Les auteurs de
+DynaGuide [16] rappellent la limite de ces approches : la politique ne connaît que les buts vus à
+l'entraînement et se trompe sur des buts nouveaux.
+
+*Dans notre cas.* C'est le cœur de la méthode. Le but est la **posture de saisie** de la pièce visée, et
+il est obtenu a posteriori, comme dans HER : dans chaque démonstration, la posture au moment où la pince
+se ferme est le but réellement atteint. La limite relevée par DynaGuide justifie de couvrir toute la
+zone d'alimentation pendant les enregistrements (positions extrêmes) et de mesurer la généralisation sur
+des positions jamais vues.
+
+### 4.2 Orienter une politique gelée vers un point
 
 **ITPS.** Wang *et al.* [3] étudient comment un humain peut corriger l'intention d'une politique
 générative pré-entraînée sans la réentraîner. L'utilisateur fournit un point cible, un tracé ou une
 correction physique ; ces indications servent à biaiser l'échantillonnage pour qu'il produise des
-trajectoires proches de l'intention, par exemple en minimisant la distance moyenne entre les états de la
-trajectoire et le point désigné. Les auteurs montrent qu'une intervention naïve fait sortir la politique
-de sa distribution d'entraînement et provoque des échecs, et que l'échantillonnage stochastique offre le
-meilleur compromis entre respect de l'intention et stabilité.
+trajectoires proches de l'intention. Les auteurs montrent qu'une intervention naïve fait sortir la
+politique de sa distribution d'entraînement, et que l'échantillonnage stochastique offre le meilleur
+compromis entre respect de l'intention et stabilité.
 
 **OmniGuide.** Song *et al.* [13] généralisent cette idée à des politiques VLA à *flow matching*
 (π0.5, GR00T) : à chaque pas de génération, un champ de guidage attire la trajectoire vers des points 3D
-d'intérêt (un objet localisé par un modèle vision-langage, une trajectoire de main humaine) ou la
-repousse des obstacles. Sans réentraînement, le taux de réussite en conditions réelles passe de 24,2 % à
-92,4 % sur neuf tâches, pour un temps de calcul environ doublé.
+d'intérêt ou la repousse des obstacles. Sans réentraînement, le taux de réussite en conditions réelles
+passe de 24,2 % à 92,4 % sur neuf tâches, pour un temps de calcul environ doublé.
 
-*Dans notre cas.* C'est la famille la plus proche de 3-Monkeys : la cible est un point fourni par la
-perception. Mais ITPS et OmniGuide raisonnent dans l'espace cartésien de la pince, ce qui suppose de
-connaître sa position 3D (capteur de profondeur, modèle cinématique du bras). Nous n'avons ni l'un ni
-l'autre : la bibliothèque de cinématique utilisée par LeRobot n'existe pas sous Windows, et nos caméras
-sont de simples webcams. Nous transposons donc le point cible dans l'**espace articulaire**, grâce au
-traducteur appris sur nos propres démonstrations (section 5.5).
+*Dans notre cas.* Comme eux, nous désignons la cible par un point issu de la perception. Mais ITPS et
+OmniGuide raisonnent dans l'espace cartésien de la pince, ce qui suppose de connaître sa position 3D
+(capteur de profondeur, modèle cinématique). Nous n'avons ni l'un ni l'autre : la bibliothèque de
+cinématique utilisée par LeRobot n'existe pas sous Windows, et nos caméras sont de simples webcams. Le
+traducteur exprime donc la cible dans l'**espace articulaire** (section 5.4). Et plutôt que de guider une
+politique qui ignore la cible, nous lui apprenons à la lire ; l'orientation à l'inférence ne sert plus
+qu'à vérifier.
 
-### 4.2 Proposer plusieurs gestes et garder le meilleur
+### 4.3 Proposer plusieurs gestes et garder le meilleur
 
 **V-GPS.** Nakamoto *et al.* [2] améliorent des politiques généralistes en tirant plusieurs actions
-candidates et en exécutant celle qu'une fonction de valeur, apprise par apprentissage par renforcement
-hors ligne, juge la meilleure. La politique n'est ni modifiée ni même inspectée ; la seule condition est
-qu'elle soit stochastique. **TACO** [14] suit le même schéma avec un vérificateur qui favorise les
-paquets d'actions ressemblant à des comportements réussis, et **Guided Action Flow** [15] guide
+candidates et en exécutant celle qu'une fonction de valeur, apprise hors ligne, juge la meilleure.
+**TACO** [14] suit le même schéma avec un vérificateur, **Guided Action Flow** [15] guide
 l'échantillonnage d'une politique VLA gelée d'environ 0,45 milliard de paramètres par le gradient d'un
-petit critique appris (60,0 % → 82,5 % de réussite sur six tâches réelles). FM-Steer [8] applique la
-sélection guidée par valeur aux politiques à *flow matching*.
+petit critique appris (60,0 % → 82,5 % de réussite sur six tâches réelles), et FM-Steer [8] applique la
+sélection guidée par valeur aux politiques à *flow matching*. Les auteurs de DynaGuide [16] soulignent
+que ces méthodes peinent à produire un comportement que la politique propose rarement d'elle-même.
 
-**Une limite connue.** Les auteurs de DynaGuide [16] soulignent que les méthodes « proposer puis
-choisir » demandent de nombreux appels à la politique et peinent à produire un comportement que la
-politique propose rarement d'elle-même. Cette remarque vise exactement notre hypothèse centrale.
+*Dans notre cas.* Notre premier essai confirme cette limite (section 6.4) : c'est la raison pour
+laquelle la sélection n'est plus le mécanisme principal. Nous en gardons le principe pour la
+**vérification** : quelques propositions de la politique conditionnée sont comparées entre elles, et on
+s'abstient si aucune ne va vers la cible (section 5.7).
 
-*Dans notre cas.* Nous reprenons le principe « proposer K, garder le meilleur ». Le critère n'est pas une
-valeur générale de réussite apprise sur des essais, mais la *progression vers l'instance désignée*, qui
-se calcule à partir des positions données par la perception. La limite relevée par DynaGuide est traitée
-de trois façons : l'expérience E3 mesure si la politique propose la cible assez souvent, la section 6.1
-quantifie le nombre de propositions nécessaire, et la règle d'abstention (section 5.9) empêche d'exécuter
-un geste lorsque aucune proposition n'est crédible.
-
-### 4.3 Contraster avec un objet effacé
+### 4.4 Contraster avec un objet effacé
 
 **CFG.** Le *classifier-free guidance* [6] combine, dans un modèle génératif, une prédiction conditionnée
 et une prédiction non conditionnée, et amplifie leur différence pour renforcer l'effet de la condition.
+**PCD.** Wu *et al.* [17] transposent ce principe aux politiques robotiques sans entraînement : Policy
+Contrastive Decoding compare la distribution d'actions obtenue sur l'image originale et sur une image où
+les objets sont masqués, afin de détourner la politique des indices visuels parasites ; π0 est amélioré
+de 108 % en conditions réelles. **TAG.** Zhou *et al.* [4] isolent l'influence de l'objet visé par une
+différence entre la prédiction normale et la prédiction sur une observation où cet objet est effacé, en
+entraînant la politique sur des vidéos ainsi modifiées.
 
-**PCD.** Wu *et al.* [17] transposent ce principe aux politiques robotiques sans aucun entraînement :
-Policy Contrastive Decoding compare la distribution d'actions obtenue sur l'image originale et celle
-obtenue sur une image où les objets sont masqués, afin de détourner la politique des indices visuels
-parasites appris pendant le pré-entraînement. La méthode fonctionne en boîte noire sur OpenVLA, Octo et
-π0, et améliore π0 de 108 % en conditions réelles.
+*Dans notre cas.* Le contraste n'est pas nouveau. Nous l'utilisons pour un contrôle précis : une
+politique conditionnée pourrait apprendre à suivre la posture cible *sans regarder l'image*, ce qui la
+rendrait aveugle à la position réelle de la pièce. En effaçant la cible de l'image et en comparant les
+gestes, on vérifie que la politique utilise bien ce qu'elle voit (section 5.7).
 
-**TAG.** Zhou *et al.* [4] isolent l'influence de l'objet visé par une différence entre la prédiction
-normale et la prédiction sur une observation où cet objet est effacé ; contrairement à PCD, ils
-entraînent la politique sur des vidéos ainsi modifiées. La méthode réduit les saisies de l'objet voisin.
-
-*Dans notre cas.* Le contraste avec une observation effacée **n'est pas nouveau** : PCD le réalise déjà
-sans entraînement. Notre usage diffère par son but et sa cible : nous effaçons **une seule instance,
-choisie par la perception**, pour savoir si une proposition progresse vers *elle* plutôt que vers sa
-voisine, et le contraste entre comme un terme du score de sélection (section 5.8).
-
-### 4.4 Supprimer les distracteurs
+### 4.5 Supprimer les distracteurs
 
 **CGVD.** Song *et al.* [7] séparent dans la consigne l'objet visé des objets distracteurs, puis effacent
 ces derniers de l'image par inpainting avant de la donner à la politique ; le taux de réussite en scène
-encombrée passe de 43,0 % à 77,5 %. C'est l'approche dite de masquage.
+encombrée passe de 43,0 % à 77,5 %.
 
-*Dans notre cas.* Ce résultat est trop net pour être ignoré : nous **intégrons le masquage** à 3-Monkeys
-(section 5.10). Il a toutefois trois limites qui justifient les autres mécanismes. CGVD distingue la cible
-des distracteurs par la consigne, alors que deux étoiles vertes répondent à la même consigne. Effacer une
-pièce collée à la cible altère la cible elle-même. Enfin, le masquage réussit *visuellement* mais pas
-*physiquement* : les pièces effacées de l'image restent sur la table, et le bras peut les heurter.
+*Dans notre cas.* Nous gardons ce masquage, de manière sélective, pour réduire les distracteurs que la
+politique voit (section 5.8). Il a deux limites : effacer une pièce collée à la cible altère la cible
+elle-même, et les pièces effacées de l'image restent physiquement sur la table, d'où le contrôle de
+sécurité de la section 5.9.
 
-### 4.5 Asservissement visuel et exécution en temps réel
+### 4.6 Asservissement visuel et exécution en temps réel
 
 **Asservissement visuel.** La commande référencée vision [18] mesure, image après image, l'écart entre
-la position de l'outil et la position voulue, et commande le robot pour le réduire. Elle n'exige pas de
-modèle cinématique exact lorsque la relation entre mouvements articulaires et mouvements dans l'image
-est estimée expérimentalement. *Dans notre cas*, elle fournit le contrôle en boucle fermée de la
-section 5.11 : vérifier après chaque paquet que la pince s'est rapprochée de la cible.
+la position de l'outil et la position voulue, et commande le robot pour le réduire, sans modèle
+cinématique exact lorsque la relation entre mouvements articulaires et mouvements dans l'image est
+estimée expérimentalement. *Dans notre cas*, elle fournit le contrôle en boucle fermée de la section 5.9.
+**Exécution en temps réel.** Black *et al.* [9] calculent le paquet suivant pendant l'exécution du paquet
+courant (RTC), ce qui supprime les pauses aux frontières entre paquets et absorbe le surcoût de la
+vérification (section 6.2).
 
-**Exécution en temps réel.** Black *et al.* [9] calculent le paquet suivant pendant l'exécution du
-paquet courant (RTC), ce qui supprime les pauses aux frontières entre paquets. Cette technique absorbe le
-surcoût de calcul de notre méthode (section 6.2).
+### 4.7 Positionnement
 
-### 4.6 Positionnement
-
-| Travail | Mécanisme | Composant appris | Politique réentraînée | Repère de la cible | Usage dans 3-Monkeys |
+| Travail | Mécanisme | Composant appris | Politique entraînée | Repère de la cible | Usage dans 3-Monkeys |
 |---|---|---|:---:|---|---|
-| ITPS [3] | biais de l'échantillonnage vers un point | aucun | non | cartésien | accord entre trajectoire et point |
-| OmniGuide [13] | champ de guidage vers des points 3D | aucun | non | cartésien 3D | point issu de la perception |
-| V-GPS [2], TACO [14] | re-classement de K candidats | valeur, vérificateur | non | aucun | proposer K, garder le meilleur |
-| Guided Action Flow [15] | gradient d'un critique | critique | non | aucun | même famille de politique |
-| PCD [17] | contraste avec objets masqués | aucun | non | aucun | contraste, appliqué à une instance |
-| TAG [4] | contraste avec la cible effacée | la politique | oui | aucun | idée de l'effacement de la cible |
-| CGVD [7] | effacement des distracteurs | aucun | non | consigne | masquage sélectif intégré |
-| Asservissement visuel [18] | réduction d'un écart mesuré dans l'image | relation estimée | sans objet | image | contrôle en boucle fermée |
+| Imitation conditionnée par un but [19], HER [20] | but en entrée, but déduit a posteriori | la politique | oui | état à atteindre | **posture cible en entrée, déduite du signal de la pince** |
+| ITPS [3], OmniGuide [13] | guidage à l'inférence vers un point | aucun | non | cartésien | point issu de la perception |
+| V-GPS [2], TACO [14], Guided Action Flow [15] | re-classement ou guidage par un critère | valeur, critique | non | aucun | vérification des propositions |
+| PCD [17], TAG [4] | contraste avec objet effacé | aucun ou la politique | non ou oui | aucun | vérifier que l'image est utilisée |
+| CGVD [7] | effacement des distracteurs | aucun | non | consigne | masquage sélectif |
+| Asservissement visuel [18] | réduction d'un écart mesuré | relation estimée | sans objet | image | contrôle en boucle fermée |
 | RTC [9] | calcul pendant l'exécution | aucun | non | sans objet | absorbe le surcoût |
 
 *Tableau 2. Positionnement de 3-Monkeys.*
 
-Chacun des mécanismes de 3-Monkeys existe déjà. À notre connaissance, aucun travail ne les combine pour
-**désigner une instance parmi plusieurs pièces, y compris identiques**, à une politique gelée, **sans
-repère cartésien de la pince** (le point cible étant transposé dans l'espace articulaire par un
-traducteur appris sur les démonstrations du robot), sur du matériel à bas coût. Cette affirmation reste
-à confirmer par une recherche bibliographique plus systématique ; la littérature du domaine évolue chaque
-mois.
+Les mécanismes de 3-Monkeys existent séparément. À notre connaissance, aucun travail ne les combine pour
+**désigner une instance parmi plusieurs pièces, y compris identiques**, à une politique VLA, en exprimant
+la cible comme **une posture de son propre corps**, apprise sur les démonstrations du robot à partir
+d'une perception 2D et sans modèle cinématique, sur du matériel à bas coût. Cette affirmation reste à
+confirmer par une recherche bibliographique plus systématique.
 
 ---
 
 ## 5. La méthode 3-Monkeys
 
-### 5.1 Vue d'ensemble : quatre canaux de communication
+### 5.1 Vue d'ensemble
 
-L'interface transmet la décision de l'orchestrateur à la politique par quatre canaux, du plus léger au
-plus intrusif :
-
-| Canal | Ce qu'on modifie | Mécanisme | Section |
-|---|---|---|---|
-| Ce que la politique **voit** | l'image d'entrée | masquage sélectif des autres pièces | 5.10 |
-| Ce qu'on **choisit** | rien dans la politique | sélection par progression, regroupement par destination, contraste | 5.6 à 5.8 |
-| Ce qu'on **accepte** | rien dans la politique | abstention, contrôle de sécurité, boucle fermée | 5.9, 5.11 |
-| Ce qu'on **corrige** | le paquet exécuté | correction articulaire bornée | 5.12 |
-
-*Tableau 3. Les canaux de communication de 3-Monkeys.*
-
-La figure 1 résume le flux d'une décision. La perception transforme les images en une liste de pièces
-localisées et contrôlées (section 5.2). L'orchestrateur choisit la cible (section 5.3). L'observation
-est simplifiée par masquage lorsque c'est possible (section 5.10). La politique, inchangée, produit K
-propositions sur l'observation et K propositions sur une observation où la cible a été effacée, avec les
-mêmes tirages aléatoires (section 5.4). Le traducteur (section 5.5) permet de mesurer la progression de
-chaque proposition vers chaque pièce (section 5.6), de les regrouper par destination (section 5.7) et de
-mesurer l'influence de la cible (section 5.8). La règle d'abstention décide d'exécuter, de tirer
-davantage de propositions ou de ne rien faire (section 5.9). Les contrôles de sécurité et de boucle
-fermée vérifient le geste (section 5.11). Lorsque la pince s'est refermée sur une pièce, un trajet
-enregistré prend le relais pour la dépose (section 5.13).
+La perception transforme les images en une liste de pièces localisées et contrôlées (section 5.2).
+L'orchestrateur choisit la cible (section 5.3). Le traducteur convertit sa position en posture de saisie
+cible (section 5.4). La politique, réentraînée avec cette posture en entrée (section 5.5), propose
+quelques gestes (section 5.6). La couche de vérification contrôle qu'ils vont bien vers la cible et que
+la politique utilise l'image, puis exécute le meilleur ou s'abstient (section 5.7). Le masquage sélectif
+réduit les distracteurs (section 5.8), et les contrôles de sécurité et de boucle fermée encadrent
+l'exécution (section 5.9). Lorsque la pince s'est refermée sur une pièce, un trajet enregistré prend le
+relais pour la dépose (section 5.11).
 
 ![Figure 1](figures/3-monkeys-flux.svg)
 
 *Figure 1. Flux d'une décision de 3-Monkeys. Les blocs grisés sont les trois agents ; les numéros
 renvoient aux équations.*
 
-La règle de décision, que les sections suivantes construisent pas à pas, s'écrit :
+| Rôle | Mécanisme | Section |
+|---|---|---|
+| **Dire où aller** (principal) | traducteur → posture cible → politique conditionnée | 5.4 à 5.6 |
+| Vérifier | progression vers la cible, influence de l'image, abstention | 5.7 |
+| Simplifier ce que la politique voit | masquage sélectif | 5.8 |
+| Encadrer l'exécution | sécurité sur la scène réelle, boucle fermée stéréo | 5.9 |
+| Corriger (dernier recours) | correction articulaire bornée | 5.10 |
+
+*Tableau 3. Les rôles des mécanismes de 3-Monkeys.*
+
+La règle de décision complète, que les sections suivantes construisent pas à pas, s'écrit :
 
 $$
 \begin{aligned}
-k^\star = \arg\max_{k \in \mathcal{C}^\star} \Big[\;
-& \rho_k(p^\star) \;-\; \lambda \max_{p_j \ne p^\star} \rho_k(p_j) \;+\; \beta\, \Delta_k \;\Big],
-\qquad A_t = A_{k^\star} \;\text{ si la confiance suffit (16), sinon abstention.}
+& q^\star = \hat g(p^\star), \qquad A_k = \pi_\theta\big(o_t,\, [\,q_t \,;\, q^\star\,],\, \varepsilon_k\big), \quad k = 1, \dots, K, \\
+& k^\star = \arg\max_{k \in \mathcal{C}^\star} \Big[\, \rho_k(p^\star) \;-\; \lambda \max_{p_j \ne p^\star} \rho_k(p_j) \;+\; \beta\, \Delta_k \,\Big],
+\qquad A_t = A_{k^\star} \;\text{ si la confiance suffit (19), sinon abstention.}
 \end{aligned} \tag{3}
 $$
 
-Elle se lit ainsi : parmi les gestes que la politique propose d'elle-même et qui se dirigent vers la
-cible (l'ensemble 𝒞\*), on exécute celui qui progresse le plus vers la cible (ρ<sub>k</sub>(p\*)), le
-moins vers les autres pièces, et dont la progression est le plus clairement due à la présence de la
-cible (Δ<sub>k</sub>) ; si aucun n'est assez crédible, on n'exécute rien.
+La première ligne dit à la politique où aller : la position de la cible est traduite en posture q\*, et
+la politique propose K gestes en tenant compte de q\*. La seconde ligne vérifie : parmi les gestes qui se
+dirigent effectivement vers la cible (𝒞\*), on exécute celui qui s'en rapproche le plus, le moins des
+autres pièces, et dont la direction est le plus clairement due à la présence de la cible dans l'image
+(Δ<sub>k</sub>) ; si aucun n'est assez crédible, on n'exécute rien.
 
 ### 5.2 Perception : des pixels aux centimètres
 
@@ -383,29 +373,101 @@ p^\star = \arg\min_{p_i \in \mathcal{P}_{\text{prio}}} \lVert p_i - b_0 \rVert,
 $$
 
 La consigne est écrite à partir d'un gabarit fixe (« *Pick the defective star and place it in the
-trash* ») : elle n'est jamais rédigée librement, ce qui évite toute formulation que la politique
-n'aurait pas vue. Pendant les essais, ce rôle est tenu par un opérateur humain.
+trash* ») : elle n'est jamais rédigée librement. Pendant les essais, ce rôle est tenu par un opérateur
+humain.
 
-### 5.4 Propositions de la politique
+### 5.4 Traducteur de coordonnées
+
+La politique ne connaît pas les centimètres de la table, mais elle lit à chaque instant les angles de ses
+propres moteurs. Le traducteur ĝ convertit une position sur la table en **posture de saisie** : la
+posture que le bras adopte lorsqu'il saisit une pièce posée à cet endroit. Il est appris sur des paires
+(position, posture de saisie) :
+
+$$
+\hat g = \arg\min_{g \in \mathcal{G}} \sum_{j=1}^{M} \big\lVert W\big(g(p_j) - q^{\text{s}}_j\big) \big\rVert^2 . \tag{7}
+$$
+
+Les paires proviennent de deux sources. (i) **Les démonstrations** : la position de la pièce est mesurée
+sur la première image, et la posture de saisie q<sup>s</sup><sub>j</sub> est relevée à l'instant où la
+pince se ferme sur la pièce, détecté automatiquement (éq. 23). (ii) **Une calibration complémentaire** :
+la pince est posée à la main sur 15 à 20 croisements du quadrillage répartis sur toute la zone, coins
+compris, **toujours à la même hauteur et avec la même orientation** ; sans cette contrainte, une même
+position peut être atteinte par plusieurs postures et la correspondance n'est pas une fonction.
+
+La famille 𝒢 est un polynôme de degré 2 ou 3 en (x, y), choix validé expérimentalement (section 6.3).
+La matrice diagonale W donne du poids à la base, à l'épaule, au coude et à la flexion du poignet ; la
+rotation du poignet est exclue, car elle dépend de l'orientation de la pièce et non de sa position. La
+**posture cible** transmise à la politique est alors
+
+$$
+q^\star = \hat g(p^\star) \in \mathbb{R}^4 . \tag{8}
+$$
+
+Le traducteur est une *rétro-ingénierie du bras par les données* : c'est le bras, à travers les
+démonstrations, qui nous enseigne sa géométrie. Il remplace le repère cartésien de la pince dont
+disposent ITPS et OmniGuide.
+
+### 5.5 Conditionner la politique sur la posture cible
+
+**L'entrée.** La posture cible est ajoutée à l'état du robot donné à la politique :
+
+$$
+\bar q_t = \big[\, q_t \;;\; q^\star \,\big] \in \mathbb{R}^{6+4} . \tag{9}
+$$
+
+La politique reçoit ainsi, en plus de « où je suis », « où je dois aller pour saisir ». SmolVLA accepte
+jusqu'à 32 valeurs d'état, complétées par des zéros, et la couche qui projette l'état (`state_proj`) est
+entraînée dans notre recette même lorsque la vision est gelée (vérifié dans LeRobot 0.6.1) : l'ajout ne
+demande aucune modification de l'architecture, seulement un réentraînement.
+
+**Les postures cibles d'entraînement.** Pour chaque démonstration j, la posture de saisie réelle
+q<sup>s</sup><sub>j</sub> est connue grâce au signal de la pince ; c'est un but déduit a posteriori, comme
+dans HER [20]. Elle est ajoutée à toutes les images de l'épisode. Pour que la politique tolère les
+erreurs du traducteur à l'exécution, une fraction η des épisodes reçoit plutôt la posture prédite :
+
+$$
+q^\star_j =
+\begin{cases}
+q^{\text{s}}_j & \text{avec une probabilité } 1 - \eta, \\
+\hat g(p_j) & \text{avec une probabilité } \eta .
+\end{cases} \tag{10}
+$$
+
+**Rendre la cible indispensable.** Avec une seule pièce dans la scène, l'image suffit à trouver la
+cible, et rien n'oblige la politique à lire q\* : elle pourrait l'ignorer. Il faut des scènes où *seule*
+la posture cible désigne la pièce à prendre : (i) des démonstrations à plusieurs pièces (pièces collées,
+empilées ou séparées) ; (ii) des **distracteurs ajoutés** aux démonstrations existantes, en collant sur
+les trois vues des pièces prises dans d'autres épisodes. Une pièce collée ne doit pas apparaître
+par-dessus le bras : on ne la colle que sur les images où la région du bras Ω<sub>bras</sub>(t) ne
+recouvre pas la région collée Ω<sub>colle</sub>,
+
+$$
+\Omega_{\text{colle}} \cap \Omega_{\text{bras}}(t) = \varnothing , \tag{11}
+$$
+
+ce que l'on vérifie par différence avec l'image de la zone vide.
+
+### 5.6 Propositions de la politique
 
 SmolVLA construit un paquet en partant d'un bruit gaussien qu'il transforme progressivement, en suivant
 un champ de vitesse appris v<sub>θ</sub>, en N = 10 pas d'Euler :
 
 $$
 A^{(0)} = \varepsilon \sim \mathcal{N}(0, I), \qquad
-A^{(i+1)} = A^{(i)} + \tfrac{1}{N}\, v_\theta\big(A^{(i)}, \tau_i \,\big|\, o_t\big), \qquad
-A = A^{(N)} =: \pi_\theta(o_t, \varepsilon). \tag{7}
+A^{(i+1)} = A^{(i)} + \tfrac{1}{N}\, v_\theta\big(A^{(i)}, \tau_i \,\big|\, o_t, \bar q_t\big), \qquad
+A = A^{(N)} =: \pi_\theta(o_t, \bar q_t, \varepsilon). \tag{12}
 $$
 
-Le geste final dépend donc du tirage ε. Nous avons vérifié dans l'implémentation de LeRobot 0.6.1 que ce
-tirage est refait à chaque appel et qu'il peut être imposé. Nous exploitons ces deux propriétés en
-tirant K bruits et en les utilisant deux fois :
+Le geste dépend du tirage ε ; nous avons vérifié dans LeRobot 0.6.1 que ce tirage peut être imposé. On
+tire K bruits (4 à 8 suffisent, puisqu'il ne s'agit plus de chercher la cible mais de vérifier) et on les
+utilise deux fois :
 
 $$
-A_k = \pi_\theta(o_t, \varepsilon_k), \qquad \tilde A_k = \pi_\theta(\tilde o_t, \varepsilon_k), \qquad k = 1, \dots, K, \tag{8}
+A_k = \pi_\theta(o_t, \bar q_t, \varepsilon_k), \qquad \tilde A_k = \pi_\theta(\tilde o_t, \bar q_t, \varepsilon_k), \qquad k = 1, \dots, K, \tag{13}
 $$
 
-où õ<sub>t</sub> est l'observation dans laquelle la cible a été effacée :
+où õ<sub>t</sub> est l'observation dans laquelle la cible a été effacée de l'image, la posture cible
+restant la même :
 
 $$
 \tilde o_t = \mathcal{E}(o_t, p^\star), \qquad
@@ -413,238 +475,153 @@ $$
 \begin{cases}
 I_{\text{vide}}[u, v] & \text{si } (u, v) \in \Omega(p^\star), \\
 o[u, v] & \text{sinon,}
-\end{cases} \tag{9}
+\end{cases} \tag{14}
 $$
 
-avec Ω(p\*) l'ensemble des pixels de la cible dans chaque vue et I<sub>vide</sub> une photo de la table
-sans pièce, prise au début de la séance. Utiliser *les mêmes* tirages pour o<sub>t</sub> et
-õ<sub>t</sub> est essentiel : la seule différence entre A<sub>k</sub> et Ã<sub>k</sub> est alors la
-présence de la cible. Les 2K calculs sont regroupés en un seul lot (section 6.2). La politique part
-toujours de la position de repos ou de l'état atteint par ses propres paquets précédents, jamais d'une
-posture imposée de l'extérieur.
+avec Ω(p\*) l'ensemble des pixels de la cible dans chaque vue et I<sub>vide</sub> l'image de la zone vide,
+prise par les caméras au début de la séance. Les 2K calculs sont regroupés en un seul lot. La politique
+part toujours de la position de repos ou de l'état atteint par ses propres paquets précédents.
 
-### 5.5 Traducteur de coordonnées
+### 5.7 Vérification
 
-Pour juger si une proposition se dirige vers une pièce, il faut savoir quelle posture le bras adopte pour
-saisir une pièce posée en p. Plutôt que d'utiliser un modèle géométrique du bras, nous apprenons cette
-correspondance, le *traducteur* ĝ, sur des paires (position, posture de saisie) :
-
-$$
-\hat g = \arg\min_{g \in \mathcal{G}} \sum_{j=1}^{M} \big\lVert W\big(g(p_j) - q^{\text{s}}_j\big) \big\rVert^2 . \tag{10}
-$$
-
-Les paires proviennent de deux sources. (i) **Les démonstrations existantes** : la position de la pièce
-est mesurée sur la première image, et la posture de saisie q<sup>s</sup><sub>j</sub> est relevée à
-l'instant où la pince se ferme sur la pièce, détecté automatiquement (éq. 20). (ii) **Une calibration
-complémentaire** : la pince est posée à la main sur 15 à 20 croisements du quadrillage répartis sur toute
-la zone, coins compris, **toujours à la même hauteur et avec la même orientation**. Cette contrainte est
-nécessaire, car une même position peut être atteinte par plusieurs postures du bras ; sans elle, la
-correspondance n'est pas une fonction.
-
-La famille 𝒢 est un polynôme de degré 2 ou 3 en (x, y), choix validé expérimentalement (section 6.3).
-La matrice diagonale W donne du poids à la base, à l'épaule et au coude, qui déterminent l'endroit visé ;
-la rotation du poignet est exclue (W = 0 sur cet axe), car elle dépend de l'orientation de la pièce et non
-de sa position. Le traducteur est une *rétro-ingénierie du bras par les données* : c'est le bras, à
-travers les démonstrations, qui nous enseigne sa géométrie. Il remplace le repère cartésien de la pince
-dont disposent ITPS et OmniGuide.
-
-### 5.6 Progression vers une pièce
-
-Juger un paquet sur sa seule posture finale le pénalise injustement au début du mouvement : un geste
-correct peut encore être loin de sa destination après 1,67 s. Nous mesurons donc la **progression** d'un
-paquet vers une pièce p, c'est-à-dire le rapprochement maximal atteint au cours du paquet :
+**Progression vers une pièce.** Juger un paquet sur sa seule posture finale le pénaliserait injustement
+au début du mouvement. Nous mesurons le rapprochement maximal atteint au cours du paquet :
 
 $$
 \rho_k(p) = d_W\big(q_t, \hat g(p)\big) - \min_{1 \le h \le H} d_W\big(q_h(A_k), \hat g(p)\big),
-\qquad d_W(a, b) = \lVert W(a - b) \rVert . \tag{11}
+\qquad d_W(a, b) = \lVert W(a - b) \rVert , \tag{15}
 $$
 
-ρ<sub>k</sub>(p) est positif lorsque le paquet rapproche le bras de la posture de saisie de p, et
-d'autant plus grand que le rapprochement est fort. Le score de ciblage compare la progression vers la
-cible à la plus forte progression vers une autre pièce :
+et nous comparons la progression vers la cible à la plus forte progression vers une autre pièce :
 
 $$
-s^{\text{c}}_k = \rho_k(p^\star) - \lambda \max_{p_j \ne p^\star} \rho_k(p_j). \tag{12}
+s^{\text{c}}_k = \rho_k(p^\star) - \lambda \max_{p_j \ne p^\star} \rho_k(p_j). \tag{16}
 $$
 
-La distance d<sub>W</sub> est mesurée dans l'espace articulaire, pas sur la table : deux postures proches
-en angle sont proches dans l'espace, mais l'inverse n'est pas toujours vrai. C'est suffisant pour
-distinguer des pièces distantes de quelques centimètres (section 6.3), pas pour garantir l'absence de
-collision, qui relève du contrôle de la section 5.11.
-
-### 5.7 Regroupement par destination
-
-Plutôt que de comparer directement toutes les propositions, on sépare deux questions : *quelle pièce
-est visée ?* puis *quel est le meilleur geste vers cette pièce ?* Chaque proposition est attribuée à la
-pièce vers laquelle elle progresse le plus, et le choix se fait parmi les propositions attribuées à la
-cible :
+**Destination.** Chaque proposition est attribuée à la pièce vers laquelle elle progresse le plus ;
+seules celles qui visent la cible sont retenues :
 
 $$
 \delta_k = \arg\max_{p \in \mathcal{P}} \rho_k(p), \qquad
-\mathcal{C}^\star = \{\, k : \delta_k = p^\star \text{ et } \rho_k(p^\star) > 0 \,\}. \tag{13}
+\mathcal{C}^\star = \{\, k : \delta_k = p^\star \text{ et } \rho_k(p^\star) > 0 \,\}. \tag{17}
 $$
 
-Cette séparation rend la sélection moins sensible aux imprécisions du traducteur : une erreur de
-quelques degrés sur ĝ peut changer le score d'un geste, mais rarement la pièce vers laquelle il se
-dirige.
+Avec une politique conditionnée, toutes les propositions devraient appartenir à 𝒞\* ; une proposition qui
+n'y appartient pas signale que la politique n'a pas suivi la posture cible.
 
-### 5.8 Contraste contrefactuel spécifique à l'instance
-
-Le score (12) évalue *où* va un geste, pas *pourquoi*. Le contraste ajoute cette information, dans
-l'esprit de PCD [17]. Pour un même tirage ε<sub>k</sub>, on compare la progression vers la cible avec et
-sans la cible dans l'image :
+**Utilise-t-elle l'image ?** Une politique conditionnée pourrait apprendre à suivre q\* sans regarder
+l'image. On compare donc la progression avec et sans la cible dans l'image, pour un même tirage :
 
 $$
-\Delta_k = \rho_k(p^\star) - \tilde\rho_k(p^\star), \tag{14}
+\Delta_k = \rho_k(p^\star) - \tilde\rho_k(p^\star), \tag{18}
 $$
 
-où ρ̃<sub>k</sub> est la progression (11) calculée sur Ã<sub>k</sub>. Δ<sub>k</sub> est grand lorsque la
-présence de la cible attire le geste vers elle : la politique va *là parce que la cible y est*, et non
-par hasard ou attirée par une pièce voisine. Un geste qui progresse autant avec ou sans la cible
-(Δ<sub>k</sub> ≈ 0) n'apporte aucune preuve d'avoir « vu » la cible. Nous supposons, comme PCD, que la
-politique réagit de manière sensée à une scène modifiée ; c'est plausible, car la zone d'alimentation
-devient vide à la fin de chaque démonstration.
+où ρ̃<sub>k</sub> est calculée sur Ã<sub>k</sub>. Un Δ<sub>k</sub> positif indique que la vue de la pièce
+contribue au geste, ce qui est nécessaire pour ajuster la saisie à sa position exacte. Le score final est
+s<sub>k</sub> = s<sup>c</sup><sub>k</sub> + β Δ<sub>k</sub>.
 
-**Variante : guidage du champ de vitesse.** Plutôt que de comparer des gestes achevés, on peut combiner
-les deux champs de vitesse à chaque pas de (7), à la manière du *classifier-free guidance* [6] :
-
-$$
-\hat v = v_\theta(\cdot \mid o_t) + w\, \big( v_\theta(\cdot \mid o_t) - v_\theta(\cdot \mid \tilde o_t) \big). \tag{15}
-$$
-
-Pour w = 0, on retrouve la politique d'origine ; pour w > 0, on amplifie l'attraction de la cible. Cette
-variante peut créer une préférence que la politique n'exprime pas spontanément (la limite relevée par
-DynaGuide [16]), mais un w trop grand peut la faire sortir de sa distribution [3]. Elle demande de
-modifier la boucle d'intégration de SmolVLA et sera évaluée après la sélection.
-
-### 5.9 Décider ou s'abstenir
-
-Un arg max choisit toujours une proposition, même si toutes sont mauvaises. En robotique, refuser un
-mauvais mouvement compte autant que produire un bon mouvement. Nous ajoutons donc une règle explicite,
-fondée sur la part des propositions qui visent la cible et sur la marge du meilleur score :
+**Décider ou s'abstenir.** En robotique, refuser un mauvais mouvement compte autant que produire un bon
+mouvement :
 
 $$
 \kappa = \frac{|\mathcal{C}^\star|}{K}, \qquad
-m = s_{(1)} - s_{(2)}, \qquad
 \text{décision} =
 \begin{cases}
-\text{exécuter } A_{k^\star} & \text{si } |\mathcal{C}^\star| \ge 1 \text{ et } m \ge \tau, \\
-\text{tirer } 2K \text{ propositions} & \text{si } |\mathcal{C}^\star| \ge 1 \text{ et } m < \tau, \\
+\text{exécuter } A_{k^\star} & \text{si } \kappa \ge \kappa_{\min}, \\
+\text{tirer } K \text{ nouvelles propositions} & \text{si } 0 < \kappa < \kappa_{\min}, \\
 \text{s'abstenir} & \text{si } \mathcal{C}^\star = \varnothing \text{ après } K_{\max} \text{ tirages.}
-\end{cases} \tag{16}
+\end{cases} \tag{19}
 $$
 
-s<sub>(1)</sub> et s<sub>(2)</sub> sont les deux meilleurs scores de 𝒞\*, τ un seuil de marge et
-K<sub>max</sub> le nombre maximal de propositions (par exemple 32). En cas d'abstention, l'orchestrateur
-renforce le masquage, passe à une autre pièce, ou demande l'intervention de l'opérateur. Le taux
-d'abstention κ mesure aussi la difficulté d'une scène : il permet d'adapter K plutôt que d'utiliser
-toujours la même valeur.
+κ est la part des propositions qui visent la cible, κ<sub>min</sub> un seuil (par exemple 0,75) et
+K<sub>max</sub> le nombre maximal de propositions. En cas d'abstention, l'orchestrateur renforce le
+masquage, passe à une autre pièce, ou demande l'intervention de l'opérateur.
 
-### 5.10 Masquage sélectif et variantes
+### 5.8 Masquage sélectif
 
-Le masquage [7] remet la politique dans ses conditions d'entraînement. 3-Monkeys l'applique en premier,
-de manière **sélective** : on efface les pièces éloignées de la cible et on conserve celles qui en sont
-trop proches, dont l'effacement altérerait la cible elle-même :
+Le masquage [7] réduit les distracteurs que la politique voit. On efface les pièces éloignées de la cible
+et on conserve celles qui en sont trop proches, dont l'effacement altérerait la cible :
 
 $$
-o^{\text{m}}_t = \mathcal{E}\Big(o_t,\; \{ p_j \in \mathcal{P} : p_j \ne p^\star,\; d(p_j, p^\star) > r \}\Big), \tag{17}
+o^{\text{m}}_t = \mathcal{E}\Big(o_t,\; \{ p_j \in \mathcal{P} : p_j \ne p^\star,\; d(p_j, p^\star) > r \}\Big), \tag{20}
 $$
 
 où d est la distance entre les contours des deux pièces et r une marge de quelques millimètres. Toute la
-suite de la méthode s'applique en remplaçant o<sub>t</sub> par o<sup>m</sup><sub>t</sub>.
-
-| Situation | Mécanisme | Raison |
-|---|---|---|
-| Pièces séparées | masquage seul | la politique ne voit plus que la cible |
-| Une pièce collée à la cible | masquage des autres, puis sélection et contraste | il reste deux instances visibles |
-| Pièces superposées | sélection et contraste, cible = pièce du dessus | l'effacement de la pièce du dessous est mal défini |
-
-*Tableau 4. Rôle de chaque mécanisme selon la scène.*
-
-**Masquage progressif.** Pour les pièces collées, au lieu d'effacer ou de conserver une pièce voisine,
-on peut l'atténuer en mélangeant ses pixels avec ceux de la table vide :
+suite s'applique en remplaçant o<sub>t</sub> par o<sup>m</sup><sub>t</sub>. Pour les pièces collées, une
+variante atténue la voisine au lieu de l'effacer :
 
 $$
-o^{\alpha}_t[u, v] = (1 - \alpha)\, o_t[u, v] + \alpha\, I_{\text{vide}}[u, v], \qquad (u, v) \in \Omega(p_j),\; \alpha \in [0, 1]. \tag{18}
+o^{\alpha}_t[u, v] = (1 - \alpha)\, o_t[u, v] + \alpha\, I_{\text{vide}}[u, v], \qquad (u, v) \in \Omega(p_j),\; \alpha \in [0, 1]. \tag{21}
 $$
 
-Avec α = 0 la pièce reste intacte, avec α = 1 elle disparaît ; une valeur intermédiaire conserve le
-contexte visuel tout en réduisant son attrait.
+Pour les pièces superposées, la cible est la pièce du dessus, et la posture cible suffit à la désigner.
 
-**Cohérence entre plusieurs versions de l'image.** Les propositions peuvent aussi être générées sur
-plusieurs variantes de l'observation (scène réelle, cible isolée, cible accentuée) ; une proposition qui
-vise la cible dans plusieurs variantes est plus crédible qu'une proposition qui n'apparaît que dans
-l'une. Cette cohérence peut servir de critère supplémentaire dans (16).
+### 5.9 Sécurité et contrôle en boucle fermée
 
-### 5.11 Sécurité et contrôle en boucle fermée
-
-**Ce que la politique voit et ce qui existe.** Le masquage simplifie l'image donnée à la politique, mais
-les pièces effacées restent sur la table. L'orchestrateur conserve donc la **scène réelle** et rejette
-toute proposition dont le trajet passe trop près d'une pièce non ciblée. Pour cela, il faut savoir où se
-trouve la pince pour une posture donnée : une correspondance inverse f̂ (posture → position sur la
-table), apprise sur les mêmes données que ĝ, en donne une estimation, que le contrôle stéréo ci-dessous
-remplace par une mesure.
+**Ce que la politique voit et ce qui existe.** Les pièces effacées de l'image restent sur la table.
+L'orchestrateur conserve la **scène réelle** et rejette toute proposition dont le trajet passe trop près
+d'une pièce non ciblée, à l'aide d'une correspondance inverse f̂ (posture → position sur la table)
+apprise sur les mêmes données que ĝ, puis remplacée par une mesure dès que le contrôle stéréo est en
+place.
 
 **Contrôle en boucle fermée par stéréovision.** La vue globale ne donne pas la hauteur de la pince ; les
 deux caméras latérales, qui la voient sous deux angles, la donnent. Chaque caméra est calibrée une fois
-(paramètres internes, avec un damier imprimé), et sa position par rapport au tapis est recalculée à chaque
-séance grâce aux marqueurs ArUco qu'elle voit. La position 3D de la pince est alors obtenue par
-triangulation. Après chaque paquet exécuté, l'orchestrateur vérifie que la distance entre la pince et la
-cible a diminué ; sinon, il rejette la suite du paquet et relance une sélection. La même mesure
-surveille la hauteur de la pince pour éviter les collisions. La relation entre petits mouvements
-articulaires et déplacement de la pince peut être estimée expérimentalement, sans modèle cinématique,
+(paramètres internes, à partir de photos des marqueurs ArUco ou d'un damier), et sa position par rapport
+au tapis est recalculée à chaque séance grâce aux marqueurs. La position 3D de la pince est obtenue par
+triangulation. Après chaque paquet, l'orchestrateur vérifie que la pince s'est rapprochée de la cible ;
+sinon, il interrompt le paquet et relance une décision. La même mesure surveille la hauteur de la pince,
 comme en asservissement visuel [18].
 
-### 5.12 Correction bornée (optionnelle)
+### 5.10 Correction bornée (dernier recours)
 
-Lorsque la meilleure proposition vise la cible mais avec un léger décalage, l'orchestrateur peut la
-corriger dans des limites strictes, sans réentraîner la politique :
-
-$$
-A'_{k^\star}[h] = A_{k^\star}[h] + \frac{h}{H}\, \operatorname{clip}\big( W(\hat g(p^\star) - q_H(A_{k^\star})),\, -c,\, c \big), \qquad h = 1, \dots, H. \tag{19}
-$$
-
-La correction est répartie progressivement le long du paquet et plafonnée à c degrés par articulation,
-pour ne pas sortir la politique de ce qu'elle a l'habitude de produire. C'est la philosophie « faire
-obéir », utilisée avec parcimonie ; elle n'est évaluée qu'après les mécanismes précédents.
-
-### 5.13 Exécution et dépose
-
-La proposition retenue (3), éventuellement corrigée (19), est exécutée, puis la procédure recommence sur
-la nouvelle observation (commande à horizon glissant). La saisie est détectée sur le moteur de la pince :
-lorsque la fermeture commandée dépasse un seuil mais que la position mesurée reste en deçà de la
-fermeture complète, un objet est tenu :
+Lorsque la meilleure proposition vise la cible avec un léger décalage, l'orchestrateur peut la corriger
+dans des limites strictes :
 
 $$
-\text{saisie} \iff q^{\text{pince}}_{\text{cmd}} < \kappa_p \;\;\text{et}\;\; q^{\text{pince}}_{\text{mes}} - q^{\text{pince}}_{\text{cmd}} > \eta . \tag{20}
+A'_{k^\star}[h] = A_{k^\star}[h] + \frac{h}{H}\, \operatorname{clip}\big( W(q^\star - q_H(A_{k^\star})),\, -c,\, c \big), \qquad h = 1, \dots, H. \tag{22}
 $$
 
-Sur nos démonstrations, ce signal est net (κ<sub>p</sub> = 8, η = 3) : la pièce tenue maintient un écart
-de 12 à 16 unités pendant toute la saisie (mesuré sur six épisodes). La politique est alors interrompue
-et un trajet enregistré une fois au bras meneur est rejoué vers la poubelle ou vers une case de la zone
-d'échange. La dépose est répétable, et la case est connue exactement, ce que le Stäubli exige.
+La correction est répartie le long du paquet et plafonnée à c degrés par articulation, pour ne pas sortir
+la politique de ce qu'elle a l'habitude de produire. Elle n'est évaluée qu'en dernier.
 
-### 5.14 Algorithme
+### 5.11 Exécution et dépose
+
+La proposition retenue (3) est exécutée, puis la procédure recommence sur la nouvelle observation
+(commande à horizon glissant). La saisie est détectée sur le moteur de la pince : lorsque la fermeture
+commandée dépasse un seuil mais que la position mesurée reste en deçà de la fermeture complète, un objet
+est tenu :
+
+$$
+\text{saisie} \iff q^{\text{pince}}_{\text{cmd}} < \kappa_p \;\;\text{et}\;\; q^{\text{pince}}_{\text{mes}} - q^{\text{pince}}_{\text{cmd}} > \eta_p . \tag{23}
+$$
+
+Sur nos démonstrations, ce signal est net (κ<sub>p</sub> = 8, η<sub>p</sub> = 3) : la pièce tenue maintient
+un écart de 12 à 16 unités pendant toute la saisie. La politique est alors interrompue et un trajet
+enregistré une fois au bras meneur est rejoué vers la poubelle ou vers une case de la zone d'échange :
+dépose répétable, case connue exactement, ce que le Stäubli exige.
+
+### 5.12 Algorithme
 
 **Algorithme 1. Une décision de 3-Monkeys.**
 
-> **Entrées :** politique gelée π<sub>θ</sub>, observation o<sub>t</sub>, image de table vide
-> I<sub>vide</sub>, traducteur ĝ, paramètres K, K<sub>max</sub>, λ, β, τ, W, r.
+> **Entrées :** politique π<sub>θ</sub> entraînée avec la posture cible, observation o<sub>t</sub>,
+> image de la zone vide I<sub>vide</sub>, traducteur ĝ, paramètres K, K<sub>max</sub>, κ<sub>min</sub>,
+> λ, β, W, r.
 > **Sortie :** paquet d'actions A<sub>t</sub>, ou abstention.
 >
 > 1. 𝒫, conformité ← perception(o<sub>t</sub>), éq. (4) et (5)
 > 2. p\* ← choix de la cible, éq. (6)
-> 3. o<sub>t</sub> ← masquage sélectif, éq. (17)
-> 4. si aucune autre pièce n'est encore visible : A ← π<sub>θ</sub>(o<sub>t</sub>), aller en 10
-> 5. õ<sub>t</sub> ← effacement de la cible, éq. (9)
-> 6. tirer ε<sub>1</sub>, …, ε<sub>K</sub> selon 𝒩(0, I) ; calculer en **un seul lot**
->    A<sub>k</sub> et Ã<sub>k</sub>, éq. (8)
-> 7. progressions ρ<sub>k</sub>, scores et groupe 𝒞\*, éq. (11) à (14)
-> 8. décision (16) : exécuter, doubler K (retour en 6 tant que K ≤ K<sub>max</sub>), ou s'abstenir
-> 9. correction bornée éventuelle, éq. (19)
-> 10. contrôle de sécurité sur la scène réelle ; exécution ; vérification en boucle fermée (5.11)
+> 3. q\* ← ĝ(p\*), éq. (8) ; état augmenté q̄<sub>t</sub> = [q<sub>t</sub> ; q\*], éq. (9)
+> 4. o<sub>t</sub> ← masquage sélectif, éq. (20)
+> 5. õ<sub>t</sub> ← effacement de la cible, éq. (14)
+> 6. tirer ε<sub>1</sub>, …, ε<sub>K</sub> ; calculer en **un seul lot** A<sub>k</sub> et Ã<sub>k</sub>,
+>    éq. (13)
+> 7. progressions, destinations et influence de l'image, éq. (15) à (18)
+> 8. décision (19) : exécuter, tirer de nouvelles propositions, ou s'abstenir
+> 9. correction bornée éventuelle, éq. (22)
+> 10. contrôle de sécurité sur la scène réelle ; exécution ; vérification en boucle fermée (5.9)
 >
-> Au paquet suivant, recommencer en 1. Si (20) est vérifiée, interrompre la politique et rejouer la
+> Au paquet suivant, recommencer en 1. Si (23) est vérifiée, interrompre la politique et rejouer la
 > dépose.
 
 ---
@@ -657,253 +634,185 @@ Soit f\* la probabilité qu'une proposition prise au hasard se dirige vers la ci
 indépendants, la probabilité qu'au moins l'un d'eux le fasse est
 
 $$
-\Pr(\text{au moins une proposition vers la cible}) = 1 - (1 - f^\star)^K . \tag{21}
+\Pr(\text{au moins une proposition vers la cible}) = 1 - (1 - f^\star)^K . \tag{24}
 $$
 
-Avec deux pièces et une politique qui hésite de façon équilibrée (f\* = 0,5), K = 8 donne 99,6 %. Si la
-politique préfère nettement l'autre pièce (f\* = 0,2), K = 8 donne encore 83 % et K = 16 donne 97 %. La
-sélection ne peut en revanche rien si f\* = 0, c'est-à-dire si la politique ne propose jamais la cible :
-c'est la limite relevée par DynaGuide [16], et le cas où la règle (16) conduit à s'abstenir plutôt qu'à
-exécuter un mauvais geste.
+Une politique qui suit la posture cible doit avoir f\* proche de 1 : quelques propositions suffisent, et
+leur rôle est de vérifier. Si l'entraînement échoue à lui apprendre la cible, f\* retombe à la valeur d'une
+politique non conditionnée, que notre premier essai suggère très faible (section 6.4) ; la règle (19)
+conduit alors à s'abstenir plutôt qu'à exécuter un mauvais geste.
 
 ### 6.2 Coût de calcul
 
 Nous avons mesuré le temps d'un appel à la politique pour plusieurs tailles de lot B sur une carte
-RTX 4060 portable de 8 Go (tableau 5). Un ajustement par moindres carrés donne
+RTX 4060 portable de 8 Go (tableau 4). Un ajustement par moindres carrés donne
 
 $$
-T(B) \approx 800~\text{ms} + 40~\text{ms} \times B . \tag{22}
+T(B) \approx 800~\text{ms} + 40~\text{ms} \times B . \tag{25}
 $$
 
 La partie fixe (environ 800 ms) correspond au traitement des images et de la consigne ; chaque
-proposition supplémentaire ne coûte qu'environ 40 ms, car la carte les calcule en parallèle. La
-configuration complète (K = 8 avec contraste, soit B = 16) prend 1,45 s, en deçà des 1,67 s que dure un
-paquet. Avec l'exécution asynchrone de [9], le bras n'a donc pas à attendre. La mémoire graphique
-maximale est de 1,6 Go. Sur processeur, un seul appel prend environ 47 s, ce qui exclut ce mode.
+proposition supplémentaire ne coûte qu'environ 40 ms, car la carte les calcule en parallèle. Avec K = 4
+et le contraste, soit B = 8, une décision prend environ 1,1 s, en deçà des 1,67 s que dure un paquet ; avec
+l'exécution asynchrone de [9], le bras n'a pas à attendre. Ajouter 4 valeurs à l'état ne change pas ce
+coût. La mémoire graphique maximale est de 1,6 Go. Sur processeur, un seul appel prend environ 47 s.
 
 | B | Usage | Temps mesuré |
 |---:|---|---:|
-| 1 | politique seule, ou masquage seul | 828 ms |
+| 1 | politique seule | 828 ms |
 | 2 | contraste sur un tirage | 908 ms |
-| 8 | sélection, K = 8 | 1 090 ms |
-| 16 | sélection et contraste, K = 8 | 1 446 ms |
+| 8 | K = 4 avec contraste | 1 090 ms |
+| 16 | K = 8 avec contraste | 1 446 ms |
 
-*Tableau 5. Temps d'un appel à SmolVLA selon la taille du lot (RTX 4060 portable, 8 Go). Mesures
+*Tableau 4. Temps d'un appel à SmolVLA selon la taille du lot (RTX 4060 portable, 8 Go). Mesures
 réalisées avec des images aléatoires : elles portent sur la vitesse, pas sur la qualité des gestes.*
 
 ### 6.3 Validation hors ligne du traducteur
 
-Avant toute expérience sur le robot, nous avons vérifié que le traducteur ĝ peut être appris à partir
-des démonstrations existantes et qu'il distingue des positions voisines. Pour chaque épisode, la position
-de la pièce est mesurée en pixels sur la première image de la vue globale (par différence avec la
-dernière image, où la zone d'alimentation est vide, ou par sa couleur), et la posture de saisie est
-relevée par le critère (20). Les épisodes du cercle, filmés avec un autre montage, sont analysés à part.
-La validation la plus exigeante cache à chaque fois **toutes** les démonstrations d'une des neuf
-positions et prédit leur posture à partir des huit autres : elle mesure la capacité à traiter une
-position jamais vue.
+Nous avons vérifié que le traducteur ĝ peut être appris à partir des démonstrations existantes et qu'il
+distingue des positions voisines. Pour chaque épisode, la position de la pièce est mesurée en pixels sur
+la première image de la vue globale (par différence avec la dernière image, où la zone d'alimentation est
+vide, ou par sa couleur), et la posture de saisie est relevée par le critère (23). Les épisodes du
+cercle, filmés avec un autre montage, sont analysés à part. La validation la plus exigeante cache à chaque
+fois **toutes** les démonstrations d'une des neuf positions et prédit leur posture à partir des huit
+autres : elle mesure la capacité à traiter une position jamais vue.
 
 | Jeu | Épisodes utilisables | Erreur base | Erreur épaule | Erreur coude | Écart base entre positions voisines | Dispersion base à position fixe |
 |---|---:|---:|---:|---:|---:|---:|
 | Cercle (montage homogène) | 73 / 92 | **1,7°** | 6,2° | 9,0° | 7,9° | 1,5° |
 | Hexagone, étoile, triangle | 279 / 298 | 4,1° | 10,7° | 15,3° | 6,4° | 6,0° |
 
-*Tableau 6. Erreur moyenne absolue du traducteur (polynôme de degré 3) sur des positions jamais vues,
+*Tableau 5. Erreur moyenne absolue du traducteur (polynôme de degré 3) sur des positions jamais vues,
 comparée à l'écart réel entre les postures de deux positions voisines et à la variabilité des
 démonstrations pour une même position. Rotation du poignet exclue.*
 
 Trois enseignements. **(i)** Sur un jeu homogène (le cercle), l'erreur sur la base (1,7°) est près de
-cinq fois plus petite que l'écart entre deux positions voisines (7,9°) : le traducteur distingue sans
-ambiguïté des pièces voisines, même sur une position qu'il n'a jamais vue. **(ii)** Sur les trois autres
-formes, l'erreur (4,1°) reste inférieure à l'écart entre voisines (6,4°), mais de peu. Elle est limitée
-par la variabilité des démonstrations elles-mêmes : pour une même position, la base varie déjà de 6,0°
-d'un épisode à l'autre, contre 1,5° pour le cercle. La calibration complémentaire à hauteur et
-orientation fixes (section 5.5) vise précisément cette variabilité. **(iii)** Un polynôme de degré 2 ou
-3 généralise mieux qu'une moyenne des plus proches voisins sur les positions jamais vues (1,7° contre
-5,9° sur la base pour le cercle), ce qui confirme l'intérêt d'une forme régulière. L'épaule et le coude
-sont plus incertains que la base, ce qui rend la distinction plus difficile pour deux pièces situées dans
-la même direction depuis le pied du bras.
+cinq fois plus petite que l'écart entre deux positions voisines (7,9°) : la posture cible désigne sans
+ambiguïté une pièce parmi ses voisines, même sur une position jamais vue. **(ii)** Sur les trois autres
+formes, l'erreur (4,1°) reste inférieure à l'écart entre voisines (6,4°), mais de peu ; elle est limitée
+par la variabilité des démonstrations elles-mêmes (6,0° pour une même position, contre 1,5° pour le
+cercle), que la calibration à hauteur et orientation fixes et les nouveaux enregistrements visent à
+réduire. **(iii)** Un polynôme de degré 2 ou 3 généralise mieux qu'une moyenne des plus proches voisins
+sur les positions jamais vues (1,7° contre 5,9° sur la base pour le cercle). L'épaule et le coude sont
+plus incertains que la base, ce qui rend la désignation plus difficile pour deux pièces situées dans la
+même direction depuis le pied du bras.
+
+### 6.4 Premier essai : une politique sans cible propose-t-elle plusieurs destinations ?
+
+Avec le modèle v1, qui ne reçoit pas de posture cible, nous avons fabriqué trois scènes à deux cercles en
+collant, sur les trois vues, la pièce d'une démonstration dans la scène d'une autre (même montage), puis
+tiré 32 propositions depuis la posture de repos (`scripts/t8_propositions.py --test-deux`). Dans les trois
+scènes, **les 32 propositions sont attribuées à la même pièce**, et effacer une pièce de la seule vue
+globale ne change rien. Deux réserves limitent la portée de cet essai : le premier paquet (1,67 s) est
+surtout un mouvement commun de levée et de rotation, qui n'atteint encore aucune des deux pièces (base
+finale de 24° à 50° selon les scènes, écart-type de 3° à 5° entre propositions, pour des bases attendues
+entre 23° et 59°), et les vues latérales montraient toujours les deux pièces. L'essai indique néanmoins que
+trier les gestes d'une politique sans cible ne suffit pas, ce qui motive le conditionnement de la
+section 5.5.
 
 ---
 
 ## 7. Protocole expérimental
 
-**Hypothèse 1 (multimodalité).** Face à deux pièces, les K propositions de la politique se répartissent
-entre elles plutôt que de converger vers un geste intermédiaire.
-
-Cette hypothèse conditionne la sélection et le contraste ; le fait que SmolVLA tire ses gestes d'un bruit
-aléatoire ne la garantit pas. Elle se teste *sans mouvement du bras* : on place deux pièces, on calcule
-32 propositions à partir du même état et on regarde où elles se dirigent. Avec la part f<sub>i</sub> des
-propositions attribuées à la pièce i par (13), on définit
-
-$$
-\mu = \min(f_1, f_2) \in \big[0, \tfrac{1}{2}\big]. \tag{23}
-$$
-
-μ = 0 signifie que la politique va toujours vers la même pièce ; μ = 1/2 qu'elle partage parfaitement.
-L'hypothèse est retenue si μ ≥ 1/K dans la grande majorité des scènes. La même expérience, répétée avec
-le masquage d'une des deux pièces, mesure la sensibilité de la politique au masquage : si elle est forte,
-la solution principale peut être plus simple que prévu.
-
-**Premier essai hors ligne (13 octobre).** En attendant la séance au laboratoire, nous avons fabriqué
-trois scènes à deux cercles en collant, sur les trois vues, la pièce d'une démonstration dans la scène
-d'une autre (même montage), puis tiré 32 propositions depuis la posture de repos
-(`scripts/t8_propositions.py --test-deux`). Dans les trois scènes, **les 32 propositions sont attribuées
-à la même pièce** (μ = 0), et effacer une pièce de la seule vue globale ne change rien. Deux réserves
-empêchent d'en conclure que l'hypothèse 1 est fausse. D'une part, le premier paquet (1,67 s) est surtout
-un mouvement commun de levée et de rotation : depuis la posture de repos (base à −11°), les deux pièces
-(base attendue entre 23° et 59°) sont dans la même direction, et le paquet n'atteint encore aucune des
-deux (base finale de 24° à 50° selon les scènes, écart-type de 3° à 5° entre propositions). La
-destination n'est donc pas encore décidée, et le critère (13) la mesure mal à ce stade. D'autre part,
-les vues latérales montraient toujours les deux pièces : le masquage doit porter sur les trois vues. Ces
-observations renforcent la limite relevée par DynaGuide [16] et justifient de juger la destination sur
-plusieurs paquets successifs, ce qui demande le robot en mouvement ; c'est l'objet de la séance du
-19 octobre.
-
-**Cartes de diagnostic.** Deux cartes sur la zone d'alimentation accompagnent les expériences : une
-*carte des préférences* (où la politique dirige spontanément ses propositions : centre, pièce la plus
-proche, positions fréquentes à l'entraînement) et une *carte de compétences* (taux de réussite de saisie
-par position, comparé à la couverture des démonstrations). Elles distinguent deux échecs différents : la
-politique a-t-elle visé la mauvaise pièce, ou ne sait-elle pas atteindre cette position ?
+**Hypothèse principale.** Une politique entraînée avec la posture cible (9) saisit la pièce désignée
+nettement plus souvent qu'une politique entraînée sur les mêmes données sans posture cible, y compris
+pour des pièces identiques.
 
 **Expériences.** Chaque essai est classé en saisie de la bonne pièce, saisie d'une autre pièce,
-abstention, ou échec ; distinguer ces cas est indispensable pour savoir si la méthode corrige le choix de
-la cible, le geste, ou les deux. Les mêmes positions, tirées au sort et comprenant des bords et des coins,
-sont utilisées pour toutes les méthodes, dans un ordre alterné, sur trois types de scènes : pièces
-séparées, collées, superposées.
+abstention, ou échec. Les mêmes positions, tirées au sort et comprenant des bords et des coins, sont
+utilisées pour toutes les conditions, dans un ordre alterné, sur trois types de scènes : pièces séparées,
+collées, superposées.
 
-| | Condition | Question | Bras |
+| | Condition | Question | Statut |
 |---|---|---|---|
 | E0 | traducteur hors ligne | ĝ distingue-t-il des positions voisines ? | ✅ fait (section 6.3) |
-| E1 | une pièce seule | la politique saisit-elle une pièce (au moins 7 sur 10 par forme) ? | oui |
-| E2 | plusieurs pièces, consigne seule | la consigne suffit-elle quand les pièces se distinguent ? | oui |
-| E3 | deux pièces, 32 propositions | l'hypothèse 1 est-elle vérifiée (μ) ? le masquage change-t-il la répartition ? | **non** |
-| E4 | masquage sélectif seul | quel gain apporte le masquage, scène par scène ? | oui |
-| E5 | sélection par progression et regroupement | la sélection désigne-t-elle la bonne instance ? | oui |
-| E6 | E5 avec contraste et abstention | le contraste et l'abstention réduisent-ils les mauvaises saisies ? | oui |
-| E7 | 3-Monkeys complet, avec contrôle de sécurité | la combinaison dépasse-t-elle chaque mécanisme seul, notamment pour les pièces collées ? | oui |
+| E1 | v1, une pièce seule | le geste de base fonctionne-t-il, forme par forme ? | séance du 19 octobre |
+| E2 | v1, plusieurs pièces, 32 propositions | une politique sans cible propose-t-elle plusieurs destinations ? | premier essai fait (section 6.4) |
+| E3 | v2 avec posture cible, une pièce seule | le conditionnement dégrade-t-il le geste de base ? | après la v2 |
+| E4 | v2 avec et sans posture cible, plusieurs pièces | **la politique se sert-elle de la cible ?** (expérience décisive) | après la v2 |
+| E5 | E4 avec posture prédite par ĝ au lieu de la vraie | la politique tolère-t-elle les erreurs du traducteur ? | après la v2 |
+| E6 | v2 avec vérification et abstention | la vérification évite-t-elle des mauvaises saisies ? | après la v2 |
+| E7 | 3-Monkeys complet, avec masquage et contrôle de sécurité | pièces collées et empilées | après la v2 |
 
-*Tableau 7. Expériences prévues.*
+*Tableau 6. Expériences prévues.*
+
+**Carte de compétences.** Le taux de réussite par position, comparé à la couverture des démonstrations,
+distingue deux échecs : la politique a-t-elle visé la mauvaise pièce, ou ne sait-elle pas atteindre cette
+position ?
 
 **Incertitude.** Avec dix essais par condition, un taux observé ρ̂ = r/n est très incertain. Nous
 rapportons l'intervalle de Wilson [11] à 95 % :
 
 $$
 \frac{\hat\rho + \frac{z^2}{2n} \pm z \sqrt{\frac{\hat\rho (1 - \hat\rho)}{n} + \frac{z^2}{4 n^2}}}{1 + \frac{z^2}{n}},
-\qquad z = 1{,}96, \tag{24}
+\qquad z = 1{,}96, \tag{26}
 $$
 
 qui reste informatif aux extrêmes : un résultat de 10 sur 10 correspond à un taux réel compris entre 72 et
-100 %, et non à une certitude. Nous ne concluons qu'aux écarts qui dépassent ces intervalles.
+100 %. Nous ne concluons qu'aux écarts qui dépassent ces intervalles.
 
 ---
 
-## 8. Plan de la v2 : apprendre à la politique à lire la cible
+## 8. Données de la v2
 
-Les sections précédentes contournent l'ignorance de la politique sans la réentraîner : elle ne reçoit
-jamais la cible, et l'interface trie ce qu'elle propose. Le premier essai hors ligne (section 7) montre
-la fragilité de ce contournement : si toutes les propositions partent vers la même pièce, il n'y a rien
-à trier. Puisqu'un réentraînement est de toute façon prévu (nouveau montage, positions extrêmes), nous
-en faisons le **plan principal de la v2** : donner la cible à la politique, dans une langue qu'elle
-comprend déjà.
+Le réentraînement se fait dans le **montage de référence** (celui du cercle, mieux cadré), avec les
+marqueurs ArUco en place et de légères variations de position des caméras entre blocs d'épisodes, pour
+que la politique tolère un montage qui n'est jamais exactement le même d'une séance à l'autre.
 
-**Traduire la cible dans la langue du bras.** La politique ne connaît pas les centimètres de la table,
-mais elle lit à chaque instant les angles de ses propres moteurs. Le traducteur ĝ convertit donc la
-position de la cible en **posture de saisie cible** q\* = ĝ(p\*), exprimée en degrés comme l'état du
-robot, et cette posture est ajoutée à l'état donné à la politique :
+| Enregistrement | Épisodes | Rôle |
+|---|---:|---|
+| Hexagone, étoile, triangle | 60 chacun | 9 cases × 5 positions + 15 positions extrêmes |
+| Cercle, complément | 25 | positions extrêmes |
+| Plusieurs pièces | 40 | pièces collées (20), empilées (10), séparées (10) : la cible doit être lue |
+| Pièces non conformes | 40 | saisir une pièce plus grande ou plus petite |
+| Distracteurs ajoutés | à volonté | pièces collées dans les images des démonstrations, éq. (11) |
 
-$$
-\bar q_t = \big[\, q_t \;;\; q^\star \,\big] \in \mathbb{R}^{6+4}, \qquad q^\star = \hat g(p^\star). \tag{25}
-$$
-
-La politique reçoit ainsi, en plus de « où je suis », « où je dois aller pour saisir ». SmolVLA accepte
-jusqu'à 32 valeurs d'état, complétées par des zéros, et la couche qui projette l'état
-(`state_proj`) est entraînée dans notre recette même lorsque la vision est gelée (vérifié dans
-LeRobot 0.6.1) : l'ajout ne demande aucune modification de l'architecture.
-
-**Les postures cibles d'entraînement sont gratuites.** Pour chaque démonstration j, la posture de saisie
-réelle q<sup>s</sup><sub>j</sub> est connue grâce au signal de la pince (éq. 20) ; elle est ajoutée à
-toutes les images de l'épisode. Pour que la politique tolère les erreurs du traducteur au moment de
-l'utilisation, une fraction η des épisodes reçoit plutôt la posture prédite :
-
-$$
-q^\star_j =
-\begin{cases}
-q^{\text{s}}_j & \text{avec une probabilité } 1 - \eta, \\
-\hat g(p_j) & \text{avec une probabilité } \eta .
-\end{cases} \tag{26}
-$$
-
-**Rendre la cible indispensable.** Avec une seule pièce dans la scène, l'image suffit à trouver la
-cible, et rien n'oblige la politique à lire q\* : elle pourrait l'ignorer. Il faut donc des scènes où
-*seule* la posture cible désigne la pièce à prendre. Deux sources : (i) les démonstrations à plusieurs
-pièces (pièces collées et empilées, prévues à la séance du 19 octobre) ; (ii) des **distracteurs
-ajoutés** aux 390 démonstrations existantes, en collant sur les trois vues des pièces prises dans
-d'autres épisodes, comme pour le premier essai hors ligne. Une pièce collée ne doit pas apparaître
-par-dessus le bras : on ne la colle que sur les images où la région du bras Ω<sub>bras</sub>(t) ne
-recouvre pas la région collée Ω<sub>colle</sub>,
-
-$$
-\Omega_{\text{colle}} \cap \Omega_{\text{bras}}(t) = \varnothing , \tag{27}
-$$
-
-ce que l'on vérifie par différence avec l'image de la zone vide.
-
-**Ce qui reste de 3-Monkeys.** La v2 change la philosophie : on passe de *faire obéir* (choisir parmi
-des gestes aveugles) à *faire comprendre* (la politique sait où aller). Les autres mécanismes restent
-utiles comme garde-fous : le masquage réduit les distracteurs, la sélection et le contraste vérifient que
-les propositions vont bien vers q\*, l'abstention empêche un geste douteux, et le contrôle stéréo vérifie
-le résultat.
-
-**Expérience E8.** Deux modèles v2 sont entraînés sur les mêmes données, l'un avec la posture cible
-(25), l'autre sans. On compare, sur les mêmes scènes à plusieurs pièces, le taux de saisie de la bonne
-pièce. Si le modèle avec cible ne fait pas mieux, c'est qu'il ignore q\* : il faut alors davantage de
-scènes où la cible est indispensable.
+*Tableau 7. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la
+pince, éq. (10).*
 
 ---
 
 ## 9. Discussion et limites
 
-**Nouveauté.** Les mécanismes de 3-Monkeys sont empruntés : le point cible à ITPS et OmniGuide, la
-sélection à V-GPS, le contraste à PCD et TAG, le masquage à CGVD, la boucle fermée à l'asservissement
-visuel. Notre contribution est leur assemblage pour un cas précis et le traducteur appris sur les
-démonstrations, qui rend cet assemblage possible sur notre matériel. Si les expériences montrent que le
-masquage seul suffit dans les scènes de la démonstration finale, nous le dirons : c'est un résultat
-aussi.
+**Nouveauté.** Le conditionnement par un but, sa déduction a posteriori, le guidage vers un point, la
+sélection, le contraste, le masquage et la boucle fermée sont empruntés. Notre contribution est leur
+assemblage pour désigner une instance parmi des pièces identiques, et le traducteur appris sur les
+démonstrations, qui exprime la cible dans la langue de la politique sans capteur de profondeur.
 
-**Faire comprendre ou faire obéir.** Plus l'interface corrige les gestes (section 5.12), moins le
-résultat doit à la politique apprise. Nous privilégions les canaux qui ne modifient pas les gestes
-(voir, choisir, accepter) et n'utilisons la correction qu'en dernier recours, pour que la manipulation
-reste celle apprise par imitation.
+**La politique peut ignorer la cible.** C'est le risque principal : si les scènes où la cible est
+indispensable sont trop rares, la politique peut continuer à se fier à l'image seule. L'expérience E4 le
+mesure directement ; la réponse est d'augmenter la part de scènes à plusieurs pièces, réelles ou
+fabriquées.
 
-**Couverture des données.** Les pièces des démonstrations occupent neuf positions resserrées. La
-politique est donc moins sûre entre les cases et dans les coins. Le traducteur, de forme régulière,
-généralise mieux (section 6.3), et la calibration complémentaire couvre les coins.
+**La politique peut ignorer l'image.** Le risque inverse : suivre q\* sans regarder où est réellement la
+pièce, et la manquer de quelques centimètres. Le contraste (18) le détecte, et la variante (10), qui
+entraîne avec des postures prédites et donc imparfaites, oblige la politique à corriger avec l'image.
 
-**Montage des caméras.** Le cercle a été filmé avec un montage différent des trois autres formes, et le
-montage change à chaque séance. Les résultats seront rapportés par forme, et un réentraînement unique sur
-plusieurs montages est prévu ; 3-Monkeys s'appliquera tel quel au modèle obtenu.
+**Positions jamais vues.** Une politique conditionnée ne connaît que les buts vus à l'entraînement [16].
+Les nouveaux enregistrements couvrent les positions extrêmes, et le traducteur, de forme régulière,
+généralise mieux que la politique (section 6.3).
 
-**Distance articulaire.** La progression (11) est mesurée en angles. Deux pièces situées dans la même
-direction depuis le pied du bras se distinguent par l'épaule et le coude, moins bien prédits que la base
-(tableau 6). Le contrôle stéréo, qui mesure la position réelle de la pince, compense cette faiblesse.
+**Distracteurs fabriqués.** Une pièce collée dans une image peut présenter des ombres ou des bords
+incohérents ; la condition (11) évite le défaut le plus grave (une pièce par-dessus le bras), mais pas
+tous. La part de scènes réelles à plusieurs pièces reste nécessaire.
 
-**Objets superposés.** L'effacement d'un objet partiellement caché est mal défini ; nous saisissons alors
-l'objet du dessus. Ce cas reste ouvert.
+**Objets superposés.** L'effacement d'un objet partiellement caché est mal défini ; nous visons la pièce
+du dessus, désignée par sa posture cible.
 
 ---
 
 ## 10. Conclusion
 
 Une politique entraînée sur des scènes à un seul objet ne peut pas, par construction, choisir entre
-plusieurs objets : sa réussite est bornée par le hasard. Le problème n'est pas l'intelligence de la
-politique mais la communication entre elle et la perception. Sans réentraîner la politique, 3-Monkeys
-établit cette communication en agissant sur ce qu'elle voit, en choisissant parmi ce qu'elle propose,
-en refusant ce qui n'est pas crédible ou pas sûr, et en ne corrigeant qu'en dernier recours. Le premier
-essai hors ligne montre la limite de ce contournement quand la politique propose toujours la même
-destination. La v2 attaque donc le problème à la source : le traducteur, appris sur les démonstrations
-du robot et déjà capable de distinguer des positions voisines, convertit la position de la cible en une
-posture que la politique sait lire, et la politique apprend à s'en servir. Les mécanismes de 3-Monkeys
-restent en place comme garde-fous.
+plusieurs objets : sa réussite est bornée par le hasard. Le problème n'est pas son intelligence mais la
+communication entre elle et la perception. 3-Monkeys établit cette communication dans la langue de la
+politique : un traducteur, appris sur les démonstrations du robot et déjà capable de distinguer des
+positions voisines, convertit la position de la cible en une posture de son propre corps, et la politique
+apprend à s'en servir, avec des postures d'entraînement obtenues gratuitement. Une couche de vérification
+contrôle que les gestes vont vers la cible et que l'image est utilisée, et s'abstient en cas de doute ; le
+masquage, la sécurité sur la scène réelle et la boucle fermée stéréo encadrent l'exécution. La méthode
+tient dans le budget de calcul d'une carte grand public. Sa validité se jouera sur l'expérience E4 :
+la politique se sert-elle de la cible ?
 
 ---
 
@@ -913,33 +822,33 @@ Trois singes trient des étoiles dans une usine. Le premier, au plafond, voit to
 la mission et n'a pas de bras. Le deuxième, le chef, connaît la mission (« jeter les étoiles ratées »)
 mais se trouve dans une autre pièce. Le troisième est le seul à pouvoir attraper les pièces ; il a été
 dressé avec une seule étoile sur la table et ne comprend qu'une phrase, « prends l'étoile verte ». Le jour
-où plusieurs étoiles sont sur la table, rien ne lui dit laquelle prendre. Comment le chef peut-il obtenir
-la bonne étoile sans redresser le singe ni lui apprendre de nouveaux mots ?
+où plusieurs étoiles sont sur la table, rien ne lui dit laquelle prendre.
 
-On peut cacher les autres étoiles : c'est le masquage (17). On peut laisser le singe esquisser plusieurs
-gestes et approuver celui qui part vers la bonne : c'est la sélection (12). On peut cacher la *bonne*
-étoile, regarder où il partirait sans elle, et lui dire « pas là » : c'est le contraste (14). On peut lui
-dire « stop » quand aucun geste ne convient : c'est l'abstention (16). Aucune de ces solutions ne rend le
-singe plus intelligent ; toutes consistent à mieux communiquer avec lui. La version complète du défi,
-destinée au grand public, se trouve dans [defi-3-singes.md](defi-3-singes.md).
+On pourrait lui faire esquisser plusieurs gestes et approuver celui qui part vers la bonne étoile, mais
+s'il part toujours vers la même, il n'y a rien à approuver. Notre solution est de lui parler dans une
+langue qu'il comprend déjà : le chef ne lui dit pas « l'étoile du fond », il lui montre **la position de
+bras** qu'il aurait en la saisissant. Après un court dressage, le singe va là où on lui montre. Le chef
+continue de vérifier, cache les étoiles qui gênent, et dit « stop » quand le geste ne lui plaît pas. La
+version complète du défi, destinée au grand public, se trouve dans [defi-3-singes.md](defi-3-singes.md).
 
 ## Annexe B. Notations
 
 | Symbole | Signification |
 |---|---|
-| o<sub>t</sub>, õ<sub>t</sub>, o<sup>m</sup><sub>t</sub> | observation réelle ; cible effacée ; autres pièces effacées |
+| o<sub>t</sub>, õ<sub>t</sub>, o<sup>m</sup><sub>t</sub> | observation réelle ; cible effacée de l'image ; autres pièces effacées |
 | q<sub>t</sub> ∈ ℝ<sup>6</sup> | angles des six moteurs à l'instant t (degrés ; pince de 0 à 100) |
-| π<sub>θ</sub> | politique SmolVLA, paramètres θ gelés |
+| q\* ∈ ℝ<sup>4</sup>, q̄<sub>t</sub> | posture de saisie cible, éq. (8) ; état augmenté [q<sub>t</sub> ; q\*], éq. (9) |
+| q<sup>s</sup><sub>j</sub>, η | posture de saisie réelle de la démonstration j ; part des postures prédites à l'entraînement, éq. (10) |
+| π<sub>θ</sub> | politique SmolVLA, entraînée avec la posture cible |
 | A, H = 50, q<sub>h</sub>(A) | paquet d'actions ; nombre de pas par paquet (1,67 s) ; h-ième posture du paquet |
 | ε<sub>k</sub> | k-ième tirage aléatoire, utilisé pour o<sub>t</sub> et pour õ<sub>t</sub> |
 | 𝒫, p\* | positions des pièces sur la table (cm) ; position de la cible |
 | Φ | homographie image → table, éq. (4) |
 | S<sub>i</sub>, h<sub>i</sub> | surface (cm²) et teinte mesurées de la pièce i |
-| ĝ(p), f̂(q) | traducteur position → posture de saisie, éq. (10) ; correspondance inverse |
-| q\*, q̄<sub>t</sub>, η | posture de saisie cible (v2) ; état augmenté, éq. (25) ; part des postures prédites à l'entraînement, éq. (26) |
-| ρ<sub>k</sub>(p), Δ<sub>k</sub> | progression du paquet k vers p, éq. (11) ; effet de la cible, éq. (14) |
-| 𝒞\*, κ, m | propositions qui visent la cible ; leur part ; marge du meilleur score, éq. (13) et (16) |
-| W, λ, β, w, τ | poids des articulations ; poids de l'éloignement, du contraste, du guidage ; seuil de marge |
+| ĝ(p), f̂(q) | traducteur position → posture de saisie, éq. (7) ; correspondance inverse |
+| ρ<sub>k</sub>(p), Δ<sub>k</sub> | progression du paquet k vers p, éq. (15) ; influence de l'image de la cible, éq. (18) |
+| 𝒞\*, κ, κ<sub>min</sub> | propositions qui visent la cible ; leur part ; seuil, éq. (17) et (19) |
+| W, λ, β | poids des articulations ; poids de l'éloignement des autres pièces et de l'influence de l'image |
 | r, α, c | marge du masquage sélectif ; intensité du masquage progressif ; plafond de correction |
 | K, K<sub>max</sub>, B | nombre de propositions ; maximum avant abstention ; taille du lot de calcul |
 
@@ -989,3 +898,7 @@ destinée au grand public, se trouve dans [defi-3-singes.md](defi-3-singes.md).
     [arXiv:2505.13255](https://arxiv.org/abs/2505.13255).
 18. F. Chaumette, S. Hutchinson. Visual Servo Control, Part I: Basic Approaches. *IEEE Robotics &
     Automation Magazine*, 13(4):82-90, 2006.
+19. Y. Ding, C. Florensa, M. Phielipp, P. Abbeel. Goal-conditioned Imitation Learning. *NeurIPS*, 2019.
+    [arXiv:1906.05838](https://arxiv.org/abs/1906.05838).
+20. M. Andrychowicz *et al.* Hindsight Experience Replay. *NeurIPS*, 2017.
+    [arXiv:1707.01495](https://arxiv.org/abs/1707.01495).

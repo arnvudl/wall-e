@@ -6,6 +6,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-10-14
 
+### Modifié
+- Tous les documents décrivent maintenant **la v2 seule** : rapport technique réécrit (politique
+  conditionnée sur la posture cible donnée par le traducteur ; postures d'entraînement déduites du signal
+  de la pince, comme le relabelling a posteriori ; distracteurs ajoutés ; vérification, « pas là » pour
+  contrôler que l'image est utilisée, abstention ; nouvelles références : imitation conditionnée par un
+  but, HER ; premier essai T8 comme motivation ; expériences E0 à E7), figure, stratégie, défi des
+  3 singes (partie 2 : « lui montrer la position de son bras ») et tableau blanc (tableaux 5 à 8 :
+  traducteur, posture cible, vérification, nombre de gestes).
+
 ### Décidé
 - **Plan principal de la v2 : apprendre à SmolVLA à lire la cible** (idée d'Arnaud). Le traducteur
   convertit la position de la pièce (vision + ArUco) en posture de saisie cible, ajoutée à l'état du

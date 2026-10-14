@@ -108,8 +108,8 @@ footer { font-size: .85rem; color: var(--wall-soft); }
       <div class="formula" id="formula"></div>
       <p class="clair" id="clair"></p>
       <div class="controls" id="controls" hidden>
-        <div class="ctl"><label for="f">Chance par essai f*</label><input id="f" type="range" min="0.05" max="0.9" step="0.05" value="0.2"><output id="fOut">20 %</output></div>
-        <div class="ctl"><label for="k">Nombre d'essais K</label><input id="k" type="range" min="1" max="16" step="1" value="8"><output id="kOut">8</output></div>
+        <div class="ctl"><label for="f">Chance par essai f*</label><input id="f" type="range" min="0.05" max="0.95" step="0.05" value="0.9"><output id="fOut">90 %</output></div>
+        <div class="ctl"><label for="k">Nombre d'essais K</label><input id="k" type="range" min="1" max="16" step="1" value="4"><output id="kOut">4</output></div>
       </div>
       <p class="ref" id="ref"></p>
     </section>
@@ -342,40 +342,10 @@ const BOARDS = [
   }
 },
 {
-  title: "Le bras propose plusieurs gestes",
-  formula: "bruit  →  10 petits pas  →  un geste",
-  clair: "Le modèle SmolVLA fabrique un geste en partant d'un <strong>gribouillis au hasard</strong> qu'il redresse en 10 petits pas. Un autre gribouillis de départ donne un autre geste. On lui en demande donc <strong>8 à la fois</strong>. Face à deux étoiles, certains gestes partent vers l'une, d'autres vers l'autre : c'est exactement ce qu'on veut, puisqu'il n'y aura plus qu'à choisir.",
-  ref: "Dans le rapport : éq. (7) et (8).",
-  build() {
-    zone(); baseDisc();
-    const A = V(-1.05, 1.55), B = V(1.1, 1.35); piece("star", A.x, A.y, .42); piece("star", B.x, B.y, .42);
-    const r = rng(seed * 31), K = 8, paths = [];
-    for (let k = 0; k < K; k++) {
-      const goal = r() < .55 ? A : B, end = goal.clone().add(V((r() - .5) * .25, (r() - .5) * .25));
-      const ctrl = V(lerp(BASE.x, end.x, .5) + (r() - .5) * 1.4, lerp(BASE.y, end.y, .5) + (r() - .5) * .6);
-      const fin = curve(BASE.clone().add(V(0, .4)), ctrl, end);
-      const noise = fin.map((p, i) => V(p.x + (r() - .5) * 2.2 * (i / fin.length + .2), p.y + (r() - .5) * 1.8 * (i / fin.length + .2)));
-      paths.push({ fin, noise, color: PALETTE[k] });
-    }
-    let meshes = []; const stepLbl = label("", 3.4, 2.35, "big"); label("8 propositions", 3.4, 1.8, "small");
-    const tag = label("certains à gauche, d'autres à droite", 3.2, -2.35, "blue");
-    let lastS = -1;
-    return t => {
-      const s = Math.min(10, Math.floor(Math.max(0, t - .5) / .45));
-      if (s !== lastS) {
-        lastS = s; meshes.forEach(m => scene.remove(m)); meshes = [];
-        const a = s / 10, k2 = a * a * (3 - 2 * a);
-        for (const p of paths) meshes.push(stroke(p.noise.map((n, i) => V(lerp(n.x, p.fin[i].x, k2), lerp(n.y, p.fin[i].y, k2))), .04, p.color, { opacity: .85 }));
-      }
-      stepLbl.textContent = "pas " + s + " / 10"; show(tag, s === 10);
-    };
-  }
-},
-{
-  title: "La carte de saisie : le bras nous apprend sa géométrie",
-  formula: "angle de la base = atan2(y − y₀, x − x₀) + b",
-  clair: "Dans nos 390 démonstrations, on connaît <strong>où était la pièce</strong> et <strong>comment le bras s'est placé</strong> pour la saisir. En les mettant ensemble, on obtient une carte : « pièce posée ici → le bras tourne sa base de tant de degrés ». Pas besoin de capteur 3D ni de plan du bras : c'est le bras lui-même qui nous montre sa géométrie. Ensuite, pour n'importe quelle pièce, même dans un coin, on sait vers quelle posture il devrait aller.",
-  ref: "Dans le rapport : carte ĝ, éq. (10).",
+  title: "Le traducteur : le bras nous apprend sa géométrie",
+  formula: "posture cible q* = ĝ(position de la pièce)",
+  clair: "Dans nos 390 démonstrations, on connaît <strong>où était la pièce</strong> et <strong>comment le bras s'est placé</strong> pour la saisir. En les mettant ensemble, on obtient une carte : « pièce posée ici → le bras tourne sa base de tant de degrés ». Pas besoin de capteur 3D ni de plan du bras : c'est le bras lui-même qui nous montre sa géométrie. C'est notre <strong>traducteur</strong> : pour n'importe quelle pièce, même dans un coin, il donne la <strong>posture cible</strong>, dans la langue du bras (les angles de ses moteurs).",
+  ref: "Dans le rapport : traducteur ĝ, éq. (7) et (8).",
   build() {
     zone(); baseDisc();
     const r = rng(seed * 5), pts = [];
@@ -398,17 +368,48 @@ const BOARDS = [
   }
 },
 {
-  title: "Choisir le bon geste, et le test du « pas là »",
-  formula: "score = − distance à la cible + λ · distance aux autres + β · effet de la cible",
-  clair: "Pour chaque geste proposé, on regarde <strong>où il finit</strong> : près de la cible, c'est bien ; près de l'autre étoile, c'est mal. Puis le test malin : on <strong>gomme la cible</strong> de l'image et on redemande au bras les mêmes gestes. Un geste qui change de direction quand la cible disparaît allait <strong>vers elle parce qu'elle était là</strong>. On garde le geste au meilleur score, et seulement lui.",
-  ref: "Dans le rapport : éq. (11), (12) et (3).",
+  title: "On lui dit où aller : la posture cible",
+  formula: "SmolVLA reçoit [ sa posture actuelle ; la posture cible ]",
+  clair: "Le traducteur donne au bras la <strong>posture cible</strong> de l'étoile choisie, à côté de sa posture actuelle. SmolVLA fabrique ses gestes en partant d'un gribouillis au hasard qu'il redresse en 10 petits pas ; après un réentraînement où il a appris à lire la posture cible, ses gestes <strong>convergent tous vers la bonne étoile</strong>, même si l'autre est identique. Sans posture cible, on l'a mesuré : ses gestes partaient tous vers la même étoile, au hasard.",
+  ref: "Dans le rapport : éq. (9), (12) et (13).",
+  build() {
+    zone(); baseDisc();
+    const A = V(-1.05, 1.55), B = V(1.1, 1.35); piece("star", A.x, A.y, .42); piece("star", B.x, B.y, .42);
+    const r = rng(seed * 31), K = 8, paths = [];
+    for (let k = 0; k < K; k++) {
+      const goal = A, end = goal.clone().add(V((r() - .5) * .25, (r() - .5) * .25));
+      const ctrl = V(lerp(BASE.x, end.x, .5) + (r() - .5) * 1.4, lerp(BASE.y, end.y, .5) + (r() - .5) * .6);
+      const fin = curve(BASE.clone().add(V(0, .4)), ctrl, end);
+      const noise = fin.map((p, i) => V(p.x + (r() - .5) * 2.2 * (i / fin.length + .2), p.y + (r() - .5) * 1.8 * (i / fin.length + .2)));
+      paths.push({ fin, noise, color: PALETTE[k] });
+    }
+    let meshes = []; const stepLbl = label("", 3.4, 2.35, "big"); label("8 propositions", 3.4, 1.8, "small");
+    ring(A.x, A.y, .66, INK.red); label("posture cible q*", A.x - 1.2, A.y + .95, "red");
+    const tag = label("tous vers la cible", 3.2, -2.35, "blue");
+    let lastS = -1;
+    return t => {
+      const s = Math.min(10, Math.floor(Math.max(0, t - .5) / .45));
+      if (s !== lastS) {
+        lastS = s; meshes.forEach(m => scene.remove(m)); meshes = [];
+        const a = s / 10, k2 = a * a * (3 - 2 * a);
+        for (const p of paths) meshes.push(stroke(p.noise.map((n, i) => V(lerp(n.x, p.fin[i].x, k2), lerp(n.y, p.fin[i].y, k2))), .04, p.color, { opacity: .85 }));
+      }
+      stepLbl.textContent = "pas " + s + " / 10"; show(tag, s === 10);
+    };
+  }
+},
+{
+  title: "Vérifier, et le test du « pas là »",
+  formula: "on exécute si les gestes vont vers la cible, sinon on ne bouge pas",
+  clair: "Même avec la posture cible, on ne fait pas confiance aveuglément. On vérifie que les gestes <strong>se rapprochent</strong> bien de la cible ; un geste qui part vers l'autre étoile est écarté, et s'il n'en reste aucun, <strong>on ne bouge pas</strong>. Puis le test du « pas là » : on <strong>gomme la cible</strong> de l'image. Si le geste ne change pas du tout, c'est qu'il suit la posture sans <strong>regarder</strong> la pièce ; on veut qu'il fasse les deux, pour bien ajuster la saisie.",
+  ref: "Dans le rapport : éq. (15) à (19) et (3).",
   build() {
     zone(); baseDisc();
     const A = V(-1.05, 1.55), B = V(1.1, 1.35); const pa = piece("star", A.x, A.y, .42); piece("star", B.x, B.y, .42);
     ring(A.x, A.y, .66, INK.red); label("cible", A.x, A.y + .95, "red");
     const r = rng(seed * 31), K = 8, items = [];
     for (let k = 0; k < K; k++) {
-      const toA = r() < .55, goal = toA ? A : B, end = goal.clone().add(V((r() - .5) * .25, (r() - .5) * .25));
+      const toA = r() < .85, goal = toA ? A : B, end = goal.clone().add(V((r() - .5) * .25, (r() - .5) * .25));
       const ctrl = V(lerp(BASE.x, end.x, .5) + (r() - .5) * 1.4, lerp(BASE.y, end.y, .5) + (r() - .5) * .6);
       const fin = curve(BASE.clone().add(V(0, .4)), ctrl, end);
       const ghostEnd = toA ? B.clone().add(V((r() - .5) * .3, (r() - .5) * .3)) : end;
@@ -433,9 +434,9 @@ const BOARDS = [
   }
 },
 {
-  title: "Combien de gestes faut-il proposer ?",
+  title: "Combien de gestes pour vérifier ?",
   formula: "P(au moins un bon geste) = 1 − (1 − f*)^K",
-  clair: "Si le bras va vers la bonne pièce une fois sur cinq (f* = 20 %), un seul essai ne suffit pas. Mais avec K essais, il suffit qu'<strong>un seul</strong> soit bon. Avec 8 essais, on a déjà 83 % de chances, et 97 % avec 16. Chaque essai en plus ne coûte qu'environ 40 ms de calcul, car la carte graphique les fait en parallèle. Seule limite : si le bras ne propose <strong>jamais</strong> la bonne pièce (f* = 0), aucun nombre d'essais n'aide. C'est ce qu'on testera en premier.",
+  clair: "Avec la posture cible, le bras devrait aller vers la bonne pièce presque à chaque fois (f* proche de 100 %) : <strong>4 gestes suffisent</strong> pour vérifier, en environ 1 seconde. Si l'entraînement rate et que f* reste faible, il faudrait beaucoup d'essais ; et si f* = 0, aucun nombre d'essais n'aide : c'est là que la vérification dit <strong>« on ne bouge pas »</strong>. Chaque essai en plus ne coûte qu'environ 40 ms, car la carte graphique les fait en parallèle.",
   ref: "Dans le rapport : éq. (17) et (18). Joue avec les deux curseurs.",
   interactive: true,
   build() {

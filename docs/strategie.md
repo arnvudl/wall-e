@@ -10,16 +10,18 @@ dans [v1.md](v1.md) ; une explication animée, dans [tableau/tableau-3-singes.ht
 flowchart LR
     CAM["3 caméras<br/>+ marqueurs ArUco"] --> VIS["VISION<br/>YOLO + OpenCV<br/>quelles pièces, où,<br/>conformes ou non"]
     VIS --> ORC{{"ORCHESTRATEUR<br/>choisit la pièce"}}
-    ORC -- "la pièce choisie" --> INT["INTERFACE 3-Monkeys<br/>traduit la décision<br/>en geste"]
-    INT <--> VLA["SmolVLA v1<br/>propose des gestes"]
-    INT --> BRAS["Bras SO-101<br/>saisit la pièce"]
+    ORC -- "la pièce choisie" --> TRA["TRADUCTEUR<br/>position → posture cible<br/>du bras"]
+    TRA --> VLA["SmolVLA v2<br/>va vers la posture cible"]
+    VLA --> VER{{"VÉRIFICATION<br/>+ garde-fous"}}
+    VER --> BRAS["Bras SO-101<br/>saisit la pièce"]
     BRAS -- "pince fermée" --> REJ["TRAJET REJOUÉ<br/>vers la poubelle<br/>ou une case d'échange"]
     REJ --> PR["P-Robo (Stäubli)<br/>« pièce X en case k »"]
 ```
 
 - **La vision décide QUOI** : quelle pièce, où elle est, si elle est conforme.
 - **Le modèle appris décide COMMENT** saisir : c'est la partie « imitation » demandée par l'énoncé.
-- **L'interface 3-Monkeys fait le lien** entre les deux : c'est le cœur du projet.
+- **Le traducteur fait le lien** entre les deux : il dit au bras où aller, dans sa propre langue (les
+  angles de ses moteurs). C'est le cœur du projet.
 - **La dépose est rejouée** : un trajet enregistré une fois au leader, toujours le même, donc précis.
 
 ## 2. Le problème : deux intelligences qui ne parlent pas la même langue
@@ -62,51 +64,40 @@ flowchart LR
     O --> T["Table"]
 ```
 
-## 3. Notre réponse : l'interface « 3-Monkeys »
+## 3. Notre réponse : apprendre au bras à lire la cible (« 3-Monkeys »)
 
 **Notre position :** SmolVLA est un **outil**, pas le cerveau de la cellule. Il part toujours de sa
-position de repos, comme à l'entraînement.
-
-- **Avec le modèle actuel (v1)**, qu'on ne réentraîne pas, notre programme **choisit** parmi ses gestes,
-  les **vérifie**, les **refuse**, et en dernier recours les **corrige un peu**. C'est « faire obéir ».
-- **Pour la v2, le plan principal est de lui apprendre à lire la cible** (section 6). C'est « faire
-  comprendre ». Les mécanismes ci-dessous restent comme garde-fous.
+position de repos, comme à l'entraînement, et ne choisit jamais la pièce. On ne trie pas ses gestes au
+hasard : **on lui dit où aller**, dans une langue qu'il comprend déjà.
 
 Nom de travail : **3-Monkeys** ; on ne le garde que si les tests confirment que ça marche. Version jeu,
 pour l'expliquer à n'importe qui : [defi-3-singes.md](defi-3-singes.md).
 
-### Quatre façons de faire passer le message
+### L'idée : traduire « la pièce est en (8 ; 3) cm » dans la langue du bras
 
-| Canal | Ce qu'on fait | En une phrase |
-|---|---|---|
-| **Ce qu'il voit** | Masquage | On gomme les pièces éloignées de la cible sur l'image ; il ne voit plus qu'elle (et ses voisines collées) |
-| **Ce qu'on choisit** | Sélection | Il propose 8 gestes au hasard ; on garde celui qui **se rapproche** le plus de la bonne pièce |
-| | « Pas là » | On gomme la cible de l'image : un geste qui change quand elle disparaît allait vers elle **parce qu'elle était là** |
-| **Ce qu'on accepte** | Dire « non » | Si aucun geste ne vise la cible, on en redemande ; si toujours rien, **on ne bouge pas** |
-| | Sécurité | On garde la **vraie** scène : un geste qui frôle une pièce gommée de l'image est refusé |
-| | Contrôle | Les caméras gauche et droite repèrent la pince en 3D ; si elle s'éloigne de la cible, on rechoisit |
-| **Ce qu'on corrige** | Correction | Petit ajustement du geste vers la cible, plafonné, en dernier recours |
+SmolVLA n'a jamais vu de centimètres. Mais il lit à chaque instant **les angles de ses propres moteurs**.
+Le **traducteur** convertit donc la position de la pièce en **posture cible** : « pour la saisir, tes
+moteurs doivent être à base 40°, épaule −20°, coude 55°, poignet 30° ». Cette posture est ajoutée à ce
+que SmolVLA reçoit, à côté de sa posture actuelle. Il apprend une fois à s'en servir (la v2), puis il va
+là où on lui indique.
 
 ```mermaid
-flowchart TD
-    V["Vision : étoile 1 en (3, 1) cm<br/>étoile 2 en (3, 3) cm, trop grande"] --> O["Orchestrateur :<br/>« je veux l'étoile 2 »"]
-    O --> M["Masquage des pièces<br/>éloignées"]
-    M --> P["SmolVLA propose 8 gestes"]
-    P --> G["On les range par destination :<br/>5 vers l'étoile 1, 3 vers l'étoile 2"]
-    G --> S["Parmi les 3 qui vont vers l'étoile 2 :<br/>celui qui s'en rapproche le plus<br/>+ test du « pas là »"]
-    S --> D{"Assez sûr ?"}
-    D -- oui --> X["Sécurité + exécution<br/>+ contrôle par les caméras"]
-    D -- "non, ambigu" --> P
-    D -- "aucun geste crédible" --> N["On ne bouge pas"]
+flowchart LR
+    V["🙈 Vision + ArUco<br/>« étoile 2 en (8 ; 3) cm,<br/>trop grande »"] --> O["🙊 Orchestrateur<br/>« je veux l'étoile 2 »"]
+    O --> T["Traducteur<br/>« base 40°, épaule −20°,<br/>coude 55°, poignet 30° »"]
+    T --> S["🙉 SmolVLA v2<br/>posture actuelle + posture cible<br/>→ « pour moi, c'est là »"]
+    S --> C{"Vérification :<br/>ses gestes vont-ils<br/>vers l'étoile 2 ?"}
+    C -- oui --> X["Sécurité + exécution<br/>+ contrôle par les caméras"]
+    C -- "pas sûr" --> S
+    C -- "non" --> N["On ne bouge pas"]
 ```
 
 ### Le traducteur : la pièce qui est à nous
 
-Pour savoir si un geste va vers la bonne pièce, il faut traduire « la pièce est en (3, 3) cm » en « le
-bras doit prendre telle posture ». Les équipes de recherche font ça en 3D, avec un capteur de profondeur
-et un modèle du bras. Nous n'avons que des webcams. Notre **traducteur** est appris sur nos propres
-démonstrations : dans chaque épisode, on sait où était la pièce et comment le bras s'est placé quand la
-pince s'est fermée dessus.
+Les équipes de recherche repèrent la cible en 3D, avec un capteur de profondeur et un modèle du bras.
+Nous n'avons que des webcams. Notre **traducteur** est appris sur nos propres démonstrations : dans
+chaque épisode, on sait où était la pièce et comment le bras s'est placé quand la pince s'est fermée
+dessus (on le lit sur le moteur de la pince).
 
 **Testé ✅ (13 octobre), sur des positions que le traducteur n'avait jamais vues :**
 
@@ -115,18 +106,34 @@ pince s'est fermée dessus.
 | Cercle (enregistrements homogènes) | **1,7°** | 7,9° |
 | Hexagone, étoile, triangle | 4,1° | 6,4° |
 
-Le traducteur distingue donc deux positions voisines, très nettement quand les démonstrations sont
-régulières. Pour l'améliorer : une **calibration à la main** sur 15 à 20 points du quadrillage, coins
-compris, **toujours à la même hauteur et avec la même orientation de pince**.
+La posture cible désigne donc bien une pièce parmi ses voisines, très nettement quand les démonstrations
+sont régulières. Pour l'améliorer : une **calibration à la main** sur 15 à 20 points du quadrillage,
+coins compris, **toujours à la même hauteur et avec la même orientation de pince**.
 
-**Les idées publiées et ce qui est à nous :** le masquage (CGVD, 2026), la sélection (V-GPS, 2024 ;
-TACO, 2025), le point cible (ITPS, 2025 ; OmniGuide, 2026), le « pas là » (PCD, 2026 ; TAG, 2026) et le
-contrôle par caméras (asservissement visuel) existent déjà. Ce qui est à nous : les **assembler** pour
-faire communiquer la vision et le bras, et le **traducteur appris** qui rend ça possible avec des
-webcams.
+### Les garde-fous autour
 
-**Coût mesuré ✅** sur nos cartes de 8 Go : 1 geste 828 ms, 8 propositions ~1,1 s, 16 propositions
-(8 + « pas là ») 1,4 s, pour 1,67 s de mouvement. Ça tient.
+| Garde-fou | Ce qu'on fait |
+|---|---|
+| **Vérifier** | SmolVLA propose 4 à 8 gestes ; on contrôle qu'ils **se rapprochent** bien de la cible |
+| **« Pas là »** | On gomme la cible de l'image : si le geste ne change pas du tout, c'est qu'il suit la posture cible **sans regarder** la pièce ; on veut qu'il fasse les deux |
+| **Dire « non »** | Si les gestes ne vont pas vers la cible, on en redemande ; si toujours rien, **on ne bouge pas** |
+| **Gommer** | On efface de l'image les pièces éloignées de la cible, pour qu'il soit moins distrait |
+| **Sécurité** | On garde la **vraie** scène : un geste qui frôle une pièce gommée de l'image est refusé |
+| **Contrôle** | Les caméras gauche et droite repèrent la pince en 3D ; si elle s'éloigne de la cible, on s'arrête |
+
+**Les idées publiées et ce qui est à nous :** donner un but à une politique et le déduire après coup
+des démonstrations (imitation conditionnée par un but, 2019 ; HER, 2017), le point cible (ITPS, 2025 ;
+OmniGuide, 2026), la vérification des gestes (V-GPS, 2024 ; TACO, 2025), le « pas là » (PCD, 2026 ; TAG,
+2026), le masquage (CGVD, 2026) et le contrôle par caméras (asservissement visuel) existent déjà. Ce qui
+est à nous : exprimer la cible comme **une posture du bras lui-même**, grâce au **traducteur appris**
+avec des webcams, et l'assembler avec le reste pour **désigner une pièce parmi des pièces identiques**.
+
+**Pourquoi pas simplement trier ses gestes sans réentraîner ?** On l'a essayé (13 octobre, sur des
+scènes fabriquées) : sans posture cible, ses 32 propositions partaient toutes vers la même pièce. Il n'y
+avait rien à trier.
+
+**Coût mesuré ✅** sur nos cartes de 8 Go : 1 geste 828 ms, 4 gestes + « pas là » ~1,1 s, pour 1,67 s
+de mouvement. Ça tient.
 
 ## 4. Les coordonnées, les marqueurs ArUco et la 3D
 
@@ -145,52 +152,33 @@ images et la table. La caméra globale donne la position des pièces sur la tabl
 droite, qui voient la pince sous deux angles, donnent aussi sa **hauteur**. Les positions sont en cm, pas
 en cases : deux pièces dans la même case ont deux positions différentes.
 
-## 5. La poubelle, sans réentraîner
+## 5. La dépose : un trajet rejoué
 
 Le modèle **saisit** (le même geste pour une pièce conforme ou non). Dès que la pince est fermée sur la
 pièce (on le lit sur le moteur de la pince, le signal est très net), on coupe le modèle et on **rejoue un
 trajet enregistré une fois** : vers la poubelle, ou vers la case k de la zone d'échange.
 
-## 6. La v2 : apprendre au bras à lire la cible (plan principal)
+## 6. Entraîner la v2
 
-**Pourquoi.** Trier les gestes de SmolVLA ne marche que s'il propose des gestes vers plusieurs pièces.
-Le premier essai (13 octobre, sur des scènes fabriquées) montre l'inverse : ses 32 propositions partaient
-toutes dans la même direction. Plutôt que de trier des gestes aveugles, on va **lui dire où aller**.
-
-**Comment.** SmolVLA ne comprend pas « la pièce est en (8 ; 3) cm » : il n'a jamais vu de centimètres.
-Mais il lit à chaque instant **les angles de ses propres moteurs**. Le traducteur convertit donc la
-position de la pièce en **posture cible** : « pour la saisir, tes moteurs doivent être à base 40°,
-épaule −20°, coude 55°, poignet 30° ». Cette posture est ajoutée à ce que SmolVLA reçoit, à côté de sa
-posture actuelle.
-
-```mermaid
-flowchart LR
-    V["Vision + ArUco<br/>« pièce en (8 ; 3) cm »"] --> T["Traducteur<br/>« base 40°, épaule −20°,<br/>coude 55°, poignet 30° »"]
-    T --> S["SmolVLA v2<br/>posture actuelle<br/>+ posture cible<br/>→ « pour moi, c'est là »"]
-    S --> B["Bras"]
-```
-
-**Ce qu'il faut pour qu'il apprenne :**
-- **Un entraînement**, de toute façon prévu pour la v2. SmolVLA accepte jusqu'à 32 valeurs d'état et
-  n'en utilise que 6 : on en ajoute 4, sans rien changer à sa structure (vérifié dans le code).
+**Ce qu'il faut pour qu'il apprenne à lire la posture cible :**
+- **Un entraînement** : SmolVLA accepte jusqu'à 32 valeurs d'état et n'en utilise que 6 ; on en ajoute
+  4, sans rien changer à sa structure (vérifié dans le code).
 - **Les postures cibles d'entraînement sont gratuites** : dans chaque démo, on connaît la vraie posture
   au moment où la pince se ferme.
-- **Des scènes où la posture cible est indispensable**, sinon il l'ignore (avec une seule pièce,
-  l'image suffit) : les épisodes à plusieurs pièces, et des **pièces collées dans les images** des
-  démos existantes, comme pour le premier essai.
+- **Des scènes où la posture cible est indispensable**, sinon il l'ignore (avec une seule pièce, l'image
+  suffit) : les épisodes à plusieurs pièces, et des **pièces collées dans les images** des démos
+  existantes.
 - **Une partie des postures cibles venant du traducteur** plutôt que de la vraie posture, pour qu'il
   tolère ses petites erreurs.
 
+**Les données :** enregistrements dans le **montage de référence** (celui du cercle), formes mélangées,
+marqueurs ArUco en place, micro-variations des caméras, pièces posées **partout**, coins compris
+(détail : [seance-2026-10-19.md](seance-2026-10-19.md)).
+
 **Comment on saura que ça marche :** on entraîne deux v2, une avec la posture cible et une sans, et on
-compare leur taux de bonne pièce sur les mêmes scènes à plusieurs pièces.
+compare leur taux de bonne pièce sur les mêmes scènes à plusieurs pièces. C'est le test décisif.
 
-La v2 regroupe aussi le reste :
-- des enregistrements dans le **montage de référence** (celui du cercle), formes mélangées, marqueurs
-  ArUco en place, micro-variations des caméras ;
-- des pièces posées **partout**, coins compris ;
-- une augmentation d'images plus forte.
-
-On ne paie pas avant d'avoir **testé v1** (séance du 19 octobre : [seance-2026-10-19.md](seance-2026-10-19.md)).
+On ne paie pas avant d'avoir **testé v1** (séance du 19 octobre).
 
 ## 7. L'ordre
 

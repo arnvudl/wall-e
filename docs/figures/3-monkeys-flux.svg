@@ -34,26 +34,26 @@
   <rect class="bloc" x="20" y="170" width="200" height="66" rx="4"/>
   <text class="t" x="120" y="194">Effacement de la cible</text>
   <text class="p" x="120" y="212">õₜ = ℰ(oₜ, p*)</text>
-  <text class="p" x="120" y="228">(éq. 9)</text>
+  <text class="p" x="120" y="228">(éq. 14, vérification)</text>
 
   <rect class="agent" x="290" y="170" width="220" height="66" rx="4"/>
-  <text class="t" x="400" y="194">Politique gelée π<tspan baseline-shift="sub" font-size="10">θ</tspan></text>
-  <text class="p" x="400" y="212">K propositions sur oₜ et sur õₜ</text>
-  <text class="p" x="400" y="228">mêmes tirages ε (éq. 7, 8)</text>
+  <text class="t" x="400" y="194">Politique π<tspan baseline-shift="sub" font-size="10">θ</tspan> + posture cible q*</text>
+  <text class="p" x="400" y="212">état [qₜ ; q*], K propositions</text>
+  <text class="p" x="400" y="228">(éq. 9, 12, 13)</text>
 
   <rect class="bloc" x="580" y="170" width="200" height="66" rx="4"/>
   <text class="t" x="680" y="194">Traducteur ĝ</text>
-  <text class="p" x="680" y="212">postures ĝ(p*), ĝ(pⱼ)</text>
-  <text class="p" x="680" y="228">(éq. 10, appris sur les démos)</text>
+  <text class="p" x="680" y="212">p* → posture cible q*</text>
+  <text class="p" x="680" y="228">(éq. 7, 8, appris sur les démos)</text>
 
   <rect class="bloc" x="820" y="170" width="120" height="66" rx="4"/>
-  <text class="t" x="880" y="194">Score sₖ</text>
-  <text class="p" x="880" y="214">(éq. 11 à 16)</text>
+  <text class="t" x="880" y="194">Vérification</text>
+  <text class="p" x="880" y="214">(éq. 15 à 19)</text>
 
   <!-- Ligne 3 -->
   <rect class="bloc" x="580" y="320" width="200" height="66" rx="4"/>
   <text class="t" x="680" y="346">Dépose rejouée</text>
-  <text class="p" x="680" y="366">poubelle ou case d'échange (éq. 20)</text>
+  <text class="p" x="680" y="366">poubelle ou case d'échange (éq. 23)</text>
 
   <rect class="bloc" x="820" y="320" width="120" height="66" rx="4"/>
   <text class="t" x="880" y="346">Exécution</text>
@@ -67,7 +67,8 @@
   <path class="f" d="M30,96 L30,140 L270,140 L270,190 L288,190"/>
   <path class="f" d="M680,96 L680,168"/>
   <path class="f" d="M640,96 L640,130 L160,130 L160,168"/>
-  <path class="f" d="M510,203 L578,203"/>
+  <path class="f" d="M578,203 L512,203"/>
+  <path class="f" d="M400,236 L400,262 L860,262 L860,238"/>
   <path class="f" d="M780,203 L818,203"/>
   <path class="f" d="M880,236 L880,318"/>
   <path class="f" d="M820,353 L782,353"/>
