@@ -206,7 +206,7 @@ def run_test_model(
     from robot_control.modes.train_commands import CAMERA_RENAME_SMOLVLA
 
     last_path = config.PROJECT_ROOT / "robot_control_data" / "last_model.txt"
-    last = last_path.read_text(encoding="utf-8").strip() if last_path.exists() else f"{config.HF_ORG}/act_formes_v1"
+    last = last_path.read_text(encoding="utf-8").strip() if last_path.exists() else f"{config.HF_ORG}/smolvla_formes_v1"
     repo = input_fn(f"Modèle Hugging Face [{last}] : ").strip() or last
     try:
         policy_type, model_cameras = _policy_info(repo)

@@ -4,6 +4,12 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-16
+
+### Corrigé
+- `so101 test-model` (menu 6 → 1) proposait par défaut `Wall-E-Romo/act_formes_v1`, qui n'existe pas :
+  le modèle proposé est maintenant `Wall-E-Romo/smolvla_formes_v1`.
+
 ## 2026-10-14
 
 ### Modifié
