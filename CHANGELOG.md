@@ -4,7 +4,18 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-18
+
+### Ajouté
+- `scripts/aruco_sheet.py` : planche de marqueurs ArUco (4x4, id 0 à 7, 70 mm) dans un carré blanc de 12 mm
+  avec un trait de découpe, pour le montage v2 (`calibration/aruco/aruco_4x4_ids0-7_70mm.pdf`). Les marqueurs
+  de 40 mm découpés au ras du noir n'étaient pas détectés sur le tapis vert foncé.
+
 ## 2026-10-16
+
+### Modifié
+- `so101 test-model` : SmolVLA tourne sans RTC (inférence synchrone). Avec RTC, le bras saccadait à chaque
+  changement de paquet (horizon 10, et pire avec 30).
 
 ### Corrigé
 - `so101 test-model` (menu 6 → 1) proposait par défaut `Wall-E-Romo/act_formes_v1`, qui n'existe pas :

@@ -17,7 +17,9 @@ from robot_control.modes.record import DATASET_ORG, cameras_option
 VLA_TYPES = {"pi05", "pi0", "smolvla", "pi0_fast", "xvla", "groot"}
 # Slow models (several hundred ms per decision) keep moving smoothly with
 # Real-Time Chunking: the next chunk is computed while the current one plays.
-RTC_TYPES = {"pi05", "pi0", "smolvla"}
+# SmolVLA is left out: on the arm (16 Oct) RTC made smolvla_formes_v1 jerk at every chunk switch, with a
+# horizon of 10 and worse with 30. Synchronous inference plays the whole 50-action chunk, then pauses ~0.7 s.
+RTC_TYPES = {"pi05", "pi0"}
 RTC_ARGS = ["--inference.type=rtc", "--inference.rtc.execution_horizon=10", "--inference.rtc.max_guidance_weight=10.0"]
 
 
