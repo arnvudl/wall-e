@@ -7,9 +7,27 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-10-18
 
 ### Ajouté
-- `scripts/aruco_sheet.py` : planche de marqueurs ArUco (4x4, id 0 à 7, 70 mm) dans un carré blanc de 12 mm
-  avec un trait de découpe, pour le montage v2 (`calibration/aruco/aruco_4x4_ids0-7_70mm.pdf`). Les marqueurs
-  de 40 mm découpés au ras du noir n'étaient pas détectés sur le tapis vert foncé.
+- `scripts/aruco_sheet.py` : planche de marqueurs ArUco (4x4, id 0 à 3, 50 mm) dans un carré blanc de 8 mm
+  avec un trait de découpe, pour les 4 coins du tapis (`calibration/aruco/aruco_4x4_ids0-3_50mm.pdf`). Les
+  marqueurs de 40 mm découpés au ras du noir n'étaient pas détectés sur le tapis vert foncé.
+- **Plan d'enregistrement v2** (`robot_control/modes/plan.py`) : 4 formes × 90 épisodes, 4 × 10 non
+  conformes, 4 × 10 pièces collées ou empilées (440), avec le nombre d'épisodes déjà enregistrés sur ce PC.
+
+### Modifié
+- **Menu simplifié** : 1 Préparer la séance (moteurs des deux bras, garde-fou, recalage des caméras, arrêt
+  à la première erreur), 2 Enregistrer (plan v2), 3 Tester un modèle, 4 Données, 5 Plus (téléopération,
+  caméras, vision, installation, tests moteurs, réglages avancés).
+- **Caméras en 640 × 360 (16:9)** pour l'enregistrement, les tests, les photos et le recalage
+  (`config.CAMERA_WIDTH/HEIGHT`) : en 640 × 480, nos caméras coupent les côtés de l'image. Les modèles v1
+  (640 × 480) ne sont plus testables tels quels.
+- Docs : stratégie, rapport (§2, §4.6, §7, §8), v1 (§7 résultats du 16 octobre), séance du 19 octobre
+  réécrite pour le montage v2 et l'enregistrement complet.
+
+### Hors dépôt
+- 16 octobre, test de `smolvla_formes_v1` sur le bras (cercle) : dépose bonne, prise qui tâtonne (une
+  dizaine d'essais), caméra globale décalée de 25 à 40 px et tournée de 3 à 4°. Décision : tout
+  réenregistrer dans un nouveau montage (caméra de dessus, caméra de côté, 3e au poignet ou vers la zone
+  d'échange).
 
 ## 2026-10-16
 

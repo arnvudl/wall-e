@@ -99,8 +99,12 @@ l'entraînement, et ne décide jamais de la pièce à prendre.
 
 **Matériel.** Le bras SO-101 possède six moteurs (base, épaule, coude, flexion et rotation du poignet,
 pince), dont les positions sont exprimées en degrés (la pince de 0 à 100). La scène est filmée par trois
-caméras de 640 × 480 pixels à 30 images par seconde : une vue globale au-dessus de la table et deux vues
-latérales. Le matériel est démonté et remonté à chaque séance ; les caméras ne reviennent donc jamais
+webcams à 30 images par seconde. La v1 utilisait des images de 640 × 480 pixels (une vue globale au-dessus
+de la table et deux vues latérales) ; à cette taille, nos caméras recadrent le centre du capteur. Le
+montage v2 passe en 640 × 360 (16:9, tout le champ) avec une vue de dessus qui couvre tout le tapis, une
+vue de côté tournée vers la zone d'alimentation et une troisième vue, au poignet ou vers la zone
+d'échange. Quatre marqueurs ArUco de 50 mm, entourés d'une marge blanche de 8 mm, sont collés aux coins
+du tapis. Le matériel est démonté et remonté à chaque séance ; les caméras ne reviennent donc jamais
 exactement à la même position.
 
 **Données.** Nous avons enregistré 390 démonstrations réparties sur quatre formes (hexagone jaune, étoile
@@ -111,7 +115,7 @@ Chaque image enregistre, pour la pince, la position *commandée* par le bras men
 *mesurée* du moteur ; leur écart signale de façon nette l'instant où la pince se referme sur une pièce
 (section 5.11). Deux constats limitent la généralisation : les pièces ont été posées sur neuf positions
 resserrées, une par case, et le cercle a été filmé avec un montage de caméras différent des trois autres
-formes. Le montage du cercle, mieux cadré, devient le montage de référence pour les nouvelles données
+formes. Ces données ne sont pas réutilisées pour la v2, enregistrée entièrement dans un nouveau montage
 (section 8).
 
 **Politique.** SmolVLA [1] compte environ 450 millions de paramètres. Un modèle vision-langage compact
@@ -260,7 +264,10 @@ cinématique exact lorsque la relation entre mouvements articulaires et mouvemen
 estimée expérimentalement. *Dans notre cas*, elle fournit le contrôle en boucle fermée de la section 5.9.
 **Exécution en temps réel.** Black *et al.* [9] calculent le paquet suivant pendant l'exécution du paquet
 courant (RTC), ce qui supprime les pauses aux frontières entre paquets et absorbe le surcoût de la
-vérification (section 6.2).
+vérification (section 6.2). *Dans notre cas*, l'essai sur le bras (16 octobre) l'a écarté pour l'instant :
+avec un délai de calcul d'environ 20 pas (0,7 s à 30 Hz), le bras saccadait à chaque changement de paquet,
+avec un horizon d'exécution de 10 comme de 30. Nous exécutons chaque paquet de 50 actions en entier, avec
+une pause de calcul d'environ 1 s entre deux paquets.
 
 ### 4.7 Positionnement
 
@@ -752,7 +759,7 @@ collées, superposées.
 | | Condition | Question | Statut |
 |---|---|---|---|
 | E0 | traducteur hors ligne | ĝ distingue-t-il des positions voisines ? | fait (section 6.3) |
-| E1 | v1, une pièce seule | le geste de base fonctionne-t-il, forme par forme ? | séance du 19 octobre |
+| E1 | v1, une pièce seule | le geste de base fonctionne-t-il, forme par forme ? | fait, qualitatif (section 8) |
 | E2 | v1, plusieurs pièces, 32 propositions | une politique sans cible propose-t-elle plusieurs destinations ? | premier essai fait (section 6.4) |
 | E3 | v2 avec posture cible, une pièce seule | le conditionnement dégrade-t-il le geste de base ? | après la v2 |
 | E4 | v2 avec et sans posture cible, plusieurs pièces | **la politique se sert-elle de la cible ?** (expérience décisive) | après la v2 |
@@ -781,16 +788,19 @@ qui reste informatif aux extrêmes : un résultat de 10 sur 10 correspond à un 
 
 ## 8. Données de la v2
 
-Le réentraînement se fait dans le **montage de référence** (celui du cercle, mieux cadré), avec les
-marqueurs ArUco en place et de légères variations de position des caméras entre blocs d'épisodes, pour
-que la politique tolère un montage qui n'est jamais exactement le même d'une séance à l'autre.
+**Constat sur la v1 (E1, 16 octobre).** Testée sur le bras avec une seule pièce, la v1 dépose
+correctement dans la zone d'échange mais localise mal la pièce : la pince part souvent à côté et il faut
+de l'ordre de dix tentatives avant la prise. Le recalage des caméras mesurait au même moment un décalage
+de 25 à 40 pixels et une rotation de 3 à 4° de la vue globale par rapport aux images d'entraînement. Les
+caméras ne pouvant pas être fixées durablement (salle de classe), la v2 est enregistrée entièrement dans
+un nouveau montage, avec des variations de position des caméras entre blocs d'épisodes pour que la
+politique tolère un montage qui n'est jamais exactement le même d'une séance à l'autre.
 
 | Enregistrement | Épisodes | Rôle |
 |---|---:|---|
-| Hexagone, étoile, triangle | 60 chacun | 9 cases × 5 positions + 15 positions extrêmes |
-| Cercle, complément | 25 | positions extrêmes |
-| Plusieurs pièces | 40 | pièces collées (20), empilées (10), séparées (10) : la cible doit être lue |
-| Pièces non conformes | 40 | saisir une pièce plus grande ou plus petite |
+| Hexagone, étoile, triangle, cercle | 90 chacun | pièce seule, posée partout, coins compris |
+| Pièces non conformes | 4 × 10 | saisir une pièce plus grande ou plus petite |
+| Plusieurs pièces | 4 × 10 | pièce collée ou empilée à une autre : la cible doit être lue |
 | Distracteurs ajoutés | à volonté | pièces collées dans les images des démonstrations, éq. (11) |
 
 *Tableau 8. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la

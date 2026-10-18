@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+from robot_control import config
 from robot_control.hardware.session import connect_or_explain, safe_disconnect
 from robot_control.modes.rec import EpisodeResult, use_fast_encoding
 
@@ -163,7 +164,7 @@ class LeRobotRecorder:
         if self.camera_backend:
             extra = {"backend": Cv2Backends[self.camera_backend], "fourcc": "MJPG"}
         cameras = {
-            name: OpenCVCameraConfig(index_or_path=index, width=640, height=480, fps=self.fps, **extra)
+            name: OpenCVCameraConfig(index_or_path=index, width=config.CAMERA_WIDTH, height=config.CAMERA_HEIGHT, fps=self.fps, **extra)
             for name, index in self.cameras.items()
         }
         self.robot = SO101Follower(

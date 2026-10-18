@@ -1,9 +1,9 @@
-from robot_control.modes.record import build_record_command, cameras_option
+﻿from robot_control.modes.record import build_record_command, cameras_option
 
 
 def test_cameras_option_names_and_indexes():
     option = cameras_option({"trepied": 1, "statif": 2})
-    assert "trepied: {type: opencv, index_or_path: 1, width: 640, height: 480, fps: 30}" in option
+    assert "trepied: {type: opencv, index_or_path: 1, width: 640, height: 360, fps: 30}" in option
     assert "statif: {type: opencv, index_or_path: 2" in option
     assert option.startswith("{ ") and option.endswith(" }")
 

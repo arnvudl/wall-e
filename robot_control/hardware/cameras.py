@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 import sys
 
+from robot_control import config
+
 os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
 
 FOURCC = "MJPG"
@@ -23,7 +25,7 @@ def lerobot_backend_name() -> str | None:
     return "DSHOW" if sys.platform == "win32" else None
 
 
-def open_camera(index: int, width: int = 640, height: int = 480):
+def open_camera(index: int, width: int = config.CAMERA_WIDTH, height: int = config.CAMERA_HEIGHT):
     import cv2
 
     try:

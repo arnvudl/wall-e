@@ -1,7 +1,7 @@
-﻿r"""Printable ArUco markers (DICT_4X4_50) for the v2 setup: each marker sits in a white square with a thin
+r"""Printable ArUco markers (DICT_4X4_50) for the v2 setup: each marker sits in a white square with a thin
 cut line around it, so the white quiet zone keeps its width once cut out and laid on the dark green mat.
 
-Usage (PowerShell, from the repo):  .venv\Scripts\python.exe scripts/aruco_sheet.py [--size-mm 70] [--ids 0-7]
+Usage (PowerShell, from the repo):  .venv\Scripts\python.exe scripts/aruco_sheet.py [--size-mm 50] [--ids 0-3]
 Print at 100 % ("taille réelle"), then check the 50 mm scale bar with a ruler.
 """
 
@@ -72,9 +72,9 @@ def parse_ids(text: str) -> list[int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--size-mm", type=float, default=70)
-    parser.add_argument("--border-mm", type=float, default=12)
-    parser.add_argument("--ids", default="0-7")
+    parser.add_argument("--size-mm", type=float, default=50)
+    parser.add_argument("--border-mm", type=float, default=8)
+    parser.add_argument("--ids", default="0-3")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
     ids = parse_ids(args.ids)

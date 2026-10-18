@@ -14,6 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from robot_control import config
 from robot_control.hardware.cameras import FOURCC
 
 DATASET_ORG = "helmo-ia"
@@ -23,8 +24,8 @@ MAX_CAMERA_INDEX = 6
 
 def cameras_option(
     cameras: dict[str, int],
-    width: int = 640,
-    height: int = 480,
+    width: int = config.CAMERA_WIDTH,
+    height: int = config.CAMERA_HEIGHT,
     fps: int = 30,
     backend: str | None = None,
     fourcc: str | None = None,

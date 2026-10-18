@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from robot_control import config
+
 SHAPES = ["triangle", "cercle", "hexagone", "etoile"]
 STATES = ["bon", "defaut_couleur", "defaut_deformation"]
 TILE_WIDTH = 480
@@ -58,7 +60,7 @@ def count_photos(base: Path, shape: str, state: str) -> int:
     return len(list(folder.glob("*_*.jpg"))) if folder.exists() else 0
 
 
-def run_photo(cameras: dict[str, int], base: Path, width: int = 640, height: int = 480, initial_state: str = "bon") -> int:
+def run_photo(cameras: dict[str, int], base: Path, width: int = config.CAMERA_WIDTH, height: int = config.CAMERA_HEIGHT, initial_state: str = "bon") -> int:
     import cv2
 
     from robot_control.hardware.cameras import open_camera

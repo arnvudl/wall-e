@@ -55,6 +55,9 @@ PREFLIGHT_STATE_PATH = PROJECT_ROOT / "robot_control_data" / "preflight_state.js
 # saw it on, so --port can be resolved automatically (see `so101 ports`).
 PORT_REGISTRY_PATH = PROJECT_ROOT / "robot_control_data" / "known_ports.json"
 CAMERA_CONFIG_PATH = PROJECT_ROOT / "robot_control_data" / "cameras.json"
+# v2 setup: 16:9 sees the whole mat; at 640 x 480 our cameras crop the sides of the sensor. Models
+# trained on 640 x 480 recordings (v1) expect that size: record and test with the same one.
+CAMERA_WIDTH, CAMERA_HEIGHT = 640, 360
 PHOTOS_DIR = PROJECT_ROOT / "photos"
 JOURNAL_PATH = PROJECT_ROOT / "robot_control_data" / "journal.txt"
 # Hugging Face organisation that receives datasets and models (see `so101 push`).

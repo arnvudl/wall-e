@@ -1,6 +1,6 @@
 # Stratégie : la version simple
 
-Pôle IA · état au 13 octobre 2026. Ce qu'on veut construire et comment, sans jargon. Le détail, les
+Pôle IA · état au 18 octobre 2026. Ce qu'on veut construire et comment, sans jargon. Le détail, les
 formules et les sources sont dans [rapport-technique.md](rapport-technique.md) ; ce qui est déjà fait,
 dans [v1.md](v1.md) ; une explication animée, dans [tableau/tableau-3-singes.html](tableau/tableau-3-singes.html).
 
@@ -157,7 +157,7 @@ caméras, elles, peuvent bouger : les marqueurs ArUco recalculent la position de
 | **Dire « non »** | Si les gestes ne vont pas vers la cible, on en redemande ; si toujours rien, **on ne bouge pas** |
 | **Gommer** | On efface de l'image les pièces éloignées de la cible, pour qu'il soit moins distrait |
 | **Sécurité** | On garde la **vraie** scène : un geste qui frôle une pièce gommée de l'image est refusé |
-| **Contrôle** | Les caméras gauche et droite repèrent la pince en 3D ; si elle s'éloigne de la cible, on s'arrête |
+| **Contrôle** | Les caméras repèrent la pince (dessus : position, côté : hauteur) ; si elle s'éloigne de la cible, on s'arrête |
 
 **Les idées publiées et ce qui est à nous :** donner un but à une politique et le déduire après coup
 des démonstrations (imitation conditionnée par un but, 2019 ; HER, 2017), le point cible (ITPS, 2025 ;
@@ -177,18 +177,26 @@ de mouvement. Ça tient.
 
 ```mermaid
 flowchart LR
-    M["4 marqueurs ArUco<br/>collés sur le tapis"] --> H["OpenCV retrouve les marqueurs<br/>à chaque démarrage"]
-    H --> T["Caméra globale :<br/>pixel → cm sur la table"]
-    H --> S["Caméras gauche + droite :<br/>position de la pince en 3D"]
+    M["4 marqueurs ArUco<br/>aux coins du tapis"] --> H["OpenCV retrouve les marqueurs<br/>à chaque démarrage"]
+    H --> T["Caméra du dessus :<br/>pixel → cm sur la table"]
+    H --> S["Caméra de côté (+ la 3e) :<br/>hauteur de la pince"]
     T --> Q["Position de chaque pièce"]
     S --> C["Contrôle : la pince<br/>se rapproche-t-elle ?"]
 ```
 
-Le matériel est remonté à chaque séance : les caméras ne sont jamais au même endroit. Les marqueurs
-**voyagent avec le tapis** : à chaque démarrage, le programme retrouve tout seul le lien entre les
-images et la table. La caméra globale donne la position des pièces sur la table ; les caméras gauche et
-droite, qui voient la pince sous deux angles, donnent aussi sa **hauteur**. Les positions sont en cm, pas
-en cases : deux pièces dans la même case ont deux positions différentes.
+Le matériel est remonté à chaque séance (c'est une salle de classe) : les caméras ne sont jamais au même
+endroit. Les marqueurs **voyagent avec le tapis** : à chaque démarrage, le programme retrouve tout seul le
+lien entre les images et la table. Les positions sont en cm, pas en cases : deux pièces dans la même case
+ont deux positions différentes.
+
+**Le montage v2 (décidé le 16 octobre) :**
+- une caméra **au-dessus** de la table, qui voit tout le tapis : elle donne la position des pièces ;
+- une caméra **de côté**, tournée vers la zone d'alimentation : elle voit la hauteur de la pince ;
+- la 3e **au poignet** du bras si on arrive à la fixer (elle verrait la pièce en gros plan au moment de
+  la prise), sinon près de la zone d'échange ;
+- les images en **16:9** (640 × 360) : en 640 × 480, nos caméras coupent les côtés de l'image ;
+- **4 marqueurs ArUco de 5 cm aux coins du tapis**, chacun dans un carré blanc. Découpés au ras du noir,
+  les anciens n'étaient pas détectés sur le vert foncé du tapis.
 
 ## 5. La dépose : un trajet rejoué
 
@@ -209,22 +217,34 @@ trajet enregistré une fois** : vers la poubelle, ou vers la case k de la zone d
 - **Une partie des postures cibles venant du traducteur** plutôt que de la vraie posture, pour qu'il
   tolère ses petites erreurs.
 
-**Les données :** enregistrements dans le **montage de référence** (celui du cercle), formes mélangées,
-marqueurs ArUco en place, micro-variations des caméras, pièces posées **partout**, coins compris
-(détail : [seance-2026-10-19.md](seance-2026-10-19.md)).
+**Les données : on refait tout, d'un coup, dans le montage v2** (440 épisodes, suivis dans le menu 2) :
+
+| Cas | Épisodes |
+|---|---:|
+| Une pièce seule, par forme (hexagone, étoile, triangle, cercle) | 4 × 90 |
+| Pièce non conforme vers la poubelle | 4 × 10 |
+| Pièce collée ou empilée à une autre | 4 × 10 |
+
+Formes mélangées, pièces posées **partout** (coins compris), et tous les 10 épisodes une caméra bougée
+un peu : le modèle doit supporter un montage jamais remis exactement au même endroit (détail :
+[seance-2026-10-19.md](seance-2026-10-19.md)).
+
+**Pourquoi tout refaire : le test de la v1 sur le bras (16 octobre).** La dépose dans la zone d'échange
+est bonne, mais la **prise tâtonne** : le bras part souvent à côté et essaie une dizaine de fois avant
+d'attraper la pièce. Il est très sensible à la position des caméras (quelques degrés suffisent), et on
+ne peut pas les fixer pour de bon. Le lissage RTC faisait saccader le bras : le modèle tourne maintenant
+en mode simple (un paquet de gestes, une courte pause de calcul, le paquet suivant).
 
 **Comment on saura que ça marche :** on entraîne deux v2, une avec la posture cible et une sans, et on
 compare leur taux de bonne pièce sur les mêmes scènes à plusieurs pièces. C'est le test décisif.
-
-On ne paie pas avant d'avoir **testé v1** (séance du 19 octobre).
 
 ## 7. L'ordre
 
 ```mermaid
 flowchart LR
-    A["✅ Traducteur<br/>testé sur les démos"] --> B["19 oct.<br/>Tester v1 par forme<br/>+ T8 bras en mouvement"]
-    B --> C["Coller ArUco<br/>calibrer les 20 points"]
-    C --> D["Enregistrer la v2<br/>montage du cercle"]
+    A["✅ Traducteur testé<br/>✅ v1 testée (16 oct.)"] --> B["19 oct.<br/>Montage v2 : caméras 16:9<br/>+ ArUco aux coins"]
+    B --> C["Nouvelles références<br/>caméras + 20 points<br/>du traducteur"]
+    C --> D["Enregistrer la v2<br/>440 épisodes (menu 2)"]
     D --> E["Préparer : posture cible<br/>+ pièces collées"]
     E --> F["Entraîner v2<br/>avec et sans cible"]
     F --> G["Garde-fous 3-Monkeys<br/>+ contrôle 3D<br/>puis P-Robo"]
