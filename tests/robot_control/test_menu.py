@@ -60,8 +60,8 @@ def test_recording_a_plan_step_uses_its_name_and_instruction():
 
 def test_recording_a_trash_step():
     calls = _run(["2", "5", "", "q"])
-    assert calls[0][calls[0].index("--name") + 1] == "POUBELLE_HEX_V2"
-    assert calls[0][calls[0].index("--task") + 1] == "Pick the defective hexagon and place it in the trash"
+    assert calls[0][calls[0].index("--name") + 1] == "POUBELLE_V2"
+    assert calls[0][calls[0].index("--task") + 1] == "Pick the defective piece and place it in the trash"
 
 
 def test_recording_another_name_cleans_it_and_keeps_a_typed_instruction():

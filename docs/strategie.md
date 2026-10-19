@@ -222,7 +222,7 @@ trajet enregistré une fois** : vers la poubelle, ou vers la case k de la zone d
 | Cas | Épisodes |
 |---|---:|
 | Une pièce seule, par forme (hexagone, étoile, triangle, cercle) | 4 × 60 |
-| Pièce non conforme vers la poubelle | 4 × 10 |
+| Pièce non conforme vers la poubelle, toutes formes dans un seul jeu | 40 |
 | Pièce collée ou empilée à une autre | 4 × 10 |
 
 Formes mélangées, pièces posées **partout** (coins compris), et tous les 10 épisodes une caméra bougée

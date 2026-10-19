@@ -24,7 +24,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - `scripts/aruco_sheet.py` : planche de marqueurs ArUco (4x4, id 0 à 3, 50 mm) dans un carré blanc de 8 mm
   avec un trait de découpe, pour les 4 coins du tapis (`calibration/aruco/aruco_4x4_ids0-3_50mm.pdf`). Les
   marqueurs de 40 mm découpés au ras du noir n'étaient pas détectés sur le tapis vert foncé.
-- **Plan d'enregistrement v2** (`robot_control/modes/plan.py`) : 4 formes × 60 épisodes (90 au départ, ramené à 60 le 19 octobre), 4 × 10 non
+- **Plan d'enregistrement v2** (`robot_control/modes/plan.py`) : 4 formes × 60 épisodes (90 au départ, ramené à 60 le 19 octobre), 40 non
   conformes, 4 × 10 pièces collées ou empilées (320), avec le nombre d'épisodes déjà enregistrés sur ce PC.
 
 ### Modifié

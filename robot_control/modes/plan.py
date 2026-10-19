@@ -25,7 +25,7 @@ _SHAPES = [("HEX", "Hexagone"), ("STAR", "Étoile"), ("TRIANGLE", "Triangle"), (
 
 PLAN_V2 = (
     [PlanStep(f"{key}_V2", f"{label}, pièce seule", 60) for key, label in _SHAPES]
-    + [PlanStep(f"POUBELLE_{key}_V2", f"{label} non conforme, vers la poubelle", 10) for key, label in _SHAPES]
+    + [PlanStep("POUBELLE_V2", "Toute pièce non conforme, vers la poubelle", 40)]
     + [PlanStep(f"MULTI_{key}_V2", f"{label} contre ou sur une autre pièce", 10) for key, label in _SHAPES]
 )
 
