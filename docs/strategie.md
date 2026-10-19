@@ -217,11 +217,11 @@ trajet enregistré une fois** : vers la poubelle, ou vers la case k de la zone d
 - **Une partie des postures cibles venant du traducteur** plutôt que de la vraie posture, pour qu'il
   tolère ses petites erreurs.
 
-**Les données : on refait tout, d'un coup, dans le montage v2** (440 épisodes, suivis dans le menu 2) :
+**Les données : on refait tout, d'un coup, dans le montage v2** (320 épisodes, suivis dans le menu 2) :
 
 | Cas | Épisodes |
 |---|---:|
-| Une pièce seule, par forme (hexagone, étoile, triangle, cercle) | 4 × 90 |
+| Une pièce seule, par forme (hexagone, étoile, triangle, cercle) | 4 × 60 |
 | Pièce non conforme vers la poubelle | 4 × 10 |
 | Pièce collée ou empilée à une autre | 4 × 10 |
 
@@ -244,7 +244,7 @@ compare leur taux de bonne pièce sur les mêmes scènes à plusieurs pièces. C
 flowchart LR
     A["✅ Traducteur testé<br/>✅ v1 testée (16 oct.)"] --> B["19 oct.<br/>Montage v2 : caméras 16:9<br/>+ ArUco aux coins"]
     B --> C["Nouvelles références<br/>caméras + 20 points<br/>du traducteur"]
-    C --> D["Enregistrer la v2<br/>440 épisodes (menu 2)"]
+    C --> D["Enregistrer la v2<br/>320 épisodes (menu 2)"]
     D --> E["Préparer : posture cible<br/>+ pièces collées"]
     E --> F["Entraîner v2<br/>avec et sans cible"]
     F --> G["Garde-fous 3-Monkeys<br/>+ contrôle 3D<br/>puis P-Robo"]

@@ -798,7 +798,7 @@ politique tolère un montage qui n'est jamais exactement le même d'une séance 
 
 | Enregistrement | Épisodes | Rôle |
 |---|---:|---|
-| Hexagone, étoile, triangle, cercle | 90 chacun | pièce seule, posée partout, coins compris |
+| Hexagone, étoile, triangle, cercle | 60 chacun | pièce seule, posée partout, coins compris |
 | Pièces non conformes | 4 × 10 | saisir une pièce plus grande ou plus petite |
 | Plusieurs pièces | 4 × 10 | pièce collée ou empilée à une autre : la cible doit être lue |
 | Distracteurs ajoutés | à volonté | pièces collées dans les images des démonstrations, éq. (11) |
