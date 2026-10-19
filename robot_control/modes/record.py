@@ -130,9 +130,10 @@ def run_cameras() -> int:
 # Camera names become dataset keys (observation.images.<name>): a trained model
 # expects the same names, so keep them stable once recording has started.
 VIEW_NAMES = {
-    "globale": "vue globale, aérienne, au-dessus de la table",
-    "gauche": "vue de gauche, en diagonale vers la droite",
-    "droite": "vue de droite, en diagonale vers la gauche",
+    # v2 setup (19 Oct): all three cameras stand on the left of the mat; the names are only labels.
+    "globale": "vue de dessus, tout le tapis et les 4 marqueurs",
+    "gauche": "caméra posée près du PC, vers la zone d'alimentation",
+    "droite": "vue paysage, basse, sur la zone d'alimentation",
 }
 
 
