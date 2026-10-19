@@ -19,7 +19,7 @@ print("appareil", device, "| chunk", policy.config.chunk_size, "n_action_steps",
 
 
 def observation(n):
-    obs = {f"observation.images.{v}": torch.rand(n, 3, 480, 640) for v in ("globale", "gauche", "droite")}
+    obs = {f"observation.images.{v}": torch.rand(n, 3, 480, 640) for v in ("dessus", "pc", "paysage")}
     obs["observation.state"] = torch.rand(n, 6)
     obs["task"] = ["Pick the orange circle and place it in the exchange zone"] * n
     return pre(obs)

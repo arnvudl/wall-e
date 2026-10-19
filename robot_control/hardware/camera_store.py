@@ -1,4 +1,4 @@
-"""Remembers which camera index is which view (globale, gauche, droite)."""
+"""Remembers which camera index is which view (dessus, pc, paysage)."""
 
 from __future__ import annotations
 

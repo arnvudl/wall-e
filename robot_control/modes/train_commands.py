@@ -12,9 +12,9 @@ import math
 from dataclasses import dataclass
 
 CAMERA_RENAME_SMOLVLA = {
-    "observation.images.globale": "observation.images.camera1",
-    "observation.images.gauche": "observation.images.camera2",
-    "observation.images.droite": "observation.images.camera3",
+    "observation.images.dessus": "observation.images.camera1",
+    "observation.images.pc": "observation.images.camera2",
+    "observation.images.paysage": "observation.images.camera3",
 }
 
 

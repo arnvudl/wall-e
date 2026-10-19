@@ -38,7 +38,7 @@ def test_recovers_a_known_camera_shift(view, dx, dy, angle):
 
 def test_unrelated_image_is_not_recognised():
     noise = np.random.default_rng(0).integers(0, 255, (480, 640, 3), dtype=np.uint8)
-    assert estimate_alignment(REFERENCES["globale"], noise) is None
+    assert estimate_alignment(REFERENCES["dessus"], noise) is None
     assert alignment_status(None) == "introuvable"
 
 
@@ -62,10 +62,10 @@ def test_identifies_which_index_shows_which_view_and_ignores_the_laptop_webcam()
     laptop = np.random.default_rng(1).integers(0, 255, (480, 640, 3), dtype=np.uint8)
     frames = {
         0: laptop,
-        1: _move(REFERENCES["droite"], 6, 3, 0.5),
-        2: _move(REFERENCES["globale"], -4, 2, 0.0),
-        3: _move(REFERENCES["gauche"], 0, -5, -0.5),
+        1: _move(REFERENCES["paysage"], 6, 3, 0.5),
+        2: _move(REFERENCES["dessus"], -4, 2, 0.0),
+        3: _move(REFERENCES["pc"], 0, -5, -0.5),
     }
     mapping, scores = identify_cameras(frames, REFERENCES)
-    assert mapping == {"globale": 2, "gauche": 3, "droite": 1}
+    assert mapping == {"dessus": 2, "pc": 3, "paysage": 1}
     assert all(scores[(view, 0)] < 80 for view in REFERENCES)

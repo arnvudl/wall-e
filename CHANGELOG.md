@@ -4,6 +4,14 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-19
+
+### Modifié
+- **Caméras renommées pour la v2** : `dessus` (vue de dessus), `pc` (caméra près du PC), `paysage` (vue
+  basse), toutes à gauche du tapis ; elles deviennent camera1, camera2, camera3 pour SmolVLA. La v1
+  utilisait `globale`, `gauche`, `droite` : ses modèles ne se testent plus tels quels.
+- Nouvelles images de référence des caméras (`calibration/cameras/`), prises dans le montage v2 en 16:9.
+
 ## 2026-10-18
 
 ### Ajouté

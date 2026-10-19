@@ -1,4 +1,4 @@
-﻿from robot_control.modes.record import build_record_command, cameras_option
+from robot_control.modes.record import build_record_command, cameras_option
 
 
 def test_cameras_option_names_and_indexes():
@@ -50,4 +50,4 @@ def test_camera_setup_saves_the_three_named_views(monkeypatch, tmp_path):
     monkeypatch.setattr(record, "run_cameras", lambda: 0)
     answers = iter(["2", "1", "3"])
     assert record.run_cameras_setup(tmp_path / "cameras.json", input_fn=lambda _p="": next(answers)) == 0
-    assert json.loads((tmp_path / "cameras.json").read_text()) == {"globale": 2, "gauche": 1, "droite": 3}
+    assert json.loads((tmp_path / "cameras.json").read_text()) == {"dessus": 2, "pc": 1, "paysage": 3}
