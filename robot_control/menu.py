@@ -216,6 +216,16 @@ def _more_menu(input_fn, run_command) -> None:
         _advanced_menu(input_fn, run_command)
 
 
+def run_in_subprocess(argv: list[str], call: Callable[[list[str]], int] | None = None) -> int:
+    """Run one `so101` subcommand in a fresh Python process. A command that stops on an error inside
+    the menu's own process can leave the arm's serial port open (seen at the lab on 19 Oct: COM7 stayed
+    busy until the menu was closed); a separate process always releases it when it ends."""
+    import subprocess
+    import sys
+
+    return (call or subprocess.call)([sys.executable, "-m", "robot_control.cli", *argv])
+
+
 def _local_count(name: str) -> int:
     from lerobot.utils.constants import HF_LEROBOT_HOME
 
@@ -230,9 +240,7 @@ def run_menu(
     count: Callable[[str], int] = _local_count,
 ) -> None:
     if run_command is None:
-        from robot_control.cli import main
-
-        run_command = main
+        run_command = run_in_subprocess
 
     while True:
         print(

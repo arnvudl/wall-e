@@ -16,6 +16,17 @@ def _run(answers, codes=None, counts=None):
     return calls
 
 
+def test_each_command_runs_in_its_own_process_so_ports_are_always_released():
+    import sys
+
+    from robot_control.menu import run_in_subprocess
+
+    seen = []
+    code = run_in_subprocess(["check", "--id", "x"], call=lambda command: seen.append(command) or 3)
+    assert code == 3
+    assert seen == [[sys.executable, "-m", "robot_control.cli", "check", "--id", "x"]]
+
+
 def test_quit_immediately():
     assert _run(["q"]) == []
 
