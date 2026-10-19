@@ -13,6 +13,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Nouvelles images de référence des caméras (`calibration/cameras/`), prises dans le montage v2 en 16:9.
 
 ### Corrigé
+- Un jeu de données créé par une session interrompue (pas encore de vidéo) passait en AV1 : sauvegarde de
+  ~15 s par épisode au lieu de ~0,1 s. Il garde maintenant l'encodage rapide (H.264 pendant l'épisode).
 - Le menu lance chaque commande dans un processus séparé : une commande arrêtée sur une erreur pouvait
   garder le port du bras ouvert (« Impossible d'ouvrir le port COM7 » jusqu'à la fermeture du menu).
 

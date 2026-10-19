@@ -29,7 +29,10 @@ def use_fast_encoding(existing_codecs: set[str] | None) -> bool:
     """Fast settings encode H.264 while recording (save in ~0.1 s instead of
     ~15 s, measured on the lab PC). A dataset already recorded in another codec
     keeps it: LeRobot appends episodes to the same video files."""
-    return existing_codecs is None or existing_codecs == {"h264"}
+    if existing_codecs is None:
+        return True
+    written = set(existing_codecs) - {None}  # no codec yet: no video written so far
+    return not written or written == {"h264"}
 
 
 @dataclass

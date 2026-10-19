@@ -79,6 +79,9 @@ def test_fast_encoding_for_new_or_h264_datasets_only():
     assert use_fast_encoding({"h264"}) is True
     assert use_fast_encoding({"av1"}) is False
     assert use_fast_encoding({"h264", "av1"}) is False
+    # A dataset created by an interrupted session has no video yet: its codec is still free.
+    assert use_fast_encoding({None}) is True
+    assert use_fast_encoding({None, "h264"}) is True
 
 
 def test_banner_shows_the_number_of_the_next_episode(capsys):
