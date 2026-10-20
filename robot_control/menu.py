@@ -128,6 +128,7 @@ def _data_menu(input_fn, run_command) -> None:
         "Préparer les données pour l'entraînement (fusion, consignes, jeu de test)",
         "Envoyer un jeu de données sur Hugging Face",
         "Commandes d'entraînement (Runpod ou serveur de l'école)",
+        "Diagnostiquer un entraînement (journal : meilleure étape, sur-apprentissage, plateau)",
     ])
     if choice == "1":
         name = input_fn("Nom du jeu de données : ").strip()
@@ -140,6 +141,13 @@ def _data_menu(input_fn, run_command) -> None:
         _run(run_command, ["push"])
     elif choice == "4":
         _run(run_command, ["train-commands"])
+    elif choice == "5":
+        log = input_fn("Fichier journal (train_<modèle>.log) : ").strip().strip('"')
+        if log:
+            steps = input_fn("Nombre total d'étapes (vide = inconnu) : ").strip()
+            every = input_fn("Une sauvegarde toutes les N étapes (vide = inconnu) : ").strip()
+            extra = (["--steps", steps] if steps.isdigit() else []) + (["--save-every", every] if every.isdigit() else [])
+            _run(run_command, ["diagnose-training", log, *extra])
 
 
 def _cameras_menu(input_fn, run_command) -> None:

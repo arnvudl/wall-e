@@ -70,3 +70,45 @@ seulement le montant nécessaire, juste avant de lancer.
       l'heure)
 - [ ] Qui surveille, et qui fait **Terminate**
 - [ ] Où noter les `eval_loss` (journal, puis `CHANGELOG.md`)
+
+## 5. Diagnostiquer un entraînement et un modèle (sans le bras)
+
+**Combien d'étapes.** Le blog de SmolVLA fine-tune ses données SO-100 en **20 000 étapes** (lots de 64). Notre
+premier essai en a fait 7 100 (~5 passages). La recette SmolVLA du programme vise maintenant **14 passages**
+(≈ 20 000 étapes pour 100 000 images) avec **10 sauvegardes** ; le nombre de passages se change à l'écran
+(`so101 train-commands`). Le chiffre « 200 000 étapes » du papier concerne le préentraînement (lots de 256), pas
+notre adaptation : ne pas s'y fier.
+
+**Lire la courbe.** Copier `train_<modèle>.log` du pod ou du serveur, puis :
+
+```powershell
+.venv\Scripts\python.exe -m robot_control.cli diagnose-training train_smolvla_v2.log --steps 20000 --save-every 2000
+```
+
+Le programme donne la meilleure étape de validation, dit si la courbe sur-apprend, plafonne ou baisse encore, et
+nomme la sauvegarde à tester en premier. Une validation basse ne garantit pas la réussite sur le bras : tester 2 ou 3
+sauvegardes.
+
+**Mesurer un modèle sans le bras** (`scripts/diagnose_model.py`) : pour quelques images d'épisodes de test, il
+demande plusieurs paquets au modèle avec des départs aléatoires différents et affiche l'erreur (écart au geste de
+l'opérateur), la **dispersion** (le hasard), la **rugosité** (secousses dans un paquet) et le **saut** (écart entre
+la fin d'un paquet et le début du suivant, en pas normaux).
+
+Mesure du 20 octobre sur `smolvla_formes_v1` (v1, 3 images × 4 tirages sur `CERCLE_1`, **petit échantillon**) :
+
+| Bruit de départ | Erreur | Dispersion | Rugosité | Saut entre paquets |
+|---|---:|---:|---:|---:|
+| × 1 (normal) | 10,7 | 3,5 | 1,95 | 6,5 |
+| × 0,5 | 8,2 | 1,9 | 0,70 | 7,7 |
+| × 0,01 | 8,0 | 0,04 | 0,15 | 9,1 |
+
+Lecture : le hasard explique les **secousses à l'intérieur d'un paquet** (rugosité divisée par 13) et un peu de
+l'erreur, mais **pas le saut entre deux paquets**, qui reste de 6 à 10 pas normaux quel que soit le bruit. Il faut
+donc les deux : moins de hasard **et** l'inférence asynchrone (le serveur calcule le paquet suivant pendant que le
+bras joue le courant, et les deux paquets sont fondus). Réserve : un bruit presque nul rend le modèle déterministe,
+ce qui peut le faire choisir une « moyenne » quand deux gestes sont possibles ; à vérifier sur le bras. Le saut est
+mesuré avec les images de l'opérateur, pas celles du modèle en action : c'est un indice, pas une preuve.
+
+**Asynchrone sur le bras** : `so101 test-model`, mode 3 (SmolVLA). Demande `grpcio`
+(`.venv\Scripts\python.exe -m pip install "lerobot[async]"`). Pas encore essayé sur le bras.
+

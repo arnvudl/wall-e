@@ -13,9 +13,9 @@ def test_every_plan_name_gives_a_known_instruction():
     from robot_control.modes.prepare import suggest_instruction
 
     for step in PLAN_V2:
-        assert suggest_instruction(step.name).startswith("Pick the ")
+        assert suggest_instruction(step.name).startswith(("Pick the ", "Trash the "))
     # One trash dataset for every defective piece, so the operator never switches dataset between episodes.
-    assert suggest_instruction("POUBELLE_V2") == "Pick the defective piece and place it in the trash"
+    assert suggest_instruction("POUBELLE_V2") == "Trash the defective piece"
     assert [step.target for step in PLAN_V2 if step.name.startswith("POUBELLE")] == [40]
 
 

@@ -383,8 +383,7 @@ la main) est retirée. Lorsque la vérification conduit à s'abstenir sur une pi
 est remise en fin de file plutôt que de bloquer le tri ; après trois abstentions, elle est signalée à
 l'opérateur.
 
-La consigne est écrite à partir d'un gabarit fixe (« *Pick the defective star and place it in the
-trash* ») : elle n'est jamais rédigée librement. Le choix manuel de la cible ne sert qu'aux phases de
+La consigne est écrite à partir d'un gabarit fixe (« *Trash the defective star* ») : elle n'est jamais rédigée librement. Le choix manuel de la cible ne sert qu'aux phases de
 test, pour contrôler chaque situation une par une.
 
 ### 5.4 Traducteur de coordonnées

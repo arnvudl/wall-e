@@ -30,6 +30,7 @@ class Recipe:
     throughput: dict[str, tuple[float, float]]
     gpus: tuple[str, ...]  # GPUs with enough memory, cheapest first
     gated_tokenizer: bool = False
+    checkpoints: int = 5  # saves spread over the run (the last one is the final step)
 
 
 RECIPES = {
@@ -47,7 +48,8 @@ RECIPES = {
         key="smolvla",
         label="SmolVLA (2025, 450 M, comprend la consigne) — pas d'accès restreint",
         batch_size=64,
-        epochs=5,
+        # ~20 000 steps like the SmolVLA blog's SO-100 fine-tuning (our first run: 5 passes, 7 100 steps).
+        epochs=14,
         model_prefix="smolvla",
         extra=(
             "--policy.path=lerobot/smolvla_base",
@@ -55,6 +57,7 @@ RECIPES = {
         ),
         throughput={"L40S": (31, 62), "A100": (31, 62)},
         gpus=("L40S", "A100"),
+        checkpoints=10,
     ),
     "pi05": Recipe(
         key="pi05",
@@ -136,8 +139,8 @@ def train_arguments(recipe: Recipe, dataset_repo: str, model_repo: str, steps: i
         "--max_eval_samples=1000",
         # Small random light / colour / position changes against memorising the 300 episodes.
         "--dataset.image_transforms.enable=true",
-        # 5 checkpoints, the last one on the final step (LeRobot always saves the final step too).
-        f"--save_freq={max(500, steps // 5)}",
+        # N checkpoints, the last one on the final step (LeRobot always saves the final step too).
+        f"--save_freq={max(500, steps // recipe.checkpoints)}",
         "--log_freq=100",
         "--num_workers=8",
         "--seed=1000",

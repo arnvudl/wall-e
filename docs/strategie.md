@@ -60,7 +60,7 @@ fait le travail.
 ```mermaid
 flowchart LR
     V["🙈 Celui qui voit<br/>vision"] -- "étoile 1 en (3, 1)<br/>étoile 2 en (3, 3), ratée" --> P["🙊 Celui qui parle<br/>orchestrateur"]
-    P -- "« Pick the defective star… »<br/>+ ??? laquelle ???" --> O["🙉 Celui qui obéit<br/>bras SmolVLA"]
+    P -- "« Trash the defective star »<br/>+ ??? laquelle ???" --> O["🙉 Celui qui obéit<br/>bras SmolVLA"]
     O --> T["Table"]
 ```
 

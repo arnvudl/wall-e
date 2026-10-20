@@ -28,6 +28,10 @@ def test_the_last_periodic_checkpoint_is_the_final_one():
         args = train_arguments(RECIPES["pi05"], "d", "m", steps, "o")
         save_freq = int(next(a for a in args if a.startswith("--save_freq=")).split("=")[1])
         assert steps % save_freq == 0 and steps // save_freq == 5
+    for steps in (19_700, 20_000):
+        args = train_arguments(RECIPES["smolvla"], "d", "m", steps, "o")
+        save_freq = int(next(a for a in args if a.startswith("--save_freq=")).split("=")[1])
+        assert steps % save_freq == 0 and steps // save_freq == RECIPES["smolvla"].checkpoints
 
 
 def test_models_are_pushed_to_private_repositories():
@@ -81,3 +85,12 @@ def test_plain_command_quotes_the_rename_map():
 def test_runpod_script_quotes_arguments_that_contain_spaces():
     script = runpod_script(RECIPES["smolvla"], "d", "m", 5000)
     assert "'--rename_map={" in script
+
+
+def test_smolvla_trains_for_about_twenty_thousand_steps_with_ten_checkpoints():
+    # The SmolVLA blog fine-tunes SO-100 data for 20 000 steps at batch 64 (our first run: 7 100 steps,
+    # about 5 passes); with more passes, more checkpoints let us pick the best one from the validation curve.
+    recipe = RECIPES["smolvla"]
+    steps = steps_for(int(100_000 * 0.9), recipe.batch_size, recipe.epochs)
+    assert 15_000 <= steps <= 25_000
+    assert recipe.checkpoints == 10

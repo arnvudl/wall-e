@@ -4,6 +4,35 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-20
+
+### Ajouté
+- `so101 diagnose-training <journal>` (menu Données et entraînement, 5) : lit le journal de `lerobot-train`, donne
+  la meilleure étape de validation, détecte sur-apprentissage, plateau ou courbe encore descendante, et nomme la
+  sauvegarde à tester en premier.
+- `scripts/diagnose_model.py` : mesure un modèle sans le bras (erreur, dispersion entre départs aléatoires,
+  rugosité, saut entre paquets, `--noise-scale` pour diviser le bruit). Premières mesures dans
+  `docs/entrainement-runpod.md` §5 : le hasard explique les secousses dans un paquet, pas le saut entre paquets.
+- **Mode asynchrone** pour SmolVLA (`so101 test-model`, mode 3) : serveur de politique + client LeRobot, paquets
+  fondus, bruit de départ réglable (`scripts/policy_server.py`). Demande `grpcio` (extra `async` du projet) ;
+  commandes testées, **pas essayé sur le bras**.
+
+### Modifié
+- **Consignes courtes, dans le style de SmolVLA** (moins de 30 caractères, verbe d'abord) : « Pick the yellow
+  hexagon », « Pick the red triangle », « Trash the defective piece »… La préparation les écrit sur la copie ;
+  les enregistrements ne sont pas touchés.
+- Recette SmolVLA : **14 passages** (≈ 20 000 étapes, comme le blog) au lieu de 5, **10 sauvegardes** au lieu de 5 ;
+  le nombre de passages se choisit dans `so101 train-commands`.
+
+### Corrigé
+- **Noms de caméras échangés dans les enregistrements du 19 octobre** : la caméra près du PC (celle qu'on bouge
+  exprès pour la robustesse) était enregistrée sous `paysage`, et la vue basse fixe sous `pc`. La préparation
+  (`so101 prepare`) échange maintenant les deux noms sur la copie des jeux `CERCLE_V2`, `HEX_V2`, `STAR_V2` et
+  `TRIANGLE_V2` ; les enregistrements d'origine ne sont pas touchés. Les prochains enregistrements doivent
+  porter les bons noms (menu 5 → 2 → 3).
+- Images de référence `pc.jpg` et `paysage.jpg` échangées (`calibration/cameras/`), descriptions des vues
+  corrigées : `pc` = la caméra qu'on bouge exprès, `paysage` = la vue basse fixe.
+
 ## 2026-10-19
 
 ### Modifié

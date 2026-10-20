@@ -10,6 +10,7 @@ the network are needed to run them for real.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -153,6 +154,13 @@ def run_train_commands(home: Path, input_fn: Ask = input) -> int:
     else:
         typed = input_fn("Jeu introuvable sur ce PC. Nombre d'images d'entraînement [90000] : ").strip()
         frames = int(typed) if typed.isdigit() else 90_000
+    typed = input_fn(f"Nombre de passages sur les données [{recipe.epochs:g}] : ").strip().replace(",", ".")
+    try:
+        passes = float(typed) if typed else recipe.epochs
+    except ValueError:
+        passes = recipe.epochs
+    if passes != recipe.epochs and passes > 0:
+        recipe = replace(recipe, epochs=passes)
     steps = steps_for(int(frames * 0.9), recipe.batch_size, recipe.epochs)  # 10 % kept for validation
     model_repo = f"{config.HF_ORG}/{recipe.model_prefix}_{name.lower()}"
 
@@ -245,7 +253,14 @@ def run_test_model(
         return 1
     print(f"Modèle {policy_type} sur {device}.")
 
-    mode = input_fn("1 = essais notés (le modèle seul)   2 = correction au leader (DAgger) [1] : ").strip() or "1"
+    mode = input_fn(
+        "1 = essais notés (le modèle seul)   2 = correction au leader (DAgger)   "
+        "3 = asynchrone, sans pause entre les paquets (SmolVLA) [1] : "
+    ).strip() or "1"
+    if mode == "3":
+        return _run_async_trials(
+            repo, policy_type, follower_port, follower_id, cameras, camera_backend, device, task, input_fn
+        )
     if mode == "2":
         if not leader_port:
             print("Le bras leader n'est pas détecté.")
@@ -270,6 +285,42 @@ def run_test_model(
         if input_fn("\nPlacez la pièce, bras au repos. Entrée = lancer un essai, q = terminer : ").strip().lower() == "q":
             break
         run_tool("lerobot-rollout", command)
+        verdict = input_fn("Résultat : r = réussi, e = échec, a = ne pas compter : ").strip().lower()
+        if verdict in ("r", "e"):
+            append_trial(results_path, model_label, task, verdict == "r")
+            print(format_summary([line for line in summarize(results_path) if line["model"] == model_label]))
+    return 0
+
+
+def _run_async_trials(repo, policy_type, follower_port, follower_id, cameras, camera_backend, device, task, input_fn) -> int:
+    import sys
+
+    from robot_control.modes.async_inference import client_command, run_async, server_command
+    from robot_control.modes.evaluation import append_trial, format_summary, summarize
+
+    if policy_type != "smolvla":
+        print("Le mode asynchrone n'est prévu ici que pour SmolVLA.")
+        return 1
+    try:
+        import grpc  # noqa: F401
+    except ImportError:
+        print('Il manque grpcio : .venv\Scripts\python.exe -m pip install "lerobot[async]"')
+        return 1
+    typed = input_fn("Bruit de départ de SmolVLA : 1 = normal, 0.5 = moitié moins [1] : ").strip().replace(",", ".")
+    try:
+        noise = float(typed) if typed else 1.0
+    except ValueError:
+        noise = 1.0
+    port = 8080
+    server = server_command(sys.executable, str(config.PROJECT_ROOT / "scripts" / "policy_server.py"), port=port)
+    client = client_command(repo, follower_port, follower_id, cameras, camera_backend, device, task, port)
+    results_path = config.PROJECT_ROOT / "robot_control_data" / "evaluations.csv"
+    model_label = repo.split("/")[-1] + ("_async" if noise == 1.0 else f"_async_bruit{noise:g}")
+    while True:
+        if input_fn("
+Placez la pièce, bras au repos. Entrée = lancer un essai (Ctrl+C l'arrête), q = terminer : ").strip().lower() == "q":
+            break
+        run_async(server, client, sys.executable, port, noise_scale=noise)
         verdict = input_fn("Résultat : r = réussi, e = échec, a = ne pas compter : ").strip().lower()
         if verdict in ("r", "e"):
             append_trial(results_path, model_label, task, verdict == "r")

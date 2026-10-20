@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import datetime
+from pathlib import Path
 
 from robot_control import config
 from robot_control.hardware.port_registry import load_known_ports, resolve_port_for_id
@@ -160,6 +161,12 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("install", help="Installer ce PC : calibrations du dépôt, ports, caméras, moteurs")
     subparsers.add_parser("prepare", help="Préparer les données pour l'entraînement (fusion, consignes, jeu de test)")
     subparsers.add_parser("train-commands", help="Générer les commandes d'entraînement (Runpod / serveur de l'école)")
+    diagnose_parser = subparsers.add_parser(
+        "diagnose-training", help="Lire le journal d'un entraînement : meilleure étape, sur-apprentissage, plateau"
+    )
+    diagnose_parser.add_argument("log", help="Fichier train_<modèle>.log copié depuis le pod ou le serveur")
+    diagnose_parser.add_argument("--steps", type=int, default=None, help="Nombre total d'étapes (pour nommer la sauvegarde à tester)")
+    diagnose_parser.add_argument("--save-every", type=int, default=None, help="Une sauvegarde toutes les N étapes (save_freq)")
     test_model_parser = subparsers.add_parser("test-model", help="Tester un modèle sur le bras (essais notés ou correction DAgger)")
     test_model_parser.add_argument("--follower-id", required=True)
     test_model_parser.add_argument("--leader-id", required=True)
@@ -340,6 +347,11 @@ def _dispatch(args: argparse.Namespace) -> int:
         from robot_control.modes.workflows import run_train_commands
 
         return run_train_commands(HF_LEROBOT_HOME)
+
+    if args.mode == "diagnose-training":
+        from robot_control.modes.diagnose import run_diagnose_training
+
+        return run_diagnose_training(Path(args.log), save_every=args.save_every, total_steps=args.steps)
 
     if args.mode == "results":
         from robot_control.modes.evaluation import format_summary, summarize
