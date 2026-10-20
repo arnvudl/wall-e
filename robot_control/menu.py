@@ -30,6 +30,8 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
                        envoyer sur Hugging Face, commandes d'entraînement.
 5 Plus                 Téléopération, caméras, photos YOLO, installer ce PC, tests moteurs un par un,
                        réglages avancés (ports, IDs, calibration, mise à jour).
+6 Atelier virtuel      SO-101 dans MuJoCo, lecture des gestes, comparaison des modèles, pilotage clavier.
+                       Aucun matériel nécessaire. Installation du modèle 3D : so101 sim --install.
 
 Les bras s'appellent mon_bras_follower / mon_bras_leader sur tous les PC.
 """
@@ -250,6 +252,7 @@ def run_menu(
             "  3. Tester un modèle\n"
             "  4. Données et entraînement\n"
             "  5. Plus (téléopération, caméras, vision, réglages)\n"
+            "  6. Atelier virtuel (simulation sans matériel)\n"
             "  h. Aide   q. Quitter"
         )
         choice = input_fn("> ").strip().lower()
@@ -267,5 +270,7 @@ def run_menu(
             _data_menu(input_fn, run_command)
         elif choice == "5":
             _more_menu(input_fn, run_command)
+        elif choice == "6":
+            _run(run_command, ["sim"])
         else:
             print("Choix inconnu. Tapez 'h' pour l'aide.")

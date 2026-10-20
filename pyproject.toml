@@ -13,6 +13,9 @@ dependencies = [
 dev = [
     "pytest",
 ]
+sim = [
+    "mujoco==3.16.0",
+]
 # Run SmolVLA / pi0.5 models on this PC (needs an NVIDIA card; see scripts/setup.ps1).
 models = [
     "lerobot[pi,smolvla,peft]",
@@ -31,3 +34,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["robot_control*"]
+
+[tool.setuptools.package-data]
+"robot_control.simulation" = ["*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

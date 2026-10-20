@@ -49,8 +49,8 @@ if (-not (Test-Path $venvPython)) {
 Write-Host "== 2. Installation du projet (quelques minutes) =="
 & $venvPython -m pip install --upgrade pip
 $hasNvidia = $null -ne (Get-Command nvidia-smi -ErrorAction SilentlyContinue)
-$extras = "dev"
-if ($hasNvidia) { $extras = "dev,models" }
+$extras = "dev,sim"
+if ($hasNvidia) { $extras = "dev,models,sim" }
 & $venvPython -m pip install -e ".[$extras]"
 if ($LASTEXITCODE -ne 0) {
     Write-Error "L'installation a échoué : le message de pip juste au-dessus indique le paquet en cause."

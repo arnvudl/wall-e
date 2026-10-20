@@ -4,6 +4,28 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-20
+
+### Ajouté
+- **Atelier virtuel MuJoCo** : menu 6 / `so101 sim`, SO-101 officiel à une révision fixe, table, quatre
+  formes, poubelle, trois caméras virtuelles. Lecture des commandes ou réponse mécanique simulée,
+  pause, ralenti, image par image, pilotage clavier, comparaison de modèles sur observations réelles
+  et essai exploratoire en boucle fermée sur images de synthèse. Aucun matériel physique utilisé.
+- Extra d'installation `sim` (MuJoCo 3.16.0), installation explicite des maillages (`--install`),
+  import d'une banque depuis des enregistrements locaux (`--import-dataset`), comparaison complète
+  (`--benchmark`) et vérification sans interface avec quatre rendus (`--headless`).
+
+### Corrigé
+- Les tests sont cherchés uniquement dans `tests/`, pour ne pas collecter ceux des bibliothèques
+  téléchargées dans les résultats ignorés par Git.
+
+### Hors dépôt
+- Diagnostic des sauvegardes SmolVLA v1 `step7100` et `step5680`, téléchargées en lecture seule et
+  vérifiées par empreinte : commandes irrégulières sur 16 observations réelles du cercle. Réduire le
+  bruit initial atténue fortement les allers-retours ; bruit nul testé hors matériel uniquement.
+- MuJoCo installé sur le PC de Tim ; modèle CAD et banque d'observations dans `robot_control_data/simulation/`,
+  poids, mesures et résultats dans `outputs/`. Aucun entraînement, envoi ou mouvement du vrai bras.
+
 ## 2026-10-19
 
 ### Modifié

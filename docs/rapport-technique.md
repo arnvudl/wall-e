@@ -1,7 +1,7 @@
 # 3-Monkeys : apprendre à une politique vision-langage-action à lire la cible désignée par la perception
 
 **Arnaud, Tim**, Pôle IA, projet « Intégration Robotique & IA », HELMo (Liège). Encadrement : G. Baltus.
-Document de travail, 14 octobre 2026.
+Document de travail, complété le 20 octobre 2026.
 
 ---
 
@@ -836,6 +836,56 @@ tous. La part de scènes réelles à plusieurs pièces reste nécessaire.
 du dessus, désignée par sa posture cible.
 
 ---
+
+### 9.1 Banc d'essai virtuel et diagnostic des commandes (20 octobre)
+
+Un banc local, `so101 sim`, utilise MuJoCo 3.16.0 et le modèle SO-101 de The Robot Studio, révision
+`a758567c3978dfeefe282ede0500085a48fe8f78` ([source et conventions](https://github.com/TheRobotStudio/SO-ARM100/tree/a758567c3978dfeefe282ede0500085a48fe8f78/Simulation/SO101),
+[API Python MuJoCo](https://mujoco.readthedocs.io/en/stable/python.html)). Le modèle et les maillages sont
+téléchargés explicitement et contrôlés par empreinte, conservés hors Git. L'interface HTTP écoute
+seulement sur `127.0.0.1` ; aucun objet matériel LeRobot n'est créé.
+
+**Conversion.** Les cinq angles du bras sont convertis de degrés en radians, avec la convention de
+zéro au milieu de la plage, commune au modèle `new_calib` et au calcul de normalisation de LeRobot
+0.6.1 installé (`motors/motors_bus.py`, `_normalize`). Les limites angulaires de simulation sont tirées
+des plages de la calibration versionnée : demi-amplitude = (range_max − range_min) × π / 4095. La
+pince 0–100 est convertie linéairement vers la plage de sa charnière MJCF, séparément des autres
+articulations. La documentation du modèle prévient que cette conversion n'est pas déjà faite dans
+le fichier fourni. La convention ne garantit pas l'identité géométrique avec notre unité : les zéros
+effectifs, les signes physiques et les extrémités de course de la pince nécessitent une validation.
+
+**Deux niveaux d'évaluation.** Le banc compare d'abord des prédictions sur des observations réelles
+conservées dans une banque : images, état, consigne et 50 actions démontrées. L'état cible d'un futur
+modèle à dix valeurs peut être ajouté à partir de la posture de fermeture de pince. Les noms de
+caméras doivent correspondre au prétraitement sauvegardé ; la banque v1 est refusée pour un modèle
+dont le montage nommé est v2. Une commande complète (`--benchmark MODELE`) traite toute la banque ;
+le bouton de l'interface traite une observation pour une comparaison rapide. Les métriques comptent
+notamment les changements de signe de deux incréments consécutifs dépassant tous deux 0,5° (ou 0,5
+point pour la pince). Les résultats et les mouvements affichables sont sauvegardés dans `outputs/simulation/`.
+
+Une seconde possibilité donne à SmolVLA les images MuJoCo et l'état simulé, puis exécute ses paquets
+sur le bras virtuel avec contacts et actionneurs de position. La scène, les trois caméras et les pièces
+sont approximatives, sans ajustement photométrique, géométrique ou dynamique à la cellule ; ce mode
+ne fournit donc pas une estimation validée du taux de réussite réel. Il accepte actuellement les
+politiques à six valeurs d'état ; les modèles conditionnés utilisent la banque d'observations réelles.
+En lecture de trajectoire, la réponse mécanique est facultative : sans elle, les angles sont imposés
+directement pour ne pas masquer leur irrégularité par la dynamique du robot.
+
+**Diagnostic effectué.** Les statistiques de normalisation des sauvegardes correspondent au jeu
+préparé ; les 100 551 états/actions sont finis et continus en indices d'image. Le follower enregistré
+suit le mieux les commandes avec un décalage d'environ quatre images, sans pouvoir séparer acquisition,
+communication et mécanique. Sur 16 observations de deux épisodes du cercle, dont un réservé au test,
+trois propositions par observation donnent environ 16 inversions de l'épaule par paquet avec
+`step7100`, et autant avec `step5680`. À images, état, poids et bruit identiques, passer de 10 à 30 ou
+50 étapes d'intégration ne résout pas le phénomène sur les deux observations comparées.
+
+Une ablation sur les mêmes 16 observations, un tirage par observation, multiplie le bruit initial
+gaussien par 1, 0,5 ou 0 : l'épaule passe de 16,50 à 2,31 puis 0,00 inversions comptées par paquet.
+L'écart absolu moyen aux cinq angles démontrés passe de 7,30° à 6,59° puis 6,48°, mais certaines
+articulations de certaines observations deviennent moins précises. Cette ablation met en évidence
+l'influence du bruit initial sur les oscillations finales ; elle n'établit ni une cause unique dans
+l'entraînement, ni une réussite de prise. Le bruit nul est un réglage expérimental, pas un correctif
+déployé sur le bras. Les scripts et résultats détaillés restent dans `outputs/diagnostic-smolvla-v1/`.
 
 ## 10. Conclusion
 

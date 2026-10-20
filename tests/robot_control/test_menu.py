@@ -98,3 +98,7 @@ def test_advanced_settings():
     assert _run(["5", "6", "4", "q"]) == [["calibrate", "--id", "mon_bras_follower"]]
     assert _run(["5", "6", "7", "q"]) == [["cameras", "--setup"]]
     assert _run(["5", "6", "8", "q"]) == [["update"]]
+
+
+def test_virtual_workshop_does_not_run_a_hardware_check():
+    assert _run(["6", "q"]) == [["sim"]]

@@ -1,6 +1,6 @@
 # Stratégie : la version simple
 
-Pôle IA · état au 18 octobre 2026. Ce qu'on veut construire et comment, sans jargon. Le détail, les
+Pôle IA · état au 20 octobre 2026. Ce qu'on veut construire et comment, sans jargon. Le détail, les
 formules et les sources sont dans [rapport-technique.md](rapport-technique.md) ; ce qui est déjà fait,
 dans [v1.md](v1.md) ; une explication animée, dans [tableau/tableau-3-singes.html](tableau/tableau-3-singes.html).
 
@@ -249,3 +249,31 @@ flowchart LR
     E --> F["Entraîner v2<br/>avec et sans cible"]
     F --> G["Garde-fous 3-Monkeys<br/>+ contrôle 3D<br/>puis P-Robo"]
 ```
+
+## 8. Tester sans remonter la cellule
+
+Depuis le 20 octobre, **menu 6 / `so101 sim`** ouvre un atelier virtuel MuJoCo sur le PC. On peut voir
+le bras bouger, ralentir, avancer image par image, comparer les commandes d'une démonstration avec
+celles du modèle et piloter les six articulations au clavier. Aucun bras ni aucune webcam n'est utilisé.
+
+Deux tests se complètent :
+
+- **Avec les vraies images enregistrées** : on donne les mêmes images et angles à plusieurs modèles,
+  puis on compare leurs mouvements avec le réglage habituel, une part aléatoire réduite et une part
+  aléatoire nulle. C'est le test à privilégier avant une séance. La banque actuelle contient 16
+  observations du cercle v1 ; une banque du montage v2 se construit à partir d'un enregistrement local.
+- **Dans la scène 3D** : les pièces, la table, la poubelle et les caméras sont simulées ; SmolVLA peut
+  recevoir ces images et commander le bras virtuel en boucle fermée. C'est exploratoire : la scène ne
+  ressemble pas exactement aux images sur lesquelles le modèle a appris.
+
+La case « réponse mécanique » simule les moteurs et les contacts ; décochée, on voit directement les
+angles demandés. **Ce banc sert d'abord à repérer les commandes irrégulières et les erreurs de chaîne
+logicielle. Il ne certifie pas qu'une prise marchera dans la vraie cellule.** Les positions des caméras,
+les dimensions des pièces, les zéros géométriques du bras et les frottements restent à mesurer et valider.
+
+**Résultat du diagnostic v1** : les deux sauvegardes `step7100` et `step5680` produisent des petits
+allers-retours même avec les observations enregistrées. Réduire le hasard de génération les atténue
+fortement ; un bruit initial nul supprime les inversions comptées sur les 16 observations testées,
+mais laisse des écarts de trajectoire. Aucun changement du pilotage réel n'est appliqué. On compare
+d'abord hors matériel, puis on valide sur le bras avec accord et garde-fou, avant de décider d'un
+nouvel entraînement ou de refaire les données.
