@@ -16,6 +16,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   (`--benchmark`) et vérification sans interface avec quatre rendus (`--headless`).
 
 ### Corrigé
+- Atelier virtuel : base tournée de −90° pour aligner la pince avec les zones, poubelle éloignée
+  de la prise, lecture de l'épisode complet (312 images / 10,4 s) plutôt que d'un extrait de 1,67 s,
+  barre de lecture, dernière posture et relance corrigées. Comparaison des trois réglages sur tout
+  le cycle avec les observations enregistrées. Contacts des doigts simplifiés et solveur de frottement
+  corrigés ; la démonstration de référence soulève et dépose le cercle en physique, sans attache artificielle.
 - Les tests sont cherchés uniquement dans `tests/`, pour ne pas collecter ceux des bibliothèques
   téléchargées dans les résultats ignorés par Git.
 

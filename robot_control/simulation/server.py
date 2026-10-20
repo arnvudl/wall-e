@@ -30,6 +30,8 @@ def validate_command(command: dict) -> dict:
         return {'type': kind, 'joint': joint, 'delta': float(delta)}
     if kind == 'clip' and isinstance(command.get('name'), str):
         return {'type': kind, 'name': command['name'][:120]}
+    if kind == 'seek' and isinstance(command.get('frame'), int) and 0 <= command['frame'] <= 1_000_000:
+        return {'type': kind, 'frame': command['frame']}
     if kind == 'camera' and command.get('name') in ('ensemble', 'dessus', 'pc', 'paysage'):
         return {'type': kind, 'name': command['name']}
     if kind == 'speed' and command.get('value') in (.25, .5, 1., 2.):
@@ -56,7 +58,7 @@ class Dashboard:
         self.default_model = str(local_model) if (local_model / 'model.safetensors').exists() else 'Wall-E-Romo/smolvla_formes_v1_step7100'
         path = clips_path or self.bank_dir / 'clips.npz'
         self.clips = load_clips(path) if path.exists() else {}
-        self.clip = 'habituel' if 'habituel' in self.clips else next(iter(self.clips), '')
+        self.clip = 'demo' if 'demo' in self.clips else next(iter(self.clips), '')
         self.commands = queue.Queue()
         self.lock = threading.Lock()
         self.images, self.payload = {}, {}
@@ -67,7 +69,7 @@ class Dashboard:
         self.generation = 0
         self.running = True
         self.paused = True
-        self.physics = False
+        self.physics = True
         self.frame = 0.
         self.speed = 1.
         self.camera = 'ensemble'
@@ -95,19 +97,20 @@ class Dashboard:
         manifest = json.loads((self.bank_dir / 'bank.json').read_text(encoding='utf-8'))
         observations = np.load(self.bank_dir / 'observations.npz', allow_pickle=False)
         model = self._load_proposer(command['model'])
-        sample = manifest['samples'][0]
-        clips = {'demo': observations['0_truth']}
-        for scale, name in [(1., 'habituel'), (.5, 'reduit'), (0., 'stable')]:
-            clips[name] = model.predict({v: observations['0_' + v] for v in manifest['cameras']}, observations['0_state'],
-                sample['task'], scale, seed=1000 + sample['frame'], goal=observations['0_goal'])
-        from robot_control.simulation.benchmark import RUNS_DIR
+        from robot_control.simulation.benchmark import RUNS_DIR, compare_cycle
+
+        def progress(message):
+            if generation == self.generation:
+                self.message = message
+
+        clips = compare_cycle(model, manifest, observations, progress)
 
         output = RUNS_DIR / ('comparaison-' + time.strftime('%Y%m%d-%H%M%S') + '-' + str(time.time_ns() % 1_000_000))
         output.mkdir(parents=True)
         np.savez_compressed(output / 'clips.npz', **clips)
-        (output / 'results.json').write_text(json.dumps({'model': command['model'], 'sample': sample,
+        (output / 'results.json').write_text(json.dumps({'model': command['model'], 'cycle': manifest['cycles'][0],
             'bank': manifest['label'], 'metrics': {name: motion_metrics(trace) for name, trace in clips.items()},
-            'limitation': 'Un seul instant réel, pas un test de réussite de prise.'}, ensure_ascii=False, indent=2), encoding='utf-8')
+            'limitation': 'Cycle avec observations réelles enregistrées, pas une boucle fermée virtuelle ni une mesure de prise.'}, ensure_ascii=False, indent=2), encoding='utf-8')
         return ('benchmark', generation, clips)
 
     def _predict(self, source, images, state, noise, generation):
@@ -131,12 +134,31 @@ class Dashboard:
         if kind == 'stop':
             self.running = False
         elif kind == 'pause':
+            if self.paused and self.mode == 'clip' and self.clip and self.frame >= len(self.clips[self.clip]) - 1:
+                self.command({'type': 'reset'})
             self.paused = not self.paused
+        elif kind == 'seek':
+            if self.mode == 'clip' and self.clip:
+                self.frame = float(min(command['frame'], len(self.clips[self.clip]) - 1))
+                self.paused = True
+                trace = self.clips[self.clip]
+                self.cell.reset()
+                self.cell.set_pose(trace[0])
+                if self.physics:
+                    for pose in trace[1:int(self.frame) + 1]:
+                        self.cell.step(pose, seconds=1 / 30)
+                else:
+                    self.cell.set_pose(trace[int(self.frame)])
+                self.target = self.cell.state()
         elif kind == 'step':
             self.paused = True
             if self.mode == 'clip' and self.clip:
                 self.frame = min(self.frame + 1, len(self.clips[self.clip]) - 1)
-                self.cell.set_pose(self.clips[self.clip][int(self.frame)])
+                if self.physics:
+                    self.cell.step(self.clips[self.clip][int(self.frame)], seconds=1 / 30)
+                else:
+                    self.cell.set_pose(self.clips[self.clip][int(self.frame)])
+                self.target = self.cell.state()
         elif kind in ('reset', 'clip'):
             if kind == 'clip':
                 if command['name'] not in self.clips:
@@ -213,8 +235,9 @@ class Dashboard:
                         self.clips = result
                         self.clip = 'stable'
                         self.mode, self.frame, self.paused = 'clip', 0., True
+                        self.cell.reset()
                         self.cell.set_pose(result['stable'][0])
-                        self.message = 'Comparaison calculée et sauvegardée. Choisissez habituel, réduit ou stable.'
+                        self.message = 'Cycle complet calculé et sauvegardé. Les images de retour sont celles de l’enregistrement réel.'
                     else:
                         self.policy_trace, self.policy_index = result, 0
                         self.policy_chunks += 1
@@ -225,10 +248,11 @@ class Dashboard:
         if not self.paused:
             if self.mode == 'clip' and self.clip:
                 trace = self.clips[self.clip]
-                self.target = trace[min(int(self.frame), len(trace) - 1)]
                 self.frame += self.speed
-                if self.frame >= len(trace):
+                if self.frame >= len(trace) - 1:
                     self.frame, self.paused = float(len(trace) - 1), True
+                    self.message = 'Cycle terminé. Lire le relance depuis le début.'
+                self.target = trace[min(int(self.frame), len(trace) - 1)]
             elif self.mode == 'policy':
                 if self.policy_trace is not None and self.policy_index < len(self.policy_trace):
                     self.target = self.policy_trace[self.policy_index]
@@ -254,9 +278,11 @@ class Dashboard:
             images[view] = buffer.getvalue()
         payload = {'paused': self.paused, 'physics': self.physics, 'mode': self.mode, 'clip': self.clip,
                    'clips': list(self.clips), 'frame': int(self.frame), 'speed': self.speed,
+                   'frames': len(self.clips[self.clip]) if self.clip in self.clips else 0,
                    'camera': self.camera, 'angles': np.round(self.cell.state(), 2).tolist(),
                    'message': self.message, 'busy': self.future is not None,
                    'policy_chunks': self.policy_chunks,
+                   'circle': self.cell.circle_status(),
                    'bank_label': self.bank_label,
                    'metrics': motion_metrics(self.clips[self.clip]) if self.clip in self.clips else None}
         with self.lock:

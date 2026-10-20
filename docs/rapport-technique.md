@@ -859,7 +859,13 @@ conservées dans une banque : images, état, consigne et 50 actions démontrées
 modèle à dix valeurs peut être ajouté à partir de la posture de fermeture de pince. Les noms de
 caméras doivent correspondre au prétraitement sauvegardé ; la banque v1 est refusée pour un modèle
 dont le montage nommé est v2. Une commande complète (`--benchmark MODELE`) traite toute la banque ;
-le bouton de l'interface traite une observation pour une comparaison rapide. Les métriques comptent
+le bouton de l'interface compare un épisode entier. La référence par défaut est l'état effectivement
+enregistré sur les 312 images de l'épisode 0 du cercle (10,4 s). Les prédictions utilisent ses dix
+observations aux images 0, 30, …, 270 : on conserve 30 commandes jusqu'à la suivante, puis les 42
+dernières commandes. Il s'agit d'un retour réel enregistré, pas de l'état résultant des commandes
+précédentes. Une lacune supérieure à l'horizon du modèle est refusée. La banque dérivée actuelle
+contient aussi sept observations de contrôle de l'épisode 5, soit 17 observations au total ; les
+16 observations du diagnostic initial ci-dessous restent inchangées. Les métriques comptent
 notamment les changements de signe de deux incréments consécutifs dépassant tous deux 0,5° (ou 0,5
 point pour la pince). Les résultats et les mouvements affichables sont sauvegardés dans `outputs/simulation/`.
 
@@ -868,8 +874,27 @@ sur le bras virtuel avec contacts et actionneurs de position. La scène, les tro
 sont approximatives, sans ajustement photométrique, géométrique ou dynamique à la cellule ; ce mode
 ne fournit donc pas une estimation validée du taux de réussite réel. Il accepte actuellement les
 politiques à six valeurs d'état ; les modèles conditionnés utilisent la banque d'observations réelles.
-En lecture de trajectoire, la réponse mécanique est facultative : sans elle, les angles sont imposés
+En lecture de trajectoire, la réponse mécanique est activée par défaut mais facultative : sans elle, les angles sont imposés
 directement pour ne pas masquer leur irrégularité par la dynamique du robot.
+
+**Correction de la cellule virtuelle.** Le repère de base CAD est tourné de −90° autour de z, sans
+changer les valeurs enregistrées ni la calibration réelle. L'alimentation est centrée en (−0,09 ; 0),
+l'échange en (0,24 ; 0,06), la poubelle en (0,10 ; −0,18), en mètres. Le cercle est placé près du
+milieu des doigts pendant la fermeture de l'épisode de référence, pas sur le repère de bout de pince
+qui appartient au doigt fixe. Ces positions sont ajustées à cette référence, pas mesurées sur table.
+Les enveloppes convexes des deux maillages de doigts sont désactivées au profit de boîtes distales
+ajustées aux sommets CAD ; le moteur de poignet conserve sa collision. Solveur : cône elliptique,
+`impratio=10`, `noslip_iterations=5`, pas de 2 ms, doigts `friction="2 .01 .001"`, `condim=4`.
+Ce modèle simplifié produit une prise, un transport et un dépôt physiques de la référence : aucun
+objet n'est attaché à la pince par code. Un test d'intégration local exige un levage au-delà de 6 cm
+et un dépôt à moins de 4 cm du centre de l'échange. Il est ignoré si les données ou les maillages
+optionnels manquent. Ce réglage sur une démonstration ne valide ni les frottements réels ni un taux
+de réussite général. Les autres formes et les autres épisodes restent à valider.
+Vérification locale du cycle complet : hauteur maximale de référence 9,54 cm, position finale
+(0,2446 ; 0,0669 ; 0,0109) m. En lecture des commandes du modèle avec retour réel enregistré, un
+tirage par réglage donne un dépôt avec bruit initial réduit de moitié, aucun dépôt avec bruit
+habituel ou nul. Ces quatre essais figurent dans `outputs/simulation/cycle-complet-verifie/` ;
+ils ne constituent ni une mesure statistique de réussite ni un test autonome sur images synthétiques.
 
 **Diagnostic effectué.** Les statistiques de normalisation des sauvegardes correspondent au jeu
 préparé ; les 100 551 états/actions sont finis et continus en indices d'image. Le follower enregistré

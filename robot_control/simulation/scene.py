@@ -43,13 +43,16 @@ def scene_xml(folder: Path = ASSET_DIR) -> str:
     verify_assets(folder)
     root = ET.parse(Path(folder) / 'so101_new_calib.xml').getroot()
     root.find('compiler').set('meshdir', (Path(folder).resolve() / 'assets').as_posix())
-    ET.SubElement(root, 'option', timestep='0.002', integrator='implicitfast')
+    ET.SubElement(root, 'option', timestep='0.002', integrator='implicitfast',
+                  cone='elliptic', impratio='10', noslip_iterations='5')
     visual = ET.SubElement(root, 'visual')
     ET.SubElement(visual, 'global', offwidth='960', offheight='720')
     ET.SubElement(visual, 'headlight', ambient='.45 .45 .45', diffuse='.65 .65 .65')
     asset, world = root.find('asset'), root.find('worldbody')
     ET.SubElement(asset, 'texture', type='skybox', builtin='gradient', rgb1='.12 .17 .20', rgb2='.26 .32 .34', width='256', height='1536')
     world.find("body[@name='base']").set('pos', '0 .16 .006')
+    # Rotate the CAD frame into the table frame; recorded pickup is in front-left.
+    world.find("body[@name='base']").set('quat', '.70710678 0 0 -.70710678')
 
     # LeRobot 0.6.1 defines body zero at (range_min + range_max)/2, in 4095 intervals per turn.
     calibration = json.loads((config.CALIBRATION_REPO_DIR / 'robots/so_follower/mon_bras_follower.json').read_text())
@@ -63,6 +66,19 @@ def scene_xml(folder: Path = ASSET_DIR) -> str:
         rgba = material.get('rgba', '')
         if rgba.startswith('1 0.82'):
             material.set('rgba', '.88 .9 .92 1')
+    # Whole CAD jaw meshes have convex collision hulls that bridge their concavities.
+    # Use explicit distal finger boxes, fitted to the CAD vertices, for pinch contacts.
+    for body_name, mesh, position, size in [
+        ('gripper', 'wrist_roll_follower_so101_v1', '-.0157 -.0002 -.09', '.0078 .0077 .0145'),
+        ('moving_jaw_so101_v1', 'moving_jaw_so101_v1', '-.004 -.0685 .0189', '.0083 .0135 .0075'),
+    ]:
+        body = root.find(f".//body[@name='{body_name}']")
+        geom = body.find(f"geom[@class='collision'][@mesh='{mesh}']")
+        geom.set('contype', '0')
+        geom.set('conaffinity', '0')
+        ET.SubElement(body, 'geom', name=body_name + '_finger_contact', type='box',
+                      pos=position, size=size, group='3', friction='2 .01 .001', condim='4',
+                      solref='.008 1', contype='1', conaffinity='1', mass='0')
     ET.SubElement(asset, 'texture', name='mat_grid', type='2d', builtin='checker', width='512', height='512',
                   rgb1='.08 .25 .19', rgb2='.09 .28 .21', mark='edge', markrgb='.5 .55 .25')
     ET.SubElement(asset, 'material', name='mat', texture='mat_grid', texrepeat='30 20', texuniform='true')
@@ -71,11 +87,11 @@ def scene_xml(folder: Path = ASSET_DIR) -> str:
     ET.SubElement(world, 'geom', name='mat', type='box', pos='0 0 .002', size='.35 .25 .002', material='mat')
 
     # Dimensions and camera poses are editable approximations, not a measured calibration of the real cell.
-    for name, x, y, sx, sy in [('alimentation', -.14, -.07, .085, .085), ('echange', .19, -.04, .06, .06)]:
+    for name, x, y, sx, sy in [('alimentation', -.09, 0, .07, .07), ('echange', .24, .06, .055, .055)]:
         for dx, dy, bx, by in [(sx, 0, .002, sy), (-sx, 0, .002, sy), (0, sy, sx, .002), (0, -sy, sx, .002)]:
             ET.SubElement(world, 'geom', type='box', pos=_numbers([x + dx, y + dy, .005]),
                           size=_numbers([bx, by, .0005]), rgba='.93 .93 .88 1', contype='0', conaffinity='0')
-    for x, y, sx, sy in [(0, -.19, .05, .002), (0, -.09, .05, .002), (-.05, -.14, .002, .05), (.05, -.14, .002, .05)]:
+    for x, y, sx, sy in [(.10, -.225, .045, .002), (.10, -.135, .045, .002), (.055, -.18, .002, .045), (.145, -.18, .002, .045)]:
         ET.SubElement(world, 'geom', name=f'bin_wall_{x}_{y}', type='box', pos=_numbers([x, y, .028]),
                       size=_numbers([sx, sy, .025]), rgba='.7 .7 .66 1')
     points = [(math.cos(2 * math.pi * i / 6) * .018, math.sin(2 * math.pi * i / 6) * .018) for i in range(6)]
@@ -85,8 +101,8 @@ def scene_xml(folder: Path = ASSET_DIR) -> str:
              math.sin(math.pi * i / 5) * (.022 if i % 2 == 0 else .010)) for i in range(10)]
     for i in range(10):
         _prism(asset, f'star_{i}', [(0, 0), star[i], star[(i + 1) % 10]])
-    for name, x, y, color in [('circle', -.14, -.07, '1 .36 .03 1'), ('hexagon', -.19, .015, '1 .8 .05 1'),
-                              ('triangle', -.08, .015, '.85 .06 .05 1'), ('star', -.20, -.12, '.10 .65 .19 1')]:
+    for name, x, y, color in [('circle', -.074, .014, '1 .36 .03 1'), ('hexagon', -.135, .045, '1 .8 .05 1'),
+                              ('triangle', -.04, .045, '.85 .06 .05 1'), ('star', -.135, -.045, '.10 .65 .19 1')]:
         body = ET.SubElement(world, 'body', name='piece_' + name, pos=_numbers([x, y, .014]))
         ET.SubElement(body, 'freejoint', name='piece_' + name)
         attrs = {'rgba': color, 'friction': '1 .01 .001', 'condim': '4'}
@@ -125,6 +141,7 @@ class Cell:
     def reset(self):
         self.mj.mj_resetData(self.model, self.data)
         self.data.qpos[:] = self.initial_qpos
+        self.circle_max_height = .014
         self.set_pose(np.array([0, -95, 90, 55, 0, 20]))
 
     def set_pose(self, state):
@@ -137,11 +154,19 @@ class Cell:
     def step(self, state, seconds=1 / 30):
         self.data.ctrl[self.actuators] = self.mapping.to_sim(state)
         self.mj.mj_step(self.model, self.data, nstep=max(1, round(seconds / self.model.opt.timestep)))
+        self.circle_max_height = max(self.circle_max_height, self.data.body('piece_circle').xpos[2])
         if not np.isfinite(self.data.qpos).all():
             raise RuntimeError('La simulation physique est devenue instable : réinitialisez la scène.')
 
     def state(self):
         return self.mapping.to_robot(self.data.qpos[self.qadr])
+
+    def circle_status(self):
+        position = self.data.body('piece_circle').xpos
+        lifted = self.circle_max_height > .05
+        deposited = lifted and np.all(np.abs(position[:2] - [.24, .06]) < .055) and position[2] < .025
+        return {'position': position.tolist(), 'max_height': self.circle_max_height,
+                'lifted': bool(lifted), 'deposited': bool(deposited)}
 
     def render(self, camera='ensemble'):
         if self.renderer is None:

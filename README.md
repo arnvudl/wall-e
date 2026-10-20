@@ -60,19 +60,22 @@ Sur ce PC, MuJoCo et le modèle 3D sont installés. **Menu 6**, ou :
 so101 sim
 ```
 
-Le navigateur ouvre l'atelier local : choisir **Démonstration**, **réglage habituel** ou **sans hasard**,
-puis **Lire** ; ralentir, avancer image par image et piloter chaque articulation avec les boutons.
+Le navigateur ouvre l'atelier local sur la **démonstration complète** (10,4 s pour le cercle v1).
+Appuyer sur **Lire** ; ralentir, avancer image par image ou utiliser la barre de lecture.
+Les variantes du modèle apparaissent après comparaison. Les articulations se pilotent aussi avec les boutons.
 Les vues `dessus`, `pc`, `paysage` sont virtuelles. La case « réponse mécanique » active les moteurs et
-contacts simulés ; décochée, les angles sont affichés directement pour ne pas cacher les oscillations.
+contacts simulés, activés au départ ; décochée, les angles sont affichés directement et les pièces
+restent immobiles. La référence humaine soulève et dépose le cercle dans cette scène ajustée à l'épisode.
 
-Pour un autre modèle : renseigner son dossier ou son dépôt Hugging Face, puis **Comparer sur les vraies
-images**. Cela recalcule un même instant enregistré avec trois réglages. Pour la comparaison complète :
+Pour un autre modèle : renseigner son dossier ou son dépôt Hugging Face, puis **Comparer le cycle
+complet**. Cela recalcule tout l'épisode avec trois réglages, en utilisant ses images et postures
+enregistrées. Pour mesurer aussi toutes les observations de contrôle :
 
 ```powershell
 so101 sim --benchmark Wall-E-Romo/smolvla_formes_v1_step5680
 ```
 
-La banque locale contient actuellement 16 observations du cercle v1. Pour un autre montage, construire
+La banque locale contient un épisode complet et 17 observations du cercle v1. Pour un autre montage, construire
 une banque depuis un enregistrement local complet, sans modifier ses originaux :
 
 ```powershell

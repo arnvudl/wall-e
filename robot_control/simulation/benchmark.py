@@ -8,7 +8,7 @@ import numpy as np
 from robot_control import config
 from robot_control.simulation.core import motion_metrics, validate_noise_scale
 
-BANK_DIR = config.PROJECT_ROOT / 'robot_control_data' / 'simulation' / 'references'
+BANK_DIR = config.PROJECT_ROOT / 'robot_control_data' / 'simulation' / 'references-cycle'
 RUNS_DIR = config.PROJECT_ROOT / 'outputs' / 'simulation'
 
 
@@ -21,9 +21,12 @@ def import_diagnostic(source: Path, destination: Path = BANK_DIR) -> Path:
     images = np.load(source / 'sample_frames.npz', allow_pickle=False)
     arrays = {}
     samples = []
-    for ep, offset, seconds in [(0, 0., range(9)), (5, 46.4, range(7))]:
+    for ep, offset, seconds in [(0, 0., range(10)), (5, 46.4, range(7))]:
         group = data[data.episode_index == ep].sort_values('frame_index')
         state, action = np.stack(group['observation.state']), np.stack(group.action)
+        if ep == 0:
+            arrays['episode_0_demo'] = state
+            cycle_frames = len(state)
         held = np.where((action[:, 5] < 8) & (state[:, 5] - action[:, 5] > 3))[0]
         goal = state[held[0], :4] if len(held) else np.zeros(4)
         for sec in seconds:
@@ -36,15 +39,38 @@ def import_diagnostic(source: Path, destination: Path = BANK_DIR) -> Path:
             arrays[f'{index}_goal'] = goal
             samples.append({'episode': ep, 'frame': frame, 'task': 'Pick the orange circle and place it in the exchange zone'})
     np.savez_compressed(destination / 'observations.npz', **arrays)
-    (destination / 'bank.json').write_text(json.dumps({'label': 'Cercle v1 : 16 observations réelles, dont épisode 5 réservé au test',
+    (destination / 'bank.json').write_text(json.dumps({'label': 'Cercle v1 : épisode 0 complet et observations de contrôle de l’épisode 5',
+        'cycles': [{'episode': 0, 'frames': cycle_frames}],
         'cameras': ['globale', 'gauche', 'droite'], 'fps': 30, 'samples': samples}, ensure_ascii=False, indent=2), encoding='utf-8')
-    # Provide the initial clips immediately; their provenance remains in the diagnostic folder.
-    previous = np.load(source / 'noise_ablation_full.npz', allow_pickle=False)
-    truth = arrays['11_truth']  # episode 5, frame 60
-    np.savez_compressed(destination / 'clips.npz', demo=truth,
-                        habituel=previous['ep5_frame60_noise1.0'][0],
-                        stable=previous['ep5_frame60_noise0.0'][0])
+    np.savez_compressed(destination / 'clips.npz', demo=arrays['episode_0_demo'])
     return destination
+
+
+def compare_cycle(model, manifest, observations, progress=None):
+    """Replay one complete episode with recorded feedback, never invent missing commands."""
+    if not manifest.get('cycles'):
+        raise ValueError('Cette banque ne contient pas de cycle complet ; réimportez les enregistrements.')
+    cycle = manifest['cycles'][0]
+    selected = sorted(((i, s) for i, s in enumerate(manifest['samples']) if s['episode'] == cycle['episode']),
+                      key=lambda pair: pair[1]['frame'])
+    if not selected or selected[0][1]['frame'] != 0:
+        raise ValueError('La première observation du cycle manque.')
+    clips = {'demo': observations[f"episode_{cycle['episode']}_demo"]}
+    for scale, name in [(1., 'habituel'), (.5, 'reduit'), (0., 'stable')]:
+        parts = []
+        for position, (index, sample) in enumerate(selected):
+            end = selected[position + 1][1]['frame'] if position + 1 < len(selected) else cycle['frames']
+            count = end - sample['frame']
+            trace = model.predict({v: observations[f'{index}_{v}'] for v in manifest['cameras']},
+                observations[f'{index}_state'], sample['task'], scale, seed=1000 + sample['frame'],
+                goal=observations[f'{index}_goal'])
+            if count <= 0 or count > len(trace):
+                raise ValueError('Des images manquent pour couvrir le cycle sans interruption.')
+            parts.append(trace[:count])
+            if progress:
+                progress(f'Cycle complet : {name}, observation {position + 1}/{len(selected)}')
+        clips[name] = np.concatenate(parts)
+    return clips
 
 
 def import_dataset(source: Path, destination: Path = BANK_DIR) -> Path:
@@ -59,7 +85,7 @@ def import_dataset(source: Path, destination: Path = BANK_DIR) -> Path:
     episodes = pd.concat(pd.read_parquet(p) for p in sorted((source / 'meta/episodes').rglob('*.parquet')))
     data = pd.concat(pd.read_parquet(p) for p in sorted((source / 'data').rglob('*.parquet')))
     tasks = pd.read_parquet(source / 'meta/tasks.parquet')
-    arrays, samples = {}, []
+    arrays, samples, cycles = {}, [], []
     for _, episode in episodes.head(2).iterrows():
         group = data[data.episode_index == int(episode.episode_index)].sort_values('frame_index')
         state, action = np.stack(group['observation.state']), np.stack(group.action)
@@ -68,7 +94,9 @@ def import_dataset(source: Path, destination: Path = BANK_DIR) -> Path:
         held = np.where((action[:, 5] < 8) & (state[:, 5] - action[:, 5] > 3))[0]
         if not len(held):
             continue
-        for frame in range(0, len(group) - 49, 30):
+        arrays[f'episode_{int(episode.episode_index)}_demo'] = state
+        cycles.append({'episode': int(episode.episode_index), 'frames': len(state)})
+        for frame in range(0, len(group), 30):
             index = len(samples)
             for view in views:
                 key = f'videos/observation.images.{view}'
@@ -88,12 +116,12 @@ def import_dataset(source: Path, destination: Path = BANK_DIR) -> Path:
             task = str(tasks[tasks.task_index == task_index].index[0])
             samples.append({'episode': int(episode.episode_index), 'frame': frame, 'task': task})
     if not samples:
-        raise ValueError('Aucun épisode avec une saisie détectée et 50 images disponibles.')
+        raise ValueError('Aucun épisode avec une saisie détectée.')
     destination.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(destination / 'observations.npz', **arrays)
-    (destination / 'bank.json').write_text(json.dumps({'label': source.name, 'cameras': views, 'fps': 30, 'samples': samples},
+    (destination / 'bank.json').write_text(json.dumps({'label': source.name, 'cameras': views, 'fps': 30, 'samples': samples, 'cycles': cycles},
                                                    ensure_ascii=False, indent=2), encoding='utf-8')
-    np.savez_compressed(destination / 'clips.npz', demo=arrays['0_truth'])
+    np.savez_compressed(destination / 'clips.npz', demo=arrays[f"episode_{cycles[0]['episode']}_demo"])
     return destination
 
 
@@ -177,7 +205,8 @@ def run_benchmark(source: str, output: Path, bank: Path = BANK_DIR, log=print) -
             if index == 0:
                 examples[name] = trace
         log(f"Observation {index + 1}/{len(manifest['samples'])} calculée.")
-    np.savez_compressed(output / 'clips.npz', demo=observations['0_truth'], **examples)
+    clips = compare_cycle(proposer, manifest, observations, log) if manifest.get('cycles') else {'demo': observations['0_truth'], **examples}
+    np.savez_compressed(output / 'clips.npz', **clips)
     result = {'model': source, 'bank': manifest, 'samples': records,
               'limitation': 'Observations réelles enregistrées ; aucune réussite de saisie mesurée.'}
     (output / 'results.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')

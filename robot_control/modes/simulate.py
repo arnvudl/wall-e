@@ -32,6 +32,9 @@ def run_simulate(args) -> int:
             print(f'Comparaison terminée : {output}\nAfficher ses mouvements : so101 sim --clips "{output / "clips.npz"}"')
             return 0
         verify_assets()
+        diagnostic = config.PROJECT_ROOT / 'outputs/diagnostic-smolvla-v1'
+        if bank == BANK_DIR and not (bank / 'bank.json').exists() and (diagnostic / 'sample_frames.npz').exists():
+            import_diagnostic(diagnostic, bank)
         if args.headless:
             from PIL import Image
             from robot_control.simulation.core import load_clips, motion_metrics
@@ -45,7 +48,9 @@ def run_simulate(args) -> int:
             try:
                 clips_path = args.clips or bank / 'clips.npz'
                 clips = load_clips(clips_path) if clips_path.exists() else {}
-                trace = clips.get('stable', next(iter(clips.values()), None))
+                trace = clips.get('demo', next(iter(clips.values()), None))
+                if trace is not None:
+                    cell.set_pose(trace[0])
                 for frame in range(args.frames):
                     target = trace[min(frame, len(trace) - 1)] if trace is not None else cell.state()
                     if args.physics:
@@ -56,6 +61,7 @@ def run_simulate(args) -> int:
                     Image.fromarray(cell.render(camera)).save(output / f'{camera}.png')
                 report = {'mujoco': cell.mj.__version__, 'frames': args.frames, 'physics': args.physics,
                           'robot_angles': cell.state().tolist(), 'contacts': int(cell.data.ncon),
+                          'circle': cell.circle_status(),
                           'clips': {name: motion_metrics(value) for name, value in clips.items()},
                           'limitation': 'Scène et conversion géométrique à valider sur la cellule ; pas une preuve de prise réelle.'}
                 (output / 'verification.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
