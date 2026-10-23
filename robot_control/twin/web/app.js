@@ -201,11 +201,13 @@ async function buildArm(urdfText, style) {
 
 // --- base pose ------------------------------------------------------------------------------------------------------------
 const basePose = { x: 0.28, y: 0.02, z: 0.0, yaw: -90 };
+let calibratedPose = null, poseIsManual = false;
 const armBase = new THREE.Group(); scene.add(armBase);
 function applyBase() {
   armBase.position.set(basePose.x, basePose.y, basePose.z);
   armBase.rotation.set(0, 0, basePose.yaw * Math.PI / 180);
   $('pose').value = JSON.stringify({ x_m: +basePose.x.toFixed(4), y_m: +basePose.y.toFixed(4), z_m: +basePose.z.toFixed(4), yaw_deg: +basePose.yaw.toFixed(2) });
+  const status = $('poseStatus'); if (status) { status.textContent = poseIsManual ? 'réglée à la main (pas la pose calibrée)' : (calibratedPose ? 'calibrée (calibration/twin/arm_base.json)' : 'valeur de départ (pas de calibration)'); status.style.color = poseIsManual ? 'var(--accent)' : 'var(--ok)'; }
   dirty = true;
 }
 function makeSliders(container, specs, onChange) {
@@ -354,25 +356,34 @@ async function main() {
   sceneSpec = await (await fetch('/calibration/scene.json')).json();
   buildScene(sceneSpec);
   for (const piece of sceneSpec.pieces) { const m = makePiece(sceneSpec, piece.shape); m.position.set(piece.x, piece.y, 0); m.rotation.z = piece.yaw; if (!pieceMesh) pieceMesh = m; }
-  try {            // calibrated pose first, then what the user adjusted by hand in this browser
+  // The first version of this page saved the base pose in the browser at every load and then let it override the calibrated
+  // one (a stale -90 degrees: 54 mm off at the gripper). That key is purged; a hand-set pose now lives under a new key that is
+  // only written when a slider is moved, and the page says which pose is in use.
+  try { localStorage.removeItem('twin.base'); } catch (e) { /* ignore */ }
+  try {
     const saved = await (await fetch('/calibration/arm_base.json')).json();
     Object.assign(basePose, { x: saved.x_m, y: saved.y_m, z: saved.z_m ?? 0, yaw: saved.yaw_deg });
     JOINTS.slice(0, 5).forEach((n, i) => { jointOffsets[i] = saved.joint_offsets_deg?.[n] ?? 0; });
     toolOffset.set(...(saved.tool_offset_m || [0, 0, 0]));
+    calibratedPose = { ...basePose };
   } catch (e) { /* no calibrated pose yet: first guess */ }
-  try { Object.assign(basePose, JSON.parse(localStorage.getItem('twin.base') || '{}')); } catch (e) { /* ignore */ }
+  try {
+    const manual = JSON.parse(localStorage.getItem('twin.base.v2') || 'null');
+    if (manual) { Object.assign(basePose, manual); poseIsManual = true; }
+  } catch (e) { /* ignore */ }
 
   const urdf = await (await fetch('/model/so101_new_calib.urdf')).text();
   armState = await buildArm(urdf, { body: 0xf4f4f0, dark: 0x2a2a2a, opacity: 1 });
   armAction = await buildArm(urdf, { body: 0xffb454, dark: 0xffb454, opacity: 0.4 });
   armBase.add(armState.root, armAction.root);
 
-  makeSliders($('base'), [
+  const baseSpecs = [
     { key: 'x', label: 'x (m)', min: -0.1, max: 0.7, step: 0.001, value: basePose.x, digits: 3 },
     { key: 'y', label: 'y (m)', min: -0.5, max: 0.2, step: 0.001, value: basePose.y, digits: 3 },
     { key: 'z', label: 'hauteur (m)', min: -0.02, max: 0.05, step: 0.0005, value: basePose.z, digits: 4 },
     { key: 'yaw', label: 'cap (°)', min: -180, max: 180, step: 0.1, value: basePose.yaw, digits: 1 },
-  ], (k, v) => { basePose[k] = v; applyBase(); try { localStorage.setItem('twin.base', JSON.stringify(basePose)); } catch (e) { /* page works without it */ } });
+  ];
+  makeSliders($('base'), baseSpecs, (k, v) => { basePose[k] = v; poseIsManual = true; applyBase(); try { localStorage.setItem('twin.base.v2', JSON.stringify(basePose)); } catch (e) { /* page works without it */ } });
   applyBase();
 
   const jointSpecs = JOINTS.map((n, i) => ({ key: i, label: n, min: i === 5 ? 0 : -150, max: i === 5 ? 100 : 150, step: 0.1, value: 0, digits: 1 }));
@@ -396,6 +407,11 @@ async function main() {
     const el = $(id), out = el.parentElement.querySelector('output'); const show = () => { out.textContent = Math.round(el.value * 100) + ' %'; };
     el.addEventListener('input', () => { show(); dirty = true; }); show();
   }
+  $('resetPose').addEventListener('click', () => {
+    try { localStorage.removeItem('twin.base.v2'); } catch (e) { /* ignore */ }
+    if (calibratedPose) Object.assign(basePose, calibratedPose);
+    poseIsManual = false; baseSpecs.forEach((s) => { s.input.value = basePose[s.key]; s.show(); }); applyBase(); if (episode) showFrame(frameIndex);
+  });
   $('showMatInCams').addEventListener('change', () => { dirty = true; });
   $('photoMat').addEventListener('change', () => { photoMat.visible = $('photoMat').checked; dirty = true; });
   $('showAction').addEventListener('change', () => { armAction.root.visible = $('showAction').checked; dirty = true; });

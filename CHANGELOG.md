@@ -63,6 +63,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   `so101 test-model` ne démarrait pas. Nouveau test qui compile tous les fichiers de `robot_control/` et `scripts/`.
 
 ### Corrigé
+- **Page du jumeau : ancienne pose du pied du bras mémorisée dans le navigateur.** La première version de la page enregistrait la
+  pose au chargement (−90°, avant calibrage) et la laissait passer par-dessus la pose calibrée : le bout de pince tombait à
+  54 mm de la pièce au lieu de 11 mm (mesuré en réinjectant l'ancienne valeur), d'où des mâchoires décalées de plusieurs
+  centimètres. L'ancienne clé est purgée ; une pose réglée à la main n'est mémorisée que si on bouge un curseur ; la page
+  indique « calibrée » ou « réglée à la main » et un bouton « ↺ calibrée » revient à la pose de `arm_base.json`.
 - Page du jumeau : quand la caméra du dessus ne retrouve pas la pièce (6 épisodes sur 9 à l'arrivée : les caméras surexposent
   et l'hexagone ou l'étoile deviennent presque blancs), la pièce restait à l'origine, sur l'ArUco 0. Sa position est
   maintenant déduite du bout de pince à la saisie ou au dépôt et l'écran l'indique (« pièce estimée »). Les 9 épisodes
