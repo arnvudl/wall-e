@@ -33,11 +33,66 @@ def test_the_client_command_names_the_cameras_the_way_the_model_expects():
     assert "dessus" not in cameras
 
 
-def test_chunks_are_fused_and_the_next_one_is_asked_before_the_queue_is_empty():
+def test_the_next_chunk_is_asked_late_enough_to_overlap_but_early_enough_not_to_run_dry():
     command = client_command("m", "COM7", "f", {"dessus": 1}, None, "cuda", "Pick the piece", 8080)
-    assert "--aggregate_fn_name=weighted_average" in command
     threshold = float(next(a for a in command if a.startswith("--chunk_size_threshold=")).split("=")[1])
-    assert 0.0 < threshold < 1.0
+    # Offline replay (inference 0.45 s = 14 steps of a 50-action chunk): 0.5 runs dry at 25 actions, 0.7 does not.
+    assert 0.6 <= threshold < 1.0
+
+
+def test_the_client_that_is_launched_exists_and_installs_the_ramp_blend():
+    from robot_control.modes.async_inference import CLIENT_SCRIPT
+
+    assert CLIENT_SCRIPT.is_file()
+    assert "install_ramp_blend" in CLIENT_SCRIPT.read_text(encoding="utf-8")
+
+
+def test_the_new_chunk_takes_over_gradually_on_the_overlap():
+    from robot_control.modes.async_inference import ramp_merge
+
+    old = {t: 0.0 for t in range(10, 20)}               # still queued
+    new = {t: 100.0 for t in range(8, 30)}              # the chunk that just arrived
+    merged = ramp_merge(old, new, latest=9)
+    overlap = [merged[t] for t in range(10, 20)]
+    assert overlap == sorted(overlap)                    # the weight of the new chunk only grows
+    assert 0 < overlap[0] < 20 and 80 < overlap[-1] < 100  # starts near the old actions, ends near the new ones
+    assert all(merged[t] == 100.0 for t in range(20, 30))
+
+
+def test_actions_already_played_are_dropped_and_missing_ones_are_added():
+    from robot_control.modes.async_inference import ramp_merge
+
+    merged = ramp_merge({5: 1.0}, {3: 9.0, 4: 9.0, 5: 9.0, 6: 9.0}, latest=4)
+    assert set(merged) == {5, 6} and merged[6] == 9.0 and merged[5] != 1.0
+
+
+def test_the_ramp_replaces_the_blend_of_a_lerobot_client():
+    from queue import Queue
+    from threading import Lock
+
+    from lerobot.async_inference.helpers import TimedAction
+
+    from robot_control.modes.async_inference import install_ramp_blend
+
+    class Client:
+        def __init__(self):
+            self.action_queue = Queue()
+            self.action_queue_lock = Lock()
+            self.latest_action_lock = Lock()
+            self.latest_action = 9
+
+        def _aggregate_action_queues(self, incoming, aggregate_fn=None):
+            raise AssertionError("the original blend must not run")
+
+    install_ramp_blend(Client)
+    client = Client()
+    for t in range(10, 15):
+        client.action_queue.put(TimedAction(timestamp=0.0, timestep=t, action=0.0))
+    client._aggregate_action_queues([TimedAction(timestamp=1.0, timestep=t, action=100.0) for t in range(9, 20)])
+
+    got = {a.get_timestep(): a.get_action() for a in list(client.action_queue.queue)}
+    assert sorted(got) == list(range(10, 20))
+    assert 0 < got[10] < got[14] < 100 and got[15] == 100.0
 
 
 def test_flow_noise_can_be_divided_without_touching_the_rest():

@@ -18,6 +18,16 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Bibliothèque 3D : extra `twin` (MuJoCo) ; modèle du SO-101 (dépôt public SO-ARM100) dans
   `robot_control_data/so101_model_src/` (hors Git).
 
+- **Asynchrone amélioré** : client `scripts/robot_client_ramp.py` qui fond l'ancien paquet dans le nouveau (fondu
+  linéaire sur le recouvrement) au lieu de la fusion fixe 0,3 / 0,7 de LeRobot ; seuil de demande du paquet suivant 0,7
+  (à 0,5 la file se vide) ; bruit de départ 0,3 par défaut. `scripts/replay_async.py` rejoue la logique du client avec le
+  vrai modèle sans le bras : plus grand pas 43,7° (LeRobot) → 9,0°, secousse 1,81 → 0,31 (opérateur 0,24). **Pas
+  essayé sur le bras.** Mesures dans `docs/entrainement-runpod.md` §5.
+
+### Corrigé
+- `robot_control/modes/workflows.py` ne compilait pas (chaîne coupée par un retour à la ligne, commit `0eb4d56`) :
+  `so101 test-model` ne démarrait pas. Nouveau test qui compile tous les fichiers de `robot_control/` et `scripts/`.
+
 ### Modifié
 - `logs/` (journaux du serveur asynchrone) ignoré par Git.
 

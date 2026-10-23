@@ -1,10 +1,14 @@
 """Asynchronous inference for SmolVLA: a policy server computes the next action chunk while the arm still
 plays the current one, and the client fuses the overlap of the two chunks (LeRobot `async_inference`).
 
-Why: in synchronous mode (`lerobot-rollout`) the arm plays a whole 50-action chunk, stops about a second
-to compute the next one, then jumps to it. Measured offline with `scripts/diagnose_model.py` (v1 model):
-the gap between two chunks stays 6 to 10 normal steps whatever the random start, so it is not the
-"hasard". The SmolVLA paper and blog report async inference finishing tasks about 30 % faster.
+Why: in synchronous mode (`lerobot-rollout`) the arm plays a whole 50-action chunk, stops about half a second
+to compute the next one, then jumps to it. Offline replay of the client's logic with the v1 model (3 episodes,
+inference 0.45 s, operator's frames as observations, so not a closed loop):
+  synchronous, normal noise ........... biggest step 33 deg, 56 held ticks;
+  LeRobot's async (0.3 / 0.7 blend) ... biggest step 44 deg (the fixed blend jumps at every handover);
+  our async (cross-fade, noise x0.3) .. biggest step 9 deg, shake 0.31 (operator 0.24), no stall.
+The shake comes from the random start (noise), the jump from the way chunks are switched: both are needed.
+The SmolVLA paper and blog report async inference finishing tasks about 30 % faster.
 
 Command building is pure and unit-tested; running it needs the arm (not tried on it yet) and the
 `grpcio` package (`pip install "lerobot[async]"`, see pyproject.toml).
@@ -12,14 +16,62 @@ Command building is pure and unit-tested; running it needs the arm (not tried on
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from robot_control.modes.record import cameras_option
 from robot_control.modes.train_commands import CAMERA_RENAME_SMOLVLA
 
 CHUNK_SIZE = 50
-# Ask the server for the next chunk when the queue holds at most this share of a chunk (LeRobot default).
-QUEUE_THRESHOLD = 0.5
-# Fuse the overlap of two chunks as 0.3 * old + 0.7 * new (smoother than "latest_only").
-AGGREGATE = "weighted_average"
+# Ask the server for the next chunk when the queue holds at most this share of a chunk. LeRobot's default is 0.5; with
+# the 0.45 s inference of the RTX 4060 laptop (14 steps) that runs the queue dry on 25-action chunks and stalls the
+# arm, and 0.7 does not (offline replay, scripts below).
+QUEUE_THRESHOLD = 0.7
+# Our own client: the overlap of the old and the new chunk is cross-faded instead of LeRobot's fixed 0.3 / 0.7 blend.
+CLIENT_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "robot_client_ramp.py"
+# Starting noise of SmolVLA's flow matching, as a share of the normal one: 0.3 keeps the shake close to the
+# operator's (offline replay, v1 model) without making the model deterministic.
+DEFAULT_NOISE_SCALE = 0.3
+
+
+def ramp_merge(queued: dict, incoming: dict, latest: int) -> dict:
+    """The queue after a new chunk arrived: `queued` and `incoming` map an action's step number to the action.
+
+    Actions already played (step <= latest) are dropped. Where both chunks have an action for a step, the weight of
+    the new one grows linearly from just above 0 to just below 1 over the overlap, so the arm leaves the old chunk
+    without a jump (LeRobot's own blend keeps 0.7 of the new chunk from the first step and jumps there)."""
+    overlap = sorted(step for step in incoming if step > latest and step in queued)
+    merged = {}
+    for step in sorted(incoming):
+        if step <= latest:
+            continue
+        if step in queued:
+            weight = (overlap.index(step) + 1) / (len(overlap) + 1)
+            merged[step] = (1 - weight) * queued[step] + weight * incoming[step]
+        else:
+            merged[step] = incoming[step]
+    return merged
+
+
+def install_ramp_blend(client_class) -> None:
+    """Make a LeRobot `RobotClient` merge new chunks with `ramp_merge`."""
+    from queue import Queue
+
+    from lerobot.async_inference.helpers import TimedAction
+
+    def aggregate(self, incoming_actions, aggregate_fn=None):
+        with self.action_queue_lock:
+            queued = {a.get_timestep(): a.get_action() for a in list(self.action_queue.queue)}
+        with self.latest_action_lock:
+            latest = self.latest_action
+        stamps = {a.get_timestep(): a.get_timestamp() for a in incoming_actions}
+        merged = ramp_merge(queued, {a.get_timestep(): a.get_action() for a in incoming_actions}, latest)
+        fresh = Queue()
+        for step in sorted(merged):
+            fresh.put(TimedAction(timestamp=stamps[step], timestep=step, action=merged[step]))
+        with self.action_queue_lock:
+            self.action_queue = fresh
+
+    client_class._aggregate_action_queues = aggregate
 
 
 def scale_flow_noise(modeling_module, scale: float) -> None:
@@ -65,7 +117,6 @@ def client_command(
         f"--server_address={host}:{port}",
         f"--actions_per_chunk={CHUNK_SIZE}",
         f"--chunk_size_threshold={QUEUE_THRESHOLD}",
-        f"--aggregate_fn_name={AGGREGATE}",
         f"--fps={fps}",
     ]
 
@@ -85,7 +136,7 @@ def wait_for_port(host: str, port: int, timeout_s: float = 90.0) -> bool:
     return False
 
 
-def run_async(server: list[str], client: list[str], python: str, port: int, noise_scale: float = 1.0) -> int:
+def run_async(server: list[str], client: list[str], python: str, port: int, noise_scale: float = DEFAULT_NOISE_SCALE) -> int:
     """Start the policy server, run the robot client in front (Ctrl+C stops it), then stop the server."""
     import os
     import subprocess
@@ -97,7 +148,7 @@ def run_async(server: list[str], client: list[str], python: str, port: int, nois
         if not wait_for_port("localhost", port):
             print("Le serveur ne répond pas : regardez ses messages ci-dessus (grpcio installé ? voir pyproject.toml).")
             return 1
-        return subprocess.call([python, "-m", "lerobot.async_inference.robot_client", *client])
+        return subprocess.call([python, str(CLIENT_SCRIPT), *client])
     finally:
         process.terminate()
         try:

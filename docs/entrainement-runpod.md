@@ -109,6 +109,23 @@ bras joue le courant, et les deux paquets sont fondus). Réserve : un bruit pres
 ce qui peut le faire choisir une « moyenne » quand deux gestes sont possibles ; à vérifier sur le bras. Le saut est
 mesuré avec les images de l'opérateur, pas celles du modèle en action : c'est un indice, pas une preuve.
 
-**Asynchrone sur le bras** : `so101 test-model`, mode 3 (SmolVLA). Demande `grpcio`
-(`.venv\Scripts\python.exe -m pip install "lerobot[async]"`). Pas encore essayé sur le bras.
+**Rejeu hors ligne de l'asynchrone** (`scripts/replay_async.py`, 23 octobre, modèle v1, 3 épisodes de `CERCLE_1`,
+inférence 0,45 s sur la RTX 4060, images de l'opérateur donc **pas une boucle fermée**) : il rejoue la logique du client
+tick par tick et mesure le flux d'actions réellement envoyé au bras.
 
+| Configuration | Secousse (HF) | Plus grand pas | Pas > 8° | Ticks à l'arrêt |
+|---|---:|---:|---:|---:|
+| Opérateur | 0,24 | 9,1° | 7 | 2 |
+| Synchrone, bruit × 1 | 1,39 | 32,9° | 16 | 56 |
+| Asynchrone LeRobot (fusion 0,3 / 0,7), bruit × 1 | 1,81 | 43,7° | 17 | 0 |
+| Asynchrone, fondu progressif, bruit × 1 | 1,12 | 15,7° | 13 | 0 |
+| Asynchrone, fondu progressif, bruit × 0,3, seuil 0,7 | 0,31 | 9,0° | 5 | 0 |
+
+Lecture : le **bruit** explique la secousse (1,12 → 0,31), le **mode de changement de paquet** explique les sauts
+(43,7° → 15,7°). La fusion fixe 0,3 / 0,7 de LeRobot saute à chaque changement ; notre client (`scripts/robot_client_ramp.py`)
+fond l'ancien paquet dans le nouveau. Demander le paquet suivant à 50 % de la file fait caler le bras (l'inférence dure
+14 pas) : le seuil est à 0,7. Plus d'étapes d'Euler n'aide pas (rugosité 1,76 → 2,16 de 10 à 50 pas).
+
+**Asynchrone sur le bras** : `so101_test-model`, mode 3 (SmolVLA), bruit 0,3 par défaut. Demande `grpcio` (installé). **Pas
+encore essayé sur le bras** : le rejeu ne prouve ni la réussite de la tâche ni l'absence de tremblement réel (les gains
+moteurs P = 16, D = 32 peuvent encore amplifier les petites secousses).

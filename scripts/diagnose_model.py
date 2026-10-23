@@ -1,4 +1,4 @@
-"""Diagnose a SmolVLA checkpoint on recorded episodes, without the arm.
+r"""Diagnose a SmolVLA checkpoint on recorded episodes, without the arm.
 
 For a few frames of a dataset (use the held-out test set, never training episodes) it asks the model for
 several action chunks from the same images with different random starts and prints, in motor units:

@@ -295,7 +295,7 @@ def run_test_model(
 def _run_async_trials(repo, policy_type, follower_port, follower_id, cameras, camera_backend, device, task, input_fn) -> int:
     import sys
 
-    from robot_control.modes.async_inference import client_command, run_async, server_command
+    from robot_control.modes.async_inference import DEFAULT_NOISE_SCALE, client_command, run_async, server_command
     from robot_control.modes.evaluation import append_trial, format_summary, summarize
 
     if policy_type != "smolvla":
@@ -304,21 +304,20 @@ def _run_async_trials(repo, policy_type, follower_port, follower_id, cameras, ca
     try:
         import grpc  # noqa: F401
     except ImportError:
-        print('Il manque grpcio : .venv\Scripts\python.exe -m pip install "lerobot[async]"')
+        print(r'Il manque grpcio : .venv\Scripts\python.exe -m pip install "lerobot[async]"')
         return 1
-    typed = input_fn("Bruit de départ de SmolVLA : 1 = normal, 0.5 = moitié moins [1] : ").strip().replace(",", ".")
+    typed = input_fn(f"Bruit de départ de SmolVLA : 1 = normal, 0.3 = presque trois fois moins [{DEFAULT_NOISE_SCALE:g}] : ").strip().replace(",", ".")
     try:
-        noise = float(typed) if typed else 1.0
+        noise = float(typed) if typed else DEFAULT_NOISE_SCALE
     except ValueError:
-        noise = 1.0
+        noise = DEFAULT_NOISE_SCALE
     port = 8080
     server = server_command(sys.executable, str(config.PROJECT_ROOT / "scripts" / "policy_server.py"), port=port)
     client = client_command(repo, follower_port, follower_id, cameras, camera_backend, device, task, port)
     results_path = config.PROJECT_ROOT / "robot_control_data" / "evaluations.csv"
-    model_label = repo.split("/")[-1] + ("_async" if noise == 1.0 else f"_async_bruit{noise:g}")
+    model_label = repo.split("/")[-1] + f"_async_bruit{noise:g}"
     while True:
-        if input_fn("
-Placez la pièce, bras au repos. Entrée = lancer un essai (Ctrl+C l'arrête), q = terminer : ").strip().lower() == "q":
+        if input_fn("\nPlacez la pièce, bras au repos. Entrée = lancer un essai (Ctrl+C l'arrête), q = terminer : ").strip().lower() == "q":
             break
         run_async(server, client, sys.executable, port, noise_scale=noise)
         verdict = input_fn("Résultat : r = réussi, e = échec, a = ne pas compter : ").strip().lower()
