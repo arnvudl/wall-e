@@ -84,22 +84,27 @@ function buildScene(spec) {
   addStatic(slab(table.x, table.y, table.top_z - 0.03, table.top_z, new THREE.MeshBasicMaterial({ color: srgb(table.color) })));
   addStatic(slab(mat.x, mat.y, -mat.thickness, 0, new THREE.MeshStandardMaterial({ color: srgb(mat.color), roughness: 0.9 })));
   const top = new THREE.Mesh(new THREE.PlaneGeometry(mat.x[1] - mat.x[0], mat.y[1] - mat.y[0]), new THREE.MeshBasicMaterial({ map: loadTexture('/data/scene/mat.png') }));
-  top.position.set((mat.x[0] + mat.x[1]) / 2, (mat.y[0] + mat.y[1]) / 2, 0.0002); addStatic(top);
+  top.position.set((mat.x[0] + mat.x[1]) / 2, (mat.y[0] + mat.y[1]) / 2, 0.0001); addStatic(top);
   // photo of the mat (median of the top camera), only to compare with the simulated mat
   const [px0, px1, py0, py1] = calibration.mat_extent || [-0.115, 0.65, -0.48, 0.115];
   photoMat = new THREE.Mesh(new THREE.PlaneGeometry(px1 - px0, py1 - py0), new THREE.MeshBasicMaterial({ map: loadTexture('/calibration/mat_top_view.png') }));
-  photoMat.position.set((px0 + px1) / 2, (py0 + py1) / 2, 0.00025); photoMat.visible = false; addStatic(photoMat);
+  photoMat.position.set((px0 + px1) / 2, (py0 + py1) / 2, 0.00015); photoMat.visible = false; addStatic(photoMat);
   for (const tape of spec.tapes) {
-    addStatic(slab(tape.x, tape.y, 0.0003, 0.0009, new THREE.MeshBasicMaterial({ color: srgb(tape.color) })));
+    addStatic(slab(tape.x, tape.y, 0.0002, 0.0004, new THREE.MeshBasicMaterial({ color: srgb(tape.color) })));
   }
   for (const mk of spec.markers) {
     const side = mk.size + 2 * mk.border;
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(side, side), new THREE.MeshBasicMaterial({ map: loadTexture(`/data/scene/marker_${mk.id}.png`) }));
-    plane.position.set(mk.x, mk.y, 0.0012); plane.rotation.z = mk.yaw; addStatic(plane);
+    plane.position.set(mk.x, mk.y, 0.0005); plane.rotation.z = mk.yaw; addStatic(plane);
     const half = mk.size / 2, c = Math.cos(mk.yaw), s = Math.sin(mk.yaw);
-    const pts = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => new THREE.Vector3(mk.x + c * a * half - s * b * half, mk.y + s * a * half + c * b * half, 0.0016));
+    const pts = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => new THREE.Vector3(mk.x + c * a * half - s * b * half, mk.y + s * a * half + c * b * half, 0.0007));
     const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff2222 }));
     line.layers.enable(LAYER_CAM); scene.add(line); markerLines.push(line);          // red outline: drawn over the real image to check alignment
+  }
+  // The zones are bounded by the printed lines (not by the tape): drawn in the 3D view only, to check them against the mat.
+  for (const [name, z] of Object.entries(spec.zones || {})) {
+    const pts = [[z.x[0], z.y[0]], [z.x[1], z.y[0]], [z.x[1], z.y[1]], [z.x[0], z.y[1]]].map(([x, y]) => new THREE.Vector3(x, y, 0.0015));
+    scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: name === 'exchange' ? 0xff40ff : 0x40e0ff })));
   }
   const b = spec.box, wall = b.wall, boxMaterial = new THREE.MeshStandardMaterial({ color: srgb(b.color), roughness: 0.85 });
   const bx = b.x, by = b.y;

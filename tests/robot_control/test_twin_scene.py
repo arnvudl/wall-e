@@ -4,6 +4,7 @@ import numpy as np
 from robot_control.twin.scene import (
     SCENE_FILE,
     grid_lines,
+    grid_area,
     load_scene,
     marker_texture,
     mat_texture,
@@ -70,3 +71,39 @@ def test_the_assets_are_written_for_the_page(tmp_path):
     write_scene_assets(scene, tmp_path)
     assert (tmp_path / "mat.png").is_file()
     assert all((tmp_path / f"marker_{i}.png").is_file() for i in range(4))
+
+
+def test_the_grid_stops_at_the_outer_edge_of_the_marker_squares():
+    """The markers were glued into the corners of the printed grid: outside them the mat is plain."""
+    scene = load_scene(SCENE_FILE)
+    area = grid_area(scene)
+    for m in scene["markers"]:
+        half = m["size"] / 2 + m["border"]
+        assert area["x"][0] <= m["x"] - half + 1e-9 and m["x"] + half <= area["x"][1] + 1e-9
+        assert area["y"][0] <= m["y"] - half + 1e-9 and m["y"] + half <= area["y"][1] + 1e-9
+    assert area["x"][0] == min(m["x"] - m["size"] / 2 - m["border"] for m in scene["markers"])
+    assert area["y"][1] == max(m["y"] + m["size"] / 2 + m["border"] for m in scene["markers"])
+
+
+def test_the_mat_texture_has_a_plain_margin_outside_the_grid_area():
+    scene = load_scene(SCENE_FILE)
+    mat, area = scene["mat"], grid_area(scene)
+    px_per_mm = 3
+    texture = mat_texture(mat, px_per_mm, area)
+    gray = texture.mean(2)
+    margin_columns = int((area["x"][0] - mat["x"][0]) * 1000 * px_per_mm) - 2
+    assert margin_columns > 10
+    assert gray[200:1000, :margin_columns].std() < 1.0                     # plain: no grid line in the margin
+    inside = gray[200:1000, margin_columns + 30:margin_columns + 330]
+    assert inside.std() > 5                                                  # grid lines inside
+
+
+def test_the_zones_are_bounded_by_the_printed_lines_not_by_the_tape():
+    scene = load_scene(SCENE_FILE)
+    xs = [x for x, major in grid_lines(scene["mat"], "x") if major]
+    ys = [y for y, major in grid_lines(scene["mat"], "y") if major]
+    for name, zone in scene["zones"].items():
+        for edge in zone["x"]:
+            assert min(abs(edge - x) for x in xs) < 1e-6, (name, "x", edge)
+        for edge in zone["y"]:
+            assert min(abs(edge - y) for y in ys) < 1e-6, (name, "y", edge)

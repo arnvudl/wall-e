@@ -30,3 +30,18 @@ def undistort(image: np.ndarray, camera: Camera) -> np.ndarray:
     map_x = (camera.f * x * distortion + camera.width / 2).astype(np.float32)
     map_y = (camera.f * y * distortion + camera.height / 2).astype(np.float32)
     return cv2.remap(image, map_x, map_y, cv2.INTER_LINEAR)
+
+
+def distort(image: np.ndarray, camera: Camera) -> np.ndarray:
+    """The picture of an ideal pinhole camera as `camera` (focal length and one radial term) would record it: what the
+    simulator renders becomes what the real cameras give."""
+    columns, rows = np.meshgrid(np.arange(camera.width), np.arange(camera.height))
+    distorted_x = (columns - camera.width / 2) / camera.f
+    distorted_y = (rows - camera.height / 2) / camera.f
+    x, y = distorted_x.copy(), distorted_y.copy()
+    for _ in range(10):  # invert u = f * x * (1 + k1 * r^2) by fixed-point iteration
+        factor = 1 + camera.k1 * (x * x + y * y)
+        x, y = distorted_x / factor, distorted_y / factor
+    map_x = (camera.f * x + camera.width / 2).astype(np.float32)
+    map_y = (camera.f * y + camera.height / 2).astype(np.float32)
+    return cv2.remap(image, map_x, map_y, cv2.INTER_LINEAR)

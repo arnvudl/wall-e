@@ -42,3 +42,31 @@ def test_undistorting_brings_a_point_to_its_ideal_pinhole_pixel():
     camera_point = point @ camera.rotation.T + camera.tvec
     ideal = np.array([700.0 * camera_point[0, 0] / camera_point[0, 2] + 320, 700.0 * camera_point[0, 1] / camera_point[0, 2] + 180])
     assert np.allclose([xs.mean(), ys.mean()], ideal, atol=1.0)
+
+
+def test_distorting_then_undistorting_gives_the_picture_back():
+    from robot_control.twin.fit import distort
+
+    rvec, tvec = look_at((0.1, -0.6, 0.27), (0.2, -0.05, 0.0))
+    camera = Camera(f=700.0, k1=0.08, rvec=rvec, tvec=tvec)
+    rng = np.random.default_rng(0)
+    ideal = cv2.GaussianBlur(rng.integers(0, 255, (360, 640, 3), dtype=np.uint8), (0, 0), 3)
+    back = undistort(distort(ideal, camera), camera)
+    inner = (slice(60, -60), slice(80, -80))
+    assert np.abs(back[inner].astype(int) - ideal[inner].astype(int)).mean() < 2.0
+
+
+def test_a_point_ends_up_at_its_distorted_pixel_in_a_rendered_pinhole_picture():
+    from robot_control.twin.fit import distort
+
+    rvec, tvec = look_at((0.1, -0.6, 0.27), (0.2, -0.05, 0.0))
+    camera = Camera(f=700.0, k1=0.08, rvec=rvec, tvec=tvec)
+    point = np.array([[0.45, 0.02, 0.0]])
+    camera_point = point @ camera.rotation.T + camera.tvec
+    ideal_pixel = 700.0 * camera_point[0, :2] / camera_point[0, 2] + [320, 180]
+    ideal = np.zeros((360, 640), np.uint8)
+    cv2.circle(ideal, tuple(int(round(v)) for v in ideal_pixel), 2, 255, -1)
+
+    ys, xs = np.nonzero(distort(ideal, camera))
+
+    assert np.allclose([xs.mean(), ys.mean()], camera.project(point)[0], atol=1.0)

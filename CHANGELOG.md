@@ -49,6 +49,19 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   « photo du tapis » pour comparer le tapis simulé à la photo. Couleurs réglées pour approcher les moyennes de la vue du
   dessus (tapis ~104/126/106 simulé contre 112/133/121 réel : encore un peu plus sombre et plus jaune). Pas encore
   modélisés : rapporteurs et chiffres du tapis, trou de la boîte, pièce de poubelle, fond de la salle.
+- **Simulateur du jumeau : essayer le modèle ou le bras sans le bras** (`robot_control/twin/sim.py`, `dynamics.py`, `rollout.py`,
+  `model_policy.py`, `scripts/sim_rollout.py`). MuJoCo rend les 3 caméras calibrées (distorsion de l'objectif comprise) ; les ArUco
+  rendus retombent à 0,3 px (dessus) et 0,7 px (caméras latérales) des positions de la calibration. Le bras suit les ordres
+  comme le vrai : un premier ordre par articulation, mesuré sur les 64 enregistrements du cercle (erreur par pas 0,15–0,5°
+  contre 0,9–1,9° si le bras copiait l'ordre). La saisie est une règle, pas de la physique : la pince prend la pièce quand
+  elle se ferme dessus (ouverture proche de la largeur de la pièce, bout de pince à moins de 25 mm), la porte, la lâche
+  quand elle s'ouvre. `ChunkScheduler` reproduit la chronologie des vrais essais (latence du modèle mesurée, synchrone ou
+  asynchrone avec fondu). Réussite = pièce posée dans la zone d'échange.
+  **Vérification** : `scripts/sim_rollout.py replay` rejoue les ordres réels de l'opérateur : 39 épisodes sur 44 réussis (cercle
+  10/11, hexagone 11/12, étoile 7/9, triangle 11/12), bras à 0,9–1,2° près. Les échecs viennent surtout d'un bout de pince à plus
+  de 25 mm de la pièce à la fermeture (précision de la calibration, ~10 mm). Premier essai du modèle `smolvla_formes_v1` en boucle
+  fermée (async, bruit ×0,3, latence 0,47 s mesurée) : la boucle tourne et l'épisode s'ouvre dans la page, échec attendu (ce modèle
+  a été entraîné sur l'ancien montage de caméras). **Aucun modèle v2 n'a encore été essayé** : il n'est pas encore entraîné.
 - Bibliothèque 3D : extra `twin` (MuJoCo) ; modèle du SO-101 (dépôt public SO-ARM100) dans
   `robot_control_data/so101_model_src/` (hors Git).
 
@@ -63,6 +76,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   `so101 test-model` ne démarrait pas. Nouveau test qui compile tous les fichiers de `robot_control/` et `scripts/`.
 
 ### Corrigé
+- **Scène : le quadrillage ne couvre que le rectangle bordé par les ArUco** (collés dans les angles, vérifié sur la vraie image :
+  autour, le tapis est uni) ; avant, la grille allait jusqu'au bord du tapis. **Zones définies par les lignes, pas par le ruban**
+  (`zones` de `scene.json`) : la prise est le carré de 15 × 15 cm et l'échange le carré de 10 × 10 cm bordés par les lignes
+  majeures du quadrillage ; le ruban du carré de gauche est collé juste à l'extérieur, celui de droite est un repère approximatif
+  (décalé de ~17 mm en y). Les zones sont tracées en cyan et magenta dans la vue 3D.
+- Hauteurs des couches (tapis, ruban, marqueurs) ramenées à 0,1–0,5 mm : à 1,2 mm, la parallaxe décalait les marqueurs de ~2 px
+  dans les caméras basses.
 - **Page du jumeau : ancienne pose du pied du bras mémorisée dans le navigateur.** La première version de la page enregistrait la
   pose au chargement (−90°, avant calibrage) et la laissait passer par-dessus la pose calibrée : le bout de pince tombait à
   54 mm de la pièce au lieu de 11 mm (mesuré en réinjectant l'ancienne valeur), d'où des mâchoires décalées de plusieurs
