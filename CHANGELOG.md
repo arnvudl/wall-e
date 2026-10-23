@@ -62,6 +62,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   de 25 mm de la pièce à la fermeture (précision de la calibration, ~10 mm). Premier essai du modèle `smolvla_formes_v1` en boucle
   fermée (async, bruit ×0,3, latence 0,47 s mesurée) : la boucle tourne et l'épisode s'ouvre dans la page, échec attendu (ce modèle
   a été entraîné sur l'ancien montage de caméras). **Aucun modèle v2 n'a encore été essayé** : il n'est pas encore entraîné.
+- **Rendu moins « propre » : fonds réels + réglage du bras** (`robot_control/twin/plates.py`, `look.py`, `scripts/build_plates.py`,
+  `fit_camera_look.py`, `measure_realism.py`, `calibration/twin/look.json`). Une caméra fixe voit la même cellule à chaque image ;
+  la médiane de chaque pixel là où le bras et la pièce ne sont pas (masques tirés du simulateur) donne une photo de la cellule
+  vide : mur, câbles, rapporteurs et chiffres du tapis, carton de la boîte, bruit et compression de la caméra. Le simulateur ne
+  dessine plus que le bras et la pièce par-dessus. Sur le bras, un gain de couleur et un flou mesurés par caméra (dessus : gain
+  0,88, flou 1,2 px, le gradient des bords passe de 188 à 141 comme le réel). Similarité des représentations visuelles de
+  SmolVLA entre une vraie image et son jumeau (50 images par caméra) : simulation seule 0,976 / 0,970, avec fonds réels
+  0,991 / 0,991, deux vraies images voisines 0,997 / 0,998. Les fonds sont régénérés par `scripts/build_plates.py`
+  (`robot_control_data/twin_plates/`, hors Git) ; la caméra du PC (bougée exprès) prend la pose de l'épisode qui a servi au fond.
 - Bibliothèque 3D : extra `twin` (MuJoCo) ; modèle du SO-101 (dépôt public SO-ARM100) dans
   `robot_control_data/so101_model_src/` (hors Git).
 

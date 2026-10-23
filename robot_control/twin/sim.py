@@ -19,6 +19,8 @@ import numpy as np
 from robot_control.twin.arm import GRIPPER_CLOSED_DEG, GRIPPER_DEG_PER_PERCENT, JOINTS, joints_to_radians
 from robot_control.twin.camera import Camera
 from robot_control.twin.fit import distort
+from robot_control.twin.look import load_looks
+from robot_control.twin.plates import composite
 from robot_control.twin.scene import SCENE_FILE, load_scene, write_scene_assets
 from robot_control.twin.store import load_twin_cameras
 
@@ -30,6 +32,8 @@ CAMERA_NAMES = ("dessus", "pc", "paysage")
 PRINTED_PART = "1 0.82 0.12 1"          # the yellow of the CAD export; the real arm is white
 WHITE = "0.93 0.93 0.91 1"
 IMAGE_SIZE = (640, 360)
+PLATES_DIR = PROJECT / "robot_control_data" / "twin_plates"
+LOOK_FILE = PROJECT / "calibration" / "twin" / "look.json"
 
 
 def _rgba(colour, alpha=1.0) -> str:
@@ -140,7 +144,7 @@ class TwinSim:
     """The cell in MuJoCo. `state` values are in LeRobot units (five joints in degrees, gripper 0-100)."""
 
     def __init__(self, work_dir: Path | None = None, scene: dict | None = None, cameras: dict[str, Camera] | None = None,
-                 arm: dict | None = None):
+                 arm: dict | None = None, plates_dir: Path | None = PLATES_DIR):
         import tempfile
 
         import mujoco
@@ -164,7 +168,38 @@ class TwinSim:
         self._tool = np.array(self.arm.get("tool_offset_m", [0.0, 0.0, 0.0]))
         self._pieces = {k: self.model.body_mocapid[mujoco.mj_name2id(self.model, names.mjOBJ_BODY, f"piece_{k}")]
                         for k in self.scene["piece_shapes"]}
+        self._dynamic_geoms = self._find_moving_geoms()
+        self.plates = self._load_plates(plates_dir) if plates_dir else {}
+        self.looks = load_looks(LOOK_FILE)
+        pc_file = Path(plates_dir) / "pc_camera.json" if plates_dir else None
+        if pc_file is not None and pc_file.is_file() and self.plates:      # the PC plate was taken with that pose of the camera
+            self.set_camera("pc", Camera.from_dict(json.loads(pc_file.read_text(encoding="utf-8"))))
         self.set_state([0.0] * 6)
+
+    def _find_moving_geoms(self) -> np.ndarray:
+        """The geoms of the arm and of the pieces: what moves, and so what is drawn over the real background."""
+        mj = self._mujoco
+        base = mj.mj_name2id(self.model, mj.mjtObj.mjOBJ_BODY, "base")
+        ids = []
+        for geom in range(self.model.ngeom):
+            body = self.model.geom_bodyid[geom]
+            chain = [body]
+            while chain[-1] != 0:
+                chain.append(self.model.body_parentid[chain[-1]])
+            is_arm = base in chain
+            is_piece = mj.mj_id2name(self.model, mj.mjtObj.mjOBJ_BODY, body).startswith("piece_")
+            if is_arm or is_piece:
+                ids.append(geom)
+        return np.array(ids)
+
+    @staticmethod
+    def _load_plates(folder: Path) -> dict:
+        plates = {}
+        for name in CAMERA_NAMES:
+            image, known = Path(folder) / f"{name}.png", Path(folder) / f"{name}_known.png"
+            if image.is_file() and known.is_file():
+                plates[name] = (cv2.imread(str(image)), cv2.imread(str(known), cv2.IMREAD_GRAYSCALE) > 127)
+        return plates
 
     # --- the arm -----------------------------------------------------------------------------------------------------------
     def set_state(self, values) -> None:
@@ -209,13 +244,35 @@ class TwinSim:
         self.model.cam_quat[index] = quaternion
         self._mujoco.mj_forward(self.model, self.data)
 
-    def render(self) -> dict[str, np.ndarray]:
-        """The three images (BGR, 640 x 360) as the real cameras would record them, lens distortion included."""
+    def _as_the_camera_sees_it(self, image: np.ndarray, name: str, interpolation=cv2.INTER_LINEAR) -> np.ndarray:
+        # MuJoCo puts the principal point at W/2 between pixels, the calibration at pixel W/2 (OpenCV): half a pixel apart.
+        shifted = cv2.warpAffine(image, np.float32([[1, 0, 0.5], [0, 1, 0.5]]), IMAGE_SIZE, flags=interpolation)
+        return distort(shifted, self.cameras[name])
+
+    def moving_masks(self) -> dict[str, np.ndarray]:
+        """Per camera, the pixels covered by the arm or a piece (True), in the picture the real camera would record."""
+        masks = {}
+        self._renderer.enable_segmentation_rendering()
+        try:
+            for name in CAMERA_NAMES:
+                self._renderer.update_scene(self.data, camera=name)
+                seg = self._renderer.render()
+                moving = np.isin(seg[..., 0], self._dynamic_geoms) & (seg[..., 1] == self._mujoco.mjtObj.mjOBJ_GEOM)
+                masks[name] = self._as_the_camera_sees_it(moving.astype(np.uint8) * 255, name) > 127
+        finally:
+            self._renderer.disable_segmentation_rendering()
+        return masks
+
+    def render(self, plates: bool = True) -> dict[str, np.ndarray]:
+        """The three images (BGR, 640 x 360) as the real cameras would record them, lens distortion included. With real
+        background plates (see plates.py) only the arm and the piece are drawn over the photo of the empty cell."""
         images = {}
         for name in CAMERA_NAMES:
             self._renderer.update_scene(self.data, camera=name)
-            rgb = self._renderer.render()
-            # MuJoCo puts the principal point at W/2 between pixels, the calibration at pixel W/2 (OpenCV): half a pixel apart.
-            shifted = cv2.warpAffine(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), np.float32([[1, 0, 0.5], [0, 1, 0.5]]), IMAGE_SIZE)
-            images[name] = distort(shifted, self.cameras[name])
+            images[name] = self._as_the_camera_sees_it(cv2.cvtColor(self._renderer.render(), cv2.COLOR_RGB2BGR), name)
+        if plates and self.plates:
+            masks = self.moving_masks()
+            for name, (plate, known) in self.plates.items():
+                drawn = self.looks[name].apply(images[name]) if name in self.looks else images[name]
+                images[name] = composite(drawn, masks[name], plate, known)
         return images
