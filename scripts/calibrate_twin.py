@@ -8,7 +8,7 @@ The camera names are the final ones: the 19 October recordings carry "pc" and "p
 the same way as in `so101 prepare`.
 
 Usage (PowerShell, from the repo):
-  .venv\Scripts\python.exe scripts\calibrate_twin.py [--height 0.86] [--every 5] [--datasets CERCLE_V2 HEX_V2 ...]
+  .venv\Scripts\python.exe scripts\calibrate_twin.py [--height 0.826] [--marker-side 0.048] [--every 5] [--datasets CERCLE_V2 ...]
 Writes calibration/twin/cameras.json and prints a report.
 """
 import argparse
@@ -26,6 +26,7 @@ from robot_control.modes.prepare import SWAPPED_CAMERA_DATASETS, needs_camera_sw
 from robot_control.twin.calibration import (  # noqa: E402
     MARKER_SIDE_M,
     MatExtent,
+    grid_pitch_mm,
     detect_markers,
     fit_top_camera,
     orthophoto,
@@ -61,7 +62,9 @@ def first_frames(dataset_name: str, every: int):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--height", type=float, default=0.86, help="height of the top camera above the table, metres")
+    parser.add_argument("--height", type=float, default=0.826, help="height of the top camera above the table, metres (86 cm measured "
+                        "with markers taken at 50 mm; the mat grid says they are 48 mm, hence 82.6 cm)")
+    parser.add_argument("--marker-side", type=float, default=MARKER_SIDE_M, help="printed side of the ArUco markers, metres")
     parser.add_argument("--every", type=int, default=5, help="use the first frame of every N-th episode")
     parser.add_argument("--datasets", nargs="+", default=list(SWAPPED_CAMERA_DATASETS))
     parser.add_argument("--out", type=Path, default=OUTPUT)
@@ -82,13 +85,15 @@ def main() -> int:
     complete = [c for c in corner_sets if len(c) == 4]
     mean_corners = {m: np.mean([c[m] for c in complete], 0) for m in complete[0]}
     spread = np.std([[c[m].mean(0) for m in sorted(c)] for c in complete], axis=0).max()
-    top = fit_top_camera(mean_corners, height=args.height)
+    top = fit_top_camera(mean_corners, height=args.height, side=args.marker_side)
     print(f"dessus : f {top.camera.f:.1f} px, k1 {top.camera.k1:.3f}, centre {np.round(top.camera.centre, 4).tolist()}, "
           f"erreur sur les marqueurs {top.rms_px:.2f} px (écart entre images {spread:.2f} px, {len(complete)} images)")
 
     # 2. metric top view of the mat (median over frames removes the arm and the pieces)
     tops = np.stack([orthophoto(images["dessus"], top.camera, EXTENT) for _, _, images in samples])
     ortho = np.median(tops, 0).astype(np.uint8)
+    pitch = grid_pitch_mm(ortho, EXTENT.mm_per_px)
+    print(f"pas du quadrillage du tapis sur la vue métrique : {pitch:.2f} mm (attendu 10 : un gros carré fait 5 cm)")
 
     # 3. side cameras
     fits = {"paysage": [], "pc": []}
@@ -126,7 +131,8 @@ def main() -> int:
 
     save_twin_cameras(
         args.out, cameras, top.layout, moved_poses=moved,
-        extra={"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "marker_side_m": MARKER_SIDE_M,
+        extra={"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "marker_side_m": args.marker_side, "grid_pitch_mm": round(float(pitch), 2),
+               "mat_extent": [EXTENT.x0, EXTENT.x1, EXTENT.y0, EXTENT.y1],
                "top_camera_height_m": args.height, "report": report,
                "note": "paysage = vue basse fixe, pc = caméra du PC (bougée exprès, voir moved_poses)"},
     )

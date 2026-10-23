@@ -23,7 +23,9 @@ from scipy.optimize import least_squares
 
 from robot_control.twin.camera import IMAGE_HEIGHT, IMAGE_WIDTH, Camera
 
-MARKER_SIDE_M = 0.05
+# The markers were printed from a 50 mm PDF but measure 48 mm on paper (printer scaling): the grid of the mat, printed to
+# the millimetre (a big square is 5 cm), reads 10.4 mm on a 50 mm marker scale, i.e. the markers are 4 % smaller.
+MARKER_SIDE_M = 0.048
 _DICTIONARY = cv2.aruco.DICT_4X4_50
 # Corners of a marker in its own frame, in the order OpenCV reports them (top-left, top-right, ...).
 _MARKER_CORNERS = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]], float) / 2
@@ -33,10 +35,10 @@ _MARKER_CORNERS = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]], float) / 2
 class MatExtent:
     """The part of the table plane shown by a metric top view, and its resolution."""
 
-    x0: float = -0.12
-    x1: float = 0.68
-    y0: float = -0.50
-    y1: float = 0.12
+    x0: float = -0.115
+    x1: float = 0.65
+    y0: float = -0.48
+    y1: float = 0.115
     mm_per_px: float = 1.0
 
     @property
@@ -250,3 +252,24 @@ def refine_side_camera(
         median, inliers = float(np.median(errors)), int((errors < 2.0).sum())
         gate = max(4.0, gate * 0.6)
     return SideFit(current, median, inliers)
+
+
+def grid_pitch_mm(top_view: np.ndarray, mm_per_px: float = 1.0) -> float:
+    """Spacing of the fine grid of the mat (mm), from a metric top view: a check of the metric scale (the grid of a
+    cutting mat is printed to the millimetre, an ArUco marker is printed at whatever scale the printer applied)."""
+    gray = cv2.cvtColor(top_view, cv2.COLOR_BGR2GRAY).astype(float) if top_view.ndim == 3 else top_view.astype(float)
+
+    def fundamental(profile: np.ndarray) -> tuple[float, float]:
+        profile = profile - np.convolve(profile, np.ones(41) / 41, "same")
+        profile = profile[20:-20] * np.hanning(len(profile) - 40)
+        size = 1 << 16
+        spectrum = np.abs(np.fft.rfft(profile, size))
+        frequencies = np.fft.rfftfreq(size)
+        low, high = 1 / (15.0 / mm_per_px), 1 / (7.0 / mm_per_px)       # a fine grid of 7 to 15 mm (not its harmonics)
+        band = (frequencies > low) & (frequencies < high)
+        peak = np.argmax(np.where(band, spectrum, 0))
+        return 1 / frequencies[peak] * mm_per_px, spectrum[peak]
+
+    across = fundamental(gray.mean(0))
+    down = fundamental(gray.mean(1))
+    return across[0] if across[1] >= down[1] else down[0]

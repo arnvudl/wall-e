@@ -20,12 +20,18 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   reproduite), lecture de l'épisode, bras plein = position mesurée et bras fantôme = ordre du leader, curseurs de la
   pose du pied du bras et des articulations. Serveur local (127.0.0.1) ; three.js chargé depuis un CDN.
   `scripts/export_twin_episode.py DATASET ÉPISODE...` prépare les épisodes (hors Git).
+- **Échelle du monde corrigée de 4 %** : un gros carré du tapis fait 5 cm (le fabricant imprime la grille au millimètre) et
+  mesurait 52 mm dans la première calibration. Les ArUco imprimés à partir du PDF de 50 mm mesurent donc 48 mm
+  (`MARKER_SIDE_M`) et la caméra du dessus est à 82,6 cm, pas 86 (`--height`). `scripts/calibrate_twin.py` mesure maintenant
+  le pas du quadrillage sur la vue métrique (9,96 mm après correction, attendu 10) pour que cet écart se voie tout de suite.
+  Les calibrations des caméras et du bras ont été refaites dans cette échelle.
 - **Bras calé dans le jumeau** (`scripts/fit_arm_pose.py`, `robot_control/twin/grasps.py`, `calibration/twin/arm_base.json`) :
   à chaque saisie et chaque dépôt (détectés par le signal de la pince), le bout de la pince doit être sur la pièce, dont la
   position est vue par la caméra du dessus. 181 saisies des 4 formes (363 points) fixent la pose du pied du bras
-  (x 0,282 m, y 0,034 m, cap −96,6°), le décalage entre le zéro des angles LeRobot et celui du modèle 3D (poignet −18°,
-  coude +4,7°, épaule +2,7°, pan et roulis ≈ 0) et le point d'outil. Erreur du bout de pince : 24 mm avant, 10 mm après ;
-  8,3 mm sur le triangle, non utilisé pour l'ajustement. Contrôle indépendant dans les caméras latérales (32 saisies du
+  (x 0,270 m, y 0,035 m, cap −96,5°), le décalage entre le zéro des angles LeRobot et celui du modèle 3D (poignet −12°,
+  coude +2,3°, épaule +3,6°, pan et roulis ≈ 0) et le point d'outil. Erreur du bout de pince : 23 mm avant, 10 mm après ;
+  8,2 mm sur le triangle, non utilisé pour l'ajustement. Le décalage du poignet dépend de l'échelle du monde : il valait −18°
+  avec l'échelle fausse. Contrôle indépendant dans les caméras latérales (32 saisies du
   cercle) : écart du bout de pince projeté à la pièce orange, médiane 25 → 12 px dans `pc` et 15,5 → 6,9 px dans
   `paysage`, environ 6 mm. Une silhouette vue du dessus ne voit pas ces erreurs de hauteur : `scripts/fit_arm_base.py`
   (silhouette, `arm_base_silhouette.json`) reste comme recoupement de la position et du cap.

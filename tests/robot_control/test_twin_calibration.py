@@ -102,3 +102,16 @@ def test_the_pose_from_markers_uses_every_visible_corner():
     corners = {i: pts for i, pts in observed_corners(truth).items() if i in (0, 2)}
     camera = pose_from_markers(corners, LAYOUT, f=635.0)
     assert np.linalg.norm(camera.centre - truth.centre) < 1e-4
+
+
+def test_the_grid_pitch_of_a_metric_top_view_is_measured():
+    from robot_control.twin.calibration import grid_pitch_mm
+
+    for mm_per_px, lines_every_px in ((1.0, 10), (0.5, 20), (1.0, 10.4)):
+        plane = np.full((300, 400, 3), (70, 100, 40), np.uint8)
+        for k in range(int(400 / lines_every_px)):
+            plane[:, int(round(k * lines_every_px))] = (160, 200, 190)
+        for k in range(int(300 / lines_every_px)):
+            plane[int(round(k * lines_every_px)), :] = (160, 200, 190)
+        expected = lines_every_px * mm_per_px
+        assert abs(grid_pitch_mm(plane, mm_per_px) - expected) < 0.1 * expected / 10 + 0.05

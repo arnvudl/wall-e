@@ -73,11 +73,11 @@ let matPlane = null, markerLines = [], frusta = [];
 function buildMat(layout) {
   const texture = new THREE.TextureLoader().load('/calibration/mat_top_view.png');
   texture.colorSpace = THREE.SRGBColorSpace;
-  const x0 = -0.12, x1 = 0.68, y0 = -0.5, y1 = 0.12;
+  const [x0, x1, y0, y1] = calibration.mat_extent || [-0.115, 0.65, -0.48, 0.115];
   matPlane = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshBasicMaterial({ map: texture }));
   matPlane.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); matPlane.layers.enable(LAYER_MAT);
   scene.add(matPlane);
-  const half = 0.025, corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+  const half = (calibration.marker_side_m || 0.048) / 2, corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
   for (const [id, [cx, cy, yaw]] of Object.entries(layout)) {
     const pts = corners.map(([a, b]) => {
       const x = a * half, y = b * half, c = Math.cos(yaw), s = Math.sin(yaw);
