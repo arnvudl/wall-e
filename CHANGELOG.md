@@ -8,8 +8,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ### Ajouté
 - **Jumeau numérique, étape 1 : les trois caméras calées** (`robot_control/twin/`, `scripts/calibrate_twin.py`,
-  résultat dans `calibration/twin/cameras.json`). Sans damier : les 4 ArUco (50 mm) et la hauteur de la caméra du
-  dessus (86 cm) donnent l'échelle ; la vue du dessus sert de plan métrique du tapis (1 px = 1 mm) pour caler la
+  résultat dans `calibration/twin/cameras.json`). Sans damier : les 4 ArUco (48 mm, corrigé plus bas) et la hauteur de la caméra du
+  dessus (82,6 cm) donnent l'échelle ; la vue du dessus sert de plan métrique du tapis (1 px = 1 mm) pour caler la
   focale, la distorsion et la pose des deux caméras latérales sur des milliers de points du quadrillage. Sur 50
   séries d'images des jeux v2 : dessus 0,15 px d'erreur sur les marqueurs ; vue basse fixe (`paysage`, f ≈ 709 px) dont
   le centre varie de 0,2 à 1,3 mm ; caméra du PC (`pc`, f ≈ 549 px) dont la pose bougée exprès est gardée par épisode
@@ -62,8 +62,20 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - `robot_control/modes/workflows.py` ne compilait pas (chaîne coupée par un retour à la ligne, commit `0eb4d56`) :
   `so101 test-model` ne démarrait pas. Nouveau test qui compile tous les fichiers de `robot_control/` et `scripts/`.
 
+### Corrigé
+- Page du jumeau : quand la caméra du dessus ne retrouve pas la pièce (6 épisodes sur 9 à l'arrivée : les caméras surexposent
+  et l'hexagone ou l'étoile deviennent presque blancs), la pièce restait à l'origine, sur l'ArUco 0. Sa position est
+  maintenant déduite du bout de pince à la saisie ou au dépôt et l'écran l'indique (« pièce estimée »). Les 9 épisodes
+  exportés ont été rechargés un par un : aucune erreur, aucune image manquante, bout de pince à 0–14 mm de la pièce.
+
 ### Modifié
 - `logs/` (journaux du serveur asynchrone) ignoré par Git.
+
+### Hors dépôt
+- Nettoyage (corbeille) : copie du dépôt SO-ARM100 réduite à `Simulation/` (350 → 23 Mo : sans `.git`, CAD, STL, médias ;
+  `git clone https://github.com/TheRobotStudio/SO-ARM100` la refait), 5 épisodes exportés de test supprimés (242 → 115 Mo,
+  `scripts/export_twin_episode.py` les régénère), fichiers XML de rendu générés, `logs/`. Paquets installés dans le venv :
+  `grpcio` (extra `async`), `mujoco` (extra `twin`) et leurs dépendances (matplotlib, glfw, pyopengl, absl-py, etils…).
 
 ## 2026-10-20
 

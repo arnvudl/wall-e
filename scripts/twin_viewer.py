@@ -32,7 +32,7 @@ def main() -> int:
     args = parser.parse_args()
     if not (ROOTS["model"] / "so101_new_calib.urdf").is_file():
         print("Modèle du SO-101 absent : git clone https://github.com/TheRobotStudio/SO-ARM100 dans "
-              "robot_control_data/so101_model_src/")
+              "robot_control_data/so101_model_src/ (seul le dossier Simulation/ sert)")
         return 1
     write_scene_assets(load_scene(), ROOTS["data"] / "scene")   # mat and marker textures drawn from calibration/twin/scene.json
     server = serve(ROOTS, args.port)

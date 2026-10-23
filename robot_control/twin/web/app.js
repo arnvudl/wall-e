@@ -296,6 +296,14 @@ function loadFrameImages(i) {
   });
 }
 const toolOffset = new THREE.Vector3();
+// The top camera sometimes loses the piece (hidden by the arm, odd light): then its position is taken from the tip of the
+// gripper when it takes it or lets it go (that tip is within about 10 mm of the real piece, see scripts/fit_arm_pose.py).
+function fillMissingPiecePositions(meta) {
+  const p = meta.piece; if (!p) return;
+  const tipAt = (i) => { armState.set(toRadians(meta.state[i])); armBase.updateMatrixWorld(true); const v = armState.tool.localToWorld(toolOffset.clone()); return [v.x, v.y]; };
+  if (!p.start && p.pick != null) { p.start = tipAt(p.pick); p.estimated = (p.estimated || []).concat('départ'); }
+  if (!p.end && p.release != null) { p.end = tipAt(p.release); p.estimated = (p.estimated || []).concat('arrivée'); }
+}
 function placePiece(i) {
   const p = episode?.piece; if (!p || !pieceMesh) return;
   let x, y, z = 0;
@@ -311,7 +319,8 @@ function placePiece(i) {
 function showFrame(i) {
   frameIndex = i;
   $('frame').value = i;
-  $('frameLabel').textContent = `${i + 1} / ${episode.frames}  ·  ${(i / episode.fps).toFixed(1)} s`;
+  const guess = episode.piece?.estimated?.length ? `  ·  pièce estimée (${episode.piece.estimated.join(', ')})` : '';
+  $('frameLabel').textContent = `${i + 1} / ${episode.frames}  ·  ${(i / episode.fps).toFixed(1)} s${guess}`;
   armState.set(toRadians(episode.state[i])); armAction.set(toRadians(episode.action[i]));
   episode.state[i].forEach((v, k) => { jointSliders[k].input.value = v; jointSliders[k].show(); });
   placePiece(i); loadFrameImages(i); dirty = true;
@@ -320,7 +329,7 @@ async function loadEpisode(name) {
   const meta = await (await fetch(`/data/${name}/meta.json`)).json();
   meta.name = name; episode = meta;
   if (pieceMesh) { scene.remove(pieceMesh); pieceMesh = null; }
-  if (meta.piece) pieceMesh = makePiece(sceneSpec, meta.piece.shape);
+  if (meta.piece) { pieceMesh = makePiece(sceneSpec, meta.piece.shape); fillMissingPiecePositions(meta); }
   cams = {
     dessus: makeCamera(calibration.cameras.dessus),
     paysage: makeCamera(calibration.cameras.paysage),
@@ -396,7 +405,7 @@ async function main() {
 
   resize();
   requestAnimationFrame(loop);
-  window.__twin = { tcp: () => { armBase.updateMatrixWorld(true); return armState.tool.localToWorld(toolOffset.clone()).toArray(); }, get episode() { return episode; }, basePose, applyBase, showFrame, scene, get cams() { return cams; }, setView: (p, t) => { viewCamera.position.set(...p); controls.target.set(...t); controls.update(); dirty = true; } };
+  window.__twin = { get piece() { return pieceMesh; }, tcp: () => { armBase.updateMatrixWorld(true); return armState.tool.localToWorld(toolOffset.clone()).toArray(); }, get episode() { return episode; }, basePose, applyBase, showFrame, scene, get cams() { return cams; }, setView: (p, t) => { viewCamera.position.set(...p); controls.target.set(...t); controls.update(); dirty = true; } };
 }
 let last = 0, acc = 0;
 function loop(now) {
