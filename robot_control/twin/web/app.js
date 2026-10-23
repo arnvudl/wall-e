@@ -6,16 +6,17 @@ THREE.Object3D.DEFAULT_UP.set(0, 0, 1);            // world frame of the twin: z
 
 const W = 640, H = 360;
 const JOINTS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll', 'gripper'];
-const GRIPPER = [-0.174533, 1.74533];               // URDF limits of the gripper joint (rad)
+const GRIPPER_CLOSED_DEG = -8.0, GRIPPER_DEG_PER_PERCENT = 1.322;   // same as robot_control/twin/arm.py (measured)
 const CAM_NAMES = ['dessus', 'pc', 'paysage'];
 const CAM_COLORS = { dessus: 0xff5d5d, paysage: 0x5dd28a, pc: 0x5da8ff };
 const $ = (id) => document.getElementById(id);
 
 // --- conversion LeRobot -> URDF (same as robot_control/twin/arm.py) -------------------------------------------------
+const jointOffsets = [0, 0, 0, 0, 0];                // degrees to add to LeRobot's values: their zero is not the model's (calibrated)
 function toRadians(values) {
   const out = {};
-  JOINTS.slice(0, 5).forEach((n, i) => { out[n] = values[i] * Math.PI / 180; });
-  out.gripper = GRIPPER[0] + (GRIPPER[1] - GRIPPER[0]) * values[5] / 100;
+  JOINTS.slice(0, 5).forEach((n, i) => { out[n] = (values[i] + jointOffsets[i]) * Math.PI / 180; });
+  out.gripper = (GRIPPER_CLOSED_DEG + GRIPPER_DEG_PER_PERCENT * values[5]) * Math.PI / 180;
   return out;
 }
 
@@ -284,6 +285,7 @@ async function main() {
   try {            // calibrated pose first, then what the user adjusted by hand in this browser
     const saved = await (await fetch('/calibration/arm_base.json')).json();
     Object.assign(basePose, { x: saved.x_m, y: saved.y_m, z: saved.z_m ?? 0, yaw: saved.yaw_deg });
+    JOINTS.slice(0, 5).forEach((n, i) => { jointOffsets[i] = saved.joint_offsets_deg?.[n] ?? 0; });
   } catch (e) { /* no calibrated pose yet: first guess */ }
   try { Object.assign(basePose, JSON.parse(localStorage.getItem('twin.base') || '{}')); } catch (e) { /* ignore */ }
 

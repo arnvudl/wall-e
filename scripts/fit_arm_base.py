@@ -6,7 +6,10 @@ the real white arm in the real image (intersection over union). The tape and the
 
 Usage (PowerShell, from the repo; needs MuJoCo: pip install mujoco):
   .venv\Scripts\python.exe scripts\fit_arm_base.py [--stride 20]
-Writes calibration/twin/arm_base.json. Takes a few minutes (software rendering).
+Writes calibration/twin/arm_base_silhouette.json. Takes a few minutes (software rendering).
+A top view cannot see height errors (a joint zero that is a few degrees off moves the tip by centimetres without changing the
+silhouette): the pose used by the twin comes from scripts/fit_arm_pose.py (calibration/twin/arm_base.json); this script is
+a cross-check of the base position and heading.
 """
 import argparse
 import json
@@ -27,7 +30,7 @@ from robot_control.twin.store import load_twin_cameras  # noqa: E402
 PROJECT = Path(__file__).resolve().parents[1]
 MODEL_DIR = PROJECT / "robot_control_data" / "so101_model_src" / "SO-ARM100" / "Simulation" / "SO101"
 DATA = PROJECT / "robot_control_data" / "twin_web"
-OUTPUT = PROJECT / "calibration" / "twin" / "arm_base.json"
+OUTPUT = PROJECT / "calibration" / "twin" / "arm_base_silhouette.json"
 START = np.array([0.28, 0.02, -90.0])  # x (m), y (m), heading (deg): a hand-placed first guess
 
 

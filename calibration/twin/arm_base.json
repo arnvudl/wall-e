@@ -1,10 +1,22 @@
 {
-  "x_m": 0.2768,
-  "y_m": 0.0152,
+  "x_m": 0.2821,
+  "y_m": 0.0335,
   "z_m": 0.0,
-  "yaw_deg": -96.88,
-  "loss_1_minus_iou": 0.524,
-  "frames": 32,
-  "date": "2026-10-23 17:34",
-  "note": "pied du bras follower sur le tapis, repère du jumeau (origine = centre de l'ArUco 0)"
+  "yaw_deg": -96.58,
+  "joint_offsets_deg": {
+    "shoulder_pan": -0.0,
+    "shoulder_lift": 2.69,
+    "elbow_flex": 4.73,
+    "wrist_flex": -18.23,
+    "wrist_roll": 0.1
+  },
+  "tool_offset_m": [
+    -0.0107,
+    -0.0097,
+    0.013
+  ],
+  "rms_mm": 10.1,
+  "points": 363,
+  "date": "2026-10-23 17:55",
+  "note": "pied du bras follower et zéros des articulations dans le repère du jumeau (origine = centre de l'ArUco 0) ; à ajouter aux valeurs LeRobot avant de les donner au modèle 3D"
 }
