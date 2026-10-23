@@ -15,6 +15,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   le centre varie de 0,2 à 1,3 mm ; caméra du PC (`pc`, f ≈ 549 px) dont la pose bougée exprès est gardée par épisode
   (`moved_poses`). Contrôle indépendant fait une fois à la main : le cylindre orange triangulé depuis les 3 vues se
   reprojette à 0,1 à 0,9 px.
+- **Page web du jumeau** (`scripts/twin_viewer.py`, `robot_control/twin/web/`) : scène 3D (tapis, ArUco, bras SO-101 d'après
+  le URDF, 3 caméras calées), les 3 vues réelles d'un épisode avec le jumeau en transparence (distorsion de l'objectif
+  reproduite), lecture de l'épisode, bras plein = position mesurée et bras fantôme = ordre du leader, curseurs de la
+  pose du pied du bras et des articulations. Serveur local (127.0.0.1) ; three.js chargé depuis un CDN.
+  `scripts/export_twin_episode.py DATASET ÉPISODE...` prépare les épisodes (hors Git).
+- **Pied du bras calé** (`scripts/fit_arm_base.py`, `calibration/twin/arm_base.json`) : silhouette MuJoCo du bras
+  contre le bras réel dans la vue du dessus, sur 32 images de 4 épisodes : x 0,277 m, y 0,015 m, cap −96,9°. Contrôle
+  indépendant à l'œil sur les vues `pc` et `paysage` : le bras tombe sur le vrai bras. Perte 1 − IoU = 0,52 (masques
+  bruités : fils rouges, pièces) : l'ordre de grandeur de l'erreur n'est pas encore chiffré en millimètres.
 - Bibliothèque 3D : extra `twin` (MuJoCo) ; modèle du SO-101 (dépôt public SO-ARM100) dans
   `robot_control_data/so101_model_src/` (hors Git).
 

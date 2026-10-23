@@ -1,0 +1,10 @@
+{
+  "x_m": 0.2768,
+  "y_m": 0.0152,
+  "z_m": 0.0,
+  "yaw_deg": -96.88,
+  "loss_1_minus_iou": 0.524,
+  "frames": 32,
+  "date": "2026-10-23 17:34",
+  "note": "pied du bras follower sur le tapis, repère du jumeau (origine = centre de l'ArUco 0)"
+}
