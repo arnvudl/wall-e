@@ -22,3 +22,12 @@ def test_the_metadata_lets_the_page_replay_the_episode():
     assert meta["state"][1] == states[2].tolist()    # frames 0, 2, 4 are kept
     assert meta["action"][2] == actions[4].tolist()
     assert meta["files"]["pc"][1] == "pc_0001.jpg"
+
+
+def test_the_piece_of_an_episode_is_described_in_exported_frames():
+    from robot_control.twin.export import piece_info
+
+    info = piece_info("circle", start=(0.11, -0.17), end=(0.40, -0.12), pick=203, release=251, every=2)
+    assert info == {"shape": "circle", "start": [0.11, -0.17], "end": [0.4, -0.12], "pick": 101, "release": 125}
+    assert piece_info("star", None, None, None, None, every=2) is None
+    assert piece_info("hexagon", start=(0.1, -0.1), end=None, pick=10, release=20, every=2)["end"] is None

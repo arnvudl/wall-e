@@ -21,15 +21,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from robot_control.twin.arm import JOINTS, joints_to_radians  # noqa: E402
-from robot_control.twin.grasps import GREEN, ORANGE, RED, YELLOW, GraspPoint, fit_arm_pose, grasp_frames, piece_position  # noqa: E402
+from robot_control.twin.grasps import (  # noqa: E402
+    DATASET_PIECES, PIECE_CENTRE_Z, GraspPoint, fit_arm_pose, grasp_frames, piece_position)
 from robot_control.twin.store import load_twin_cameras  # noqa: E402
 
 PROJECT = Path(__file__).resolve().parents[1]
 MODEL_DIR = PROJECT / "robot_control_data" / "so101_model_src" / "SO-ARM100" / "Simulation" / "SO101"
 OUTPUT = PROJECT / "calibration" / "twin" / "arm_base.json"
 ROOT = Path.home() / ".cache" / "huggingface" / "lerobot" / "helmo-ia"
-COLOURS = {"CERCLE_V2": ORANGE, "HEX_V2": YELLOW, "STAR_V2": GREEN, "TRIANGLE_V2": RED}
-PIECE_CENTRE_Z = 0.0067  # metres: the pieces are about 13 mm high
 START = np.array([0.28, 0.02, -90.0, 0, 0, 0, 0, 0, 0, 0, 0])
 
 
@@ -38,7 +37,7 @@ def grasp_points(dataset_name: str, camera) -> list[GraspPoint]:
 
     dataset = LeRobotDataset(f"helmo-ia/so101_{dataset_name}", root=ROOT / f"so101_{dataset_name}")
     episodes = np.array(dataset.hf_dataset["episode_index"])
-    colour = COLOURS[dataset_name]
+    colour = DATASET_PIECES[dataset_name][1]
 
     def top_image(index):
         tensor = dataset[int(index)]["observation.images.dessus"]
@@ -86,7 +85,7 @@ def make_forward():
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--datasets", nargs="+", default=list(COLOURS))
+    parser.add_argument("--datasets", nargs="+", default=list(DATASET_PIECES))
     parser.add_argument("--hold-out", nargs="*", default=["TRIANGLE_V2"], help="datasets only used to check the fit")
     args = parser.parse_args()
 

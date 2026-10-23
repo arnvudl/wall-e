@@ -22,9 +22,9 @@ function toRadians(values) {
 
 // --- scene ----------------------------------------------------------------------------------------------------------
 const scene = new THREE.Scene();
-scene.add(new THREE.AmbientLight(0xffffff, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(0.3, -0.6, 1.2); scene.add(sun);
-const sun2 = new THREE.DirectionalLight(0xffffff, 0.8); sun2.position.set(-0.5, 0.5, 0.6); scene.add(sun2);
+scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(0.3, -0.6, 1.2); scene.add(sun);
+const sun2 = new THREE.DirectionalLight(0xffffff, 0.5); sun2.position.set(-0.5, 0.5, 0.6); scene.add(sun2);
 scene.traverse((o) => { if (o.isLight) { o.layers.enable(1); o.layers.enable(2); } });   // lights must be seen by the overlay cameras
 
 const holder = $('view3d');
@@ -68,24 +68,67 @@ function movedCamera(dataset, episode) {
 
 // --- layers: 0 = 3D view, 1 = what camera views overlay (arm, markers), 2 = the simulated mat --------------------------
 const LAYER_CAM = 1, LAYER_MAT = 2;
-let matPlane = null, markerLines = [], frusta = [];
+let photoMat = null, markerLines = [], frusta = [], sceneSpec = null, pieceMesh = null;
 
-function buildMat(layout) {
-  const texture = new THREE.TextureLoader().load('/calibration/mat_top_view.png');
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const [x0, x1, y0, y1] = calibration.mat_extent || [-0.115, 0.65, -0.48, 0.115];
-  matPlane = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshBasicMaterial({ map: texture }));
-  matPlane.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); matPlane.layers.enable(LAYER_MAT);
-  scene.add(matPlane);
-  const half = (calibration.marker_side_m || 0.048) / 2, corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
-  for (const [id, [cx, cy, yaw]] of Object.entries(layout)) {
-    const pts = corners.map(([a, b]) => {
-      const x = a * half, y = b * half, c = Math.cos(yaw), s = Math.sin(yaw);
-      return new THREE.Vector3(cx + c * x - s * y, cy + s * x + c * y, 0.0006);
-    });
-    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff2222 }));
-    line.layers.enable(LAYER_CAM); scene.add(line); markerLines.push(line);
+const srgb = (c) => new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
+function addStatic(obj) { obj.layers.enable(LAYER_MAT); scene.add(obj); return obj; }
+function slab(x, y, z0, z1, material) {                   // a box between two heights over a rectangle [x0,x1] x [y0,y1]
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x[1] - x[0], y[1] - y[0], z1 - z0), material);
+  m.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z0 + z1) / 2); return m;
+}
+const textureLoader = new THREE.TextureLoader();
+function loadTexture(url) { const t = textureLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+
+function buildScene(spec) {
+  const { table, mat } = spec;
+  addStatic(slab(table.x, table.y, table.top_z - 0.03, table.top_z, new THREE.MeshBasicMaterial({ color: srgb(table.color) })));
+  addStatic(slab(mat.x, mat.y, -mat.thickness, 0, new THREE.MeshStandardMaterial({ color: srgb(mat.color), roughness: 0.9 })));
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(mat.x[1] - mat.x[0], mat.y[1] - mat.y[0]), new THREE.MeshBasicMaterial({ map: loadTexture('/data/scene/mat.png') }));
+  top.position.set((mat.x[0] + mat.x[1]) / 2, (mat.y[0] + mat.y[1]) / 2, 0.0002); addStatic(top);
+  // photo of the mat (median of the top camera), only to compare with the simulated mat
+  const [px0, px1, py0, py1] = calibration.mat_extent || [-0.115, 0.65, -0.48, 0.115];
+  photoMat = new THREE.Mesh(new THREE.PlaneGeometry(px1 - px0, py1 - py0), new THREE.MeshBasicMaterial({ map: loadTexture('/calibration/mat_top_view.png') }));
+  photoMat.position.set((px0 + px1) / 2, (py0 + py1) / 2, 0.00025); photoMat.visible = false; addStatic(photoMat);
+  for (const tape of spec.tapes) {
+    addStatic(slab(tape.x, tape.y, 0.0003, 0.0009, new THREE.MeshBasicMaterial({ color: srgb(tape.color) })));
   }
+  for (const mk of spec.markers) {
+    const side = mk.size + 2 * mk.border;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(side, side), new THREE.MeshBasicMaterial({ map: loadTexture(`/data/scene/marker_${mk.id}.png`) }));
+    plane.position.set(mk.x, mk.y, 0.0012); plane.rotation.z = mk.yaw; addStatic(plane);
+    const half = mk.size / 2, c = Math.cos(mk.yaw), s = Math.sin(mk.yaw);
+    const pts = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => new THREE.Vector3(mk.x + c * a * half - s * b * half, mk.y + s * a * half + c * b * half, 0.0016));
+    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff2222 }));
+    line.layers.enable(LAYER_CAM); scene.add(line); markerLines.push(line);          // red outline: drawn over the real image to check alignment
+  }
+  const b = spec.box, wall = b.wall, boxMaterial = new THREE.MeshStandardMaterial({ color: srgb(b.color), roughness: 0.85 });
+  const bx = b.x, by = b.y;
+  for (const part of [
+    slab(bx, by, 0, wall, boxMaterial),                                                                                   // bottom
+    slab(bx, [by[0], by[0] + wall], 0, b.height, boxMaterial), slab(bx, [by[1] - wall, by[1]], 0, b.height, boxMaterial),  // front, back
+    slab([bx[0], bx[0] + wall], by, 0, b.height, boxMaterial), slab([bx[1] - wall, bx[1]], by, 0, b.height, boxMaterial),  // left, right
+  ]) addStatic(part);
+}
+
+function pieceGeometry(spec, shape) {
+  const h = spec.piece_height, p = spec.piece_shapes[shape];
+  if (shape === 'circle') return new THREE.CylinderGeometry(p.diameter / 2, p.diameter / 2, h, 48).rotateX(Math.PI / 2).translate(0, 0, h / 2);
+  if (shape === 'hexagon') return new THREE.CylinderGeometry(p.circumradius, p.circumradius, h, 6).rotateX(Math.PI / 2).translate(0, 0, h / 2);
+  const outline = new THREE.Shape();
+  if (shape === 'triangle') {
+    const r = p.side / Math.sqrt(3);
+    for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / 3; k ? outline.lineTo(r * Math.cos(a), r * Math.sin(a)) : outline.moveTo(r * Math.cos(a), r * Math.sin(a)); }
+  } else {
+    for (let k = 0; k < 10; k++) {
+      const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? p.outer_radius * p.inner_ratio : p.outer_radius;
+      k ? outline.lineTo(r * Math.cos(a), r * Math.sin(a)) : outline.moveTo(r * Math.cos(a), r * Math.sin(a));
+    }
+  }
+  return new THREE.ExtrudeGeometry(outline, { depth: h, bevelEnabled: false });
+}
+function makePiece(spec, shape) {
+  const mesh = new THREE.Mesh(pieceGeometry(spec, shape), new THREE.MeshStandardMaterial({ color: srgb(spec.piece_shapes[shape].color), roughness: 0.6 }));
+  mesh.layers.set(0); mesh.layers.enable(LAYER_MAT); scene.add(mesh); return mesh;
 }
 function buildFrusta(cams) {
   frusta.forEach((f) => scene.remove(f)); frusta = [];
@@ -143,6 +186,9 @@ async function buildArm(urdfText, style) {
     joints[j.getAttribute('name')] = { rot, axis, type: j.getAttribute('type') };
   }
   root.add(links['base_link']);
+  const tool = new THREE.Object3D();                       // site "gripperframe" of the MJCF, in the frame of the gripper body
+  tool.position.set(-0.0079, -0.000218121, -0.0981274); tool.quaternion.set(0, 0.707107, 0, 0.707107);
+  links['gripper_link'].add(tool);
   await Promise.all(meshJobs);
   const set = (angles) => {
     for (const [name, q] of Object.entries(angles)) {
@@ -150,7 +196,7 @@ async function buildArm(urdfText, style) {
     }
   };
   root.traverse((o) => { if (o.isMesh) o.layers.enable(LAYER_CAM); });
-  return { root, set };
+  return { root, set, tool };
 }
 
 // --- base pose ------------------------------------------------------------------------------------------------------------
@@ -249,17 +295,32 @@ function loadFrameImages(i) {
     img.src = `/data/${episode.name}/${file}`;
   });
 }
+const toolOffset = new THREE.Vector3();
+function placePiece(i) {
+  const p = episode?.piece; if (!p || !pieceMesh) return;
+  let x, y, z = 0;
+  if (p.pick != null && i >= p.pick && i <= (p.release ?? Infinity)) {      // held: it follows the tip of the gripper
+    armBase.updateMatrixWorld(true);
+    const v = armState.tool.localToWorld(toolOffset.clone());
+    x = v.x; y = v.y; z = Math.max(0, v.z - sceneSpec.piece_height / 2);
+  } else if (p.release != null && i > p.release && p.end) { [x, y] = p.end; }
+  else if (p.start) { [x, y] = p.start; }
+  else return;
+  pieceMesh.position.set(x, y, z);
+}
 function showFrame(i) {
   frameIndex = i;
   $('frame').value = i;
   $('frameLabel').textContent = `${i + 1} / ${episode.frames}  ·  ${(i / episode.fps).toFixed(1)} s`;
   armState.set(toRadians(episode.state[i])); armAction.set(toRadians(episode.action[i]));
   episode.state[i].forEach((v, k) => { jointSliders[k].input.value = v; jointSliders[k].show(); });
-  loadFrameImages(i); dirty = true;
+  placePiece(i); loadFrameImages(i); dirty = true;
 }
 async function loadEpisode(name) {
   const meta = await (await fetch(`/data/${name}/meta.json`)).json();
   meta.name = name; episode = meta;
+  if (pieceMesh) { scene.remove(pieceMesh); pieceMesh = null; }
+  if (meta.piece) pieceMesh = makePiece(sceneSpec, meta.piece.shape);
   cams = {
     dessus: makeCamera(calibration.cameras.dessus),
     paysage: makeCamera(calibration.cameras.paysage),
@@ -281,11 +342,14 @@ controls.addEventListener('change', () => { dirty = true; });
 async function main() {
   buildCamViews();
   calibration = await (await fetch('/calibration/cameras.json')).json();
-  buildMat(calibration.layout);
+  sceneSpec = await (await fetch('/calibration/scene.json')).json();
+  buildScene(sceneSpec);
+  for (const piece of sceneSpec.pieces) { const m = makePiece(sceneSpec, piece.shape); m.position.set(piece.x, piece.y, 0); m.rotation.z = piece.yaw; if (!pieceMesh) pieceMesh = m; }
   try {            // calibrated pose first, then what the user adjusted by hand in this browser
     const saved = await (await fetch('/calibration/arm_base.json')).json();
     Object.assign(basePose, { x: saved.x_m, y: saved.y_m, z: saved.z_m ?? 0, yaw: saved.yaw_deg });
     JOINTS.slice(0, 5).forEach((n, i) => { jointOffsets[i] = saved.joint_offsets_deg?.[n] ?? 0; });
+    toolOffset.set(...(saved.tool_offset_m || [0, 0, 0]));
   } catch (e) { /* no calibrated pose yet: first guess */ }
   try { Object.assign(basePose, JSON.parse(localStorage.getItem('twin.base') || '{}')); } catch (e) { /* ignore */ }
 
@@ -324,6 +388,7 @@ async function main() {
     el.addEventListener('input', () => { show(); dirty = true; }); show();
   }
   $('showMatInCams').addEventListener('change', () => { dirty = true; });
+  $('photoMat').addEventListener('change', () => { photoMat.visible = $('photoMat').checked; dirty = true; });
   $('showAction').addEventListener('change', () => { armAction.root.visible = $('showAction').checked; dirty = true; });
   $('showState').addEventListener('change', () => { armState.root.visible = $('showState').checked; dirty = true; });
   $('frame').addEventListener('input', () => episode && showFrame(+$('frame').value));
@@ -331,7 +396,7 @@ async function main() {
 
   resize();
   requestAnimationFrame(loop);
-  window.__twin = { basePose, applyBase, showFrame, scene, get cams() { return cams; }, setView: (p, t) => { viewCamera.position.set(...p); controls.target.set(...t); controls.update(); dirty = true; } };
+  window.__twin = { tcp: () => { armBase.updateMatrixWorld(true); return armState.tool.localToWorld(toolOffset.clone()).toArray(); }, get episode() { return episode; }, basePose, applyBase, showFrame, scene, get cams() { return cams; }, setView: (p, t) => { viewCamera.position.set(...p); controls.target.set(...t); controls.update(); dirty = true; } };
 }
 let last = 0, acc = 0;
 function loop(now) {

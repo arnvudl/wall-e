@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from robot_control.twin.scene import load_scene, write_scene_assets  # noqa: E402
 from robot_control.twin.viewer import serve  # noqa: E402
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -33,6 +34,7 @@ def main() -> int:
         print("Modèle du SO-101 absent : git clone https://github.com/TheRobotStudio/SO-ARM100 dans "
               "robot_control_data/so101_model_src/")
         return 1
+    write_scene_assets(load_scene(), ROOTS["data"] / "scene")   # mat and marker textures drawn from calibration/twin/scene.json
     server = serve(ROOTS, args.port)
     url = f"http://localhost:{args.port}/"
     print(f"Jumeau numérique : {url}   (Ctrl+C pour arrêter)")

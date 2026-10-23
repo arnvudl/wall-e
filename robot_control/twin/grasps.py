@@ -82,6 +82,9 @@ ORANGE = ((5, 150, 150), (22, 255, 255))
 YELLOW = ((20, 100, 150), (38, 255, 255))
 GREEN = ((70, 90, 115), (95, 255, 255))
 RED = [((0, 120, 120), (6, 255, 255)), ((172, 120, 120), (179, 255, 255))]   # red wraps around the hue circle
+# The shape of each v2 dataset and the colour of its piece (a dataset holds one shape).
+DATASET_PIECES = {"CERCLE_V2": ("circle", ORANGE), "HEX_V2": ("hexagon", YELLOW), "STAR_V2": ("star", GREEN), "TRIANGLE_V2": ("triangle", RED)}
+PIECE_CENTRE_Z = 0.0067  # metres: the pieces are about 13 mm high
 # A piece seen from above: this many pixels, roughly round, on the mat and away from the arm base.
 PIECE_AREA_PX = (120, 1500)
 MAT_BOUNDS = ((0.0, 0.6), (-0.42, -0.05))

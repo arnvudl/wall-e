@@ -38,6 +38,17 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Ouverture de la pince** : 1,32° par % (amplitude de 132° de la calibration) avec le zéro à −8° ; le cylindre (29 mm,
   tenu à 14,4 %) tombe entre des mâchoires écartées de 29 mm sur le modèle. L'ancien réglage (110° sur 100 %) serrait les
   mâchoires d'environ 8 mm.
+- **Cellule v2 entièrement en 3D** (`calibration/twin/scene.json`, `robot_control/twin/scene.py`) : tapis (610 × 448 mm) avec
+  sa grille dessinée au pas de 10 mm et lignes majeures tous les 5 cm, 9 bandes blanches, 4 ArUco de 48 mm dans leur
+  bordure blanche (textures générées, relues par le détecteur dans les tests), table, boîte blanche ouverte
+  (120 × 84 × 60 mm, hauteur triangulée avec la vue basse) et les 4 pièces (cercle 29 mm ; hexagone, triangle et étoile
+  dimensionnés d'après leur surface vue du dessus ; épaisseur 13,4 mm supposée la même pour toutes). Le même fichier sera
+  lu par la page et, plus tard, par le simulateur. La page rejoue la saisie : la pièce est à sa position de départ, suit le
+  bout de la pince entre la saisie et le dépôt, puis reste à sa position d'arrivée (le bout de pince de la page tombe à
+  7–11 mm de la pièce, comme l'ajustement). Case « scène simulée complète dans les caméras » pour comparer au réel, case
+  « photo du tapis » pour comparer le tapis simulé à la photo. Couleurs réglées pour approcher les moyennes de la vue du
+  dessus (tapis ~104/126/106 simulé contre 112/133/121 réel : encore un peu plus sombre et plus jaune). Pas encore
+  modélisés : rapporteurs et chiffres du tapis, trou de la boîte, pièce de poubelle, fond de la salle.
 - Bibliothèque 3D : extra `twin` (MuJoCo) ; modèle du SO-101 (dépôt public SO-ARM100) dans
   `robot_control_data/so101_model_src/` (hors Git).
 

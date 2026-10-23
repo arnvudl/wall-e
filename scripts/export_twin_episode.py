@@ -16,7 +16,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from robot_control.modes.prepare import needs_camera_swap  # noqa: E402
-from robot_control.twin.export import build_meta, frame_name, subsample  # noqa: E402
+from robot_control.twin.export import build_meta, frame_name, piece_info, subsample  # noqa: E402
+from robot_control.twin.grasps import DATASET_PIECES, PIECE_CENTRE_Z, grasp_frames, piece_position  # noqa: E402
+from robot_control.twin.store import load_twin_cameras  # noqa: E402
 
 ROOT = Path.home() / ".cache" / "huggingface" / "lerobot" / "helmo-ia"
 OUTPUT = Path(__file__).resolve().parents[1] / "robot_control_data" / "twin_web"
@@ -34,6 +36,8 @@ def main() -> int:
     dataset = LeRobotDataset(f"helmo-ia/so101_{args.dataset}", root=ROOT / f"so101_{args.dataset}")
     episodes = np.array(dataset.hf_dataset["episode_index"])
     swap = needs_camera_swap(args.dataset)
+    top = load_twin_cameras(OUTPUT.parent.parent / "calibration" / "twin" / "cameras.json").cameras["dessus"]
+    shape, colour = DATASET_PIECES.get(args.dataset, (None, None))
     for episode in args.episodes:
         indices = np.where(episodes == episode)[0]
         if len(indices) == 0:
@@ -57,7 +61,17 @@ def main() -> int:
                     cameras.append(name)
                 image = (tensor.permute(1, 2, 0).numpy() * 255).round().astype(np.uint8)[:, :, ::-1]
                 cv2.imwrite(str(folder / frame_name(name, position)), image, [cv2.IMWRITE_JPEG_QUALITY, 88])
-        meta = build_meta(args.dataset, episode, dataset.meta.fps, args.every, states, actions, sorted(cameras))
+        piece = None
+        if colour is not None:
+            def top_image(local):
+                tensor = dataset[int(indices[local])]["observation.images.dessus"]
+                return (tensor.permute(1, 2, 0).numpy() * 255).astype(np.uint8)[:, :, ::-1].copy()
+
+            frames = grasp_frames(states, actions)
+            piece = piece_info(shape, piece_position(top_image(0), top, colour, PIECE_CENTRE_Z),
+                               piece_position(top_image(len(indices) - 1), top, colour, PIECE_CENTRE_Z),
+                               None if frames is None else frames[0], None if frames is None else frames[1], args.every)
+        meta = build_meta(args.dataset, episode, dataset.meta.fps, args.every, states, actions, sorted(cameras), piece)
         (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
         print(f"{folder.name} : {meta['frames']} images x {len(cameras)} caméras")
     return 0
