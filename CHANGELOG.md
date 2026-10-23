@@ -4,6 +4,23 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-10-23
+
+### Ajouté
+- **Jumeau numérique, étape 1 : les trois caméras calées** (`robot_control/twin/`, `scripts/calibrate_twin.py`,
+  résultat dans `calibration/twin/cameras.json`). Sans damier : les 4 ArUco (50 mm) et la hauteur de la caméra du
+  dessus (86 cm) donnent l'échelle ; la vue du dessus sert de plan métrique du tapis (1 px = 1 mm) pour caler la
+  focale, la distorsion et la pose des deux caméras latérales sur des milliers de points du quadrillage. Sur 50
+  séries d'images des jeux v2 : dessus 0,15 px d'erreur sur les marqueurs ; vue basse fixe (`paysage`, f ≈ 709 px) dont
+  le centre varie de 0,2 à 1,3 mm ; caméra du PC (`pc`, f ≈ 549 px) dont la pose bougée exprès est gardée par épisode
+  (`moved_poses`). Contrôle indépendant fait une fois à la main : le cylindre orange triangulé depuis les 3 vues se
+  reprojette à 0,1 à 0,9 px.
+- Bibliothèque 3D : extra `twin` (MuJoCo) ; modèle du SO-101 (dépôt public SO-ARM100) dans
+  `robot_control_data/so101_model_src/` (hors Git).
+
+### Modifié
+- `logs/` (journaux du serveur asynchrone) ignoré par Git.
+
 ## 2026-10-20
 
 ### Ajouté

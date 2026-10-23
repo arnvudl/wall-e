@@ -17,6 +17,10 @@ dev = [
 models = [
     "lerobot[pi,smolvla,peft,async]",
 ]
+# Digital twin of the cell (3D scene, simulated cameras).
+twin = [
+    "mujoco",
+]
 # Train locally (Linux GPU recommended; on Windows enable Developer Mode for checkpoint links).
 train = [
     "lerobot[training,pi,smolvla,peft]",

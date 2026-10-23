@@ -7,3 +7,4 @@ outputs/
 *.egg-info/
 robot_control_data/
 photos/
+logs/
