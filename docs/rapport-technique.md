@@ -836,7 +836,7 @@ politique tolère un montage qui n'est jamais exactement le même d'une séance 
 |---|---:|---|
 | Hexagone, étoile, triangle, cercle | 60 chacun | pièce seule, posée partout, coins compris |
 | Pièces non conformes (un seul jeu, consigne « defective piece ») | 40 | saisir une pièce plus grande ou plus petite |
-| Plusieurs pièces | 4 × 10 | pièce collée ou empilée à une autre : la cible doit être lue |
+| Plusieurs pièces | 4 × 5 | pièce posée sur une autre : la cible doit être lue ; les pièces côte à côte sont collées dans les images, éq. (11) |
 | Distracteurs ajoutés | à volonté | pièces collées dans les images des démonstrations, éq. (11) |
 
 *Tableau 8. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la

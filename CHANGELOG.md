@@ -56,6 +56,16 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   relue, puis l'enregistrement va à la corbeille et la copie prend son nom. Les épisodes suivants sont renumérotés et
   l'on peut continuer à enregistrer sous le même nom (vérifié par un test avec `LeRobotDataset.resume`).
 
+- Plan v2 : MULTI réduit à 5 épisodes par forme, **pièce posée sur une autre** seulement (on prend celle du dessus).
+  Les pièces côte à côte seront collées dans les images enregistrées (masquage et collage à partir du dataset,
+  `robot_control/target/masking.py`) : total 300 épisodes.
+- **Masquage à partir du dataset, base** (`robot_control/target/masking.py`). L'image de la cellule vide est la
+  médiane, par caméra, des épisodes d'un même bloc : un nouveau bloc commence quand la caméra a bougé de plus de
+  1,5 px (corrélation de phase). Les pièces sont trouvées dans la vue de dessus par différence avec la cellule vide, en
+  laissant de côté ce qui longe le bras (cinématique directe). Elles sont placées dans les vues de côté par les caméras
+  calibrées. L'effacement garde les pixels qui ont changé depuis la première image (le bras qui passe dessus).
+  Essayé sur HEX_V2 n° 23 : l'hexagone disparaît des trois vues, au début comme en pleine approche.
+
 ### Hors dépôt
 - Jeux v1 locaux (CERCLE_1, HEX_1, STAR_2, TRIANGLE_1, 5,6 Go) mis à la corbeille après avoir vérifié qu'ils sont sur
   Hugging Face avec le même nombre d'épisodes et d'images.
