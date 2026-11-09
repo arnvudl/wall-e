@@ -81,3 +81,17 @@ def test_instructions_follow_the_smolvla_style_short_and_starting_with_a_verb():
         instruction = suggest_instruction(name)
         assert len(instruction) < 30, instruction
         assert instruction.split()[0] in ("Pick", "Trash")
+
+
+def test_episodes_point_at_the_metadata_file_they_are_really_in(tmp_path):
+    import pandas as pd
+
+    from robot_control.modes.prepare import fix_episode_file_columns
+
+    folder = tmp_path / "meta" / "episodes" / "chunk-000"
+    folder.mkdir(parents=True)
+    pd.DataFrame({"episode_index": [0, 1, 2], "meta/episodes/chunk_index": [0, 0, 0],
+                  "meta/episodes/file_index": [0, 1, 1]}).to_parquet(folder / "file-000.parquet")
+    assert fix_episode_file_columns(tmp_path) == 2
+    assert pd.read_parquet(folder / "file-000.parquet")["meta/episodes/file_index"].tolist() == [0, 0, 0]
+    assert fix_episode_file_columns(tmp_path) == 0

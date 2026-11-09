@@ -103,7 +103,18 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   bout. Sur 16 épisodes MULTI, la cible est trouvée dans 15 cas et le bout de pince visé tombe à 1,8 cm du vrai
   point de saisie (médiane). **Pas encore essayé sur le bras.**
 
+
+### Corrigé
+- **« Préparer » (menu 4 → 4) s'arrêtait au découpage entraînement / test** (`FileNotFoundError` sur
+  `meta/episodes/chunk-000/file-001.parquet`). C'était la cause de l'échec de la préparation `formes_v2` du
+  9 novembre. HEX_V2 a été enregistré en deux séances : ses métadonnées d'épisodes sont réparties sur deux fichiers.
+  La fusion de LeRobot 0.6.1 les regroupe dans un seul fichier, mais garde pour chaque épisode le numéro de fichier
+  d'origine. `fix_episode_file_columns` fait pointer chaque épisode vers le fichier où il est vraiment.
+
 ### Hors dépôt
+- Copies effacées des 4 jeux MULTI : la cible est trouvée dans 37 épisodes sur 40 (rien n'est effacé dans les 3
+  autres), 91 pièces effacées. Les vues du dessus et du PC sont propres. Dans la vue paysage, une pièce qui recouvre
+  la cible à l'image reste en partie, parce qu'on protège la cible.
 - MULTI enregistré (10 épisodes par forme, pièces côte à côte, souvent collées, pas empilées).
 - POUBELLE_V2 : 39 épisodes. L'ancien n° 4 est retiré (pince fermée à vide). L'ancien n° 10, retiré par erreur à
   cause de l'ancienne règle de prise, a été remis en recopiant la version à 39 épisodes de la corbeille. Les 6

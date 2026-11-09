@@ -122,6 +122,25 @@ def swap_camera_keys(root: Path, first: str, second: str) -> None:
     (videos / "_swap_tmp").rename(videos / b)
 
 
+def fix_episode_file_columns(root: Path) -> int:
+    """LeRobot 0.6.1's merge writes the episodes' metadata of a source recorded in several sessions into one file, but
+    keeps each episode's "meta/episodes/file_index" from its source: the split then looks for a file that does not
+    exist. Point every episode at the file it is really in. Returns how many rows were wrong."""
+    import pandas as pd
+
+    fixed = 0
+    for path in sorted((Path(root) / "meta" / "episodes").glob("chunk-*/file-*.parquet")):
+        chunk, file = int(path.parent.name.split("-")[1]), int(path.stem.split("-")[1])
+        table = pd.read_parquet(path)
+        wrong = (table["meta/episodes/chunk_index"] != chunk) | (table["meta/episodes/file_index"] != file)
+        if wrong.any():
+            fixed += int(wrong.sum())
+            table["meta/episodes/chunk_index"] = chunk
+            table["meta/episodes/file_index"] = file
+            table.to_parquet(path, index=False)
+    return fixed
+
+
 def episode_tasks_after_merge(episode_counts: list[int], instructions: list[str]) -> dict[int, str]:
     """Merged episodes keep the source order: dataset 0's episodes first, then dataset 1's..."""
     mapping, start = {}, 0
@@ -227,6 +246,11 @@ def prepare_for_training(
         modify_tasks(merged, episode_tasks=episode_tasks_after_merge(counts, instructions))
 
         log("  Mise de côté du jeu de test...")
+        del merged
+        gc.collect()
+        fixed = fix_episode_file_columns(merged_dir)
+        if fixed:
+            log(f"  ({fixed} épisodes pointaient vers un fichier de métadonnées inexistant : corrigé)")
         merged = LeRobotDataset(merged_repo, root=merged_dir)
         splits = train_test_split(merged.meta.total_episodes, held_out_episodes_after_merge(counts))
         split_dataset(merged, splits=splits, output_dir=work / "split")
