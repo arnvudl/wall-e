@@ -238,6 +238,13 @@ def build_parser() -> argparse.ArgumentParser:
     rerun_open = rerun_sub.add_parser("ouvrir", help="Ouvrir un fichier Rerun (par défaut le dernier essai du modèle)")
     rerun_open.add_argument("path", nargs="?")
 
+    target_parser = subparsers.add_parser("cible", help="v2 : posture cible et coupe après la prise, à partir d'un jeu préparé")
+    target_parser.add_argument("name", help="nom du jeu préparé (so101_<nom>_train et _test)")
+    target_parser.add_argument("--part", type=float, default=0.25, help="part des épisodes qui reçoivent la posture du traducteur")
+    drop_parser = subparsers.add_parser("depose", help="v2 : trajets de dépose par case de la zone d'échange, tirés des démos")
+    drop_parser.add_argument("datasets", nargs="*", help="par défaut : les jeux _V2 d'une seule pièce de ce PC")
+    drop_parser.add_argument("--grille", type=int, nargs=2, default=[2, 2], metavar=("LIGNES", "COLONNES"))
+
     run_parser = subparsers.add_parser("run", help="Pipeline complet (stub)")
     run_parser.add_argument("--skip-check", action="store_true")
 
@@ -418,6 +425,20 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     if args.mode == "visualize":
         return run_visualize(args.name, args.episode)
+
+    if args.mode == "cible":
+        from lerobot.utils.constants import HF_LEROBOT_HOME
+
+        from robot_control.modes.target_prep import run_target
+
+        return run_target(args.name, HF_LEROBOT_HOME, share=args.part)
+
+    if args.mode == "depose":
+        from robot_control.modes.rerun_tools import local_datasets
+        from robot_control.modes.target_prep import run_drops
+
+        datasets = args.datasets or [d for d in local_datasets() if not d.startswith(("POUBELLE", "MULTI"))]
+        return run_drops(datasets, *args.grille)
 
     if args.mode == "rerun":
         from robot_control.modes import rerun_tools

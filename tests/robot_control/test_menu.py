@@ -91,8 +91,17 @@ def test_the_quality_check_can_open_the_catalog():
 
 def test_data_and_training_entries():
     assert _run(["4", "4", "q"]) == [["prepare"]]
-    assert _run(["4", "5", "q"]) == [["push"]]
-    assert _run(["4", "6", "q"]) == [["train-commands"]]
+    assert _run(["4", "7", "q"]) == [["push"]]
+    assert _run(["4", "8", "q"]) == [["train-commands"]]
+
+
+def test_the_v2_target_data_is_built_from_a_prepared_dataset():
+    assert _run(["4", "5", "formes_v2", "q"]) == [["cible", "formes_v2"]]
+    assert _run(["4", "5", "", "q"]) == [["cible", "formes_v2"]]
+
+
+def test_drop_paths_come_from_the_demonstrations():
+    assert _run(["4", "6", "q"]) == [["depose"]]
 
 
 def test_more_menu():

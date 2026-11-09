@@ -142,6 +142,8 @@ def _data_menu(input_fn, run_command) -> None:
         "Revoir un épisode à côté du jumeau (MuJoCo rejoue les mêmes ordres)",
         "Contrôle qualité de tous les épisodes (et catalogue Rerun)",
         "Préparer les données pour l'entraînement (fusion, consignes, jeu de test)",
+        "v2 : posture cible et coupe après la prise (jeux « cible » et « coupe », après le 4)",
+        "v2 : trajets de dépose par case, tirés des démonstrations",
         "Envoyer un jeu de données sur Hugging Face",
         "Commandes d'entraînement (Runpod ou serveur de l'école)",
         "Diagnostiquer un entraînement (journal : meilleure étape, sur-apprentissage, plateau)",
@@ -156,10 +158,15 @@ def _data_menu(input_fn, run_command) -> None:
     elif choice == "4":
         _run(run_command, ["prepare"])
     elif choice == "5":
-        _run(run_command, ["push"])
+        name = input_fn("Nom du jeu préparé [formes_v2] : ").strip() or "formes_v2"
+        _run(run_command, ["cible", name])
     elif choice == "6":
-        _run(run_command, ["train-commands"])
+        _run(run_command, ["depose"])
     elif choice == "7":
+        _run(run_command, ["push"])
+    elif choice == "8":
+        _run(run_command, ["train-commands"])
+    elif choice == "9":
         log = input_fn("Fichier journal (train_<modèle>.log) : ").strip().strip('"')
         if log:
             steps = input_fn("Nombre total d'étapes (vide = inconnu) : ").strip()

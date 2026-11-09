@@ -632,6 +632,14 @@ un écart de 12 à 16 unités pendant toute la saisie. La politique est alors in
 enregistré une fois au bras meneur est rejoué vers la poubelle ou vers une case de la zone d'échange :
 dépose répétable, case connue exactement, ce que le Stäubli exige.
 
+Une première version de ces trajets est tirée des démonstrations elles-mêmes, qui en contiennent un chacune. Pour
+chaque case d'une grille posée sur la zone d'échange, on garde le trajet qui lâche la pièce le plus près du centre de
+la case (bout de pince par cinématique directe), sans saut de plus de 8° entre deux ordres. Le trajet commence à la
+posture de saisie de sa propre démonstration. Au départ, l'écart avec la posture réelle du bras, Δ = q<sub>t₀</sub> − a<sub>0</sub>,
+est donc ajouté aux ordres puis s'efface linéairement en 15 pas (0,5 s) : a'<sub>k</sub> = a<sub>k</sub> + max(0, 1 − k/15) Δ.
+Avec une grille 2 × 2, trois cases sont atteintes à 2 à 5 mm près. La quatrième, la plus éloignée du bras, ne l'est par
+aucune démonstration et doit être enregistrée au bras meneur.
+
 ### 5.12 Algorithme
 
 **Algorithme 1. Une décision de 3-Monkeys.**
@@ -717,6 +725,25 @@ autres : elle mesure la capacité à traiter une position jamais vue.
 *Tableau 6. Erreur moyenne absolue du traducteur (polynôme de degré 3) sur des positions jamais vues,
 comparée à l'écart réel entre les postures de deux positions voisines et à la variabilité des
 démonstrations pour une même position. Rotation du poignet exclue.*
+
+**Montage v2, repère des marqueurs.** Sur les enregistrements v2 (hexagone, étoile, triangle : 182 saisies), la
+position de la pièce est mesurée en mètres dans le repère de l'ArUco 0, par la caméra du dessus calibrée. Elle est
+contrôlée par le bout de la pince à l'instant de la saisie (cinématique directe, section 7), et remplacée par lui en cas
+de désaccord de plus de 3 cm. Les 182 saisies sont regroupées en neuf zones du tapis, et chaque zone est prédite à
+partir des huit autres :
+
+| Degré | Base | Épaule | Coude | Flexion du poignet |
+|---|---:|---:|---:|---:|
+| 2 | **2,0°** | **4,4°** | **6,7°** | 7,8° |
+| 3 | 2,5° | 8,8° | 10,7° | 10,4° |
+| Écart entre deux positions à 3 cm | 6,5° | 10 à 11° | 15° | 5 à 7° |
+
+*Tableau 6 bis. Erreur moyenne absolue du traducteur v2 sur des zones jamais vues.*
+
+Le degré 2 l'emporte : les pièces n'occupent que la zone d'alimentation (20 × 13 cm), et le degré 3 y extrapole
+mal. La base, l'épaule et le coude distinguent deux pièces voisines ; la flexion du poignet, non : elle dépend surtout
+de l'opérateur. Le traducteur retenu (`calibration/traducteur_v2.json`) est ajusté sur les seuls épisodes
+d'entraînement.
 
 Trois enseignements. **(i)** Sur un jeu homogène (le cercle), l'erreur sur la base (1,7°) est près de
 cinq fois plus petite que l'écart entre deux positions voisines (7,9°) : la posture cible désigne sans
@@ -815,6 +842,17 @@ politique tolère un montage qui n'est jamais exactement le même d'une séance 
 
 *Tableau 8. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la
 pince, éq. (10).*
+
+**Mise en forme pour l'entraînement.** Chaque épisode est coupé dix images après la saisie : au-delà, le bras suit
+un trajet rejoué (section 5.11) et non la politique. Les épisodes sans saisie sont écartés. Deux jeux sont écrits à
+partir des mêmes épisodes et de la même coupe : l'un avec l'état augmenté (9), l'autre avec l'état seul. Ils servent à
+entraîner les deux politiques de l'expérience E4. Dans le premier, η = 25 % des épisodes d'entraînement, tirés une
+fois pour toutes, reçoivent la posture prédite par ĝ au lieu de la vraie, éq. (10). Le jeu de test reçoit toujours la
+vraie posture. Sur l'hexagone, la coupe ramène 19 792 images à 10 530.
+SmolVLA complète l'état par des zéros jusqu'à 32 valeurs, quelle que soit la forme annoncée par sa configuration (6 valeurs pour
+`smolvla_base`). L'entraînement sur l'état augmenté est vérifié (la couche `state_proj` reçoit les 10 valeurs). À
+l'exécution, en revanche, l'état augmenté doit être construit par notre boucle : la boucle standard de LeRobot ne
+transmettrait que les 6 valeurs du bras, et la cible deviendrait silencieusement un vecteur nul.
 
 **Contrôle des démonstrations avant l'entraînement.** Chaque épisode est vérifié à partir de ses seules
 valeurs articulaires et horodatages : images perdues (trous dans les horodatages), absence de saisie

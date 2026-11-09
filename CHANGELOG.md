@@ -28,17 +28,63 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
     (courbe « prévu » et trajet prévu de la pince en 3D) et le temps de calcul. Le fichier prend le résultat
     dans son nom. Pour l’inférence synchrone de SmolVLA ; pas pour RTC (pi0.5).
 - `rerun-sdk[datafusion]` (le catalogue en a besoin) dans les dépendances.
+- **Données v2 avec posture cible** (`so101 cible NOM`, menu 4 → 5, `robot_control/target/`), à lancer après
+  « Préparer » (menu 4 → 4). Le programme écrit les deux jeux de l'expérience décisive (E4) :
+  - `so101_NOM_cible_{train,test}` : épisodes coupés 10 images après la prise, état de 10 valeurs (6 articulations, puis
+    la posture cible des 4 articulations de position, éq. 9) ;
+  - `so101_NOM_coupe_{train,test}` : les mêmes épisodes, coupés de la même façon, avec l'état de 6 valeurs (la base de
+    comparaison).
+
+  Les épisodes sans prise sont laissés de côté. La posture cible est celle du bras au moment où la pince tient la pièce.
+  Pour 25 % des épisodes d'entraînement (tirés une fois, toujours les mêmes), c'est plutôt la prédiction du traducteur
+  ĝ (éq. 10), pour que le modèle tolère ses erreurs.
+
+  Le traducteur est ajusté sur l'entraînement seul et gardé dans `calibration/traducteur_v2.json`. La position de la
+  pièce vient de la caméra du dessus, contrôlée par le bout de la pince à la prise ; si les deux sont à plus de 3 cm
+  l'une de l'autre, on prend le bout de la pince. Les vidéos ne sont pas recopiées : liens physiques vers les fichiers
+  d'origine, qui ne sont que lus.
+- **Trajets de dépose par case** (`so101 depose`, menu 4 → 6, `calibration/depose/`) : pour chaque case d'une grille
+  posée sur la zone d'échange (2 × 2 par défaut), on garde le trajet de démo qui lâche le plus près du centre de la case
+  sans saut du leader, de la prise jusqu'à 1 s après le lâcher. Au départ, `blend_from` raccorde le trajet à la posture
+  réelle du bras en 0,5 s. Une case qu'aucune démo n'atteint à 15 mm près est signalée « à enregistrer au leader ».
+
+### Corrigé
+- Références des caméras du 9 novembre 13 h 50 abandonnées (noms `pc` / `paysage` échangés, vues différentes du
+  montage v2) : retour aux références de la séance v2 du 19 octobre dans `calibration/cameras/`.
 
 ### Hors dépôt
 - Contrôle qualité des 247 épisodes v2 de ce PC (CERCLE 64, HEX 60, STAR 60, TRIANGLE 63) : aucune image perdue,
   aucun saut du leader. Un seul épisode à revoir, **STAR_V2 n° 34** (pas de prise détectée : la pince s'est fermée
   presque à fond, de 0,5 à 8 %, alors qu'une étoile tenue reste vers 9 à 20 %). La pièce a sans doute été manquée.
+- **Traducteur ĝ sur les jeux v2** (HEX, STAR, TRIANGLE : 182 saisies ; CERCLE_V2 était à la corbeille de ce PC
+  après son envoi). Positions de la pièce en mètres dans le repère ArUco ; erreur moyenne sur des zones du tapis
+  jamais vues (9 zones, chacune prédite par les autres) :
+
+  | Degré | Base | Épaule | Coude | Flexion du poignet |
+  |---|---:|---:|---:|---:|
+  | 2 | 2,0° | 4,4° | 6,7° | 7,8° |
+  | 3 | 2,5° | 8,8° | 10,7° | 10,4° |
+
+  Pour comparaison, deux positions à 3 cm d'écart diffèrent de 6,5° à la base, 10 à 11° à l'épaule, 15° au coude et
+  5 à 7° au poignet. Le degré 2 est retenu : la base, l'épaule et le coude distinguent deux pièces voisines, pas la
+  flexion du poignet.
+- Trajets de dépose tirés de 182 démos : les cases 1-1, 1-2 et 2-1 sont atteintes à 2 à 5 mm près. Pour la case 2-2
+  (en bas à droite), la démo la plus proche lâche à 44 mm : elle est à enregistrer au leader.
+- Chaîne v2 essayée de bout en bout sur des copies liées de HEX_V2 (entraînement) et TRIANGLE_V2 (test) : 60 épisodes,
+  10 530 images au lieu de 19 792 après la coupe, état de 10 valeurs, images lues par LeRobot.
+- **Pas d'entraînement SmolVLA sur le jeu « cible »**, fait sur ce PC à partir de `smolvla_formes_v1` (les poids de
+  `smolvla_base` ne sont pas sur ce PC, le wifi était trop lent pour les télécharger). La perte passe de 0,43 à 0,35 en
+  deux pas et `state_proj` (960 × 32) apprend sur les 10 valeurs. SmolVLA complète l'état par des zéros jusqu'à 32
+  valeurs, mais sa configuration (comme celle de `smolvla_base`) annonce toujours un état de 6 valeurs.
+  **Attention aux essais :** un modèle « cible » lancé avec `lerobot-rollout` ne reçoit que les 6 valeurs du bras, et
+  la cible est remplacée par des zéros sans aucun message. Il faudra l'essayer avec notre propre boucle, qui ajoute
+  ĝ(p\*) à l'état (à écrire).
 - Accroche de l'essai contrôlée hors ligne, sans le bras : `smolvla_formes_v1` sur 60 images de CERCLE_V2 n° 3 donne
   2 blocs de 50 ordres, en degrés comme les vrais ordres, le 2e calculé en 0,43 s. Pas encore essayé sur le bras.
 
 ### Modifié
-- Menu 4 renuméroté : 1 et 2 Rerun, 3 qualité, 4 préparer, 5 envoyer, 6 commandes d'entraînement,
-  7 diagnostic. Menu 3 → 3 : revoir un essai.
+- Menu 4 renuméroté : 1 et 2 Rerun, 3 qualité, 4 préparer, 5 posture cible, 6 trajets de dépose, 7 envoyer,
+  8 commandes d'entraînement, 9 diagnostic. Menu 3 → 3 : revoir un essai.
 - Jumeau : les cartes de distorsion de l'objectif sont calculées une fois par caméra, plus à chaque image
   (`twin/fit.py`, 70 ms gagnés par image simulée).
 

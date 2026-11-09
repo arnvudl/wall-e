@@ -225,6 +225,11 @@ trajet enregistré une fois** : vers la poubelle, ou vers la case k de la zone d
 | Pièce non conforme vers la poubelle, toutes formes dans un seul jeu | 40 |
 | Pièce collée ou empilée à une autre | 4 × 10 |
 
+**La chaîne est prête** (menu 4) : « Préparer » (4) fusionne les jeux, puis « posture cible » (5) écrit deux jeux,
+`…_cible` (épisodes coupés juste après la prise, avec la posture cible) et `…_coupe` (mêmes épisodes, sans cible). On
+entraîne un modèle sur chacun : c'est la comparaison décisive. « Trajets de dépose » (6) garde, pour chaque case de la
+zone d'échange, le trajet de démo qui y lâche le plus près.
+
 Formes mélangées, pièces posées **partout** (coins compris), et tous les 10 épisodes une caméra bougée
 un peu : le modèle doit supporter un montage jamais remis exactement au même endroit (détail :
 [seance-2026-10-19.md](seance-2026-10-19.md)).
