@@ -238,6 +238,10 @@ def build_parser() -> argparse.ArgumentParser:
     rerun_open = rerun_sub.add_parser("ouvrir", help="Ouvrir un fichier Rerun (par défaut le dernier essai du modèle)")
     rerun_open.add_argument("path", nargs="?")
 
+    remove_parser = subparsers.add_parser("retirer", help="Retirer des épisodes ratés d'un enregistrement (l'ancien va à la corbeille)")
+    remove_parser.add_argument("dataset", help="ex. POUBELLE_V2")
+    remove_parser.add_argument("episodes", type=int, nargs="+")
+    remove_parser.add_argument("--yes", action="store_true", help="sans confirmation")
     target_parser = subparsers.add_parser("cible", help="v2 : posture cible et coupe après la prise, à partir d'un jeu préparé")
     target_parser.add_argument("name", help="nom du jeu préparé (so101_<nom>_train et _test)")
     target_parser.add_argument("--part", type=float, default=0.25, help="part des épisodes qui reçoivent la posture du traducteur")
@@ -425,6 +429,27 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     if args.mode == "visualize":
         return run_visualize(args.name, args.episode)
+
+    if args.mode == "retirer":
+        from robot_control.rerun_view.episode import dataset_root
+        from robot_control.target.dataset_edit import remove_episodes
+
+        root = dataset_root(args.dataset)
+        if not root.is_dir():
+            print(f"Introuvable : {root}")
+            return 1
+        print(f"{args.dataset} : retirer les épisodes {', '.join(map(str, args.episodes))}. Les suivants seront renumérotés ; "
+              "l'enregistrement actuel ira à la corbeille.")
+        if not args.yes and input("Confirmer ? (o/N) : ").strip().lower() != "o":
+            print("Annulé.")
+            return 0
+        try:
+            kept = remove_episodes(root, args.episodes)
+        except (KeyError, RuntimeError, FileExistsError) as error:
+            print(error)
+            return 1
+        print(f"Fait : {kept} épisodes gardés. On peut continuer à enregistrer sous le même nom.")
+        return 0
 
     if args.mode == "cible":
         from lerobot.utils.constants import HF_LEROBOT_HOME

@@ -96,13 +96,18 @@ def _record_menu(input_fn, run_command, count: Callable[[str], int]) -> None:
     print("\n--- Enregistrer : plan v2 ---")
     print(format_plan({step.name: count(step.name) for step in PLAN_V2}))
     print("  Mélangez les formes ; tous les 10 épisodes, bougez un peu une caméra (et notez-le).")
-    print("  a. Autre nom de jeu de données   q. Retour")
+    print("  a. Autre nom de jeu de données   x. Retirer des épisodes ratés   q. Retour")
     choice = input_fn("> ").strip().lower()
     if choice.isdigit() and 1 <= int(choice) <= len(PLAN_V2):
         step = PLAN_V2[int(choice) - 1]
         print(f"\n{step.label} : consigne « {suggest_instruction(step.name)} »")
         print("Enregistrement : 1 = enregistrer un épisode, 2 = stopper (pendant l'épisode), 3 = quitter.")
         _rec(input_fn, run_command, step.name, suggest_instruction(step.name))
+    elif choice == "x":
+        name = input_fn("Jeu de données (ex. POUBELLE_V2) : ").strip()
+        episodes = input_fn("Numéros des épisodes à retirer (séparés par des espaces) : ").split()
+        if name and episodes and all(e.isdigit() for e in episodes):
+            _run(run_command, ["retirer", name, *episodes])
     elif choice == "a":
         typed = input_fn("Nom du jeu de données : ").strip()
         name = clean_dataset_name(typed)

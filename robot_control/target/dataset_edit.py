@@ -120,3 +120,36 @@ def write_edited_copy(source: Path, destination: Path, plans: dict[int, tuple[in
             merged[key] = {k: np.asarray(v) for k, v in value.items()}
     write_stats(merged, destination)
     return destination
+
+
+def recycle_folder(path: Path) -> None:
+    """Send a folder to the Windows Recycle Bin (recoverable), never a permanent delete."""
+    import subprocess
+
+    command = ("Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory("
+               f"'{Path(path)}', 'OnlyErrorDialogs', 'SendToRecycleBin')")
+    subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True)
+
+
+def remove_episodes(root: Path, episodes: list[int], work: Path | None = None, recycle=recycle_folder) -> int:
+    """Take failed episodes out of a recording: a copy without them is written and loaded back, then the recording goes
+    to the Recycle Bin and the copy takes its name. The other episodes are renumbered. Returns how many are kept."""
+    import pandas as pd
+    from lerobot.datasets import LeRobotDataset
+
+    root = Path(root)
+    work = Path(work) if work else root.with_name(f"_new_{root.name}")
+    table = pd.concat([pd.read_parquet(f) for f in sorted((root / "meta" / "episodes").glob("chunk-*/file-*.parquet"))])
+    lengths = dict(zip(table["episode_index"].astype(int), table["length"].astype(int)))
+    unknown = sorted(set(episodes) - set(lengths))
+    if unknown:
+        raise KeyError(f"Épisodes absents de {root.name} : {unknown}")
+    plans = {e: (n, None) for e, n in lengths.items() if e not in set(episodes)}
+    write_edited_copy(root, work, plans, add_target=False)
+    check = LeRobotDataset(f"helmo-ia/{root.name}", root=work)
+    if check.meta.total_episodes != len(plans) or check.num_frames != sum(n for n, _ in plans.values()):
+        raise RuntimeError(f"La copie {work} ne correspond pas : l'enregistrement n'a pas été touché.")
+    del check
+    recycle(root)
+    Path(work).rename(root)
+    return len(plans)

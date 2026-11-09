@@ -60,3 +60,30 @@ def test_the_source_is_never_touched_and_an_existing_copy_is_refused(source, tmp
     assert sorted((p.name, p.stat().st_size) for p in source.rglob("*") if p.is_file()) == before
     with pytest.raises(FileExistsError):
         write_edited_copy(source, tmp_path / "out", {0: (5, None)}, add_target=False)
+
+
+def test_recording_can_go_on_in_a_cleaned_dataset(source, tmp_path):
+    from lerobot.datasets import LeRobotDataset
+
+    out = write_edited_copy(source, tmp_path / "out", {0: (20, None), 2: (20, None)}, add_target=False)
+    dataset = LeRobotDataset.resume("helmo-ia/so101_out", root=out)      # what `so101 rec` does on an existing name
+    for k in range(7):
+        value = np.full(6, 900 + k, np.float32)
+        dataset.add_frame({"observation.state": value, "action": value, "task": "Pick the green star"})
+    dataset.save_episode()
+    dataset.finalize()
+    again = LeRobotDataset("helmo-ia/so101_out", root=out)
+    assert again.meta.total_episodes == 3 and again.num_frames == 47
+    assert again[46]["observation.state"][0].item() == 906 and again[46]["episode_index"].item() == 2
+
+
+def test_removing_episodes_keeps_the_others_whole(source, tmp_path):
+    from lerobot.datasets import LeRobotDataset
+
+    from robot_control.target.dataset_edit import remove_episodes
+
+    kept = remove_episodes(source, [1], recycle=lambda path: path.rename(tmp_path / "trash_bin"))
+    assert kept == 2 and (tmp_path / "trash_bin").is_dir()
+    dataset = LeRobotDataset("helmo-ia/so101_test", root=source)
+    assert dataset.meta.total_episodes == 2 and dataset.num_frames == 40
+    assert dataset[20]["observation.state"][0].item() == 200

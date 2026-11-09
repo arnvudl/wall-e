@@ -52,7 +52,16 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Références des caméras du 9 novembre 13 h 50 abandonnées (noms `pc` / `paysage` échangés, vues différentes du
   montage v2) : retour aux références de la séance v2 du 19 octobre dans `calibration/cameras/`.
 
+- **Retirer des épisodes ratés** (`so101 retirer JEU N…`, menu 2 → x) : une copie sans ces épisodes est écrite et
+  relue, puis l'enregistrement va à la corbeille et la copie prend son nom. Les épisodes suivants sont renumérotés et
+  l'on peut continuer à enregistrer sous le même nom (vérifié par un test avec `LeRobotDataset.resume`).
+
 ### Hors dépôt
+- Jeux v1 locaux (CERCLE_1, HEX_1, STAR_2, TRIANGLE_1, 5,6 Go) mis à la corbeille après avoir vérifié qu'ils sont sur
+  Hugging Face avec le même nombre d'épisodes et d'images.
+- POUBELLE_V2 enregistré (40 épisodes) ; épisodes 4 et 10 retirés (pas de prise) : 38 épisodes.
+- La préparation `formes_v2` (menu 4 → 4) s'est arrêtée en route (dossier `_prep_formes_v2` incomplet). Elle est à
+  relancer quand POUBELLE et MULTI seront enregistrés.
 - Contrôle qualité des 247 épisodes v2 de ce PC (CERCLE 64, HEX 60, STAR 60, TRIANGLE 63) : aucune image perdue,
   aucun saut du leader. Un seul épisode à revoir, **STAR_V2 n° 34** (pas de prise détectée : la pince s'est fermée
   presque à fond, de 0,5 à 8 %, alors qu'une étoile tenue reste vers 9 à 20 %). La pièce a sans doute été manquée.

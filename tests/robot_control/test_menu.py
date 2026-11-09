@@ -64,6 +64,11 @@ def test_recording_a_trash_step():
     assert calls[0][calls[0].index("--task") + 1] == "Trash the defective piece"
 
 
+def test_failed_episodes_are_taken_out_of_a_recording():
+    assert _run(["2", "x", "POUBELLE_V2", "4 10", "q"]) == [["retirer", "POUBELLE_V2", "4", "10"]]
+    assert _run(["2", "x", "POUBELLE_V2", "", "q"]) == []
+
+
 def test_recording_another_name_cleans_it_and_keeps_a_typed_instruction():
     calls = _run(["2", "a", "HEX/2", "Pick the yellow hexagon", "o", "q"])
     assert calls == [["rec", *FOLLOWER, "--name", "HEX-2", "--task", "Pick the yellow hexagon"]]
