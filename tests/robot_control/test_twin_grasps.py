@@ -120,3 +120,14 @@ def test_a_star_caught_by_one_point_is_held_too():
     assert grasp_frames(state, action) is not None
     state[43:90, 5] = 0.5                 # closed on nothing
     assert grasp_frames(state, action) is None
+
+
+def test_a_leader_not_squeezed_to_the_end_still_holds_the_piece():
+    from robot_control.twin.grasps import grasp_frames
+
+    state, action = np.full((120, 6), 25.0), np.full((120, 6), 25.0)
+    action[40:90, 5] = 7.0                # the operator stops squeezing at 7 %
+    state[40:90, 5] = 14.0                # the piece blocks the jaws at 14 %
+    assert grasp_frames(state, action) is not None
+    state[40:90, 5] = 7.5                 # jaws where they were told to go: nothing between them
+    assert grasp_frames(state, action) is None

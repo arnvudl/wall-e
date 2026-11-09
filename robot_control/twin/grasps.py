@@ -20,8 +20,10 @@ from scipy.optimize import least_squares
 GRIPPER_COLUMN = 5
 # Blocked on a piece the gripper reads between these openings (percent): 11.9 for the star held across, 7 to 8 for a star
 # caught by one point (6 of the 10 MULTI_STAR_V2 grasps), up to 14.4 for the circle; the idle closed gripper reads 0.5.
-# It must have stopped moving, and the order must be "closed".
-HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG = (5.0, 20.0), 2.0, 0.5
+# It must have stopped moving, the order must be "closing" (the leader is not always squeezed to the end: 6 to 9 % in
+# MULTI_HEX 1 and MULTI_TRIANGLE 5 and 8, the piece held at 13 to 15 %) and the gripper blocked short of it (eq. 23).
+HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG = (5.0, 20.0), 10.0, 0.5
+HOLD_BLOCKED = 3.0
 MIN_HOLD_FRAMES = 8
 
 
@@ -30,7 +32,8 @@ def grasp_frames(state: np.ndarray, action: np.ndarray) -> tuple[int, int] | Non
     opening, order = state[:, GRIPPER_COLUMN], action[:, GRIPPER_COLUMN]
     still = np.zeros(len(opening), bool)
     still[3:] = np.abs(opening[3:] - opening[:-3]) < HOLD_STILL_DEG
-    held = np.where((opening > HOLD_OPENING_RANGE[0]) & (opening < HOLD_OPENING_RANGE[1]) & (order < HOLD_ORDER_MAX) & still)[0]
+    held = np.where((opening > HOLD_OPENING_RANGE[0]) & (opening < HOLD_OPENING_RANGE[1]) & (order < HOLD_ORDER_MAX)
+                    & (opening - order > HOLD_BLOCKED) & still)[0]
     if len(held) < MIN_HOLD_FRAMES:
         return None
     runs = [r for r in np.split(held, np.where(np.diff(held) > 3)[0] + 1) if len(r) >= 5]
