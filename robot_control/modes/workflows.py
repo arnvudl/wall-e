@@ -255,7 +255,8 @@ def run_test_model(
 
     mode = input_fn(
         "1 = essais notés (le modèle seul)   2 = correction au leader (DAgger)   "
-        "3 = asynchrone, sans pause entre les paquets (SmolVLA) [1] : "
+        "3 = asynchrone, sans pause entre les paquets (SmolVLA)   "
+        "4 = v2 : posture cible, pièces effacées, dépose rejouée [1] : "
     ).strip() or "1"
     if mode == "3":
         return _run_async_trials(
@@ -281,6 +282,14 @@ def run_test_model(
     )
     results_path = config.PROJECT_ROOT / "robot_control_data" / "evaluations.csv"
     model_label = repo.split("/")[-1]
+    v2_case = None
+    if mode == "4":
+        if policy_type in RTC_TYPES:
+            print("Le mode v2 passe par l'inférence synchrone : pas pour pi0 / pi0.5.")
+            return 1
+        print("Avant la première pièce : so101 vide (photo de la cellule vide, caméras à leur place définitive).")
+        typed = input_fn("Case de dépose dans la zone d'échange (1_1, 1_2, 2_1, 2_2) [1_1] : ").strip() or "1_1"
+        v2_case = f"case_{typed}"
     trace = viewer = False
     if policy_type not in RTC_TYPES:  # the trace hooks the synchronous inference only
         trace = input_fn("Garder chaque essai dans Rerun (ce que le modèle a prévu, à revoir ensuite) ? (O/n) : ").strip().lower() != "n"
@@ -290,7 +299,15 @@ def run_test_model(
         if input_fn("\nPlacez la pièce, bras au repos. Entrée = lancer un essai, q = terminer : ").strip().lower() == "q":
             break
         trial = None
-        if trace:
+        if v2_case:
+            import subprocess
+            import sys
+
+            from robot_control.modes.test_model import TRIALS_DIR, trial_file, v2_rollout_argv
+
+            trial = trial_file(TRIALS_DIR, model_label) if trace else None
+            subprocess.call(v2_rollout_argv(sys.executable, v2_case, command, trial))
+        elif trace:
             import subprocess
             import sys
 

@@ -242,11 +242,14 @@ def build_parser() -> argparse.ArgumentParser:
     remove_parser.add_argument("dataset", help="ex. POUBELLE_V2")
     remove_parser.add_argument("episodes", type=int, nargs="+")
     remove_parser.add_argument("--yes", action="store_true", help="sans confirmation")
+    subparsers.add_parser("vide", help="Photo de la cellule vide (sans pièce, bras au repos), pour effacer les pièces pendant les essais v2")
+    erase_parser = subparsers.add_parser("effacer", help="Copies des enregistrements avec les pièces autres que la cible effacées")
+    erase_parser.add_argument("datasets", nargs="*", help="par défaut : les jeux MULTI de ce PC")
     target_parser = subparsers.add_parser("cible", help="v2 : posture cible et coupe après la prise, à partir d'un jeu préparé")
     target_parser.add_argument("name", help="nom du jeu préparé (so101_<nom>_train et _test)")
     target_parser.add_argument("--part", type=float, default=0.25, help="part des épisodes qui reçoivent la posture du traducteur")
     drop_parser = subparsers.add_parser("depose", help="v2 : trajets de dépose par case de la zone d'échange, tirés des démos")
-    drop_parser.add_argument("datasets", nargs="*", help="par défaut : les jeux _V2 d'une seule pièce de ce PC")
+    drop_parser.add_argument("datasets", nargs="*", help="par défaut : tous les jeux _V2 de ce PC (POUBELLE donne le trajet vers la poubelle)")
     drop_parser.add_argument("--grille", type=int, nargs=2, default=[2, 2], metavar=("LIGNES", "COLONNES"))
 
     run_parser = subparsers.add_parser("run", help="Pipeline complet (stub)")
@@ -451,6 +454,29 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(f"Fait : {kept} épisodes gardés. On peut continuer à enregistrer sous le même nom.")
         return 0
 
+    if args.mode == "vide":
+        from robot_control.hardware.camera_store import load_cameras as configured_cameras
+        from robot_control.target.live_scene import capture_empty_cells
+
+        cameras = configured_cameras(config.CAMERA_CONFIG_PATH)
+        if not cameras:
+            print("Caméras pas encore configurées (menu 5 → 2).")
+            return 1
+        input("Retirez toutes les pièces du tapis, bras au repos, caméras à leur place pour la séance. Entrée...")
+        for name, path in capture_empty_cells(cameras).items():
+            print(f"  {name} : {path}")
+        print("Cellule vide gardée. Ne bougez plus les caméras pendant les essais.")
+        return 0
+
+    if args.mode == "effacer":
+        from lerobot.utils.constants import HF_LEROBOT_HOME
+
+        from robot_control.modes.rerun_tools import local_datasets
+        from robot_control.modes.target_prep import run_erase
+
+        datasets = args.datasets or [d for d in local_datasets() if d.startswith("MULTI") and not d.endswith("_EFFACE")]
+        return run_erase(datasets, HF_LEROBOT_HOME)
+
     if args.mode == "cible":
         from lerobot.utils.constants import HF_LEROBOT_HOME
 
@@ -462,7 +488,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         from robot_control.modes.rerun_tools import local_datasets
         from robot_control.modes.target_prep import run_drops
 
-        datasets = args.datasets or [d for d in local_datasets() if not d.startswith(("POUBELLE", "MULTI"))]
+        datasets = args.datasets or [d for d in local_datasets() if not d.endswith("_EFFACE")]
         return run_drops(datasets, *args.grille)
 
     if args.mode == "rerun":

@@ -32,6 +32,7 @@ class Translator:
     centre: np.ndarray       # (2,) mean position of the training pieces
     scale: np.ndarray        # (2,) their spread, so that the polynomial works on numbers near 1
     coefficients: np.ndarray  # (features, 4)
+    area: tuple[float, float, float, float] | None = None   # (x0, x1, y0, y1) of the training pieces, metres
 
     @classmethod
     def fit(cls, positions, postures, degree: int = DEFAULT_DEGREE, ridge: float = DEFAULT_RIDGE) -> "Translator":
@@ -42,7 +43,17 @@ class Translator:
         design = _features((positions - centre) / scale, degree)
         lhs = design.T @ design + ridge * np.eye(design.shape[1])
         coefficients = np.linalg.solve(lhs, design.T @ postures)
-        return cls(degree, centre, scale, coefficients)
+        area = (float(positions[:, 0].min()), float(positions[:, 0].max()), float(positions[:, 1].min()), float(positions[:, 1].max()))
+        return cls(degree, centre, scale, coefficients, area)
+
+    def covers(self, xy, margin: float = 0.02) -> bool:
+        """Is this position inside the area the translator learnt (plus a margin)? Outside it, a polynomial extrapolates
+        and can give a posture no demonstration ever had."""
+        if self.area is None:
+            return True
+        x, y = np.asarray(xy, float)[:2]
+        x0, x1, y0, y1 = self.area
+        return x0 - margin <= x <= x1 + margin and y0 - margin <= y <= y1 + margin
 
     def predict(self, positions) -> np.ndarray:
         positions = np.atleast_2d(np.asarray(positions, float))
@@ -50,12 +61,14 @@ class Translator:
 
     def to_dict(self) -> dict:
         return {"degree": self.degree, "joints": list(TARGET_JOINTS), "centre_m": self.centre.tolist(),
-                "scale_m": self.scale.tolist(), "coefficients": self.coefficients.tolist()}
+                "scale_m": self.scale.tolist(), "coefficients": self.coefficients.tolist(),
+                "zone_m": None if self.area is None else [round(v, 4) for v in self.area]}
 
     @classmethod
     def from_dict(cls, data: dict) -> "Translator":
+        area = tuple(data["zone_m"]) if data.get("zone_m") else None
         return cls(int(data["degree"]), np.array(data["centre_m"], float), np.array(data["scale_m"], float),
-                   np.array(data["coefficients"], float))
+                   np.array(data["coefficients"], float), area)
 
     def save(self, path: Path, extra: dict | None = None) -> None:
         path = Path(path)

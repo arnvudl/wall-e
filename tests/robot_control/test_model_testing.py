@@ -115,3 +115,11 @@ def test_each_trial_file_is_named_after_the_model_and_the_time_then_its_result(t
     marked = mark_trial(path, "r")
     assert marked.name == "smolvla_formes_v2_20261109-140307_reussi.rrd" and marked.is_file() and not path.exists()
     assert mark_trial(tmp_path / "absent.rrd", "e") is None
+
+
+def test_a_v2_trial_runs_lerobot_rollout_through_the_v2_script(tmp_path):
+    from robot_control.modes.test_model import V2_SCRIPT, v2_rollout_argv
+
+    argv = v2_rollout_argv("python.exe", "case_2_1", ["--policy.path=x"], rrd=tmp_path / "e.rrd")
+    assert argv == ["python.exe", str(V2_SCRIPT), "--case", "case_2_1", "--rrd", str(tmp_path / "e.rrd"), "--", "--policy.path=x"]
+    assert "--rrd" not in v2_rollout_argv("python.exe", "case_1_1", [])

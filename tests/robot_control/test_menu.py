@@ -126,3 +126,7 @@ def test_advanced_settings():
     assert _run(["5", "6", "4", "q"]) == [["calibrate", "--id", "mon_bras_follower"]]
     assert _run(["5", "6", "7", "q"]) == [["cameras", "--setup"]]
     assert _run(["5", "6", "8", "q"]) == [["update"]]
+
+
+def test_the_empty_cell_is_photographed_before_v2_trials():
+    assert _run(["3", "4", "q"]) == [["vide"]]

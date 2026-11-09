@@ -122,6 +122,17 @@ def run_drops(datasets: list[str], rows: int = 2, columns: int = 2, log=print) -
         log("Aucune démonstration avec prise et dépôt.")
         return 1
     centres = cell_centres(zone, rows, columns)
+    trash = [c for c in candidates if c.source.startswith("POUBELLE")]
+    candidates = [c for c in candidates if not c.source.startswith("POUBELLE")]
+    if trash:
+        box = load_scene()["box"]
+        found_trash = choose_paths(trash, {"poubelle": np.array([np.mean(box["x"]), np.mean(box["y"])])})
+        if found_trash:
+            path = found_trash["poubelle"]
+            save_paths(found_trash, DROPS_DIR, extra={"date": f"{datetime.now():%Y-%m-%d %H:%M}",
+                                                       "note": "trajet tiré d'une démonstration ; ordres LeRobot à 30 par seconde"})
+            log(f"  poubelle : {path.source}, lâcher à ({path.release_point[0]:.3f} ; {path.release_point[1]:.3f}) m, "
+                f"{len(path.orders) / 30:.1f} s")
     found = choose_paths(candidates, centres)
     chosen = {n: p for n, p in found.items() if np.linalg.norm(p.release_point[:2] - centres[n]) <= MAX_MISS_M}
     save_paths(chosen, DROPS_DIR, extra={"date": f"{datetime.now():%Y-%m-%d %H:%M}", "grille": [rows, columns],
@@ -134,4 +145,21 @@ def run_drops(datasets: list[str], rows: int = 2, columns: int = 2, log=print) -
         else:
             log(f"  {name} : aucune démo ne lâche assez près (la plus proche à {miss:.0f} mm) : à enregistrer au leader")
     log(f"Trajets gardés dans {DROPS_DIR}")
+    return 0
+
+
+def run_erase(datasets: list[str], home: Path, log=print) -> int:
+    """Erased copies (pieces other than the target) of the given recordings, e.g. the MULTI ones."""
+    from robot_control.modes.rerun_tools import local_datasets
+    from robot_control.target.masked_dataset import SHEETS_DIR, SUFFIX, SessionBackgrounds, write_masked_dataset
+
+    every = [d for d in local_datasets() if not d.endswith(SUFFIX)]
+    log(f"Cellule vide de chaque caméra, à partir de {len(every)} jeux (quelques minutes)...")
+    backgrounds = SessionBackgrounds(every, progress=log)
+    for name in datasets:
+        log(f"{name} : copie effacée...")
+        destination, reports = write_masked_dataset(name, backgrounds, home, progress=log)
+        found = sum(r.target_found for r in reports)
+        log(f"  {destination.name} : {len(reports)} épisodes, cible trouvée dans {found}, "
+            f"{sum(r.erased for r in reports)} pièces effacées. Planches à vérifier : {SHEETS_DIR / (name + SUFFIX)}")
     return 0

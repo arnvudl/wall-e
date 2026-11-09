@@ -81,6 +81,28 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - `so101 retirer` : un fichier de la copie qui ne contient plus aucun épisode est retiré (cas des épisodes ajoutés
   par une reprise d'enregistrement).
 
+- **Copies effacées pour l'entraînement** (`so101 effacer`, `robot_control/target/masked_dataset.py`) :
+  `so101_MULTI_*_V2_EFFACE`, où les pièces autres que la cible sont effacées des trois vues, avec le même code que
+  pendant les essais (`regions_for`). La caméra du PC et la vue paysage sont recalées à chaque épisode sur les
+  marqueurs et le tapis. Une planche avant / après par épisode est écrite dans `robot_control_data/masquage/`.
+- **Trajet vers la poubelle** (`so101 depose`, avec POUBELLE_V2) : le trajet de démonstration qui lâche le plus
+  près du centre du bac (POUBELLE_V2 n° 12, lâcher à 1 cm du centre).
+- **Essai v2 sur le bras** (`so101 test-model`, mode 4, `scripts/rollout_v2.py`, `robot_control/target/trial.py` et
+  `live_scene.py`) :
+  - au premier pas, la pièce cible est trouvée (pièce vue contre la cellule vide, choisie par la couleur que nomme la
+    consigne) et sa posture est donnée par le traducteur ; les autres pièces sont effacées comme à l'entraînement ;
+  - l'état reçoit la posture cible si le modèle a été entraîné avec ;
+  - dès que la pince tient la pièce (éq. 23, 0,2 s), le modèle n'est plus interrogé et le trajet de la case choisie,
+    ou de la poubelle pour « Trash », est rejoué.
+
+  `so101 vide` (menu 3 → 4) photographie la cellule vide avant les essais. Une pièce hors de la zone apprise par le
+  traducteur est refusée.
+
+  Contrôlé hors ligne sur MULTI_HEX_V2 n° 6 avec le modèle v1, sans bras : posture cible [39,6 ; 66,4 ; −80,5 ;
+  102,4] contre [39,5 ; 64,1 ; −75,3 ; 101,7] en vrai, prise vue au pas 118, trajet de la case 2-2 rejoué jusqu'au
+  bout. Sur 16 épisodes MULTI, la cible est trouvée dans 15 cas et le bout de pince visé tombe à 1,8 cm du vrai
+  point de saisie (médiane). **Pas encore essayé sur le bras.**
+
 ### Hors dépôt
 - MULTI enregistré (10 épisodes par forme, pièces côte à côte, souvent collées, pas empilées).
 - POUBELLE_V2 : 39 épisodes. L'ancien n° 4 est retiré (pince fermée à vide). L'ancien n° 10, retiré par erreur à

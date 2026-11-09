@@ -88,3 +88,10 @@ def test_the_degree_is_chosen_on_unseen_areas():
     degree, errors = choose_degree(positions, postures)
     assert degree in (2, 3) and set(errors) == {2, 3}
     assert errors[degree][:3].mean() <= min(e[:3].mean() for e in errors.values())
+
+
+def test_the_translator_knows_where_it_learnt():
+    positions, postures = _pairs()
+    translator = Translator.fit(positions, postures, degree=2)
+    assert translator.covers([0.1, -0.15]) and translator.covers([0.21, -0.07])        # inside, and 1 cm out
+    assert not translator.covers([0.30, -0.15]) and not translator.covers([0.1, -0.35])

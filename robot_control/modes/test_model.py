@@ -26,6 +26,7 @@ RTC_TYPES = {"pi05", "pi0"}
 RTC_ARGS = ["--inference.type=rtc", "--inference.rtc.execution_horizon=10", "--inference.rtc.max_guidance_weight=10.0"]
 # Each trial kept for Rerun: what the arm did and what the model planned (robot_control/rerun_view/live.py).
 TRACE_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "rollout_rerun.py"
+V2_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "rollout_v2.py"
 TRIALS_DIR = Path(__file__).resolve().parents[2] / "robot_control_data" / "rerun" / "essais"
 VERDICT_SUFFIX = {"r": "reussi", "e": "echec", "a": "non-compte"}
 
@@ -117,3 +118,8 @@ def mark_trial(path: Path, verdict: str) -> Path | None:
     marked = path.with_name(f"{path.stem}_{VERDICT_SUFFIX.get(verdict, 'non-compte')}{path.suffix}")
     path.rename(marked)
     return marked
+
+
+def v2_rollout_argv(python: str, case: str, command: list[str], rrd: Path | None = None) -> list[str]:
+    """A v2 trial (target posture, erasing, drop path) around `lerobot-rollout <command>`: scripts/rollout_v2.py."""
+    return [python, str(V2_SCRIPT), "--case", case, *(["--rrd", str(rrd)] if rrd else []), "--", *command]

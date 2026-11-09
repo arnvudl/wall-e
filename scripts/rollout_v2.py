@@ -1,0 +1,153 @@
+r"""A v2 trial on the arm: `lerobot-rollout` (synchronous inference) with the v2 loop hooked in
+(robot_control/target/trial.py):
+  - first step: the scene is read (target piece of the instruction's colour, its target posture through the translator,
+    the other pieces to erase), from the pictures of the empty cell taken with `so101 vide`;
+  - every step: pictures erased as in training, state augmented with the target posture if the model expects it;
+  - once the gripper holds the piece: the model is no longer asked, the drop path (calibration/depose) is played.
+Optionally the trial is kept for Rerun (--rrd), as in scripts/rollout_rerun.py.
+
+Usage (the menu does it: so101 test-model, mode 4):
+  .venv\Scripts\python.exe scripts\rollout_v2.py --case case_1_1 [--rrd FILE] -- <lerobot-rollout arguments>
+The arm moves: run it only through `so101 test-model`, after the safety check.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def state_size(engine) -> int:
+    """How many state values the model was trained with (the normaliser's statistics of observation.state)."""
+    for step in getattr(engine._preprocessor, "steps", []):
+        stats = getattr(step, "stats", None) or {}
+        state = stats.get("observation.state") if isinstance(stats, dict) else None
+        if state is not None and "mean" in state:
+            return int(len(state["mean"]))
+    return 6
+
+
+def install_v2(trial_factory, log=print) -> dict:
+    """Hook the v2 loop into LeRobot's synchronous inference. `trial_factory(obs_frame, wants_target)` reads the scene on
+    the first step and returns (V2Trial, LiveScene)."""
+    import numpy as np
+    import torch
+    from lerobot.rollout.inference.sync import SyncInferenceEngine
+
+    original = SyncInferenceEngine.get_action
+    shared = {"tick": 0, "trial": None, "scene": None, "phase": None}
+
+    def v2_get_action(self, obs_frame):
+        if obs_frame is None:
+            return original(self, obs_frame)
+        tick = shared["tick"]
+        shared["tick"] += 1
+        state = np.asarray(obs_frame["observation.state"], np.float32)[:6]
+        if shared["trial"] is None:
+            wants_target = state_size(self) > 6
+            shared["trial"], shared["scene"] = trial_factory(obs_frame, wants_target)
+        trial, scene = shared["trial"], shared["scene"]
+        if trial.phase != shared["phase"]:
+            shared["phase"] = trial.phase
+            log({"modele": "Le modèle approche et saisit.", "depose": f"Pièce tenue (pas {tick}) : dépose rejouée.",
+                 "fini": "Dépose terminée : le bras reste en place."}[trial.phase])
+        if trial.phase != "modele":
+            return torch.tensor(trial.next_order(), dtype=torch.float32)
+        frame = dict(obs_frame)
+        for key in [k for k in frame if k.startswith("observation.images.")]:
+            frame[key] = scene.erase(key.removeprefix("observation.images."), np.asarray(frame[key]))
+        frame["observation.state"] = trial.model_state(state)
+        action = original(self, frame)
+        order = trial.after_model(tick, state, action.numpy())
+        if trial.phase != shared["phase"]:
+            shared["phase"] = trial.phase
+            log(f"Pièce tenue (pas {tick}) : dépose rejouée.")
+        return torch.tensor(order, dtype=torch.float32)
+
+    SyncInferenceEngine.get_action = v2_get_action
+    return shared
+
+
+def make_factory(case: str, task: str, log=print):
+    import cv2
+    import numpy as np
+
+    from robot_control.rerun_view.cell import load_cameras
+    from robot_control.rerun_view.kinematics import ArmKinematics
+    from robot_control.target.collect import colour_of
+    from robot_control.target.drops import load_paths
+    from robot_control.target.live_scene import load_empty_cells, read_scene
+    from robot_control.target.translator import Translator
+    from robot_control.target.trial import V2Trial, choose_drop
+    from robot_control.twin.grasps import PIECE_CENTRE_Z, piece_position
+    from robot_control.twin.store import load_twin_cameras
+    from robot_control.modes.target_prep import TRANSLATOR_FILE
+
+    drop = choose_drop(task, load_paths(), case)
+    translator = Translator.load(TRANSLATOR_FILE)
+    empties = load_empty_cells()
+    if not empties:
+        log("Pas de photo de la cellule vide (so101 vide) : rien ne sera effacé.")
+    stored = load_twin_cameras(ROOT / "calibration" / "twin" / "cameras.json")
+    top_view = cv2.imread(str(ROOT / "calibration" / "twin" / "mat_top_view.png"))
+    kinematics = ArmKinematics.from_file()
+
+    def factory(obs_frame, wants_target):
+        firsts = {k.removeprefix("observation.images."): np.asarray(v) for k, v in obs_frame.items()
+                  if k.startswith("observation.images.")}
+        state = np.asarray(obs_frame["observation.state"], float)[:6]
+        scene = read_scene(firsts, empties, task, translator, dict(load_cameras()), stored.layout, top_view,
+                           [kinematics.base["x_m"], kinematics.base["y_m"]], kinematics.tool_point(state), colour_of,
+                           lambda image, camera, colour: piece_position(image, camera, colour, PIECE_CENTRE_Z))
+        log(f"Cible en ({scene.target_xy[0]:.3f} ; {scene.target_xy[1]:.3f}) m, posture cible "
+            f"{np.round(scene.target_posture, 1).tolist()} ; {scene.pieces} pièces vues, {scene.erased} effacées ; "
+            f"dépose : {drop.name}" + ("" if wants_target else " (modèle sans posture cible)"))
+        return V2Trial(drop, scene.target_posture if wants_target else None), scene
+
+    return factory
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--case", default="case_1_1", help="case de la zone d'échange (calibration/depose)")
+    parser.add_argument("--rrd", type=Path, default=None, help="garder l'essai pour Rerun")
+    args, rest = parser.parse_known_args()
+    rest = [a for a in rest if a != "--"]
+    task = next((a.split("=", 1)[1] for a in rest if a.startswith("--task=")), "")
+
+    install_v2(make_factory(args.case, task))
+    if args.rrd is not None:          # the trace wraps the v2 loop: it sees the orders really sent
+        spec = importlib.util.spec_from_file_location("rollout_rerun", ROOT / "scripts" / "rollout_rerun.py")
+        trace_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trace_module)
+        import rerun as rr
+
+        from robot_control.rerun_view.live import ModelTrace
+        from robot_control.rerun_view.recording import APPLICATION
+
+        args.rrd.parent.mkdir(parents=True, exist_ok=True)
+        rr.init(APPLICATION, recording_id=args.rrd.stem)
+        rr.save(str(args.rrd))
+        trace_module.install_trace(ModelTrace(rr.get_global_data_recording(), camera_names=["dessus", "pc", "paysage"]))
+
+    from lerobot.scripts.lerobot_rollout import main as rollout_main
+
+    sys.argv = ["lerobot-rollout", *[a for a in rest if not a.startswith("--display_data")]]
+    try:
+        rollout_main()
+    finally:
+        if args.rrd is not None:
+            import rerun as rr
+
+            rr.get_global_data_recording().flush()
+            print(f"Essai enregistré pour Rerun : {args.rrd}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

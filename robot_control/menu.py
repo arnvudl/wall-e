@@ -125,6 +125,7 @@ def _model_menu(input_fn, run_command) -> None:
         "Essais sur le bras (notés réussi / raté) ou correction au leader",
         "Bilan des essais (taux de réussite et intervalle de confiance)",
         "Revoir un essai gardé dans Rerun (ce que le modèle a prévu, bloc par bloc)",
+        "v2 : photo de la cellule vide (avant les essais v2, sans pièce sur le tapis)",
     ])
     if choice == "1":
         _run(run_command, ["test-model", *ARMS])
@@ -133,6 +134,8 @@ def _model_menu(input_fn, run_command) -> None:
     elif choice == "3":
         path = input_fn("Fichier .rrd (vide = le dernier essai) : ").strip().strip('"')
         _run(run_command, ["rerun", "ouvrir", *([path] if path else [])])
+    elif choice == "4":
+        _run(run_command, ["vide"])
 
 
 def _ask_episode(input_fn) -> tuple[str, str]:
