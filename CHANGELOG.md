@@ -112,6 +112,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   d'origine. `fix_episode_file_columns` fait pointer chaque épisode vers le fichier où il est vraiment.
 
 ### Hors dépôt
+- **Données v2 prêtes à entraîner** (sur ce PC). `formes_v2` est préparé à partir de CERCLE, HEX, STAR, TRIANGLE,
+  POUBELLE et des 4 MULTI effacés : 326 épisodes, 294 pour l'entraînement et 32 pour le test. Quatre jeux en sont
+  tirés : `formes_v2_cible_{train,test}` (état de 10 valeurs) et `formes_v2_coupe_{train,test}` (6 valeurs). Côté
+  entraînement : 51 352 images après la coupe, 3,5 Go à envoyer pour chacun des deux jeux, car les vidéos complètes
+  partent. Traducteur `calibration/traducteur_v2.json` : degré 2, 294 saisies, erreur sur des zones jamais vues
+  1,6° (base), 5,3° (épaule), 7,9° (coude), 7,8° (poignet). 74 épisodes d'entraînement sur 294 reçoivent sa
+  posture.
 - Copies effacées des 4 jeux MULTI : la cible est trouvée dans 37 épisodes sur 40 (rien n'est effacé dans les 3
   autres), 91 pièces effacées. Les vues du dessus et du PC sont propres. Dans la vue paysage, une pièce qui recouvre
   la cible à l'image reste en partie, parce qu'on protège la cible.

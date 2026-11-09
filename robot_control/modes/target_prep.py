@@ -92,7 +92,7 @@ def run_target(name: str, home: Path, share: float = PREDICTED_SHARE, input_fn: 
         "note": "position de la pièce (m, repère ArUco 0) -> posture de saisie (degrés LeRobot) ; ajusté sur l'entraînement seul"})
     log(f"Traducteur gardé : {TRANSLATOR_FILE}")
     log(f"Prêts à entraîner : so101_{name}_cible_train (avec posture cible) et so101_{name}_coupe_train (sans), "
-        "mêmes épisodes, même coupe. Commandes : menu 4 → 6.")
+        "mêmes épisodes, même coupe. Commandes : menu 4 → 8.")
     return 0
 
 
