@@ -87,3 +87,20 @@ def test_removing_episodes_keeps_the_others_whole(source, tmp_path):
     dataset = LeRobotDataset("helmo-ia/so101_test", root=source)
     assert dataset.meta.total_episodes == 2 and dataset.num_frames == 40
     assert dataset[20]["observation.state"][0].item() == 200
+
+
+def test_removing_the_episodes_recorded_after_a_resume(source, tmp_path):
+    from lerobot.datasets import LeRobotDataset
+
+    from robot_control.target.dataset_edit import remove_episodes
+
+    dataset = LeRobotDataset.resume("helmo-ia/so101_test", root=source)      # a second session on the same name
+    for episode in range(2):
+        for k in range(5):
+            value = np.full(6, 500 + 10 * episode + k, np.float32)
+            dataset.add_frame({"observation.state": value, "action": value, "task": "Pick the green star"})
+        dataset.save_episode()
+    dataset.finalize()
+    kept = remove_episodes(source, [3, 4], recycle=lambda path: path.rename(tmp_path / "bin"))
+    again = LeRobotDataset("helmo-ia/so101_test", root=source)
+    assert kept == 3 and again.meta.total_episodes == 3 and again.num_frames == 60

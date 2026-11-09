@@ -66,6 +66,9 @@ def write_edited_copy(source: Path, destination: Path, plans: dict[int, tuple[in
         frame["episode_index"] = frame["episode_index"].map(renumber)
         frame["index"] = np.arange(next_index, next_index + len(frame))
         next_index += len(frame)
+        if frame.empty:              # a file of left-out episodes only (a later session): LeRobot cannot read it empty
+            path.unlink()            # (a file of the copy, the recording keeps its own)
+            continue
         frame.to_parquet(path, index=False)
         for episode, rows in frame.groupby("episode_index"):
             episode_frames[int(episode)] = rows
@@ -80,6 +83,9 @@ def write_edited_copy(source: Path, destination: Path, plans: dict[int, tuple[in
     for path in sorted((destination / "meta" / "episodes").glob("chunk-*/file-*.parquet")):
         table = pd.read_parquet(path)
         table = table[table["episode_index"].isin(kept)].copy()
+        if table.empty:
+            path.unlink()
+            continue
         table["episode_index"] = table["episode_index"].map(renumber)
         updates: dict[str, dict] = {}
         for row in table.index:

@@ -105,3 +105,18 @@ def test_red_is_found_on_both_sides_of_the_hue_circle():
         image = np.full((360, 640, 3), (60, 90, 30), np.uint8)
         cv2.circle(image, (int(round(u)), int(round(v))), 12, bgr, -1)
         assert piece_position(image, camera, RED, z=0.0067) is not None
+
+
+def test_a_star_caught_by_one_point_is_held_too():
+    from robot_control.twin.grasps import grasp_frames
+
+    frames = 120
+    state, action = np.zeros((frames, 6)), np.zeros((frames, 6))
+    action[:, 5] = 30.0
+    state[:, 5] = 30.0
+    action[40:90, 5] = 0.0
+    state[43:90, 5] = 7.5                 # blocked at 7.5 % by the point of the star
+    state[40:43, 5] = [20.0, 12.0, 8.0]
+    assert grasp_frames(state, action) is not None
+    state[43:90, 5] = 0.5                 # closed on nothing
+    assert grasp_frames(state, action) is None

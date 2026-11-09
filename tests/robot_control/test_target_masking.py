@@ -41,7 +41,8 @@ def test_the_pieces_are_found_from_above():
     mat = _mat()
     top = Camera(f=640.0, k1=0.0, rvec=np.array([np.pi, 0, 0]), tvec=np.array([0.0, 0.0, 0.8]))
     frame = _with_piece(_with_piece(mat, (200, 120)), (450, 250), colour=(230, 220, 40))
-    pieces = pieces_in_top_view(frame, mat, top)
+    pieces = pieces_in_top_view(frame, mat, top, bounds=None)
+    assert pieces_in_top_view(frame, mat, top, bounds=((5, 6), (5, 6))) == []   # off the mat: not a piece
     assert len(pieces) == 2
     centres = sorted(tuple(np.round(p.outline_px.mean(0))) for p in pieces)
     assert np.allclose(centres, [(200, 120), (450, 250)], atol=2)
@@ -79,3 +80,56 @@ def test_what_lies_along_the_arm_is_not_a_piece():
     pieces = [Piece(np.zeros((3, 2)), np.array(xy)) for xy in ([0.067, -0.161], [0.271, -0.149], [0.291, -0.055])]
     kept = away_from_arm(pieces, base_xy=[0.27, 0.035], tip_xy=[0.26, -0.17])
     assert [p.centre_m.tolist() for p in kept] == [[0.067, -0.161]]
+
+
+def test_the_side_view_takes_the_piece_s_real_outline_near_where_it_is_projected():
+    from robot_control.target.masking import refine_region
+
+    empty = _mat()
+    frame = _with_piece(_with_piece(empty, (300, 200), radius=15), (500, 100), radius=15)
+    projected = np.zeros((360, 640), bool)
+    projected[195:205, 285:300] = True              # the calibration is a few pixels off and too small
+    region = refine_region(projected, frame, empty)
+    assert region[200, 312] and region[188, 300]    # the whole real piece
+    assert not region[100, 500]                     # not the other piece
+
+
+def test_the_target_is_the_piece_that_is_gone_at_the_end():
+    from robot_control.target.masking import gone_at_the_end
+
+    mat = _mat()
+    top = Camera(f=640.0, k1=0.0, rvec=np.array([np.pi, 0, 0]), tvec=np.array([0.0, 0.0, 0.8]))
+    first = _with_piece(_with_piece(mat, (200, 120)), (450, 250), colour=(230, 220, 40))
+    last = _with_piece(mat, (450, 250), colour=(230, 220, 40))          # the piece at (200, 120) was taken
+    pieces = pieces_in_top_view(first, mat, top, bounds=None)
+    taken = gone_at_the_end(pieces, last, mat)
+    assert len(taken) == 1 and np.allclose(taken[0].outline_px.mean(0), (200, 120), atol=2)
+
+
+def test_only_pieces_far_from_the_target_and_still_there_are_erased():
+    from robot_control.target.masking import erasable, gone_at_the_end
+
+    mat = _mat(3)
+    top = Camera(f=640.0, k1=0.0, rvec=np.array([np.pi, 0, 0]), tvec=np.array([0.0, 0.0, 0.8]))
+    first = _with_piece(mat, (200, 120))                                    # the target
+    first = _with_piece(first, (450, 250), colour=(230, 220, 40))          # far: erasable
+    first = _with_piece(first, (300, 300), colour=(200, 30, 40))           # far, but pushed away during the episode
+    last = _with_piece(_with_piece(mat, (450, 250), colour=(230, 220, 40)), (340, 310), colour=(200, 30, 40))
+    pieces = pieces_in_top_view(first, mat, top, bounds=None)
+    taken = gone_at_the_end(pieces, last, mat)
+    erased = erasable(pieces, taken, last, mat)
+    assert [tuple(np.round(p.outline_px.mean(0))) for p in erased] == [(450.0, 250.0)]
+    assert erasable(pieces, [], last, mat) == []                            # target unknown: erase nothing
+
+
+def test_a_piece_glued_to_the_target_is_kept():
+    from robot_control.target.masking import erasable, gone_at_the_end
+
+    mat = _mat(4)
+    top = Camera(f=640.0, k1=0.0, rvec=np.array([np.pi, 0, 0]), tvec=np.array([0.0, 0.0, 0.8]))
+    first = _with_piece(_with_piece(mat, (200, 120)), (229, 120), colour=(230, 220, 40), radius=12)  # 5 px apart
+    first = _with_piece(first, (450, 250), colour=(200, 30, 40))
+    last = _with_piece(_with_piece(mat, (229, 120), colour=(230, 220, 40), radius=12), (450, 250), colour=(200, 30, 40))
+    pieces = pieces_in_top_view(first, mat, top, bounds=None)
+    erased = erasable(pieces, gone_at_the_end(pieces, last, mat), last, mat)
+    assert [tuple(np.round(p.outline_px.mean(0))) for p in erased] == [(450.0, 250.0)]

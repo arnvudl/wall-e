@@ -66,7 +66,21 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   calibrées. L'effacement garde les pixels qui ont changé depuis la première image (le bras qui passe dessus).
   Essayé sur HEX_V2 n° 23 : l'hexagone disparaît des trois vues, au début comme en pleine approche.
 
+- Masquage sur les épisodes MULTI. La cible est la pièce qui a disparu de la vue de dessus à la fin de l'épisode ;
+  le bout de la pince à la prise n'est pas assez précis quand les pièces sont à 3 cm l'une de l'autre. On n'efface
+  que les pièces encore entièrement en place à la fin et à plus de 6 mm de la cible (éq. 20). Dans les vues de côté,
+  la projection désigne la pièce, et c'est l'image qui donne son contour exact ; on n'efface jamais autour de la
+  cible. Si la cible est inconnue, on n'efface rien. La vue de dessus ne garde que ce qui est sur le tapis, et le seuil
+  de différence passe à 25, pour l'étoile verte.
+- Détection de la prise : l'ouverture minimale d'une pince qui tient la pièce passe de 9 à 5 %. Une étoile prise par
+  une pointe est tenue à 7 ou 8 % (6 des 10 épisodes MULTI_STAR_V2, et STAR_V2 n° 34) ; une pince vide lit 0,5 %.
+- `so101 retirer` : un fichier de la copie qui ne contient plus aucun épisode est retiré (cas des épisodes ajoutés
+  par une reprise d'enregistrement).
+
 ### Hors dépôt
+- MULTI enregistré (10 épisodes par forme, pièces côte à côte, souvent collées, pas empilées) ; vraies prises
+  ratées : MULTI_HEX n° 1 et MULTI_TRIANGLE n° 5 et 8 (pince fermée à vide), écartées par la préparation.
+- POUBELLE_V2 : 6 épisodes MULTI enregistrés par erreur à la fin (38 à 43) retirés ; 38 épisodes.
 - Jeux v1 locaux (CERCLE_1, HEX_1, STAR_2, TRIANGLE_1, 5,6 Go) mis à la corbeille après avoir vérifié qu'ils sont sur
   Hugging Face avec le même nombre d'épisodes et d'images.
 - POUBELLE_V2 enregistré (40 épisodes) ; épisodes 4 et 10 retirés (pas de prise) : 38 épisodes.

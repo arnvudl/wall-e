@@ -18,9 +18,10 @@ import numpy as np
 from scipy.optimize import least_squares
 
 GRIPPER_COLUMN = 5
-# Blocked on a piece the gripper reads between these openings (percent): 11.9 for the star up to 14.4 for the circle,
-# the idle closed gripper reads 0.5. It must have stopped moving, and the order must be "closed".
-HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG = (9.0, 20.0), 2.0, 0.5
+# Blocked on a piece the gripper reads between these openings (percent): 11.9 for the star held across, 7 to 8 for a star
+# caught by one point (6 of the 10 MULTI_STAR_V2 grasps), up to 14.4 for the circle; the idle closed gripper reads 0.5.
+# It must have stopped moving, and the order must be "closed".
+HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG = (5.0, 20.0), 2.0, 0.5
 MIN_HOLD_FRAMES = 8
 
 
