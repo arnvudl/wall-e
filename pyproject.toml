@@ -7,6 +7,8 @@ dependencies = [
     "lerobot[feetech,core-scripts]",
     "opencv-python",
     "pyserial",
+    # Rerun views and the local catalog of episodes (so101 rerun ...).
+    "rerun-sdk[datafusion]",
 ]
 
 [project.optional-dependencies]

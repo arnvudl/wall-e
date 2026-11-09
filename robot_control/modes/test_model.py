@@ -12,6 +12,9 @@ Command building is pure and unit-tested; running it needs the real arm.
 
 from __future__ import annotations
 
+from datetime import datetime
+from pathlib import Path
+
 from robot_control.modes.record import DATASET_ORG, cameras_option
 
 VLA_TYPES = {"pi05", "pi0", "smolvla", "pi0_fast", "xvla", "groot"}
@@ -21,6 +24,10 @@ VLA_TYPES = {"pi05", "pi0", "smolvla", "pi0_fast", "xvla", "groot"}
 # horizon of 10 and worse with 30. Synchronous inference plays the whole 50-action chunk, then pauses ~0.7 s.
 RTC_TYPES = {"pi05", "pi0"}
 RTC_ARGS = ["--inference.type=rtc", "--inference.rtc.execution_horizon=10", "--inference.rtc.max_guidance_weight=10.0"]
+# Each trial kept for Rerun: what the arm did and what the model planned (robot_control/rerun_view/live.py).
+TRACE_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "rollout_rerun.py"
+TRIALS_DIR = Path(__file__).resolve().parents[2] / "robot_control_data" / "rerun" / "essais"
+VERDICT_SUFFIX = {"r": "reussi", "e": "echec", "a": "non-compte"}
 
 
 def rollout_command(
@@ -91,3 +98,22 @@ def camera_mismatch(model_cameras: list[str], rename_map: dict[str, str] | None,
     """Model camera names that this PC cannot provide (after renaming)."""
     provided = {(rename_map or {}).get(f"observation.images.{name}", f"observation.images.{name}") for name in cameras}
     return sorted(set(model_cameras) - provided)
+
+
+def traced_rollout_argv(python: str, rrd: Path, command: list[str], viewer: bool = False) -> list[str]:
+    """The same trial as `lerobot-rollout <command>`, written to a Rerun file by scripts/rollout_rerun.py."""
+    return [python, str(TRACE_SCRIPT), "--rrd", str(rrd), *(["--viewer"] if viewer else []), "--", *command]
+
+
+def trial_file(folder: Path, model_label: str, now: datetime | None = None) -> Path:
+    return Path(folder) / f"{model_label}_{(now or datetime.now()):%Y%m%d-%H%M%S}.rrd"
+
+
+def mark_trial(path: Path, verdict: str) -> Path | None:
+    """Add the result to the trial's file name (r = réussi, e = échec, a = not counted). None if there is no file."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    marked = path.with_name(f"{path.stem}_{VERDICT_SUFFIX.get(verdict, 'non-compte')}{path.suffix}")
+    path.rename(marked)
+    return marked

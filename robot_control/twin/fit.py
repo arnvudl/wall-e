@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import cv2
 import numpy as np
 
@@ -32,16 +34,20 @@ def undistort(image: np.ndarray, camera: Camera) -> np.ndarray:
     return cv2.remap(image, map_x, map_y, cv2.INTER_LINEAR)
 
 
-def distort(image: np.ndarray, camera: Camera) -> np.ndarray:
-    """The picture of an ideal pinhole camera as `camera` (focal length and one radial term) would record it: what the
-    simulator renders becomes what the real cameras give."""
-    columns, rows = np.meshgrid(np.arange(camera.width), np.arange(camera.height))
-    distorted_x = (columns - camera.width / 2) / camera.f
-    distorted_y = (rows - camera.height / 2) / camera.f
+@lru_cache(maxsize=16)
+def _distortion_maps(f: float, k1: float, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
+    columns, rows = np.meshgrid(np.arange(width), np.arange(height))
+    distorted_x = (columns - width / 2) / f
+    distorted_y = (rows - height / 2) / f
     x, y = distorted_x.copy(), distorted_y.copy()
     for _ in range(10):  # invert u = f * x * (1 + k1 * r^2) by fixed-point iteration
-        factor = 1 + camera.k1 * (x * x + y * y)
+        factor = 1 + k1 * (x * x + y * y)
         x, y = distorted_x / factor, distorted_y / factor
-    map_x = (camera.f * x + camera.width / 2).astype(np.float32)
-    map_y = (camera.f * y + camera.height / 2).astype(np.float32)
+    return (f * x + width / 2).astype(np.float32), (f * y + height / 2).astype(np.float32)
+
+
+def distort(image: np.ndarray, camera: Camera) -> np.ndarray:
+    """The picture of an ideal pinhole camera as `camera` (focal length and one radial term) would record it: what the
+    simulator renders becomes what the real cameras give. The maps depend on the camera only: computed once (70 ms)."""
+    map_x, map_y = _distortion_maps(float(camera.f), float(camera.k1), int(camera.width), int(camera.height))
     return cv2.remap(image, map_x, map_y, cv2.INTER_LINEAR)

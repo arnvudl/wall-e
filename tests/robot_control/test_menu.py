@@ -74,11 +74,25 @@ def test_model_testing_and_results():
     assert _run(["3", "2", "q"]) == [["results"]]
 
 
+def test_a_kept_trial_opens_in_rerun_the_latest_by_default():
+    assert _run(["3", "3", "", "q"]) == [["rerun", "ouvrir"]]
+    assert _run(["3", "3", '"C:/essais/a.rrd"', "q"]) == [["rerun", "ouvrir", "C:/essais/a.rrd"]]
+
+
+def test_an_episode_opens_in_rerun_alone_or_next_to_the_twin():
+    assert _run(["4", "1", "STAR_V2", "3", "q"]) == [["rerun", "episode", "STAR_V2", "3"]]
+    assert _run(["4", "2", "HEX_V2", "", "q"]) == [["rerun", "episode", "HEX_V2", "0", "--jumeau"]]
+
+
+def test_the_quality_check_can_open_the_catalog():
+    assert _run(["4", "3", "", "q"]) == [["rerun", "qualite"]]
+    assert _run(["4", "3", "o", "q"]) == [["rerun", "qualite", "--catalogue"]]
+
+
 def test_data_and_training_entries():
-    assert _run(["4", "1", "STAR_2", "3", "q"]) == [["visualize", "--name", "STAR_2", "--episode", "3"]]
-    assert _run(["4", "2", "q"]) == [["prepare"]]
-    assert _run(["4", "3", "q"]) == [["push"]]
-    assert _run(["4", "4", "q"]) == [["train-commands"]]
+    assert _run(["4", "4", "q"]) == [["prepare"]]
+    assert _run(["4", "5", "q"]) == [["push"]]
+    assert _run(["4", "6", "q"]) == [["train-commands"]]
 
 
 def test_more_menu():

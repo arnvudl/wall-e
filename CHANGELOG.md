@@ -4,6 +4,44 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-09
+
+### Ajouté
+- **Rerun exploité à fond** (`robot_control/rerun_view/`, `so101 rerun …`, menus 3 et 4). Tout reste sur ce PC.
+  Les enregistrements sont seulement lus.
+  - **Un épisode en 3D** (`so101 rerun episode STAR_V2 3`, menu 4 → 1) : le bras d'après le URDF, placé par
+    `arm_base.json` sur la vraie vue du tapis, avec les zones, la poubelle et les ArUco. Les trois caméras calées sont
+    en place, avec leurs images, et la caméra du PC prend la pose mesurée pour cet épisode. Le bras s'affiche aussi
+    projeté dans chaque image. Courbes ordre / mesure par articulation, trajet du bout de pince (mesuré et
+    commandé), prise et dépôt dans les événements, contrôle qualité dans les propriétés. Environ 7 s par épisode.
+  - **Le jumeau à côté du réel** (`--jumeau`, menu 4 → 2) : MuJoCo rejoue les ordres de l'épisode. Le bras simulé
+    s'affiche en orange avec son trajet et son écart au vrai bras pour chaque articulation. Ses images sont en
+    option (`--images-jumeau 6`), car lentes : environ 1 s par image.
+  - **Contrôle qualité de tous les épisodes** (`so101 rerun qualite`, menu 4 → 3) : images perdues, pas de prise,
+    saut du leader de plus de 25°, attente de plus de 3 s, durée anormale. Le tableau est écrit dans
+    `robot_control_data/rerun/qualite.csv`. Avec `--catalogue`, un fichier Rerun allégé par épisode est créé
+    (trajets de la pince, courbes, événements, sans maillages du bras : 94 Mo et 19 s pour les 247 épisodes v2,
+    contre 5 Go avec les maillages) dans un catalogue local (`rerun.server`). La liste à revoir est une requête
+    sur ce catalogue, et le visionneur connecté ouvre n'importe quel épisode.
+  - **Chaque essai du modèle gardé** (question dans `so101 test-model`, `scripts/rollout_rerun.py`). À chaque
+    pas : posture, ordre, durée du pas, et les images un pas sur trois. À chaque bloc : les 50 ordres prévus
+    (courbe « prévu » et trajet prévu de la pince en 3D) et le temps de calcul. Le fichier prend le résultat
+    dans son nom. Pour l’inférence synchrone de SmolVLA ; pas pour RTC (pi0.5).
+- `rerun-sdk[datafusion]` (le catalogue en a besoin) dans les dépendances.
+
+### Hors dépôt
+- Contrôle qualité des 247 épisodes v2 de ce PC (CERCLE 64, HEX 60, STAR 60, TRIANGLE 63) : aucune image perdue,
+  aucun saut du leader. Un seul épisode à revoir, **STAR_V2 n° 34** (pas de prise détectée : la pince s'est fermée
+  presque à fond, de 0,5 à 8 %, alors qu'une étoile tenue reste vers 9 à 20 %). La pièce a sans doute été manquée.
+- Accroche de l'essai contrôlée hors ligne, sans le bras : `smolvla_formes_v1` sur 60 images de CERCLE_V2 n° 3 donne
+  2 blocs de 50 ordres, en degrés comme les vrais ordres, le 2e calculé en 0,43 s. Pas encore essayé sur le bras.
+
+### Modifié
+- Menu 4 renuméroté : 1 et 2 Rerun, 3 qualité, 4 préparer, 5 envoyer, 6 commandes d'entraînement,
+  7 diagnostic. Menu 3 → 3 : revoir un essai.
+- Jumeau : les cartes de distorsion de l'objectif sont calculées une fois par caméra, plus à chaque image
+  (`twin/fit.py`, 70 ms gagnés par image simulée).
+
 ## 2026-10-23
 
 ### Ajouté

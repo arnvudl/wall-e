@@ -783,6 +783,17 @@ $$
 qui reste informatif aux extrêmes : un résultat de 10 sur 10 correspond à un taux réel compris entre 72 et
 100 %. Nous ne concluons qu'aux écarts qui dépassent ces intervalles.
 
+**Instrumentation des essais.** Chaque essai sur le bras est enregistré dans un fichier Rerun [21] :
+à chaque pas de contrôle, la posture mesurée, l'ordre envoyé, la durée du pas et, un pas sur trois, les
+images ; à chaque bloc calculé par la politique, les 50 ordres prévus, sous deux formes : la valeur prévue
+de chaque articulation aux pas où elle sera jouée, et le trajet prévu du bout de la pince en 3D, par la
+cinématique directe du URDF dans le repère des marqueurs. Le bras est placé dans ce repère par la pose du pied
+et les décalages de zéro des articulations ajustés sur 181 saisies (`calibration/twin/arm_base.json`). Sur
+trois postures, le bout de pince calculé coïncide à moins de 1 mm avec celui du jumeau MuJoCo. Un essai raté
+se relit donc ainsi : la politique a-t-elle prévu un trajet vers la pièce que le bras n'a pas suivi
+(exécution), ou un trajet à côté (perception) ? Le temps de calcul de chaque bloc et le saut entre deux blocs
+s'y lisent directement. Le fichier porte le résultat de l'essai dans son nom.
+
 ---
 
 ## 8. Données de la v2
@@ -804,6 +815,16 @@ politique tolère un montage qui n'est jamais exactement le même d'une séance 
 
 *Tableau 8. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la
 pince, éq. (10).*
+
+**Contrôle des démonstrations avant l'entraînement.** Chaque épisode est vérifié à partir de ses seules
+valeurs articulaires et horodatages : images perdues (trous dans les horodatages), absence de saisie
+(signal de la pince, éq. (10)), saut de plus de 25° d'une articulation du leader entre deux images (une main
+ne va pas aussi vite : défaut de lecture du bras ou du bus), attente de plus de 3 s avant le premier
+mouvement, durée hors de [0,5 ; 1,6] fois la médiane du jeu. Ces mesures sont écrites comme propriétés des
+fichiers Rerun des épisodes. Un serveur de catalogue local [21] les indexe, et la liste des épisodes à revoir
+est obtenue par une requête sur ce catalogue, sur tous les jeux à la fois. Le même catalogue ouvre n'importe
+quel épisode dans le visualiseur, et le jumeau peut en rejouer les ordres à côté du vrai bras pour mesurer
+l'écart entre simulation et réalité.
 
 ---
 
@@ -937,3 +958,5 @@ version complète du défi, destinée au grand public, se trouve dans [defi-3-si
     [arXiv:1906.05838](https://arxiv.org/abs/1906.05838).
 20. M. Andrychowicz *et al.* Hindsight Experience Replay. *NeurIPS*, 2017.
     [arXiv:1707.01495](https://arxiv.org/abs/1707.01495).
+21. Rerun. *The Data Layer for Physical AI* (SDK 0.33 : enregistrement, visualiseur, catalogue).
+    [rerun.io/docs](https://rerun.io/docs/overview/what-is-rerun).

@@ -281,11 +281,32 @@ def run_test_model(
     )
     results_path = config.PROJECT_ROOT / "robot_control_data" / "evaluations.csv"
     model_label = repo.split("/")[-1]
+    trace = viewer = False
+    if policy_type not in RTC_TYPES:  # the trace hooks the synchronous inference only
+        trace = input_fn("Garder chaque essai dans Rerun (ce que le modèle a prévu, à revoir ensuite) ? (O/n) : ").strip().lower() != "n"
+        if trace:
+            viewer = input_fn("Le voir aussi en direct pendant l'essai ? Plus lourd pour le PC (o/N) : ").strip().lower() == "o"
     while True:
         if input_fn("\nPlacez la pièce, bras au repos. Entrée = lancer un essai, q = terminer : ").strip().lower() == "q":
             break
-        run_tool("lerobot-rollout", command)
+        trial = None
+        if trace:
+            import subprocess
+            import sys
+
+            from robot_control.modes.test_model import TRIALS_DIR, traced_rollout_argv, trial_file
+
+            trial = trial_file(TRIALS_DIR, model_label)
+            subprocess.call(traced_rollout_argv(sys.executable, trial, command, viewer))
+        else:
+            run_tool("lerobot-rollout", command)
         verdict = input_fn("Résultat : r = réussi, e = échec, a = ne pas compter : ").strip().lower()
+        if trial is not None:
+            from robot_control.modes.test_model import mark_trial
+
+            kept = mark_trial(trial, verdict)
+            if kept:
+                print(f"Essai gardé : {kept}  (revoir : so101 rerun ouvrir \"{kept}\")")
         if verdict in ("r", "e"):
             append_trial(results_path, model_label, task, verdict == "r")
             print(format_summary([line for line in summarize(results_path) if line["model"] == model_label]))

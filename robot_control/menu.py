@@ -116,32 +116,50 @@ def _record_menu(input_fn, run_command, count: Callable[[str], int]) -> None:
 
 
 def _model_menu(input_fn, run_command) -> None:
-    _pick(input_fn, run_command, "Tester un modèle", [
-        ("Essais sur le bras (notés réussi / raté) ou correction au leader", ["test-model", *ARMS]),
-        ("Bilan des essais (taux de réussite et intervalle de confiance)", ["results"]),
+    choice = _ask(input_fn, "Tester un modèle", [
+        "Essais sur le bras (notés réussi / raté) ou correction au leader",
+        "Bilan des essais (taux de réussite et intervalle de confiance)",
+        "Revoir un essai gardé dans Rerun (ce que le modèle a prévu, bloc par bloc)",
     ])
+    if choice == "1":
+        _run(run_command, ["test-model", *ARMS])
+    elif choice == "2":
+        _run(run_command, ["results"])
+    elif choice == "3":
+        path = input_fn("Fichier .rrd (vide = le dernier essai) : ").strip().strip('"')
+        _run(run_command, ["rerun", "ouvrir", *([path] if path else [])])
+
+
+def _ask_episode(input_fn) -> tuple[str, str]:
+    name = input_fn("Nom du jeu de données (ex. STAR_V2) : ").strip()
+    episode = input_fn("Numéro d'épisode [0] : ").strip() or "0"
+    return name, episode
 
 
 def _data_menu(input_fn, run_command) -> None:
     choice = _ask(input_fn, "Données et entraînement", [
-        "Relire un enregistrement",
+        "Revoir un épisode dans Rerun (bras en 3D, caméras en place, ordres et mesures)",
+        "Revoir un épisode à côté du jumeau (MuJoCo rejoue les mêmes ordres)",
+        "Contrôle qualité de tous les épisodes (et catalogue Rerun)",
         "Préparer les données pour l'entraînement (fusion, consignes, jeu de test)",
         "Envoyer un jeu de données sur Hugging Face",
         "Commandes d'entraînement (Runpod ou serveur de l'école)",
         "Diagnostiquer un entraînement (journal : meilleure étape, sur-apprentissage, plateau)",
     ])
-    if choice == "1":
-        name = input_fn("Nom du jeu de données : ").strip()
-        episode = input_fn("Numéro d'épisode [0] : ").strip() or "0"
+    if choice in ("1", "2"):
+        name, episode = _ask_episode(input_fn)
         if name:
-            _run(run_command, ["visualize", "--name", name, "--episode", episode])
-    elif choice == "2":
-        _run(run_command, ["prepare"])
+            _run(run_command, ["rerun", "episode", name, episode, *(["--jumeau"] if choice == "2" else [])])
     elif choice == "3":
-        _run(run_command, ["push"])
+        catalog = input_fn("Ouvrir aussi le catalogue de tous les épisodes dans Rerun ? (o/N) : ").strip().lower() == "o"
+        _run(run_command, ["rerun", "qualite", *(["--catalogue"] if catalog else [])])
     elif choice == "4":
-        _run(run_command, ["train-commands"])
+        _run(run_command, ["prepare"])
     elif choice == "5":
+        _run(run_command, ["push"])
+    elif choice == "6":
+        _run(run_command, ["train-commands"])
+    elif choice == "7":
         log = input_fn("Fichier journal (train_<modèle>.log) : ").strip().strip('"')
         if log:
             steps = input_fn("Nombre total d'étapes (vide = inconnu) : ").strip()

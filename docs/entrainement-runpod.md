@@ -7,7 +7,7 @@ SmolVLA sur `formes_v1` (12 octobre 2026, lancé par Tim) et tout ce qui a coût
 
 ```mermaid
 flowchart TD
-    A["PC : menu 4 → 4<br/>modèle + jeu préparé"] --> B["Script<br/>outputs/train/JOB_runpod.sh"]
+    A["PC : menu 4 → 6<br/>modèle + jeu préparé"] --> B["Script<br/>outputs/train/JOB_runpod.sh"]
     B --> C["Runpod : déployer un pod<br/>(carte, modèle PyTorch, disque)"]
     C --> D["Jupyter : Upload du script<br/>puis bash JOB_runpod.sh"]
     D --> E["hf auth login<br/>(jeton en écriture, tapé par l'humain)"]
@@ -17,7 +17,7 @@ flowchart TD
     G -- non --> F
 ```
 
-1. **Sur le PC :** menu 4 → 4, choisir le modèle et le jeu préparé. Le script contient l'installation
+1. **Sur le PC :** menu 4 → 6, choisir le modèle et le jeu préparé. Le script contient l'installation
    de LeRobot, la commande `lerobot-train` complète et un **envoi automatique** de chaque sauvegarde
    vers `Wall-E-Romo/<job>_step<N>` (privé) pendant l'entraînement.
 2. **Sur Runpod :** déployer le pod. **Le collage dans le terminal web ne marche pas** : ouvrir Jupyter,

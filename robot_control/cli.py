@@ -221,6 +221,23 @@ def build_parser() -> argparse.ArgumentParser:
     visualize_parser.add_argument("--name", default="triangle_good")
     visualize_parser.add_argument("--episode", type=int, default=0)
 
+    rerun_parser = subparsers.add_parser("rerun", help="Revoir dans Rerun : un épisode en 3D, la qualité de tous, un essai du modèle")
+    rerun_sub = rerun_parser.add_subparsers(dest="rerun_mode", required=True)
+    rerun_episode = rerun_sub.add_parser("episode", help="Un épisode : bras en 3D dans la cellule, caméras en place, courbes")
+    rerun_episode.add_argument("dataset", help="ex. STAR_V2")
+    rerun_episode.add_argument("episode", type=int)
+    rerun_episode.add_argument("--jumeau", action="store_true", help="le jumeau MuJoCo rejoue les mêmes ordres, à côté")
+    rerun_episode.add_argument("--images-jumeau", type=int, default=0, metavar="N",
+                               help="images du jumeau toutes les N images (lent : environ 1 s par image ; 6 = 5 par seconde)")
+    rerun_episode.add_argument("--une-image-sur", type=int, default=1, metavar="N", help="alléger : une image des caméras sur N")
+    rerun_quality = rerun_sub.add_parser("qualite", help="Contrôle de tous les épisodes, et catalogue Rerun")
+    rerun_quality.add_argument("datasets", nargs="*", help="par défaut : tous les jeux _V2 de ce PC")
+    rerun_quality.add_argument("--catalogue", action="store_true", help="ouvrir tous les épisodes dans le catalogue Rerun")
+    rerun_quality.add_argument("--images", type=int, default=0, metavar="N",
+                               help="mettre les images des caméras dans les fichiers du catalogue (une sur N)")
+    rerun_open = rerun_sub.add_parser("ouvrir", help="Ouvrir un fichier Rerun (par défaut le dernier essai du modèle)")
+    rerun_open.add_argument("path", nargs="?")
+
     run_parser = subparsers.add_parser("run", help="Pipeline complet (stub)")
     run_parser.add_argument("--skip-check", action="store_true")
 
@@ -401,6 +418,16 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     if args.mode == "visualize":
         return run_visualize(args.name, args.episode)
+
+    if args.mode == "rerun":
+        from robot_control.modes import rerun_tools
+
+        if args.rerun_mode == "episode":
+            return rerun_tools.run_episode(args.dataset, args.episode, twin=args.jumeau,
+                                           twin_pictures_every=args.images_jumeau, every=args.une_image_sur)
+        if args.rerun_mode == "qualite":
+            return rerun_tools.run_quality(args.datasets, pictures_every=args.images, serve=args.catalogue)
+        return rerun_tools.run_open(args.path)
 
     if args.mode == "record":
         follower_port = _resolve_port(None, args.follower_id)
