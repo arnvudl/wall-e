@@ -68,8 +68,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Pour comparaison, deux positions à 3 cm d'écart diffèrent de 6,5° à la base, 10 à 11° à l'épaule, 15° au coude et
   5 à 7° au poignet. Le degré 2 est retenu : la base, l'épaule et le coude distinguent deux pièces voisines, pas la
   flexion du poignet.
-- Trajets de dépose tirés de 182 démos : les cases 1-1, 1-2 et 2-1 sont atteintes à 2 à 5 mm près. Pour la case 2-2
-  (en bas à droite), la démo la plus proche lâche à 44 mm : elle est à enregistrer au leader.
+- Trajets de dépose tirés des 246 démos v2 (CERCLE_V2 restauré compris), grille 2 × 2 retenue : les 4 cases sont
+  atteintes à 2 à 5 mm près. Sans le cercle, la case 2-2 (en bas à droite) ne l'était pas (44 mm).
 - Chaîne v2 essayée de bout en bout sur des copies liées de HEX_V2 (entraînement) et TRIANGLE_V2 (test) : 60 épisodes,
   10 530 images au lieu de 19 792 après la coupe, état de 10 valeurs, images lues par LeRobot.
 - **Pas d'entraînement SmolVLA sur le jeu « cible »**, fait sur ce PC à partir de `smolvla_formes_v1` (les poids de

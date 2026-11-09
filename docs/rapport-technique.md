@@ -637,8 +637,7 @@ chaque case d'une grille posée sur la zone d'échange, on garde le trajet qui l
 la case (bout de pince par cinématique directe), sans saut de plus de 8° entre deux ordres. Le trajet commence à la
 posture de saisie de sa propre démonstration. Au départ, l'écart avec la posture réelle du bras, Δ = q<sub>t₀</sub> − a<sub>0</sub>,
 est donc ajouté aux ordres puis s'efface linéairement en 15 pas (0,5 s) : a'<sub>k</sub> = a<sub>k</sub> + max(0, 1 − k/15) Δ.
-Avec une grille 2 × 2, trois cases sont atteintes à 2 à 5 mm près. La quatrième, la plus éloignée du bras, ne l'est par
-aucune démonstration et doit être enregistrée au bras meneur.
+Avec une grille 2 × 2 et les 246 démonstrations v2, les quatre cases sont atteintes à 2 à 5 mm près.
 
 ### 5.12 Algorithme
 
