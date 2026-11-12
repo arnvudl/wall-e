@@ -65,14 +65,15 @@ def load_empty_cells(folder: Path = EMPTY_DIR) -> dict[str, np.ndarray]:
 
 
 def read_scene(firsts: dict, empties: dict, task: str, translator, cameras: dict, layout: dict, top_view_bgr,
-               base_xy, tip_xy, colour_of, find_colour) -> LiveScene:
+               base_xy, tip_xy, colour_of, find_colour, target_xy=None, refit_side: bool = True) -> LiveScene:
     """`find_colour(image_bgr, camera, colour) -> xy or None` (twin.grasps.piece_position); `colour_of(task)`."""
     top = cameras["dessus"]
     pieces = pieces_in_top_view(firsts["dessus"], empties["dessus"], top) if "dessus" in empties else []
     pieces = away_from_arm(pieces, base_xy, tip_xy)
     colour = colour_of(task)
-    target_xy = None
-    if colour is not None:
+    if target_xy is not None:
+        pass                                    # the automatic mode already knows which piece it wants
+    elif colour is not None:
         image_bgr = cv2.cvtColor(firsts["dessus"], cv2.COLOR_RGB2BGR)
         best = max(pieces, key=lambda p: colour_share(p, image_bgr, colour), default=None)
         if best is not None and colour_share(best, image_bgr, colour) >= MIN_COLOUR_SHARE:
@@ -93,7 +94,7 @@ def read_scene(firsts: dict, empties: dict, task: str, translator, cameras: dict
     # pieces are all still in place at the first picture, so the "still there at the end" test passes for each of them.
     erase_these = erasable(pieces, keep, firsts["dessus"], empties["dessus"]) if keep else []
     fitted = dict(cameras)
-    for view in SIDE_VIEWS:
+    for view in SIDE_VIEWS if refit_side else ():
         if view in firsts and view in fitted:
             fitted[view], _ = fit_side_camera(firsts[view], fitted[view], layout, top_view_bgr)
     views = [v for v in firsts if v in empties]

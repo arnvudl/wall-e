@@ -21,7 +21,7 @@ import numpy as np
 PROJECT = Path(__file__).resolve().parents[2]
 DROPS_DIR = PROJECT / "calibration" / "depose"
 GRIPPER = 5
-AFTER_RELEASE_FRAMES = 30   # kept after the release: the gripper opens and the arm rises clear of the piece
+AFTER_RELEASE_FRAMES = 10_000   # kept after the release: the whole way back to rest, as the operator did (a demo ends at rest)
 BLEND_FRAMES = 15           # half a second to fade the offset between the arm's grasp posture and the path's
 MAX_STEP_DEG = 8.0          # a path with a bigger jump between two orders is not kept
 

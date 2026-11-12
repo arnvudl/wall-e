@@ -23,6 +23,8 @@ from robot_control.target.drops import DropPath, blend_from
 from robot_control.twin.grasps import GRIPPER_COLUMN, HOLD_BLOCKED, HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG
 
 HOLD_TICKS = 6     # consecutive steps with the piece held before the drop starts (0.2 s)
+REST = np.array([0.0, -106.0, 96.0, 65.0, 25.0, 0.5])   # the folded arm (LeRobot units; the demos end like this)
+RETURN_TICKS = 90  # 3 s to go back to rest after a failure
 
 
 class GraspWatch:
@@ -45,7 +47,9 @@ class GraspWatch:
 class V2Trial:
     drop: DropPath
     target: np.ndarray | None = None     # (4,) target posture, None for a model trained without it
-    phase: str = "modele"                # "modele" -> "depose" -> "fini"
+    phase: str = "modele"                # "modele" -> "depose" -> "fini" ; "retour" after a failure
+    max_model_ticks: int | None = None   # give up on the grasp after this many steps (30 per second)
+    outcome: str = ""                    # "depose" (piece taken and dropped) or "echec" (no grasp in time)
 
     def __post_init__(self):
         self.watch = GraspWatch()
@@ -61,14 +65,24 @@ class V2Trial:
         """The order to send after the model gave `order`; switches to the drop once the piece is held."""
         order = np.asarray(order, float)
         if self.watch.update(state, order):
-            self.phase, self.grasp_tick = "depose", tick
+            self.phase, self.grasp_tick, self.outcome = "depose", tick, "depose"
             self.path = blend_from(state, self.drop.orders)
             self.step = 0
             return self.next_order()
+        if self.max_model_ticks is not None and tick >= self.max_model_ticks:
+            return self.abort(state)
         return order
 
+    def abort(self, state) -> np.ndarray:
+        """No grasp in time: open the gripper and go back to rest (a straight move of the joints, 3 s)."""
+        state = np.asarray(state, float)[:6]
+        weights = np.linspace(0.0, 1.0, RETURN_TICKS)[:, None]
+        self.path = (1 - weights) * state + weights * REST
+        self.phase, self.outcome, self.step = "retour", "echec", 0
+        return self.next_order()
+
     def next_order(self) -> np.ndarray:
-        """During the drop: the next order of the path; at its end the last one, held."""
+        """During the drop (or the return to rest): the next order of the path; at its end the last one, held."""
         order = self.path[min(self.step, len(self.path) - 1)]
         self.step += 1
         if self.step >= len(self.path):

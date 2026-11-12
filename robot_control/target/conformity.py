@@ -1,0 +1,220 @@
+"""Which pieces are on the mat, and which are conform, from the top camera alone (calibrated in millimetres).
+
+1. Where: what differs from the picture of the empty cell (masking.pieces_in_top_view). Pale or dark things (the white
+   arm, the cable, the box) are not pieces: a piece is saturated.
+2. Touching pieces: a blob that holds two or more hue families (orange, yellow, green, red) is cut by hue, so that two
+   touching pieces of different colours stay two pieces.
+2b. Exact outline: the blob is only a hint. The piece's own colour (Lab distance to its median colour) gives a clean
+   contour: the mat's grid lines no longer make it jagged.
+3. Colour family: orange, yellow, green or red from the hue; any other hue is "inconnue". The colour tells the shape
+   expected (orange circle, yellow hexagon, green star, red triangle).
+4. Shape check: a circle and a hexagon look the same at this resolution (solidity 0.94 and fill 0.81 for both), so the
+   geometry only tells round / triangle / star apart. A red hexagon is caught by its colour, a yellow star by its outline.
+5. Size: the area in mm^2 (contour put on the plane of the piece's top face) against the area measured on the 326 recorded
+   episodes for that shape (spread within +-8 %).
+
+A piece is conform when colour, outline and size agree. Otherwise the reasons are given ("couleur", "forme", "taille"):
+the interface shows them, and the piece goes to the trash. The size tolerance is 20 %; the photos of non-conform pieces
+(so101 photo --state defaut_couleur) are the way to tighten it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+from robot_control.target.masking import pieces_in_top_view
+
+PIECE_TOP_Z = 0.0135
+SHAPE_OF_COLOUR = {"orange": "circle", "jaune": "hexagon", "vert": "star", "rouge": "triangle"}
+SHAPE_LABEL = {"circle": "cercle", "hexagon": "hexagone", "star": "étoile", "triangle": "triangle"}
+TASKS = {"circle": "Pick the orange circle", "hexagon": "Pick the yellow hexagon", "star": "Pick the green star",
+         "triangle": "Pick the red triangle"}
+# Area (mm^2) of each conform piece as the top camera measures it (median of the recorded episodes; the nominal areas of
+# the CAD model are 662 / 446 / 284 / 424: the colour contour is a little smaller for the round ones).
+REFERENCE_AREA_MM2 = {"circle": 527.0, "hexagon": 458.0, "star": 332.0, "triangle": 322.0}
+SIZE_TOLERANCE = 0.20
+# Reference hues (OpenCV, 0-179) of the four conform colours and how far a hue may be from its reference.
+HUES = {"orange": 14.0, "jaune": 28.0, "vert": 82.0, "rouge": 0.0}
+HUE_SPREAD = 9.0
+MIN_SATURATION = 60          # a piece is saturated; the white arm, the cable and the box are not
+COLOUR_DISTANCE = 22.0       # Lab distance to the piece's median colour, to take a pixel as part of the piece
+AREA_RANGE_MM2 = (120.0, 1500.0)
+
+
+@dataclass
+class PieceInfo:
+    number: int
+    centre_m: tuple[float, float]
+    outline_px: np.ndarray
+    area_mm2: float
+    shape: str | None            # the shape the colour announces (None for an unknown colour)
+    colour: str
+    conform: bool
+    reasons: list[str] = field(default_factory=list)
+    saturation: float = 0.0
+    solidity: float = 0.0
+    fill: float = 0.0
+
+    @property
+    def size_ratio(self) -> float | None:
+        return None if self.shape is None else self.area_mm2 / REFERENCE_AREA_MM2[self.shape]
+
+    @property
+    def label(self) -> str:
+        return f"{SHAPE_LABEL[self.shape]} {self.colour}" if self.shape else "pièce inconnue"
+
+    @property
+    def task(self) -> str:
+        """The instruction the model was trained with for this piece (the trash one for a non-conform piece)."""
+        return TASKS[self.shape] if self.conform else "Trash the defective piece"
+
+
+def _polygon_area(points: np.ndarray) -> float:
+    x, y = points[:, 0], points[:, 1]
+    return float(abs(0.5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)))
+
+
+def contour_features(outline_px: np.ndarray) -> dict:
+    """Size-free shape descriptors of a contour: solidity (area / convex hull), fill (area / smallest enclosing circle)."""
+    points = np.asarray(outline_px, np.float32).reshape(-1, 1, 2)
+    area = max(cv2.contourArea(points), 1e-6)
+    hull = max(cv2.contourArea(cv2.convexHull(points)), 1e-6)
+    (_, _), radius = cv2.minEnclosingCircle(points)
+    return {"solidity": float(area / hull), "fill": float(area / (np.pi * max(radius, 1e-6) ** 2))}
+
+
+def geometry_class(features: dict) -> str:
+    """round (circle, hexagon), triangle or star, from the outline alone (thresholds between the measured spreads:
+    round solidity 0.91-0.96, triangle 0.82-0.90, star 0.58-0.78)."""
+    if features["solidity"] >= 0.88 and features["fill"] >= 0.65:
+        return "round"
+    return "triangle" if features["solidity"] >= 0.80 else "star"
+
+
+GEOMETRY_OF_SHAPE = {"circle": "round", "hexagon": "round", "triangle": "triangle", "star": "star"}
+
+
+def refine_outline(image_rgb: np.ndarray, outline_px: np.ndarray, distance: float = COLOUR_DISTANCE) -> np.ndarray:
+    """The piece's contour from its own colour inside the blob's neighbourhood (never larger than the blob grown by 4 px)."""
+    shape = image_rgb.shape[:2]
+    blob = np.zeros(shape, np.uint8)
+    cv2.fillPoly(blob, [np.round(outline_px).astype(np.int32)], 1)
+    core = cv2.erode(blob, np.ones((3, 3), np.uint8), iterations=2)
+    if core.sum() < 6:
+        core = blob
+    lab = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    colour = np.median(lab[core.astype(bool)], axis=0)
+    near = cv2.dilate(blob, np.ones((9, 9), np.uint8)).astype(bool)
+    region = ((np.linalg.norm(lab - colour, axis=2) < distance) & near).astype(np.uint8)
+    region = cv2.morphologyEx(region, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    region = cv2.morphologyEx(region, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    count, labels = cv2.connectedComponents(region)
+    best, overlap = None, 0
+    for label in range(1, count):
+        shared = int(((labels == label) & core.astype(bool)).sum())
+        if shared > overlap:
+            best, overlap = label, shared
+    if best is None:
+        return outline_px
+    contours, _ = cv2.findContours((labels == best).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    return max(contours, key=cv2.contourArea).reshape(-1, 2).astype(float)
+
+
+def hue_saturation_of(image_rgb: np.ndarray, outline_px: np.ndarray) -> tuple[float, float]:
+    mask = np.zeros(image_rgb.shape[:2], np.uint8)
+    cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
+    core = cv2.erode(mask, np.ones((3, 3), np.uint8)).astype(bool)
+    if core.sum() < 4:
+        core = mask.astype(bool)
+    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)[core]
+    return float(np.median(hsv[:, 0])), float(np.median(hsv[:, 1]))
+
+
+def colour_family(hue: float, saturation: float) -> str:
+    """"orange", "jaune", "vert", "rouge", or "inconnue" for a pale colour or a hue that is none of the four."""
+    if saturation < MIN_SATURATION:
+        return "inconnue"
+    distances = {name: min(abs(hue - ref), 180 - abs(hue - ref)) for name, ref in HUES.items()}
+    name = min(distances, key=distances.get)
+    return name if distances[name] <= HUE_SPREAD else "inconnue"
+
+
+def judge(colour: str, area_mm2: float, features: dict, tolerance: float = SIZE_TOLERANCE) -> tuple[str | None, list[str]]:
+    """(shape announced by the colour, reasons why the piece is not conform)."""
+    shape = SHAPE_OF_COLOUR.get(colour)
+    if shape is None:
+        return None, ["couleur"]
+    reasons = []
+    if geometry_class(features) != GEOMETRY_OF_SHAPE[shape]:
+        reasons.append("forme")
+    if abs(area_mm2 / REFERENCE_AREA_MM2[shape] - 1.0) > tolerance:
+        reasons.append("taille")
+    return shape, reasons
+
+
+MAT_BOUNDS_M = ((-0.02, 0.56), (-0.40, 0.04))
+SPLIT_MIN_PIXELS = 70      # a hue family must cover this many pixels of a blob to count as a piece of its own
+ARM_CLEARANCE_M = 0.05
+
+
+def hue_families(hsv: np.ndarray) -> np.ndarray:
+    """Per pixel: 0 = other, 1..4 = orange, jaune, vert, rouge (nearest reference hue within HUE_SPREAD)."""
+    hue = hsv[..., 0].astype(np.float32)
+    names = list(HUES)
+    distance = np.stack([np.minimum(np.abs(hue - HUES[n]), 180 - np.abs(hue - HUES[n])) for n in names])
+    return np.where(distance.min(0) <= HUE_SPREAD, distance.argmin(0) + 1, 0).astype(np.uint8)
+
+
+def split_by_hue(image_rgb: np.ndarray, outline_px: np.ndarray) -> list[np.ndarray]:
+    """The outlines of the pieces inside a blob: the blob itself, or one outline per hue family when it holds several."""
+    mask = np.zeros(image_rgb.shape[:2], np.uint8)
+    cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
+    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)
+    families = hue_families(hsv)
+    parts = []
+    for index in range(1, len(HUES) + 1):
+        part = ((families == index) & (hsv[..., 1] >= MIN_SATURATION) & mask.astype(bool)).astype(np.uint8)
+        part = cv2.morphologyEx(part, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(part)
+        for label in range(1, count):
+            if stats[label, cv2.CC_STAT_AREA] >= SPLIT_MIN_PIXELS:
+                contours, _ = cv2.findContours((labels == label).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+                parts.append(max(contours, key=cv2.contourArea).reshape(-1, 2).astype(float))
+    return parts if len(parts) >= 2 else [outline_px]
+
+
+def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=None, tip_xy=None,
+            tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M) -> list[PieceInfo]:
+    """The pieces seen from above, numbered from left to right as the camera shows them, each with its verdict."""
+    infos = []
+    # Touching pieces make one big, possibly long blob: no size or shape limit here, split_by_hue cuts it.
+    for blob in pieces_in_top_view(image_rgb, empty_rgb, top_camera, area=(60, 12000), bounds=None, max_aspect=None):
+        for part in split_by_hue(image_rgb, blob.outline_px):
+            outline = refine_outline(image_rgb, part)
+            hue, saturation = hue_saturation_of(image_rgb, outline)
+            if saturation < MIN_SATURATION:
+                continue
+            centre = top_camera.backproject_to_plane(outline.mean(0)[None], z=PIECE_TOP_Z)[0, :2]
+            if bounds is not None and not (bounds[0][0] < centre[0] < bounds[0][1] and bounds[1][0] < centre[1] < bounds[1][1]):
+                continue
+            if base_xy is not None and tip_xy is not None:
+                base, tip = np.asarray(base_xy, float)[:2], np.asarray(tip_xy, float)[:2]
+                axis = tip - base
+                t = np.clip(np.dot(centre - base, axis) / max(np.dot(axis, axis), 1e-9), 0.0, 1.0)
+                if np.linalg.norm(centre - (base + t * axis)) <= ARM_CLEARANCE_M:
+                    continue                                # along the arm: its cables are saturated too
+            area = _polygon_area(top_camera.backproject_to_plane(outline, z=PIECE_TOP_Z)[:, :2]) * 1e6
+            if not AREA_RANGE_MM2[0] <= area <= AREA_RANGE_MM2[1]:
+                continue
+            features = contour_features(outline)
+            colour = colour_family(hue, saturation)
+            shape, reasons = judge(colour, area, features, tolerance)
+            infos.append(PieceInfo(0, (float(centre[0]), float(centre[1])), outline, area, shape, colour, not reasons, reasons,
+                                   saturation, features["solidity"], features["fill"]))
+    infos.sort(key=lambda info: float(info.outline_px[:, 0].mean()))
+    for number, info in enumerate(infos, start=1):
+        info.number = number
+    return infos

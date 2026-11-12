@@ -32,15 +32,29 @@ def state_size(engine) -> int:
     return 6
 
 
-def install_v2(trial_factory, log=print) -> dict:
+def install_v2(trial_factory, log=print, result_file: Path | None = None, finish_ticks: int = 15) -> dict:
     """Hook the v2 loop into LeRobot's synchronous inference. `trial_factory(obs_frame, wants_target)` reads the scene on
-    the first step and returns (V2Trial, LiveScene)."""
+    the first step and returns (V2Trial, LiveScene). When the trial is over (drop done and arm at rest, or a failed grasp
+    and the arm back at rest) the run stops itself, like Ctrl+C, and the result is written to `result_file`."""
+    import json
+    import signal
+
     import numpy as np
     import torch
     from lerobot.rollout.inference.sync import SyncInferenceEngine
 
     original = SyncInferenceEngine.get_action
-    shared = {"tick": 0, "trial": None, "scene": None, "phase": None}
+    shared = {"tick": 0, "trial": None, "scene": None, "phase": None, "done_at": None}
+    names = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : dépose rejouée.",
+             "retour": "Pas de prise à temps : retour au repos.", "fini": "Terminé : le bras est au repos."}
+
+    def write_result() -> None:
+        trial = shared["trial"]
+        if result_file is None:
+            return
+        outcome = trial.outcome if trial is not None else "erreur"
+        Path(result_file).write_text(json.dumps({"outcome": outcome or "interrompu", "grasp_tick": getattr(trial, "grasp_tick", None),
+                                                 "ticks": shared["tick"]}), encoding="utf-8")
 
     def v2_get_action(self, obs_frame):
         if obs_frame is None:
@@ -54,8 +68,13 @@ def install_v2(trial_factory, log=print) -> dict:
         trial, scene = shared["trial"], shared["scene"]
         if trial.phase != shared["phase"]:
             shared["phase"] = trial.phase
-            log({"modele": "Le modèle approche et saisit.", "depose": f"Pièce tenue (pas {tick}) : dépose rejouée.",
-                 "fini": "Dépose terminée : le bras reste en place."}[trial.phase])
+            log(f"{names[trial.phase]} (pas {tick})")
+        if trial.phase == "fini":
+            shared["done_at"] = shared["done_at"] if shared["done_at"] is not None else tick
+            if tick - shared["done_at"] >= finish_ticks:
+                write_result()
+                signal.raise_signal(signal.SIGINT)      # stops lerobot-rollout the way Ctrl+C does
+            return torch.tensor(trial.path[-1], dtype=torch.float32)
         if trial.phase != "modele":
             return torch.tensor(trial.next_order(), dtype=torch.float32)
         frame = dict(obs_frame)
@@ -66,14 +85,15 @@ def install_v2(trial_factory, log=print) -> dict:
         order = trial.after_model(tick, state, action.numpy())
         if trial.phase != shared["phase"]:
             shared["phase"] = trial.phase
-            log(f"Pièce tenue (pas {tick}) : dépose rejouée.")
+            log(f"{names[trial.phase]} (pas {tick})")
         return torch.tensor(order, dtype=torch.float32)
 
     SyncInferenceEngine.get_action = v2_get_action
+    shared["write_result"] = write_result
     return shared
 
 
-def make_factory(case: str, task: str, log=print):
+def make_factory(case: str, task: str, log=print, target_xy=None, timeout_s: float | None = None):
     import cv2
     import numpy as np
 
@@ -103,11 +123,13 @@ def make_factory(case: str, task: str, log=print):
         state = np.asarray(obs_frame["observation.state"], float)[:6]
         scene = read_scene(firsts, empties, task, translator, dict(load_cameras()), stored.layout, top_view,
                            [kinematics.base["x_m"], kinematics.base["y_m"]], kinematics.tool_point(state), colour_of,
-                           lambda image, camera, colour: piece_position(image, camera, colour, PIECE_CENTRE_Z))
+                           lambda image, camera, colour: piece_position(image, camera, colour, PIECE_CENTRE_Z),
+                           target_xy=target_xy)
         log(f"Cible en ({scene.target_xy[0]:.3f} ; {scene.target_xy[1]:.3f}) m, posture cible "
             f"{np.round(scene.target_posture, 1).tolist()} ; {scene.pieces} pièces vues, {scene.erased} effacées ; "
             f"dépose : {drop.name}" + ("" if wants_target else " (modèle sans posture cible)"))
-        return V2Trial(drop, scene.target_posture if wants_target else None), scene
+        limit = None if timeout_s is None else int(timeout_s * 30)
+        return V2Trial(drop, scene.target_posture if wants_target else None, max_model_ticks=limit), scene
 
     return factory
 
@@ -116,11 +138,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--case", default="case_1_1", help="case de la zone d'échange (calibration/depose)")
     parser.add_argument("--rrd", type=Path, default=None, help="garder l'essai pour Rerun")
+    parser.add_argument("--target-xy", type=float, nargs=2, default=None, metavar=("X", "Y"), help="position de la pièce (m, repère ArUco 0)")
+    parser.add_argument("--timeout", type=float, default=None, help="secondes pour saisir avant de rentrer au repos")
+    parser.add_argument("--result", type=Path, default=None, help="fichier JSON du résultat (mode automatique)")
     args, rest = parser.parse_known_args()
     rest = [a for a in rest if a != "--"]
     task = next((a.split("=", 1)[1] for a in rest if a.startswith("--task=")), "")
 
-    install_v2(make_factory(args.case, task))
+    shared = install_v2(make_factory(args.case, task, target_xy=args.target_xy, timeout_s=args.timeout), result_file=args.result)
     if args.rrd is not None:          # the trace wraps the v2 loop: it sees the orders really sent
         spec = importlib.util.spec_from_file_location("rollout_rerun", ROOT / "scripts" / "rollout_rerun.py")
         trace_module = importlib.util.module_from_spec(spec)
@@ -141,6 +166,8 @@ def main() -> int:
     try:
         rollout_main()
     finally:
+        if args.result is not None and not args.result.exists():
+            shared["write_result"]()
         if args.rrd is not None:
             import rerun as rr
 

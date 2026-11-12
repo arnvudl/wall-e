@@ -1,0 +1,94 @@
+"""What the automatic mode shows and what it is told: two small JSON files and one picture, in robot_control_data/auto/.
+
+state.json    written by the controller (status, queue, counters, last lines), read by the page;
+control.json  written by the page (run or stop), read by the controller;
+view.jpg      the top camera with every piece outlined (green: conform, red: not conform, yellow: next).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+AUTO_DIR = Path(__file__).resolve().parents[2] / "robot_control_data" / "auto"
+GREEN, RED, YELLOW, GREY = (60, 200, 90), (230, 60, 60), (255, 220, 40), (150, 150, 150)
+
+
+def write_json(path: Path, data: dict) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def read_json(path: Path, default: dict) -> dict:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return dict(default)
+
+
+def annotate(image_rgb: np.ndarray, pieces: list, current=None, abandoned=()) -> np.ndarray:
+    """The picture with each piece outlined and numbered."""
+    out = image_rgb.copy()
+    for piece in pieces:
+        points = np.round(piece.outline_px).astype(np.int32)
+        colour = GREY if piece.number in abandoned else (GREEN if piece.conform else RED)
+        thickness = 1
+        if current is not None and piece.number == current:
+            colour, thickness = YELLOW, 2
+        cv2.polylines(out, [points], True, colour, thickness)
+        x, y = points[:, 0].max() + 3, points[:, 1].min()
+        cv2.putText(out, str(piece.number), (int(x), int(y) + 8), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
+    return out
+
+
+class AutoState:
+    """The controller's side: keeps the counters and the last lines, writes state.json and view.jpg, reads control.json."""
+
+    def __init__(self, folder: Path = AUTO_DIR, keep_lines: int = 12):
+        self.folder = Path(folder)
+        self.keep_lines = keep_lines
+        self.data = {"status": "arrêté", "message": "En attente.", "queue": [], "current": None,
+                     "delivered": 0, "trashed": 0, "failed": 0, "log": [], "updated": 0.0, "mode": ""}
+
+    @property
+    def state_file(self) -> Path:
+        return self.folder / "state.json"
+
+    @property
+    def control_file(self) -> Path:
+        return self.folder / "control.json"
+
+    @property
+    def view_file(self) -> Path:
+        return self.folder / "view.jpg"
+
+    def wants_to_run(self) -> bool:
+        return bool(read_json(self.control_file, {"run": False}).get("run"))
+
+    def set_run(self, run: bool) -> None:
+        write_json(self.control_file, {"run": bool(run)})
+
+    def log(self, line: str) -> None:
+        self.data["log"] = (self.data["log"] + [f"{time.strftime('%H:%M:%S')}  {line}"])[-self.keep_lines:]
+        self.data["message"] = line
+        self.save()
+
+    def set(self, **fields) -> None:
+        self.data.update(fields)
+        self.save()
+
+    def save(self) -> None:
+        self.data["updated"] = time.time()
+        write_json(self.state_file, self.data)
+
+    def save_view(self, image_rgb: np.ndarray) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(self.view_file), cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])

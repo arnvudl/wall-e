@@ -61,7 +61,7 @@ class Piece:
 
 
 def pieces_in_top_view(frame: np.ndarray, empty: np.ndarray, top_camera, area=PIECE_AREA_PX,
-                       difference: float = DIFFERENCE, bounds=MAT_BOUNDS_M) -> list[Piece]:
+                       difference: float = DIFFERENCE, bounds=MAT_BOUNDS_M, max_aspect: float | None = 2.5) -> list[Piece]:
     """The pieces lying on the mat at that frame (what differs from the empty cell, at the size of a piece)."""
     changed = (np.abs(frame.astype(np.int16) - empty.astype(np.int16)).max(2) > difference).astype(np.uint8)
     changed = cv2.morphologyEx(changed, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
@@ -71,7 +71,7 @@ def pieces_in_top_view(frame: np.ndarray, empty: np.ndarray, top_camera, area=PI
     for contour in contours:
         size = cv2.contourArea(contour)
         x, y, w, h = cv2.boundingRect(contour)
-        if not area[0] < size < area[1] or max(w, h) > 2.5 * min(w, h):
+        if not area[0] < size < area[1] or (max_aspect is not None and max(w, h) > max_aspect * min(w, h)):
             continue
         outline = contour.reshape(-1, 2).astype(float)
         centre = top_camera.backproject_to_plane(outline.mean(0)[None], z=PIECE_HEIGHT_M)[0, :2]

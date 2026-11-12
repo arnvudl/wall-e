@@ -121,6 +121,34 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   cible à l'état quand le modèle a été entraîné avec.
 - **Journaux d'entraînement gardés dans le dépôt** (`entrainements/<modèle>/`, `scripts/fetch_training_journal.py`) :
   journaux de `lerobot-train`, des envois et du GPU, et `resume.md` (vitesse, toutes les `eval_loss`, sauvegardes).
+- **Mode automatique** (`so101 auto`, menu 3 ; `robot_control/auto/`, `robot_control/modes/auto_mode.py`). La caméra du
+  dessus voit les pièces, une file d'attente choisit la suivante (hors zone d'échange et poubelle, la plus proche du pied
+  du bras d'abord), `scripts/rollout_v2.py` la fait prendre et déposer, puis on regarde de nouveau le tapis : la caméra est
+  la seule source de vérité. Une pièce conforme va dans les cases de la zone d'échange à tour de rôle, une pièce non
+  conforme à la poubelle. Une pièce ratée deux fois est mise de côté (« abandonnée ») pour ne pas bloquer les autres.
+  - **La page** (http://127.0.0.1:8765, local, sans bibliothèque externe) : la vue du dessus avec les pièces cerclées
+    (vert : conforme, rouge : non conforme, jaune : en cours), la file d'attente, les compteurs, le journal, et deux
+    boutons, **Marche** et **Arrêter** (le robot finit la pièce en cours, le bras rentre au repos, puis il attend).
+    Elle ne sert à rien d'autre : tout le reste est automatique.
+  - **La boucle v2 s'arrête toute seule** : à la fin de la dépose (le bras est revenu au repos) ou après 30 s sans prise (le
+    bras rentre au repos en 3 s). `rollout_v2.py` reçoit la position de la pièce (`--target-xy`), la limite de temps
+    (`--timeout`) et écrit un fichier de résultat (`--result`). Les trajets de dépose vont maintenant jusqu'à la fin de la
+    démonstration : l'opérateur y ramène le bras au repos.
+  - **`so101 auto --jumeau [--inference async]`** : le même cycle avec le jumeau à la place du robot (bras simulé, modèle,
+    pièces effacées, posture cible, trajet de dépose), sans matériel. Le jumeau connaît ses pièces : il teste la file, le
+    modèle et la dépose, pas la détection.
+- **Conformité d'une pièce** (`robot_control/target/conformity.py`), à partir de la caméra du dessus seule. Zone vue contre la
+  photo de la cellule vide, contour affiné par la couleur de la pièce, pièces qui se touchent séparées par teinte,
+  famille de couleur (orange, jaune, vert, rouge ; autre : inconnue), forme (rond, triangle, étoile ; un cercle et un
+  hexagone se ressemblent à cette résolution, la couleur les distingue) et aire en mm² contre l'aire mesurée sur les 326
+  épisodes (cercle 527, hexagone 458, étoile 332, triangle 322 ; dispersion de ±8 %). Conforme si couleur, forme et taille
+  (±20 %) concordent. Sur les épisodes à une pièce : 59/60 hexagones, 55/60 étoiles, 62/63 triangles et 59/64 cercles
+  reconnus conformes. Les pièces non conformes se règleront avec les photos (`so101 photo --state defaut_couleur`).
+- `docs/outils.md` : les outils d'analyse et de données que lance Claude, sortis du menu.
+
+### Modifié
+- **Menu allégé** : 6 entrées (préparer, enregistrer, mode automatique, tester un modèle, données, plus). Les outils
+  Rerun / jumeau / préparation des données ne sont plus dans le menu mais dans `docs/outils.md`.
 
 ### Corrigé
 - **« Préparer » (menu 4 → 4) s'arrêtait au découpage entraînement / test** (`FileNotFoundError` sur

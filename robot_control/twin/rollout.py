@@ -140,6 +140,8 @@ class Rollout:
         if hasattr(policy, "reset"):
             policy.reset()
         for tick in range(int(seconds * self.fps)):
+            if getattr(policy, "finished", False):
+                break                                  # a policy that knows it is done (the v2 loop, arm back at rest)
             observation = Observation(servo.state.copy(), task, sim.render)
             order = policy.act(observation)
             if order is None:

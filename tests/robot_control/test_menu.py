@@ -75,58 +75,53 @@ def test_recording_another_name_cleans_it_and_keeps_a_typed_instruction():
 
 
 def test_model_testing_and_results():
-    assert _run(["3", "1", "q"]) == [["test-model", *FOLLOWER]]
-    assert _run(["3", "2", "q"]) == [["results"]]
+    assert _run(["4", "1", "q"]) == [["test-model", *FOLLOWER]]
+    assert _run(["4", "2", "q"]) == [["results"]]
 
 
 def test_a_kept_trial_opens_in_rerun_the_latest_by_default():
-    assert _run(["3", "3", "", "q"]) == [["rerun", "ouvrir"]]
-    assert _run(["3", "3", '"C:/essais/a.rrd"', "q"]) == [["rerun", "ouvrir", "C:/essais/a.rrd"]]
-
-
-def test_an_episode_opens_in_rerun_alone_or_next_to_the_twin():
-    assert _run(["4", "1", "STAR_V2", "3", "q"]) == [["rerun", "episode", "STAR_V2", "3"]]
-    assert _run(["4", "2", "HEX_V2", "", "q"]) == [["rerun", "episode", "HEX_V2", "0", "--jumeau"]]
-
-
-def test_the_quality_check_can_open_the_catalog():
-    assert _run(["4", "3", "", "q"]) == [["rerun", "qualite"]]
-    assert _run(["4", "3", "o", "q"]) == [["rerun", "qualite", "--catalogue"]]
-
-
-def test_data_and_training_entries():
-    assert _run(["4", "4", "q"]) == [["prepare"]]
-    assert _run(["4", "7", "q"]) == [["push"]]
-    assert _run(["4", "8", "q"]) == [["train-commands"]]
-
-
-def test_the_v2_target_data_is_built_from_a_prepared_dataset():
-    assert _run(["4", "5", "formes_v2", "q"]) == [["cible", "formes_v2"]]
-    assert _run(["4", "5", "", "q"]) == [["cible", "formes_v2"]]
-
-
-def test_drop_paths_come_from_the_demonstrations():
-    assert _run(["4", "6", "q"]) == [["depose"]]
-
-
-def test_more_menu():
-    assert _run(["5", "1", "q"]) == [["manual", *FOLLOWER]]
-    assert _run(["5", "2", "1", "q"]) == [["cameras", "--auto"]]
-    assert _run(["5", "2", "3", "q"]) == [["photo"]]
-    assert _run(["5", "2", "4", "q"]) == [["cameras", "--capture-references"]]
-    assert _run(["5", "3", "1", "q"]) == [["photo", "--state", "bon"]]
-    assert _run(["5", "3", "3", "q"]) == [["annotate"]]
-    assert _run(["5", "4", "q"]) == [["install"]]
-    assert _run(["5", "5", "1", "q"]) == [["motors", "--id", "mon_bras_follower"]]
-    assert _run(["5", "5", "3", "q"]) == [["check", "--id", "mon_bras_follower"]]
-
-
-def test_advanced_settings():
-    assert _run(["5", "6", "1", "q"]) == [["ports", *FOLLOWER]]
-    assert _run(["5", "6", "4", "q"]) == [["calibrate", "--id", "mon_bras_follower"]]
-    assert _run(["5", "6", "7", "q"]) == [["cameras", "--setup"]]
-    assert _run(["5", "6", "8", "q"]) == [["update"]]
+    assert _run(["4", "3", "", "q"]) == [["rerun", "ouvrir"]]
+    assert _run(["4", "3", '"C:/essais/a.rrd"', "q"]) == [["rerun", "ouvrir", "C:/essais/a.rrd"]]
 
 
 def test_the_empty_cell_is_photographed_before_v2_trials():
-    assert _run(["3", "4", "q"]) == [["vide"]]
+    assert _run(["4", "4", "q"]) == [["vide"]]
+
+
+def test_the_automatic_mode_starts_from_the_menu():
+    assert _run(["3", "q"]) == [["auto", *FOLLOWER]]
+
+
+def test_the_lab_menu_is_short_and_has_no_analysis_tool(capsys):
+    inputs = iter(["q"])
+    from robot_control.menu import run_menu as run
+
+    run(input_fn=lambda _="": next(inputs), run_command=lambda argv: 0, count=lambda n: 0)
+    lines = capsys.readouterr().out.splitlines()
+    entries = [line for line in lines if line.strip()[:2] in {f"{i}." for i in range(1, 10)}]
+    assert len(entries) == 6
+    assert not any("Rerun" in line or "posture cible" in line or "Préparer les données" in line for line in entries)
+
+
+def test_data_entries_are_what_the_team_does_itself():
+    assert _run(["5", "1", "q"]) == [["push"]]
+    assert _run(["5", "2", "q"]) == [["train-commands"]]
+
+
+def test_more_menu():
+    assert _run(["6", "1", "q"]) == [["manual", *FOLLOWER]]
+    assert _run(["6", "2", "1", "q"]) == [["cameras", "--auto"]]
+    assert _run(["6", "2", "3", "q"]) == [["photo"]]
+    assert _run(["6", "2", "4", "q"]) == [["cameras", "--capture-references"]]
+    assert _run(["6", "3", "1", "q"]) == [["photo", "--state", "bon"]]
+    assert _run(["6", "3", "3", "q"]) == [["annotate"]]
+    assert _run(["6", "4", "q"]) == [["install"]]
+
+
+def test_advanced_settings():
+    assert _run(["6", "5", "1", "q"]) == [["ports", *FOLLOWER]]
+    assert _run(["6", "5", "2", "q"]) == [["motors", "--id", "mon_bras_follower"]]
+    assert _run(["6", "5", "4", "q"]) == [["check", "--id", "mon_bras_follower"]]
+    assert _run(["6", "5", "7", "q"]) == [["calibrate", "--id", "mon_bras_follower"]]
+    assert _run(["6", "5", "10", "q"]) == [["cameras", "--setup"]]
+    assert _run(["6", "5", "11", "q"]) == [["update"]]

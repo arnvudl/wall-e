@@ -1,0 +1,204 @@
+from pathlib import Path
+
+"""The automatic mode without any camera or arm: the queue, the loop with a fake robot, the files the page reads."""
+
+import numpy as np
+
+from robot_control.auto.controller import AutoController, RunResult
+from robot_control.auto.queue import Attempts, is_done, next_piece, waiting_pieces
+from robot_control.auto.state import AutoState, annotate, read_json
+from robot_control.target.conformity import PieceInfo
+
+SCENE = {"zones": {"exchange": {"x": [0.4375, 0.5375], "y": [-0.1885, -0.0885]}},
+         "box": {"x": [0.205, 0.325], "y": [-0.39, -0.306]}}
+BASE = (0.27, 0.035)
+
+
+def piece(number, xy, conform=True, shape="hexagon", colour="jaune"):
+    outline = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float) + [number * 30, 50]
+    return PieceInfo(number, xy, outline, 450.0, shape, colour, conform, [] if conform else ["taille"])
+
+
+def test_delivered_and_trashed_pieces_leave_the_queue_and_the_nearest_goes_first():
+    pieces = [piece(1, (0.05, -0.20)), piece(2, (0.15, -0.10)), piece(3, (0.48, -0.14)), piece(4, (0.26, -0.35))]
+    assert is_done((0.48, -0.14), SCENE) and is_done((0.26, -0.35), SCENE)
+    queue = waiting_pieces(pieces, SCENE, BASE)
+    assert [p.number for p in queue] == [2, 1]          # the nearest to the arm's foot first
+
+
+def test_a_piece_failed_twice_is_set_aside():
+    attempts = Attempts()
+    queue = [piece(1, (0.10, -0.10)), piece(2, (0.15, -0.20))]
+    attempts.failed((0.10, -0.10))
+    assert next_piece(queue, attempts).number == 1
+    attempts.failed((0.11, -0.11))                      # the same piece, seen 1.4 cm away
+    assert next_piece(queue, attempts).number == 2
+    attempts.failed((0.15, -0.20)); attempts.failed((0.15, -0.20))
+    assert next_piece(queue, attempts) is None
+
+
+class FakeSource:
+    base_xy, tip_xy = BASE, (0.26, -0.1)
+    top_camera, empty = None, None
+
+    def __init__(self, world):
+        self.world = world                              # list of PieceInfo the "camera" sees now
+
+    def snapshot(self):
+        return np.zeros((120, 400, 3), np.uint8)
+
+
+class FakeRunner:
+    def __init__(self, world, fail=()):
+        self.world, self.fail, self.calls = world, set(fail), []
+
+    def run(self, piece, case):
+        self.calls.append((piece.number, case))
+        if piece.number in self.fail:
+            return RunResult(False, "pas de prise")
+        self.world.remove(piece)                        # the piece leaves the feed zone
+        return RunResult(True, seconds=12.0)
+
+
+def controller(tmp_path, monkeypatch, world, fail=()):
+    import robot_control.auto.controller as module
+
+    monkeypatch.setattr(module, "analyse", lambda *a, **k: list(world))
+    state = AutoState(tmp_path)
+    runner = FakeRunner(world, fail)
+    return AutoController(FakeSource(world), runner, SCENE, state, ["case_1_1", "case_1_2"], sleep=lambda s: None), runner, state
+
+
+def test_the_loop_takes_every_piece_then_waits(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10)), piece(2, (0.15, -0.20), conform=False), piece(3, (0.05, -0.15))]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    state.set_run(True)
+    loop.run(stop_when_empty=True)
+    assert sorted(n for n, _ in runner.calls) == [1, 2, 3]
+    assert (loop.delivered, loop.trashed, loop.failed) == (2, 1, 0)
+    assert [case for n, case in runner.calls if n != 2] == ["case_1_1", "case_1_2"]      # the cells are filled in turn
+    saved = read_json(state.state_file, {})
+    assert saved["status"] == "en attente" and saved["delivered"] == 2 and saved["trashed"] == 1
+
+
+def test_nothing_moves_while_the_page_says_stop(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10))]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    state.set_run(False)
+    assert loop.turn() == "stopped" and runner.calls == []
+    assert read_json(state.state_file, {})["queue"][0]["etat"] == "attend"
+    state.set_run(True)
+    assert loop.turn() == "ran" and runner.calls == [(1, "case_1_1")]
+
+
+def test_a_stubborn_piece_does_not_block_the_others(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10)), piece(2, (0.20, -0.10))]
+    loop, runner, state = controller(tmp_path, monkeypatch, world, fail={1})
+    state.set_run(True)
+    loop.run(stop_when_empty=True)
+    assert [n for n, _ in runner.calls] == [2, 1, 1]    # the nearest first, then twice the stubborn one, then it is given up
+    assert loop.failed == 2 and loop.delivered == 1
+    assert "abandonnée" in read_json(state.state_file, {})["message"]
+
+
+def test_the_picture_marks_conform_green_and_the_others_red(tmp_path):
+    image = np.zeros((120, 400, 3), np.uint8)
+    out = annotate(image, [piece(1, (0.1, -0.1)), piece(2, (0.2, -0.1), conform=False)])
+    assert (out != image).any() and out.shape == image.shape
+    green = ((out[..., 1] > 150) & (out[..., 0] < 100)).sum()
+    red = ((out[..., 0] > 200) & (out[..., 1] < 100)).sum()
+    assert green > 0 and red > 0
+
+
+def test_the_page_reads_the_state_and_writes_the_control(tmp_path):
+    import json
+    import urllib.request
+
+    from robot_control.auto.web import start_in_thread
+
+    state = AutoState(tmp_path)
+    state.set(status="marche", message="Pièce 1 : en route")
+    state.save_view(np.zeros((12, 20, 3), np.uint8))
+    server = start_in_thread(tmp_path, port=0)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        assert "SO-101 automatique" in urllib.request.urlopen(base + "/").read().decode("utf-8")
+        assert json.loads(urllib.request.urlopen(base + "/state.json").read())["status"] == "marche"
+        assert urllib.request.urlopen(base + "/view.jpg").read()[:2] == b"\xff\xd8"
+        urllib.request.urlopen(urllib.request.Request(base + "/control", data=b'{"run": true}', method="POST"))
+        assert state.wants_to_run()
+        urllib.request.urlopen(urllib.request.Request(base + "/control", data=b'{"run": false}', method="POST"))
+        assert not state.wants_to_run()
+    finally:
+        server.shutdown()
+
+
+def test_the_camera_source_gives_the_median_of_a_few_frames_as_rgb():
+    from robot_control.auto.real import CameraSource
+
+    class Camera:
+        def __init__(self):
+            self.calls, self.released = 0, False
+
+        def read(self):
+            self.calls += 1
+            image = np.full((4, 6, 3), (10, 20, 30), np.uint8)     # BGR
+            if self.calls == 7:
+                image[:] = 255                                      # one flash: the median ignores it
+            return True, image
+
+        def release(self):
+            self.released = True
+
+    camera = Camera()
+    source = CameraSource(1, np.zeros((4, 6, 3), np.uint8), None, (0.27, 0.035), open_camera=lambda index: camera)
+    image = source.snapshot()
+    assert image.shape == (4, 6, 3) and image[0, 0].tolist() == [30, 20, 10]     # turned to RGB
+    assert camera.released
+
+
+def test_the_arm_runner_runs_the_v2_loop_for_one_piece_and_reads_the_result(tmp_path):
+    import json
+
+    from robot_control.auto.real import ArmRunner
+
+    seen = []
+
+    def call(argv):
+        seen.append(argv)
+        Path(argv[argv.index("--result") + 1]).write_text(json.dumps({"outcome": "depose"}), encoding="utf-8")
+        return 0
+
+    runner = ArmRunner("COM7", "mon_bras_follower", {"dessus": 1, "pc": 0, "paysage": 2}, "DSHOW", "Wall-E-Romo/m", call=call)
+    result = runner.run(piece(1, (0.1234, -0.1567), shape="star", colour="vert"), "case_2_1")
+    assert result.success
+    argv = seen[0]
+    assert argv[argv.index("--case") + 1] == "case_2_1"
+    assert argv[argv.index("--target-xy") + 1:argv.index("--target-xy") + 3] == ["0.1234", "-0.1567"]
+    assert "--task=Pick the green star" in argv and "--policy.path=Wall-E-Romo/m" in argv and "--timeout" in argv
+
+    runner.call = lambda argv: 0                                  # the run ended without a result file
+    assert not runner.run(piece(1, (0.1, -0.1)), "case_1_1").success
+
+    def failed(argv):
+        Path(argv[argv.index("--result") + 1]).write_text(json.dumps({"outcome": "echec"}), encoding="utf-8")
+        return 0
+
+    runner.call = failed
+    assert "pas de prise" in runner.run(piece(1, (0.1, -0.1)), "case_1_1").note
+
+
+def test_a_non_conform_piece_is_taken_with_the_trash_instruction():
+    bad = piece(2, (0.15, -0.20), conform=False)
+    assert bad.task == "Trash the defective piece"
+    assert piece(1, (0.1, -0.1), shape="circle", colour="orange").task == "Pick the orange circle"
+
+
+def test_twin_pieces_are_read_from_a_text():
+    from robot_control.modes.auto_mode import parse_pieces
+
+    assert parse_pieces("circle:0.12:-0.15 star:0.06:-0.22") == {"circle": (0.12, -0.15), "star": (0.06, -0.22)}
+    import pytest
+
+    with pytest.raises(ValueError):
+        parse_pieces("cube:0.1:0.1")

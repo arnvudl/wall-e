@@ -242,6 +242,20 @@ def build_parser() -> argparse.ArgumentParser:
     remove_parser.add_argument("dataset", help="ex. POUBELLE_V2")
     remove_parser.add_argument("episodes", type=int, nargs="+")
     remove_parser.add_argument("--yes", action="store_true", help="sans confirmation")
+    auto_parser = subparsers.add_parser("auto", help="Mode automatique : la file d'attente des pièces, le robot les prend (page de suivi)")
+    auto_parser.add_argument("--follower-id", default="mon_bras_follower")
+    auto_parser.add_argument("--leader-id", default="mon_bras_leader")
+    auto_parser.add_argument("--model", default=None, help="modèle SmolVLA v2 (défaut : smolvla_formes_v2_cible_reg_step2000)")
+    auto_parser.add_argument("--jumeau", action="store_true", help="dans le jumeau numérique, sans le bras")
+    auto_parser.add_argument("--pieces", default=None, help='jumeau : "circle:0.12:-0.15 star:0.06:-0.22" (forme:x:y en mètres)')
+    auto_parser.add_argument("--inference", choices=["sync", "async"], default="sync", help="jumeau : inférence synchrone ou asynchrone")
+    auto_parser.add_argument("--port", type=int, default=8765, help="port de la page de suivi")
+    auto_parser.add_argument("--sans-page", action="store_true", help="pas de page, seulement le terminal")
+    auto_parser.add_argument("--demarrer", action="store_true", help="démarrer tout de suite (sinon : bouton Marche)")
+    auto_parser.add_argument("--une-fois", action="store_true", help="s'arrêter quand il n'y a plus de pièce à prendre")
+    auto_parser.add_argument("--tolerance", type=float, default=None, help="tolérance de taille d'une pièce conforme (défaut 0,20)")
+    auto_parser.add_argument("--skip-check", action="store_true")
+    auto_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
     subparsers.add_parser("vide", help="Photo de la cellule vide (sans pièce, bras au repos), pour effacer les pièces pendant les essais v2")
     erase_parser = subparsers.add_parser("effacer", help="Copies des enregistrements avec les pièces autres que la cible effacées")
     erase_parser.add_argument("datasets", nargs="*", help="par défaut : les jeux MULTI de ce PC")
@@ -453,6 +467,27 @@ def _dispatch(args: argparse.Namespace) -> int:
             return 1
         print(f"Fait : {kept} épisodes gardés. On peut continuer à enregistrer sous le même nom.")
         return 0
+
+    if args.mode == "auto":
+        from robot_control.modes import auto_mode
+        from robot_control.auto.real import DEFAULT_MODEL
+
+        if args.jumeau:
+            return auto_mode.run_auto_twin(args.model or "Wall-E-Romo/smolvla_formes_v2_cible",
+                                           args.pieces or auto_mode.DEFAULT_TWIN_PIECES, args.inference, args.port,
+                                           not args.sans_page, args.demarrer)
+        follower_port = _resolve_port(None, args.follower_id)
+        if follower_port is None:
+            return 1
+        cameras = _cameras_from_args([])
+        if not cameras:
+            return 1
+        if not _require_recent_check(args.skip_check):
+            return 1
+        if not _confirm_movement(args.yes):
+            return 1
+        return auto_mode.run_auto_real(follower_port, args.follower_id, cameras, lerobot_backend_name(), args.model or DEFAULT_MODEL,
+                                       args.port, not args.sans_page, args.demarrer, args.une_fois, args.tolerance)
 
     if args.mode == "vide":
         from robot_control.hardware.camera_store import load_cameras as configured_cameras

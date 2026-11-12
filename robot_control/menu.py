@@ -2,9 +2,8 @@
 subcommand you could type by hand (shown before it runs), so the menu is only
 a friendlier front door — see docs/strategie.md for the whole workflow.
 
-Four entries follow a working session: prepare (motors, guard, cameras in one
-go), record the v2 plan, test a model, handle the data. Everything else is
-under "Plus".
+Five entries follow a lab session: prepare, record, automatic mode, test a model, send data and train. Everything
+else is under "Plus". The analysis and data tools that Claude runs are not in the menu: see docs/outils.md.
 """
 
 from __future__ import annotations
@@ -24,12 +23,14 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
                        référence (Entrée = valider la vue). S'arrête à la première erreur.
 2 Enregistrer          Le plan v2 avec le nombre d'épisodes déjà enregistrés sur ce PC. Choisir une
                        ligne lance l'enregistrement : 1 = un épisode, 2 = stopper, 3 = quitter.
-3 Tester un modèle     Le modèle pilote le bras seul ; vous notez chaque essai, ou vous corrigez au
-                       leader (DAgger). Bilan : taux de réussite avec intervalle de confiance.
-4 Données              Relire un épisode, préparer les données (fusion, consignes, jeu de test),
-                       envoyer sur Hugging Face, commandes d'entraînement.
-5 Plus                 Téléopération, caméras, photos YOLO, installer ce PC, tests moteurs un par un,
-                       réglages avancés (ports, IDs, calibration, mise à jour).
+3 Mode automatique     La caméra du dessus voit les pièces, la file d'attente choisit la suivante, le robot
+                       la prend (conforme : zone d'échange, non conforme : poubelle). La page montre la
+                       file et a Marche / Arrêter.
+4 Tester un modèle     Essais notés (taux de réussite avec intervalle de confiance), correction au leader
+                       (DAgger), revoir un essai, photo de la cellule vide.
+5 Données              Envoyer un jeu de données sur Hugging Face, commandes d'entraînement.
+6 Plus                 Téléopération, caméras, photos de pièces, installer ce PC, réglages avancés.
+                       (Les outils d'analyse et de données que lance Claude : docs/outils.md.)
 
 Les bras s'appellent mon_bras_follower / mon_bras_leader sur tous les PC.
 """
@@ -125,7 +126,7 @@ def _model_menu(input_fn, run_command) -> None:
         "Essais sur le bras (notés réussi / raté) ou correction au leader",
         "Bilan des essais (taux de réussite et intervalle de confiance)",
         "Revoir un essai gardé dans Rerun (ce que le modèle a prévu, bloc par bloc)",
-        "v2 : photo de la cellule vide (avant les essais v2, sans pièce sur le tapis)",
+        "Photo de la cellule vide (avant les essais v2, sans pièce sur le tapis)",
     ])
     if choice == "1":
         _run(run_command, ["test-model", *ARMS])
@@ -138,49 +139,11 @@ def _model_menu(input_fn, run_command) -> None:
         _run(run_command, ["vide"])
 
 
-def _ask_episode(input_fn) -> tuple[str, str]:
-    name = input_fn("Nom du jeu de données (ex. STAR_V2) : ").strip()
-    episode = input_fn("Numéro d'épisode [0] : ").strip() or "0"
-    return name, episode
-
-
 def _data_menu(input_fn, run_command) -> None:
-    choice = _ask(input_fn, "Données et entraînement", [
-        "Revoir un épisode dans Rerun (bras en 3D, caméras en place, ordres et mesures)",
-        "Revoir un épisode à côté du jumeau (MuJoCo rejoue les mêmes ordres)",
-        "Contrôle qualité de tous les épisodes (et catalogue Rerun)",
-        "Préparer les données pour l'entraînement (fusion, consignes, jeu de test)",
-        "v2 : posture cible et coupe après la prise (jeux « cible » et « coupe », après le 4)",
-        "v2 : trajets de dépose par case, tirés des démonstrations",
-        "Envoyer un jeu de données sur Hugging Face",
-        "Commandes d'entraînement (Runpod ou serveur de l'école)",
-        "Diagnostiquer un entraînement (journal : meilleure étape, sur-apprentissage, plateau)",
+    _pick(input_fn, run_command, "Données et entraînement", [
+        ("Envoyer un jeu de données sur Hugging Face (garder la copie locale : répondre N)", ["push"]),
+        ("Commandes d'entraînement (Runpod ou serveur de l'école)", ["train-commands"]),
     ])
-    if choice in ("1", "2"):
-        name, episode = _ask_episode(input_fn)
-        if name:
-            _run(run_command, ["rerun", "episode", name, episode, *(["--jumeau"] if choice == "2" else [])])
-    elif choice == "3":
-        catalog = input_fn("Ouvrir aussi le catalogue de tous les épisodes dans Rerun ? (o/N) : ").strip().lower() == "o"
-        _run(run_command, ["rerun", "qualite", *(["--catalogue"] if catalog else [])])
-    elif choice == "4":
-        _run(run_command, ["prepare"])
-    elif choice == "5":
-        name = input_fn("Nom du jeu préparé [formes_v2] : ").strip() or "formes_v2"
-        _run(run_command, ["cible", name])
-    elif choice == "6":
-        _run(run_command, ["depose"])
-    elif choice == "7":
-        _run(run_command, ["push"])
-    elif choice == "8":
-        _run(run_command, ["train-commands"])
-    elif choice == "9":
-        log = input_fn("Fichier journal (train_<modèle>.log) : ").strip().strip('"')
-        if log:
-            steps = input_fn("Nombre total d'étapes (vide = inconnu) : ").strip()
-            every = input_fn("Une sauvegarde toutes les N étapes (vide = inconnu) : ").strip()
-            extra = (["--steps", steps] if steps.isdigit() else []) + (["--save-every", every] if every.isdigit() else [])
-            _run(run_command, ["diagnose-training", log, *extra])
 
 
 def _cameras_menu(input_fn, run_command) -> None:
@@ -206,24 +169,19 @@ def _cameras_menu(input_fn, run_command) -> None:
 
 
 def _vision_menu(input_fn, run_command) -> None:
-    _pick(input_fn, run_command, "Vision (YOLO)", [
+    _pick(input_fn, run_command, "Photos de pièces (YOLO et réglage de la conformité)", [
         ("Photos de pièces conformes", ["photo", "--state", "bon"]),
         ("Photos de pièces NON conformes (couleur, déformation)", ["photo", "--state", "defaut_couleur"]),
         ("Annoter les photos de scène (rectangles)", ["annotate"]),
     ])
 
 
-def _motors_menu(input_fn, run_command) -> None:
-    _pick(input_fn, run_command, "Tests moteurs un par un", [
-        ("Chaîne des moteurs du follower (les 6 répondent ?)", ["motors", "--id", DEFAULT_FOLLOWER_ID]),
-        ("Chaîne des moteurs du leader", ["motors", "--id", DEFAULT_LEADER_ID, "--leader"]),
-        ("Garde-fou du follower (petit mouvement de chaque articulation)", ["check", "--id", DEFAULT_FOLLOWER_ID]),
-    ])
-
-
 def _advanced_menu(input_fn, run_command) -> None:
     _pick(input_fn, run_command, "Réglages avancés", [
         ("Détecter et mémoriser les ports (débrancher un bras à la fois)", ["ports", *ARMS]),
+        ("Chaîne des moteurs du follower (les 6 répondent ?)", ["motors", "--id", DEFAULT_FOLLOWER_ID]),
+        ("Chaîne des moteurs du leader", ["motors", "--id", DEFAULT_LEADER_ID, "--leader"]),
+        ("Garde-fou du follower (petit mouvement de chaque articulation)", ["check", "--id", DEFAULT_FOLLOWER_ID]),
         ("Configurer les IDs des moteurs du follower", ["motors", "--id", DEFAULT_FOLLOWER_ID, "--setup"]),
         ("Configurer les IDs des moteurs du leader", ["motors", "--id", DEFAULT_LEADER_ID, "--leader", "--setup"]),
         ("Calibrer le follower (⚠ invalide les modèles entraînés)", ["calibrate", "--id", DEFAULT_FOLLOWER_ID]),
@@ -238,10 +196,9 @@ def _more_menu(input_fn, run_command) -> None:
     choice = _ask(input_fn, "Plus", [
         "Téléopération (le follower copie le leader)",
         "Caméras (reconnaître, recaler, voir, nouvelles références)",
-        "Vision : photos et annotation pour YOLO",
+        "Photos de pièces pour YOLO (conformes, non conformes) et annotation",
         "Installer ce PC (première fois)",
-        "Tests moteurs un par un",
-        "Réglages avancés (ports, IDs, calibration, mise à jour)",
+        "Réglages avancés (ports, moteurs, IDs, calibration, mise à jour)",
     ])
     if choice == "1":
         _run(run_command, ["manual", *ARMS])
@@ -252,8 +209,6 @@ def _more_menu(input_fn, run_command) -> None:
     elif choice == "4":
         _run(run_command, ["install"])
     elif choice == "5":
-        _motors_menu(input_fn, run_command)
-    elif choice == "6":
         _advanced_menu(input_fn, run_command)
 
 
@@ -288,9 +243,10 @@ def run_menu(
             "\n===== SO-101 =====\n"
             "  1. Préparer la séance (moteurs, garde-fou, caméras)\n"
             "  2. Enregistrer (plan v2)\n"
-            "  3. Tester un modèle\n"
-            "  4. Données et entraînement\n"
-            "  5. Plus (téléopération, caméras, vision, réglages)\n"
+            "  3. Piloter le robot (interface : choisir la pièce à prendre)\n"
+            "  4. Tester un modèle (essais notés, bilan)\n"
+            "  5. Données (envoyer sur Hugging Face, entraînement)\n"
+            "  6. Plus (téléopération, caméras, photos YOLO, réglages, outils)\n"
             "  h. Aide   q. Quitter"
         )
         choice = input_fn("> ").strip().lower()
@@ -303,10 +259,12 @@ def run_menu(
         elif choice == "2":
             _record_menu(input_fn, run_command, count)
         elif choice == "3":
-            _model_menu(input_fn, run_command)
+            _run(run_command, ["auto", *ARMS])
         elif choice == "4":
-            _data_menu(input_fn, run_command)
+            _model_menu(input_fn, run_command)
         elif choice == "5":
+            _data_menu(input_fn, run_command)
+        elif choice == "6":
             _more_menu(input_fn, run_command)
         else:
             print("Choix inconnu. Tapez 'h' pour l'aide.")

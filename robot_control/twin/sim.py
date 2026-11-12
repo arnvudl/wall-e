@@ -174,6 +174,7 @@ class TwinSim:
         pc_file = Path(plates_dir) / "pc_camera.json" if plates_dir else None
         if pc_file is not None and pc_file.is_file() and self.plates:      # the PC plate was taken with that pose of the camera
             self.set_camera("pc", Camera.from_dict(json.loads(pc_file.read_text(encoding="utf-8"))))
+        self.fixed_pieces: dict = {}
         self.set_state([0.0] * 6)
 
     def _find_moving_geoms(self) -> np.ndarray:
@@ -219,14 +220,25 @@ class TwinSim:
 
     # --- the pieces ---------------------------------------------------------------------------------------------------------
     def place_piece(self, shape: str, xy, z: float = 0.0, yaw: float = 0.0) -> None:
-        """Show the piece of that shape there and park the others under the table."""
+        """Show the piece of that shape there. The others stay where `fixed_pieces` ({shape: (x, y)}) puts them, or are
+        parked under the table (the default: one piece at a time)."""
         for kind, mocap in self._pieces.items():
             if kind == shape:
-                self.data.mocap_pos[mocap] = (xy[0], xy[1], z)
-                half = yaw / 2
-                self.data.mocap_quat[mocap] = (math.cos(half), 0, 0, math.sin(half))
+                position = (xy[0], xy[1], z)
+            elif kind in self.fixed_pieces:
+                position = (self.fixed_pieces[kind][0], self.fixed_pieces[kind][1], 0.0)
             else:
-                self.data.mocap_pos[mocap] = (0, 0, -5)
+                position = (0, 0, -5)
+            self.data.mocap_pos[mocap] = position
+            half = (yaw if kind == shape else 0.0) / 2
+            self.data.mocap_quat[mocap] = (math.cos(half), 0, 0, math.sin(half))
+        self._mujoco.mj_forward(self.model, self.data)
+
+    def place_pieces(self, pieces: dict) -> None:
+        """Show several pieces at once: {shape: (x, y)}; the others are parked."""
+        for kind, mocap in self._pieces.items():
+            xy = pieces.get(kind)
+            self.data.mocap_pos[mocap] = (0, 0, -5) if xy is None else (xy[0], xy[1], 0.0)
         self._mujoco.mj_forward(self.model, self.data)
 
     # --- the cameras --------------------------------------------------------------------------------------------------------
