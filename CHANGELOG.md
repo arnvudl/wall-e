@@ -144,6 +144,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   épisodes (cercle 527, hexagone 458, étoile 332, triangle 322 ; dispersion de ±8 %). Conforme si couleur, forme et taille
   (±20 %) concordent. Sur les épisodes à une pièce : 59/60 hexagones, 55/60 étoiles, 62/63 triangles et 59/64 cercles
   reconnus conformes. Les pièces non conformes se règleront avec les photos (`so101 photo --state defaut_couleur`).
+  Seules les pièces de la zone de prise (le carré blanc de gauche, avec une marge : x 0 à 0,26 m, y −0,26 à −0,06 m) comptent :
+  les câbles, le bras et les pièces déjà déposées sont ignorés.
 - `docs/outils.md` : les outils d'analyse et de données que lance Claude, sortis du menu.
 
 ### Modifié
@@ -158,6 +160,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   d'origine. `fix_episode_file_columns` fait pointer chaque épisode vers le fichier où il est vraiment.
 
 ### Hors dépôt
+- **Cycle automatique complet dans le jumeau** (`smolvla_formes_v2_cible`, trois pièces : cercle, triangle, hexagone, posées
+  dans la zone de prise) : les trois sont prises puis déposées dans trois cases différentes de la zone d'échange, sans
+  échec, avec les deux autres pièces effacées à chaque prise. Synchrone : 13 à 16 s par pièce (prise vers le pas 175 à 234).
+  Asynchrone : prises plus tôt (pas 131 à 184), mêmes dépôts. Le temps de calcul réel du modèle et les à-coups n'y sont pas
+  mesurés : c'est la boucle, pas la fluidité.
 - **Le modèle v2 dans le jumeau, sans le bras** (`smolvla_formes_v2_cible`, final) : cercle en (0,115 ; −0,165) pris en
   4,0 s, bout de pince à 1,0 cm de la pièce ; hexagone en (0,080 ; −0,200) pris en 5,8 s, à 0,2 cm. Après la prise,
   le modèle n'a rien appris (les épisodes sont coupés) : sur le bras, c'est le trajet de dépose qui prend le relais.

@@ -155,7 +155,11 @@ def judge(colour: str, area_mm2: float, features: dict, tolerance: float = SIZE_
     return shape, reasons
 
 
-MAT_BOUNDS_M = ((-0.02, 0.56), (-0.40, 0.04))
+# Where a piece can be taken: the feed zone (the white square on the left) and a margin. The model was trained there and the
+# translator learnt there (x 0.04-0.24, y -0.23 to -0.10). Anything else on the mat (cables, the arm, delivered pieces)
+# is not a piece to take.
+WORK_AREA_M = ((0.0, 0.26), (-0.26, -0.06))
+MAT_BOUNDS_M = WORK_AREA_M
 SPLIT_MIN_PIXELS = 70      # a hue family must cover this many pixels of a blob to count as a piece of its own
 ARM_CLEARANCE_M = 0.05
 
