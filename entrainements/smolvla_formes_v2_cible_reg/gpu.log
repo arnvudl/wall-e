@@ -1,3 +1,27 @@
 Thu Nov 12 13:16:57 UTC 2026
 name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
 NVIDIA L40S, 0 %, 0 MiB, 46068 MiB
+Thu Nov 12 13:26:58 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21323 MiB, 46068 MiB
+Thu Nov 12 13:36:59 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 98 %, 21797 MiB, 46068 MiB
+Thu Nov 12 13:47:00 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 95 %, 21797 MiB, 46068 MiB
+Thu Nov 12 13:57:02 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 99 %, 21797 MiB, 46068 MiB
+Thu Nov 12 14:07:03 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 98 %, 21797 MiB, 46068 MiB
+Thu Nov 12 14:17:05 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 99 %, 21797 MiB, 46068 MiB
+Thu Nov 12 14:27:07 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21797 MiB, 46068 MiB
+Thu Nov 12 14:37:09 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 0 %, 0 MiB, 46068 MiB

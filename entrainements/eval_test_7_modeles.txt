@@ -1,0 +1,7 @@
+smolvla_formes_v2_cible_reg_step2000       perte test 0.2061 | 0,5 s : base 2.72°, épaule 5.38°, coude 5.45° | bloc entier : base 3.94°
+smolvla_formes_v2_cible_reg_step3000       perte test 0.2137 | 0,5 s : base 2.93°, épaule 4.97°, coude 5.29° | bloc entier : base 4.46°
+smolvla_formes_v2_cible_reg_step4500       perte test 0.2168 | 0,5 s : base 2.78°, épaule 4.55°, coude 4.99° | bloc entier : base 4.28°
+smolvla_formes_v2_cible_reg_step5000       perte test 0.2164 | 0,5 s : base 2.74°, épaule 4.52°, coude 4.91° | bloc entier : base 4.23°
+smolvla_formes_v2_cible_reg                perte test 0.2164 | 0,5 s : base 2.74°, épaule 4.52°, coude 4.91° | bloc entier : base 4.23°
+smolvla_formes_v2_cible_step2190           perte test 0.2338 | 0,5 s : base 2.97°, épaule 5.61°, coude 6.48° | bloc entier : base 4.22°
+smolvla_formes_v2_cible                    perte test 0.2730 | 0,5 s : base 2.53°, épaule 4.17°, coude 4.67° | bloc entier : base 4.11°
