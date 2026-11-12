@@ -243,11 +243,18 @@ en mode simple (un paquet de gestes, une courte pause de calcul, le paquet suiva
 **Comment on saura que ça marche :** on entraîne deux v2, une avec la posture cible et une sans, et on
 compare leur taux de bonne pièce sur les mêmes scènes à plusieurs pièces. C'est le test décisif.
 
+**Le mode automatique** (menu 3, `so101 auto`). Tout est automatique : la caméra du dessus voit les pièces, une **file
+d'attente** choisit la suivante (la plus proche du bras d'abord), le robot la prend et la dépose, puis on regarde de nouveau
+le tapis. Une pièce **conforme** va dans la zone d'échange, une pièce **non conforme** est jetée à la poubelle. Une pièce
+ratée deux fois est mise de côté. La page ne sert qu'à voir la file et à appuyer sur **Marche** ou **Arrêter**. Une pièce est
+conforme si sa couleur, sa forme et sa taille (±20 %) sont celles de sa forme ; tout est mesuré par la caméra du dessus,
+calibrée en millimètres. Prochaine séance : [seance-2026-11-16.md](seance-2026-11-16.md).
+
 **Voir ce qui se passe : Rerun.** On ne devine plus, on regarde :
-- **un épisode** (menu 4 → 1) : le bras en 3D sur le vrai tapis, les trois caméras à leur place, l'ordre du
+- **un épisode** (`docs/outils.md`) : le bras en 3D sur le vrai tapis, les trois caméras à leur place, l'ordre du
   leader et la mesure du bras pour chaque articulation, le moment de la prise ;
-- **le même épisode à côté du jumeau** (menu 4 → 2) : MuJoCo rejoue les mêmes ordres, on voit l'écart ;
-- **la qualité de tous les épisodes** (menu 4 → 3) avant d'entraîner : images perdues, pas de prise, saut
+- **le même épisode à côté du jumeau** (`docs/outils.md`) : MuJoCo rejoue les mêmes ordres, on voit l'écart ;
+- **la qualité de tous les épisodes** (`docs/outils.md`) avant d'entraîner : images perdues, pas de prise, saut
   du leader, attente, durée anormale ; la liste des épisodes à revoir, et tous les épisodes dans un catalogue ;
 - **chaque essai du modèle** (menu 3 → 1 puis 3 → 3) : ce que le modèle avait prévu, bloc par bloc, en 3D.
   Quand la pince part à côté, on voit si le modèle a visé à côté (il voit mal) ou si le bras n'a pas suivi.

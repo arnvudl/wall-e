@@ -386,6 +386,17 @@ l'opérateur.
 La consigne est écrite à partir d'un gabarit fixe (« *Trash the defective star* ») : elle n'est jamais rédigée librement. Le choix manuel de la cible ne sert qu'aux phases de
 test, pour contrôler chaque situation une par une.
 
+**Réalisation.** La file est tenue par la caméra du dessus, seule source de vérité : à chaque tour, les pièces sont
+segmentées (écart à la photo de la cellule vide, séparées par teinte quand elles se touchent, contour affiné par la couleur
+de la pièce), puis jugées. Une pièce est conforme si sa famille de couleur (orange, jaune, vert, rouge), son contour (rond,
+triangle ou étoile ; un cercle et un hexagone ne se distinguent pas à 25 pixels de large, la couleur les départage) et son aire
+en mm² (contour posé sur le plan du dessus de la pièce, caméra calibrée) concordent avec la forme annoncée, à ±20 % près.
+Les aires de référence sont mesurées sur 326 épisodes et dispersées de ±8 % seulement : cercle 527, hexagone 458,
+étoile 332, triangle 322 mm². Sur les épisodes à une pièce, 59/60, 55/60, 62/63 et 59/64 pièces sont reconnues conformes, les
+autres tombant à tort en « non conforme », soit environ 5 % de pièces conformes envoyées à la poubelle. Les pièces défectueuses
+seront réglées avec les photos prévues. L'ordre est celui de la distance au pied du bras ; une pièce échouée deux fois (à
+3 cm près) est abandonnée.
+
 ### 5.4 Traducteur de coordonnées
 
 La politique ne connaît pas les centimètres de la table, mais elle lit à chaque instant les angles de ses
