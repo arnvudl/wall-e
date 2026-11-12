@@ -42,6 +42,8 @@ HUE_SPREAD = 9.0
 MIN_SATURATION = 60          # a piece is saturated; the white arm, the cable and the box are not
 COLOUR_DISTANCE = 22.0       # Lab distance to the piece's median colour, to take a pixel as part of the piece
 AREA_RANGE_MM2 = (120.0, 1500.0)
+MIN_SIDE_PX = 8              # a piece is at least about 15 px wide in the top view; a tape edge is 3 px thick
+MAX_ELONGATION = 3.5         # and never a long thin line
 
 
 @dataclass
@@ -213,6 +215,9 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
             area = _polygon_area(top_camera.backproject_to_plane(outline, z=PIECE_TOP_Z)[:, :2]) * 1e6
             if not AREA_RANGE_MM2[0] <= area <= AREA_RANGE_MM2[1]:
                 continue
+            _, _, width, height = cv2.boundingRect(np.round(outline).astype(np.int32))
+            if min(width, height) < MIN_SIDE_PX or max(width, height) > MAX_ELONGATION * min(width, height):
+                continue                                    # a tape edge or a cable, not a piece
             features = contour_features(outline)
             colour = colour_family(hue, saturation)
             shape, reasons = judge(colour, area, features, tolerance)

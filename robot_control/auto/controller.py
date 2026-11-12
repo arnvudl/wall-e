@@ -24,6 +24,7 @@ class RunResult:
     success: bool
     note: str = ""
     seconds: float = 0.0
+    stopped: bool = False        # the user pressed Arrêter: not a failure of the piece
 
 
 class AutoController:
@@ -46,6 +47,13 @@ class AutoController:
         pieces = analyse(image, self.source.empty, self.source.top_camera, self.source.base_xy, self.source.tip_xy, **kwargs)
         return image, pieces
 
+    def queue_of(self, pieces: list) -> list:
+        """The pieces still to move, numbered 1, 2, 3 in the order they will be taken (what the page draws)."""
+        queue = waiting_pieces(pieces, self.scene, self.source.base_xy)
+        for rank, piece in enumerate(queue, start=1):
+            piece.number = rank
+        return queue
+
     def publish(self, image, pieces, queue, current=None) -> None:
         abandoned = {p.number for p in pieces if self.attempts.abandoned(p.centre_m)}
         self.state.save_view(annotate(image, pieces, current.number if current else None, abandoned))
@@ -59,10 +67,10 @@ class AutoController:
     def turn(self) -> str:
         """One decision. Returns "idle" (nothing to take), "ran" or "stopped"."""
         image, pieces = self.look()
-        queue = waiting_pieces(pieces, self.scene, self.source.base_xy)
+        queue = self.queue_of(pieces)
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
-        self.publish(image, pieces, queue, target if running else None)
+        self.publish(image, queue, queue, target if running else None)
         if target is None:
             waiting = len(queue)
             self.state.set(status="en attente", message="Aucune pièce à prendre." if not waiting
@@ -83,6 +91,10 @@ class AutoController:
             else:
                 self.trashed += 1
             self.state.log(f"Pièce {target.number} : fait en {result.seconds:.0f} s. {result.note}".strip())
+        elif result.stopped:
+            self.state.set_run(False)
+            self.state.set(status="arrêté")
+            self.state.log(f"Pièce {target.number} : {result.note}.")
         else:
             self.failed += 1
             self.attempts.failed(target.centre_m)

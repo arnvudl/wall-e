@@ -69,8 +69,9 @@ def run_auto_twin(model: str, pieces_text: str, mode: str, port: int, with_page:
 
     world = TwinWorld(model, parse_pieces(pieces_text), mode=mode, device=device)
     state = AutoState()
-    controller = AutoController(world, world, load_scene(), state, CASES, sleep=lambda seconds: None)
-    return _launch(controller, state, port, with_page, start, f"jumeau ({mode})", once=True)
+    world.on_picture = state.save_view                      # the page shows the simulated top view while the arm moves
+    controller = AutoController(world, world, load_scene(), state, CASES)
+    return _launch(controller, state, port, with_page, start, f"jumeau ({mode})", once=False)
 
 
 def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, model: str, port: int, with_page: bool,
@@ -100,8 +101,8 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
     if device == "cpu":
         print("Pas de carte graphique : le modèle serait beaucoup trop lent.")
         return 1
-    runner = ArmRunner(follower_port, follower_id, cameras, backend, model, device)
     state = AutoState()
+    runner = ArmRunner(follower_port, follower_id, cameras, backend, model, device, control_file=state.control_file)
     controller = AutoController(source, runner, load_scene(), state, CASES, tolerance=tolerance)
     print(f"Modèle : {model}. Premier tour : la caméra du dessus regarde le tapis.")
     return _launch(controller, state, port, with_page, start, "réel", once)

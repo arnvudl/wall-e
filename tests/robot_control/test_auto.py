@@ -16,7 +16,9 @@ BASE = (0.27, 0.035)
 
 def piece(number, xy, conform=True, shape="hexagon", colour="jaune"):
     outline = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float) + [number * 30, 50]
-    return PieceInfo(number, xy, outline, 450.0, shape, colour, conform, [] if conform else ["taille"])
+    info = PieceInfo(number, xy, outline, 450.0, shape, colour, conform, [] if conform else ["taille"])
+    info.tag = number                                   # the page renumbers pieces by queue rank: the tag keeps who is who
+    return info
 
 
 def test_delivered_and_trashed_pieces_leave_the_queue_and_the_nearest_goes_first():
@@ -53,8 +55,8 @@ class FakeRunner:
         self.world, self.fail, self.calls = world, set(fail), []
 
     def run(self, piece, case):
-        self.calls.append((piece.number, case))
-        if piece.number in self.fail:
+        self.calls.append((piece.tag, case))
+        if piece.tag in self.fail:
             return RunResult(False, "pas de prise")
         self.world.remove(piece)                        # the piece leaves the feed zone
         return RunResult(True, seconds=12.0)
@@ -202,3 +204,41 @@ def test_twin_pieces_are_read_from_a_text():
 
     with pytest.raises(ValueError):
         parse_pieces("cube:0.1:0.1")
+
+
+def test_the_page_numbers_the_queue_in_the_order_pieces_will_be_taken(tmp_path, monkeypatch):
+    world = [piece(1, (0.05, -0.15)), piece(2, (0.20, -0.10)), piece(3, (0.15, -0.25))]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    state.set_run(False)
+    loop.turn()
+    queue = read_json(state.state_file, {})["queue"]
+    assert [row["n"] for row in queue] == [1, 2, 3]
+    assert [row["x_mm"] for row in queue] == [200, 50, 150]          # the nearest to the arm foot is number 1
+
+
+def test_pressing_arreter_is_not_a_failure_and_holds_the_next_piece(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10)), piece(2, (0.20, -0.10))]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    runner.run = lambda target, case: (state.set_run(False), RunResult(False, "arrêté", stopped=True))[1]
+    state.set_run(True)
+    assert loop.turn() == "ran"
+    assert loop.failed == 0 and not state.wants_to_run()
+    assert loop.turn() == "stopped"                                  # nothing moves until Marche is pressed again
+
+
+def test_the_arm_runner_hands_the_control_file_to_the_loop_so_arreter_reaches_it(tmp_path):
+    import json
+
+    from robot_control.auto.real import ArmRunner
+
+    seen = []
+
+    def call(argv):
+        seen.append(argv)
+        Path(argv[argv.index("--result") + 1]).write_text(json.dumps({"outcome": "arret"}), encoding="utf-8")
+        return 0
+
+    runner = ArmRunner("COM7", "mon_bras_follower", {"dessus": 1}, None, "m", call=call, control_file=tmp_path / "control.json")
+    result = runner.run(piece(1, (0.1, -0.1)), "case_1_1")
+    assert seen[0][seen[0].index("--control") + 1] == str(tmp_path / "control.json")
+    assert result.stopped and not result.success

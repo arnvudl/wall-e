@@ -146,6 +146,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   reconnus conformes. Les pièces non conformes se règleront avec les photos (`so101 photo --state defaut_couleur`).
   Seules les pièces de la zone de prise (le carré blanc de gauche, avec une marge : x 0 à 0,26 m, y −0,26 à −0,06 m) comptent :
   les câbles, le bras et les pièces déjà déposées sont ignorés.
+  Les traits fins (bord de ruban, câble) ne sont pas des pièces : côté mini 8 px, jamais plus de 3,5 fois plus long que large.
+- **Arrêter** (page) : le bras retourne au repos tout de suite (mouvement droit des articulations, 3 s), puis la boucle s'arrête et
+  le bras est relâché (les moteurs sont coupés, comme avec Ctrl+C, mais bras replié). Ce n'est pas compté comme un échec de la
+  pièce, et le robot ne repart que sur **Marche**. `rollout_v2.py --control` lit le `control.json` de la page toutes les 10 images.
+- La file de la page est numérotée dans l'ordre où les pièces seront prises (1 = la plus proche du pied du bras), pas de gauche à droite.
 - `docs/outils.md` : les outils d'analyse et de données que lance Claude, sortis du menu.
 
 ### Modifié

@@ -50,10 +50,12 @@ class CameraSource:
         return np.ascontiguousarray(median[:, :, ::-1])
 
 
-def rollout_arguments(python: str, case: str, command: list[str], target_xy, timeout_s: float, result_file: Path) -> list[str]:
+def rollout_arguments(python: str, case: str, command: list[str], target_xy, timeout_s: float, result_file: Path,
+                      control_file: Path | None = None) -> list[str]:
     """The v2 loop around `lerobot-rollout <command>`, for one given piece."""
+    control = ["--control", str(control_file)] if control_file else []
     return [python, str(V2_SCRIPT), "--case", case, "--target-xy", f"{target_xy[0]:.4f}", f"{target_xy[1]:.4f}",
-            "--timeout", f"{timeout_s:g}", "--result", str(result_file), "--", *command]
+            "--timeout", f"{timeout_s:g}", "--result", str(result_file), *control, "--", *command]
 
 
 class ArmRunner:
@@ -61,9 +63,10 @@ class ArmRunner:
     back to rest, the run ends by itself. The result file says how it went."""
 
     def __init__(self, follower_port: str, follower_id: str, cameras: dict, backend, model: str, device: str = "cuda",
-                 grasp_timeout_s: float = 30.0, max_run_s: int = 120, call=subprocess.call):
+                 grasp_timeout_s: float = 30.0, max_run_s: int = 120, call=subprocess.call, control_file: Path | None = None):
         self.follower_port, self.follower_id, self.cameras, self.backend = follower_port, follower_id, cameras, backend
         self.model, self.device, self.timeout, self.max_run, self.call = model, device, grasp_timeout_s, max_run_s, call
+        self.control_file = control_file
 
     def command(self, task: str) -> list[str]:
         from robot_control.modes.test_model import rollout_command
@@ -76,9 +79,8 @@ class ArmRunner:
         started = time.time()
         with tempfile.TemporaryDirectory(prefix="auto_run_") as folder:
             result_file = Path(folder) / "result.json"
-            argv = rollout_arguments(sys.executable, case, self.command(piece.task), piece.centre_m, self.timeout, result_file)
-            if "--task" not in " ".join(argv):
-                argv.append(f"--task={piece.task}")
+            argv = rollout_arguments(sys.executable, case, self.command(piece.task), piece.centre_m, self.timeout, result_file,
+                                     self.control_file)
             code = self.call(argv)
             outcome = ""
             if result_file.is_file():
@@ -86,6 +88,8 @@ class ArmRunner:
         seconds = time.time() - started
         if outcome == "depose":
             return RunResult(True, "", seconds)
+        if outcome == "arret":
+            return RunResult(False, "arrêté : le bras est rentré au repos puis relâché", seconds, stopped=True)
         if outcome == "echec":
             return RunResult(False, "pas de prise à temps, le bras est rentré au repos", seconds)
         return RunResult(False, f"arrêt inattendu (code {code}) : vérifiez le bras avant de relancer", seconds)

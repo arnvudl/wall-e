@@ -73,12 +73,12 @@ class V2Trial:
             return self.abort(state)
         return order
 
-    def abort(self, state) -> np.ndarray:
-        """No grasp in time: open the gripper and go back to rest (a straight move of the joints, 3 s)."""
+    def abort(self, state, outcome: str = "echec") -> np.ndarray:
+        """Go back to rest (a straight move of the joints, 3 s): no grasp in time ("echec") or stopped by the user ("arret")."""
         state = np.asarray(state, float)[:6]
         weights = np.linspace(0.0, 1.0, RETURN_TICKS)[:, None]
         self.path = (1 - weights) * state + weights * REST
-        self.phase, self.outcome, self.step = "retour", "echec", 0
+        self.phase, self.outcome, self.step = "retour", outcome, 0
         return self.next_order()
 
     def next_order(self) -> np.ndarray:

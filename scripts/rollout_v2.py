@@ -32,7 +32,8 @@ def state_size(engine) -> int:
     return 6
 
 
-def install_v2(trial_factory, log=print, result_file: Path | None = None, finish_ticks: int = 15) -> dict:
+def install_v2(trial_factory, log=print, result_file: Path | None = None, finish_ticks: int = 15,
+               control_file: Path | None = None) -> dict:
     """Hook the v2 loop into LeRobot's synchronous inference. `trial_factory(obs_frame, wants_target)` reads the scene on
     the first step and returns (V2Trial, LiveScene). When the trial is over (drop done and arm at rest, or a failed grasp
     and the arm back at rest) the run stops itself, like Ctrl+C, and the result is written to `result_file`."""
@@ -75,6 +76,15 @@ def install_v2(trial_factory, log=print, result_file: Path | None = None, finish
                 write_result()
                 signal.raise_signal(signal.SIGINT)      # stops lerobot-rollout the way Ctrl+C does
             return torch.tensor(trial.path[-1], dtype=torch.float32)
+        if control_file is not None and tick % 10 == 0 and trial.phase in ("modele", "depose"):
+            try:
+                wanted = bool(json.loads(Path(control_file).read_text(encoding="utf-8")).get("run"))
+            except (OSError, ValueError):
+                wanted = True
+            if not wanted:                                  # "Arrêter" on the page: back to rest at once, then the arm is released
+                shared["phase"] = "retour"
+                log(f"Arrêt demandé (pas {tick}) : retour au repos.")
+                return torch.tensor(trial.abort(state, "arret"), dtype=torch.float32)
         if trial.phase != "modele":
             return torch.tensor(trial.next_order(), dtype=torch.float32)
         frame = dict(obs_frame)
@@ -141,11 +151,12 @@ def main() -> int:
     parser.add_argument("--target-xy", type=float, nargs=2, default=None, metavar=("X", "Y"), help="position de la pièce (m, repère ArUco 0)")
     parser.add_argument("--timeout", type=float, default=None, help="secondes pour saisir avant de rentrer au repos")
     parser.add_argument("--result", type=Path, default=None, help="fichier JSON du résultat (mode automatique)")
+    parser.add_argument("--control", type=Path, default=None, help="control.json de la page : Arrêter = retour au repos tout de suite")
     args, rest = parser.parse_known_args()
     rest = [a for a in rest if a != "--"]
     task = next((a.split("=", 1)[1] for a in rest if a.startswith("--task=")), "")
 
-    shared = install_v2(make_factory(args.case, task, target_xy=args.target_xy, timeout_s=args.timeout), result_file=args.result)
+    shared = install_v2(make_factory(args.case, task, target_xy=args.target_xy, timeout_s=args.timeout), result_file=args.result, control_file=args.control)
     if args.rrd is not None:          # the trace wraps the v2 loop: it sees the orders really sent
         spec = importlib.util.spec_from_file_location("rollout_rerun", ROOT / "scripts" / "rollout_rerun.py")
         trace_module = importlib.util.module_from_spec(spec)

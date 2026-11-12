@@ -72,6 +72,7 @@ class TwinWorld:
         self.empties = {view: self._rgb(image) for view, image in self.sim.render().items()}
         self.empty = self.empties["dessus"]
         self.log = print
+        self.on_picture = None      # called with the simulated top view (RGB) each time the model looks
 
     @staticmethod
     def _rgb(image: np.ndarray) -> np.ndarray:
@@ -125,7 +126,10 @@ class TwinWorld:
         trial = V2Trial(choose_drop(task, self.paths, case), self.chunks.target, max_model_ticks=int(self.timeout * 30))
 
         def predict(observation):
-            observation._images = {view: self._rgb(scene.erase(view, self._rgb(image))) for view, image in observation.images.items()}
+            images = observation.images
+            if self.on_picture is not None:
+                self.on_picture(self._rgb(images["dessus"]))
+            observation._images = {view: self._rgb(scene.erase(view, self._rgb(image))) for view, image in images.items()}
             return self.chunks(observation)
 
         scheduler = ChunkScheduler(predict, mode=self.mode, chunk=self.chunks.chunk_size, latency_ticks=self.latency)
