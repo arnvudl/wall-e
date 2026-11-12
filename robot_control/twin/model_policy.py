@@ -18,11 +18,15 @@ CAMERA_KEYS = {
 }
 
 
-def observation_to_batch(observation, device: str = "cpu") -> dict:
-    """The dictionary of tensors a LeRobot policy takes: state, three RGB images in [0, 1], and the instruction."""
+def observation_to_batch(observation, device: str = "cpu", target=None) -> dict:
+    """The dictionary of tensors a LeRobot policy takes: state, three RGB images in [0, 1], and the instruction.
+    `target`: the four values of the target posture, appended to the state for a model trained with it (eq. 9)."""
     import torch
 
-    batch = {"observation.state": torch.tensor(observation.state, dtype=torch.float32, device=device)[None]}
+    state = np.asarray(observation.state, np.float32)[:6]
+    if target is not None:
+        state = np.concatenate([state, np.asarray(target, np.float32)])
+    batch = {"observation.state": torch.tensor(state, dtype=torch.float32, device=device)[None]}
     for name, key in CAMERA_KEYS.items():
         rgb = np.ascontiguousarray(observation.images[name][:, :, ::-1])
         batch[key] = torch.from_numpy(rgb).permute(2, 0, 1).float().div(255.0)[None].to(device)
@@ -50,6 +54,16 @@ class SmolVLAChunks:
         self.generator = torch.Generator(device=device)
         self.generator.manual_seed(seed)
         self.chunk_size = self.policy.config.chunk_size
+        self.target = None   # set to the target posture for a model trained with it (state_size() == 10)
+
+    def state_size(self) -> int:
+        """How many state values the model was trained with (its normaliser's statistics)."""
+        for step in getattr(self.pre, "steps", []):
+            stats = getattr(step, "stats", None) or {}
+            state = stats.get("observation.state") if isinstance(stats, dict) else None
+            if state is not None and "mean" in state:
+                return int(len(state["mean"]))
+        return 6
 
     def __call__(self, observation) -> np.ndarray:
         import torch
@@ -58,7 +72,8 @@ class SmolVLAChunks:
         noise = torch.randn(shape, device=self.device, generator=self.generator) * self.noise_scale
         self.policy.reset()
         with torch.no_grad():
-            chunk = self.policy.predict_action_chunk(self.pre(observation_to_batch(observation, self.device)), noise=noise)
+            batch = observation_to_batch(observation, self.device, self.target)
+            chunk = self.policy.predict_action_chunk(self.pre(batch), noise=noise)
         return self.post(chunk)[0].float().cpu().numpy()[:, :6]
 
     def measure_latency(self, sim, repeats: int = 3) -> float:

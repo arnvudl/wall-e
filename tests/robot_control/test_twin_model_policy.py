@@ -23,3 +23,10 @@ def test_an_observation_becomes_the_batch_a_policy_expects():
     assert image.shape == (1, 3, 360, 640) and image.dtype == torch.float32
     assert float(image.max()) <= 1.0 and float(image.min()) >= 0.0
     assert float(image[0, 0, 0, 0]) == pytest.approx(200 / 255)          # channel 0 is red: the BGR image is turned to RGB
+
+
+def test_a_model_trained_with_the_target_posture_gets_it_after_the_joints():
+    images = {name: np.zeros((360, 640, 3), np.uint8) for name in ("dessus", "pc", "paysage")}
+    observation = Observation(np.arange(6, dtype=float), "Pick the circle", lambda: images)
+    batch = observation_to_batch(observation, device="cpu", target=[7, 8, 9, 10])
+    assert batch["observation.state"].tolist() == [[0, 1, 2, 3, 4, 5, 7, 8, 9, 10]]

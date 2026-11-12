@@ -111,6 +111,16 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   les MULTI : le premier entraînement v2 n'en a donc appris qu'environ 2 sur 9 par forme. La nouvelle recette apprend
   tous les épisodes (`eval_split=0`), et la sauvegarde est choisie sur notre propre jeu de test. Elle ajoute un
   weight decay de 0,01 (celui de SmolVLA vaut 1e-10, donc rien). Script : 5 000 étapes, 10 sauvegardes.
+- **Choisir une sauvegarde sans la validation de LeRobot** (`scripts/eval_checkpoints.py`, autonome, à lancer sur le
+  pod après l'entraînement). Pour chaque sauvegarde, sur `formes_v2_cible_test` (épisodes jamais vus), il calcule la
+  perte avec le même bruit pour toutes les sauvegardes, puis l'écart en degrés entre le geste prédit et celui de
+  l'opérateur, sur 0,5 s et sur un bloc entier. Le résultat part dans le dépôt `_journal`.
+- **Essai d'un modèle dans le jumeau** (`scripts/twin_trial.py`) : bras simulé avec le retard des servos, 3 caméras
+  calibrées, posture cible donnée par le traducteur. Il écrit un fichier Rerun (bras en 3D, images, bloc prévu à
+  chaque fois, prise) et une planche d'images JPEG à regarder sans Rerun. `twin/model_policy.py` ajoute la posture
+  cible à l'état quand le modèle a été entraîné avec.
+- **Journaux d'entraînement gardés dans le dépôt** (`entrainements/<modèle>/`, `scripts/fetch_training_journal.py`) :
+  journaux de `lerobot-train`, des envois et du GPU, et `resume.md` (vitesse, toutes les `eval_loss`, sauvegardes).
 
 ### Corrigé
 - **« Préparer » (menu 4 → 4) s'arrêtait au découpage entraînement / test** (`FileNotFoundError` sur
@@ -120,6 +130,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   d'origine. `fix_episode_file_columns` fait pointer chaque épisode vers le fichier où il est vraiment.
 
 ### Hors dépôt
+- **Le modèle v2 dans le jumeau, sans le bras** (`smolvla_formes_v2_cible`, final) : cercle en (0,115 ; −0,165) pris en
+  4,0 s, bout de pince à 1,0 cm de la pièce ; hexagone en (0,080 ; −0,200) pris en 5,8 s, à 0,2 cm. Après la prise,
+  le modèle n'a rien appris (les épisodes sont coupés) : sur le bras, c'est le trajet de dépose qui prend le relais.
+  Sur le jeu de test (une image sur 200, sur ce PC) : perte 0,319, écart du geste sur 0,5 s de 2,4° à la base,
+  3,5° à l'épaule et 4,0° au coude.
 - **Premier entraînement v2** (`smolvla_formes_v2_cible`, Runpod L40S, pod `zqziry651ess4o`, démarré à 11:14 UTC le
   12 novembre). 0,85 s par étape, mémoire 20 Go, 74 images/s. `eval_loss` : 0,272 (400), 0,252 (1 600),
   **0,250 (2 000)**, 0,302 (2 800), 0,260 (3 200), 0,298 (4 400). Elle remonte alors que la perte d'entraînement
