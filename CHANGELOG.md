@@ -106,6 +106,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Script Runpod : le journal part aussi sur Hugging Face** toutes les 10 minutes et à la fin, dans le dépôt
   privé `<modèle>_journal` : le journal de `lerobot-train` (pertes, `eval_loss`, vitesse), celui des envois et l'état
   du GPU. On peut ainsi relire et diagnostiquer un entraînement sans le pod. Prix de l'A100 mis à jour (1,79 $/h).
+- **Recette « SmolVLA régularisé »** (menu 4 → 8). La validation interne de LeRobot (`eval_split=0.1`) met de côté
+  les derniers épisodes de chaque consigne (lu dans `lerobot/datasets/factory.py`). Dans nos jeux préparés, ce sont
+  les MULTI : le premier entraînement v2 n'en a donc appris qu'environ 2 sur 9 par forme. La nouvelle recette apprend
+  tous les épisodes (`eval_split=0`), et la sauvegarde est choisie sur notre propre jeu de test. Elle ajoute un
+  weight decay de 0,01 (celui de SmolVLA vaut 1e-10, donc rien). Script : 5 000 étapes, 10 sauvegardes.
 
 ### Corrigé
 - **« Préparer » (menu 4 → 4) s'arrêtait au découpage entraînement / test** (`FileNotFoundError` sur
@@ -115,6 +120,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   d'origine. `fix_episode_file_columns` fait pointer chaque épisode vers le fichier où il est vraiment.
 
 ### Hors dépôt
+- **Premier entraînement v2** (`smolvla_formes_v2_cible`, Runpod L40S, pod `zqziry651ess4o`, démarré à 11:14 UTC le
+  12 novembre). 0,85 s par étape, mémoire 20 Go, 74 images/s. `eval_loss` : 0,272 (400), 0,252 (1 600),
+  **0,250 (2 000)**, 0,302 (2 800), 0,260 (3 200), 0,298 (4 400). Elle remonte alors que la perte d'entraînement
+  descend à 0,08, mais elle est mesurée surtout sur les MULTI que ce modèle n'a pas appris (voir la recette
+  régularisée).
 - **Données v2 prêtes à entraîner** (sur ce PC). `formes_v2` est préparé à partir de CERCLE, HEX, STAR, TRIANGLE,
   POUBELLE et des 4 MULTI effacés : 326 épisodes, 294 pour l'entraînement et 32 pour le test. Quatre jeux en sont
   tirés : `formes_v2_cible_{train,test}` (état de 10 valeurs) et `formes_v2_coupe_{train,test}` (6 valeurs). Côté

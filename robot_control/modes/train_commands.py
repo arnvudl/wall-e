@@ -31,6 +31,11 @@ class Recipe:
     gpus: tuple[str, ...]  # GPUs with enough memory, cheapest first
     gated_tokenizer: bool = False
     checkpoints: int = 5  # saves spread over the run (the last one is the final step)
+    # LeRobot's validation holds out the LAST 10 % of the episodes of each instruction. Our prepared datasets put the
+    # MULTI episodes last: they would all be held out. 0 trains on every episode; the checkpoint is then chosen on our
+    # own test set (so101_<name>_test).
+    eval_split: float = 0.1
+    weight_decay: float | None = None   # SmolVLA's default is 1e-10, i.e. none
 
 
 RECIPES = {
@@ -58,6 +63,22 @@ RECIPES = {
         throughput={"L40S": (31, 62), "A100": (31, 62)},
         gpus=("L40S", "A100"),
         checkpoints=10,
+    ),
+    "smolvla_reg": Recipe(
+        key="smolvla_reg",
+        label="SmolVLA régularisé : tous les épisodes appris (sans validation interne), weight decay 0,01",
+        batch_size=64,
+        epochs=7,
+        model_prefix="smolvla",
+        extra=(
+            "--policy.path=lerobot/smolvla_base",
+            "--rename_map={" + ", ".join(f'"{k}": "{v}"' for k, v in CAMERA_RENAME_SMOLVLA.items()) + "}",
+        ),
+        throughput={"L40S": (31, 62), "A100": (31, 62)},
+        gpus=("L40S", "A100"),
+        checkpoints=10,
+        eval_split=0.0,
+        weight_decay=0.01,
     ),
     "pi05": Recipe(
         key="pi05",
@@ -133,10 +154,9 @@ def train_arguments(recipe: Recipe, dataset_repo: str, model_repo: str, steps: i
         f"--job_name={job}",
         f"--batch_size={recipe.batch_size}",
         f"--steps={steps}",
-        # Held-out episodes (10 % of each instruction) to watch over/under-fitting.
-        "--dataset.eval_split=0.1",
-        f"--eval_steps={eval_every}",
-        "--max_eval_samples=1000",
+        # Held-out episodes (the last ones of each instruction) to watch over/under-fitting.
+        *([f"--dataset.eval_split={recipe.eval_split:g}", f"--eval_steps={eval_every}", "--max_eval_samples=1000"]
+          if recipe.eval_split > 0 else []),
         # Small random light / colour / position changes against memorising the 300 episodes.
         "--dataset.image_transforms.enable=true",
         # N checkpoints, the last one on the final step (LeRobot always saves the final step too).
@@ -146,6 +166,8 @@ def train_arguments(recipe: Recipe, dataset_repo: str, model_repo: str, steps: i
         "--seed=1000",
         "--wandb.enable=false",
     ]
+    if recipe.weight_decay is not None:
+        args.append(f"--policy.optimizer_weight_decay={recipe.weight_decay:g}")
     if recipe.key != "act":
         # Shorter training than the recipe default: shorten the learning-rate decay too.
         args += [f"--policy.scheduler_decay_steps={steps}"]
