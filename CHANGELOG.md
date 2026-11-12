@@ -103,6 +103,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   bout. Sur 16 épisodes MULTI, la cible est trouvée dans 15 cas et le bout de pince visé tombe à 1,8 cm du vrai
   point de saisie (médiane). **Pas encore essayé sur le bras.**
 
+- **Script Runpod : le journal part aussi sur Hugging Face** toutes les 10 minutes et à la fin, dans le dépôt
+  privé `<modèle>_journal` : le journal de `lerobot-train` (pertes, `eval_loss`, vitesse), celui des envois et l'état
+  du GPU. On peut ainsi relire et diagnostiquer un entraînement sans le pod. Prix de l'A100 mis à jour (1,79 $/h).
 
 ### Corrigé
 - **« Préparer » (menu 4 → 4) s'arrêtait au découpage entraînement / test** (`FileNotFoundError` sur

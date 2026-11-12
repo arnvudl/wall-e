@@ -94,3 +94,11 @@ def test_smolvla_trains_for_about_twenty_thousand_steps_with_ten_checkpoints():
     steps = steps_for(int(100_000 * 0.9), recipe.batch_size, recipe.epochs)
     assert 15_000 <= steps <= 25_000
     assert recipe.checkpoints == 10
+
+
+def test_runpod_script_sends_the_training_journal_so_it_can_be_read_without_the_pod():
+    script = runpod_script(RECIPES["smolvla"], "Wall-E-Romo/so101_formes_v2_cible_train", "Wall-E-Romo/smolvla_formes_v2_cible", 7300)
+    assert 'hf upload "Wall-E-Romo/smolvla_formes_v2_cible_journal"' in script
+    assert "/workspace/train_smolvla_formes_v2_cible.log" in script and "nvidia-smi" in script
+    upload = next(line for line in script.splitlines() if line.strip().startswith("hf upload") and "_journal" in line)
+    assert "--private" in upload

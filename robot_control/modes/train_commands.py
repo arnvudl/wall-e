@@ -102,7 +102,7 @@ RECIPES = {
 }
 
 # Runpod on-demand prices seen on 2026-10 (USD per hour); check the site before renting.
-GPU_PRICES = {"L4": 0.49, "L40S": 1.09, "A100": 1.59}
+GPU_PRICES = {"L4": 0.49, "L40S": 1.09, "A100": 1.79}
 
 
 def steps_for(frames: int, batch_size: int, epochs: float) -> int:
@@ -212,6 +212,22 @@ nohup bash -c '
     sleep 60
   done
 ' upload "$TRAIN_PID" > /workspace/upload_{job}.log 2>&1 &
+
+# Le journal (pertes, eval_loss, vitesse, mémoire du GPU) part aussi sur Hugging Face toutes les 10 minutes et à la fin,
+# dans le dépôt privé {model_repo}_journal : on peut le lire et le diagnostiquer (so101 diagnose-training) sans le pod.
+nohup bash -c '
+  journal=/workspace/journal_{job}
+  mkdir -p "$journal"
+  while :; do
+    running=0
+    kill -0 "$1" 2>/dev/null && running=1
+    cp /workspace/train_{job}.log /workspace/upload_{job}.log "$journal"/ 2>/dev/null
+    {{ date -u; nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total --format=csv; }} >> "$journal/gpu.log" 2>&1
+    hf upload "{model_repo}_journal" "$journal" --private --repo-type model > /dev/null 2>&1
+    [ "$running" = 1 ] || break
+    sleep 600
+  done
+' journal "$TRAIN_PID" > /workspace/journal_{job}.log 2>&1 &
 
 echo "Lancé. Suivi : tail -f /workspace/train_{job}.log   (Ctrl+C arrête l'affichage, pas l'entraînement)"
 echo "Envois des sauvegardes sur Hugging Face : tail -f /workspace/upload_{job}.log"
