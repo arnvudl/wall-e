@@ -1,0 +1,181 @@
+"""The automatic mode on the real arm, in ONE process: the model is loaded once and the pieces follow each other.
+
+Two threads share a `Bridge`:
+  - the control loop (LeRobot's, 30 Hz) calls `SessionLoop.step(obs_frame)` each tick: it keeps the last top pictures,
+    holds the arm when nothing is asked, and runs the trial of the piece the controller asked for;
+  - the controller thread (AutoController, the same as in the twin) looks at the pictures, picks the next piece and waits
+    in `SessionRunner.run` until the control loop says how the trial ended.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+
+from robot_control.auto.controller import RunResult
+
+
+class Bridge:
+    """What the two threads exchange: the last top pictures, the piece to take, the outcome."""
+
+    def __init__(self, frames: int = 7):
+        self.frames: deque = deque(maxlen=frames)
+        self.lock = threading.Lock()
+        self.request = None                   # (piece, case)
+        self.result: RunResult | None = None
+        self.done = threading.Event()
+        self.quit = threading.Event()
+
+    def push(self, image) -> None:
+        self.frames.append(np.asarray(image))
+
+    def snapshot(self, wait_s: float = 900.0) -> np.ndarray:
+        """Median of the last pictures (noise and flicker go), RGB. The first call waits for the model and the arm to load."""
+        end = time.time() + wait_s
+        while len(self.frames) < 3:
+            if time.time() > end or self.quit.is_set():
+                raise RuntimeError("Caméra du dessus : pas d'image (le bras est-il connecté ?)")
+            time.sleep(0.05)
+        return np.median(np.stack(list(self.frames)), axis=0).astype(np.uint8)
+
+    def submit(self, piece, case: str) -> None:
+        with self.lock:
+            self.result = None
+            self.done.clear()
+            self.request = (piece, case)
+
+    def take_request(self):
+        with self.lock:
+            request, self.request = self.request, None
+            return request
+
+    def finish(self, result: RunResult) -> None:
+        self.result = result
+        self.done.set()
+
+
+class SessionSource:
+    """For AutoController.look(): the top camera as seen by the running control loop."""
+
+    def __init__(self, bridge: Bridge, empty_rgb, top_camera, base_xy, tip_xy=(0.26, -0.10)):
+        self.bridge, self.empty, self.top_camera, self.base_xy, self.tip_xy = bridge, empty_rgb, top_camera, base_xy, tip_xy
+
+    def snapshot(self) -> np.ndarray:
+        return self.bridge.snapshot()
+
+
+class SessionRunner:
+    """For AutoController: hand a piece to the control loop and wait until its trial is over."""
+
+    def __init__(self, bridge: Bridge):
+        self.bridge = bridge
+
+    def run(self, piece, case: str) -> RunResult:
+        self.bridge.submit(piece, case)
+        while not self.bridge.done.wait(0.2):
+            if self.bridge.quit.is_set():
+                return RunResult(False, "session fermée", 0.0, stopped=True)
+        return self.bridge.result
+
+
+def result_of(outcome: str, seconds: float) -> RunResult:
+    if outcome == "depose":
+        return RunResult(True, "", seconds)
+    if outcome == "arret":
+        return RunResult(False, "arrêté : le bras est rentré au repos", seconds, stopped=True)
+    if outcome == "echec":
+        return RunResult(False, "pas de prise à temps, le bras est rentré au repos", seconds)
+    return RunResult(False, f"fin inattendue ({outcome or 'inconnue'}) : vérifiez le bras avant de relancer", seconds)
+
+
+NAMES = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : dépose rejouée.",
+         "retour": "Retour au repos.", "fini": "Terminé : le bras est au repos."}
+
+
+class SessionLoop:
+    """The control loop's side. `builder(obs_frame, wants_target, task, case, target_xy)` -> (V2Trial, scene);
+    `chunker`: LiveChunker whose predict reads `self.task`; `erase(scene, key, image)` is the training-time masking."""
+
+    def __init__(self, bridge: Bridge, builder, chunker, wants_target: bool, control_file: Path | None = None,
+                 log=print, finish_ticks: int = 15):
+        self.bridge, self.builder, self.chunker, self.wants_target = bridge, builder, chunker, wants_target
+        self.control_file, self.log, self.finish_ticks = control_file, log, finish_ticks
+        self.task = ""
+        self.trial = self.scene = None
+        self.hold = None
+        self.tick = 0
+        self.phase = None
+        self.done_at = None
+        self.started = 0.0
+
+    def wanted(self) -> bool:
+        if self.control_file is None:
+            return True
+        try:
+            return bool(json.loads(Path(self.control_file).read_text(encoding="utf-8")).get("run"))
+        except (OSError, ValueError):
+            return True
+
+    def _note_phase(self) -> None:
+        if self.trial.phase != self.phase:
+            self.phase = self.trial.phase
+            self.log(f"{NAMES[self.phase]} (pas {self.tick})")
+
+    def _start(self, obs_frame, request) -> None:
+        piece, case = request
+        self.task = piece.task
+        self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, piece.centre_m)
+        self.chunker.reset()
+        self.tick, self.phase, self.done_at, self.started = 0, None, None, time.time()
+
+    def step(self, obs_frame, erase) -> np.ndarray:
+        """The order (6 joint values) for this tick."""
+        state = np.asarray(obs_frame["observation.state"], np.float32)[:6]
+        image = obs_frame.get("observation.images.dessus")
+        if image is not None:
+            self.bridge.push(image)
+        if self.hold is None:
+            self.hold = state.copy()
+        if self.trial is None:
+            request = self.bridge.take_request()
+            if request is None:
+                return self.hold                            # nothing asked: the arm stays where it is (at rest)
+            self._start(obs_frame, request)
+        trial, tick = self.trial, self.tick
+        self.tick += 1
+        self._note_phase()
+        if trial.phase == "fini":
+            self.done_at = self.done_at if self.done_at is not None else tick
+            if tick - self.done_at >= self.finish_ticks:
+                self.hold = np.asarray(trial.path[-1], np.float32)
+                self.trial = None
+                self.bridge.finish(result_of(trial.outcome, time.time() - self.started))
+            return np.asarray(trial.path[-1], np.float32)
+        if tick % 10 == 0 and trial.phase in ("modele", "depose") and not self.wanted():
+            self.phase = "retour"
+            self.log(f"Arrêt demandé (pas {tick}) : retour au repos.")
+            return np.asarray(trial.abort(state, "arret"), np.float32)
+        if trial.phase != "modele":
+            return np.asarray(trial.next_order(), np.float32)
+
+        def make_frame():
+            frame = dict(obs_frame)
+            for key in [k for k in frame if k.startswith("observation.images.")]:
+                frame[key] = erase(self.scene, key.removeprefix("observation.images."), np.asarray(frame[key]))
+            frame["observation.state"] = trial.model_state(state)
+            frame["__task"] = self.task                     # read (and removed) by the predictor, in its thread
+            return frame
+
+        action = self.chunker.act(make_frame)
+        if action is None:                                  # no chunk yet (the first one is being computed): hold the arm
+            if trial.max_model_ticks is not None and tick >= trial.max_model_ticks:
+                return np.asarray(trial.abort(state), np.float32)
+            return state
+        order = trial.after_model(tick, state, np.asarray(action, np.float32))
+        self._note_phase()
+        return np.asarray(order, np.float32)

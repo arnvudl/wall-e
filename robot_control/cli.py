@@ -248,7 +248,8 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument("--model", default=None, help="modèle SmolVLA v2 (défaut : smolvla_formes_v2_cible_reg_step2000)")
     auto_parser.add_argument("--jumeau", action="store_true", help="dans le jumeau numérique, sans le bras")
     auto_parser.add_argument("--pieces", default=None, help='jumeau : "circle:0.12:-0.15 star:0.06:-0.22" (forme:x:y en mètres)')
-    auto_parser.add_argument("--inference", choices=["sync", "async"], default="sync", help="jumeau : inférence synchrone ou asynchrone")
+    auto_parser.add_argument("--inference", choices=["sync", "async"], default="async",
+                             help="inférence des paquets : asynchrone (défaut, le bras n'attend pas le modèle) ou synchrone")
     auto_parser.add_argument("--port", type=int, default=8765, help="port de la page de suivi")
     auto_parser.add_argument("--sans-page", action="store_true", help="pas de page, seulement le terminal")
     auto_parser.add_argument("--demarrer", action="store_true", help="démarrer tout de suite (sinon : bouton Marche)")
@@ -487,7 +488,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         if not _confirm_movement(args.yes):
             return 1
         return auto_mode.run_auto_real(follower_port, args.follower_id, cameras, lerobot_backend_name(), args.model or DEFAULT_MODEL,
-                                       args.port, not args.sans_page, args.demarrer, args.une_fois, args.tolerance)
+                                       args.port, not args.sans_page, args.demarrer, args.une_fois, args.tolerance, args.inference)
 
     if args.mode == "vide":
         from robot_control.hardware.camera_store import load_cameras as configured_cameras

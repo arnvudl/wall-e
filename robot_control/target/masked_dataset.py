@@ -77,7 +77,7 @@ def fit_side_camera(image_rgb: np.ndarray, fallback, layout: dict, top_view_bgr:
     from robot_control.twin.calibration import MatExtent, detect_markers, pose_from_markers, refine_side_camera
 
     image = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
-    observed = detect_markers(image)
+    observed = {m: corners for m, corners in detect_markers(image).items() if m in layout}   # a stray id (17) is not a marker of ours
     try:
         start = pose_from_markers(observed, layout, f=fallback.f) if observed else fallback
         fit = refine_side_camera(image, top_view_bgr, MatExtent(), start, markers=(layout, observed) if observed else None,

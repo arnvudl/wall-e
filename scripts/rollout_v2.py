@@ -103,7 +103,9 @@ def install_v2(trial_factory, log=print, result_file: Path | None = None, finish
     return shared
 
 
-def make_factory(case: str, task: str, log=print, target_xy=None, timeout_s: float | None = None):
+def make_builder(log=print):
+    """`build(obs_frame, wants_target, task, case, target_xy, timeout_s)` -> (V2Trial, LiveScene), and the empty-cell pictures.
+    Everything heavy (translator, cameras, kinematics) is loaded once."""
     import cv2
     import numpy as np
 
@@ -118,7 +120,6 @@ def make_factory(case: str, task: str, log=print, target_xy=None, timeout_s: flo
     from robot_control.twin.store import load_twin_cameras
     from robot_control.modes.target_prep import TRANSLATOR_FILE
 
-    drop = choose_drop(task, load_paths(), case)
     translator = Translator.load(TRANSLATOR_FILE)
     empties = load_empty_cells()
     if not empties:
@@ -127,8 +128,9 @@ def make_factory(case: str, task: str, log=print, target_xy=None, timeout_s: flo
     top_view = cv2.imread(str(ROOT / "calibration" / "twin" / "mat_top_view.png"))
     kinematics = ArmKinematics.from_file()
 
-    def factory(obs_frame, wants_target):
-        firsts = {k.removeprefix("observation.images."): np.asarray(v) for k, v in obs_frame.items()
+    def build(obs_frame, wants_target, task, case, target_xy=None, timeout_s=None):
+        drop = choose_drop(task, load_paths(), case)
+        firsts ={k.removeprefix("observation.images."): np.asarray(v) for k, v in obs_frame.items()
                   if k.startswith("observation.images.")}
         state = np.asarray(obs_frame["observation.state"], float)[:6]
         scene = read_scene(firsts, empties, task, translator, dict(load_cameras()), stored.layout, top_view,
@@ -141,7 +143,107 @@ def make_factory(case: str, task: str, log=print, target_xy=None, timeout_s: flo
         limit = None if timeout_s is None else int(timeout_s * 30)
         return V2Trial(drop, scene.target_posture if wants_target else None, max_model_ticks=limit), scene
 
-    return factory
+    return build, empties
+
+
+def make_factory(case: str, task: str, log=print, target_xy=None, timeout_s: float | None = None):
+    build, _ = make_builder(log)
+    return lambda obs_frame, wants_target: build(obs_frame, wants_target, task, case, target_xy, timeout_s)
+
+
+def install_session(make_loop) -> dict:
+    """One process for the whole automatic mode: every tick of LeRobot's control loop goes to a SessionLoop (created on the
+    first tick, with the engine that holds the model). Chunks are predicted with `predict_action_chunk`, in a thread (async)."""
+    import numpy as np
+    import torch
+    from lerobot.rollout.inference.sync import SyncInferenceEngine
+
+    holder = {"loop": None}
+
+    def erase(scene, view, image):
+        return scene.erase(view, np.asarray(image))
+
+    def session_get_action(self, obs_frame):
+        if obs_frame is None:
+            return None
+        if holder["loop"] is None:
+            holder["loop"] = make_loop(self)
+        return torch.tensor(holder["loop"].step(obs_frame, erase), dtype=torch.float32)
+
+    SyncInferenceEngine.get_action = session_get_action
+    return holder
+
+
+def chunk_predictor(engine):
+    """frame (erased pictures, state with the target posture, "__task") -> the whole chunk as (steps, 6), like LeRobot's RTC engine."""
+    from contextlib import nullcontext
+    from copy import copy
+
+    import numpy as np
+    import torch
+    from lerobot.policies.utils import make_robot_action, prepare_observation_for_inference
+
+    def predict(frame):
+        observation = copy(frame)
+        task = observation.pop("__task")
+        autocast = (torch.autocast(device_type=engine._device.type)
+                    if engine._device.type == "cuda" and engine._policy.config.use_amp else nullcontext())
+        with torch.inference_mode(), autocast:
+            observation = prepare_observation_for_inference(observation, engine._device, task, engine._robot_type)
+            observation = engine._preprocessor(observation)
+            chunk = engine._policy.predict_action_chunk(observation)
+            chunk = engine._postprocessor(chunk).squeeze(0).cpu()
+        rows = []
+        for action in chunk:
+            values = make_robot_action(action, engine._dataset_features)
+            rows.append([values[key] for key in engine._ordered_action_keys])
+        return np.array(rows, dtype=float)
+
+    return predict
+
+
+def run_session(args, rest: list[str]) -> int:
+    """so101 auto, real arm: the page, the controller and the arm in this one process (the model is loaded once)."""
+    import signal
+
+    from robot_control.auto.chunker import LiveChunker
+    from robot_control.auto.controller import AutoController
+    from robot_control.auto.real import CASES
+    from robot_control.auto.session import Bridge, SessionLoop, SessionRunner, SessionSource
+    from robot_control.auto.state import AutoState
+    from robot_control.modes.auto_mode import serve_session
+    from robot_control.rerun_view.cell import load_cameras
+    from robot_control.rerun_view.kinematics import ArmKinematics
+    from robot_control.twin.scene import load_scene
+
+    state = AutoState()
+    bridge = Bridge()
+    build, empties = make_builder(print)
+    if not all(name in empties for name in ("dessus", "pc", "paysage")):
+        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 4 → 4 (so101 vide).")
+        return 1
+    kinematics = ArmKinematics.from_file()
+    source = SessionSource(bridge, empties["dessus"], load_cameras()["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]])
+    controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance)
+
+    def make_loop(engine):
+        chunk = int(getattr(engine._policy.config, "chunk_size", 50))
+        loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log)
+        loop.chunker = LiveChunker(chunk_predictor(engine), args.inference, chunk=chunk)
+        state.log(f"Modèle chargé une fois ({args.inference}, paquets de {chunk} pas) : la boucle tourne.")
+        return loop
+
+    install_session(make_loop)
+    finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
+                           f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT))
+    from lerobot.scripts.lerobot_rollout import main as rollout_main
+
+    sys.argv = ["lerobot-rollout", *[a for a in rest if not a.startswith("--display_data")]]
+    try:
+        rollout_main()
+    finally:
+        finish()
+    return 0
 
 
 def main() -> int:
@@ -152,9 +254,18 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=None, help="secondes pour saisir avant de rentrer au repos")
     parser.add_argument("--result", type=Path, default=None, help="fichier JSON du résultat (mode automatique)")
     parser.add_argument("--control", type=Path, default=None, help="control.json de la page : Arrêter = retour au repos tout de suite")
+    parser.add_argument("--session", action="store_true", help="mode automatique : un seul processus, le modèle chargé une fois")
+    parser.add_argument("--inference", choices=["sync", "async"], default="async", help="session : inférence des paquets")
+    parser.add_argument("--port", type=int, default=8765, help="session : port de la page")
+    parser.add_argument("--no-page", action="store_true", help="session : pas de page")
+    parser.add_argument("--start", action="store_true", help="session : démarrer tout de suite")
+    parser.add_argument("--once", action="store_true", help="session : s'arrêter quand il n'y a plus de pièce")
+    parser.add_argument("--tolerance", type=float, default=None, help="session : tolérance de taille d'une pièce conforme")
     args, rest = parser.parse_known_args()
     rest = [a for a in rest if a != "--"]
-    task = next((a.split("=", 1)[1] for a in rest if a.startswith("--task=")), "")
+    if args.session:
+        return run_session(args, rest)
+    task =next((a.split("=", 1)[1] for a in rest if a.startswith("--task=")), "")
 
     shared = install_v2(make_factory(args.case, task, target_xy=args.target_xy, timeout_s=args.timeout), result_file=args.result, control_file=args.control)
     if args.rrd is not None:          # the trace wraps the v2 loop: it sees the orders really sent

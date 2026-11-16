@@ -11,7 +11,7 @@ import webbrowser
 from pathlib import Path
 
 from robot_control.auto.controller import AutoController
-from robot_control.auto.real import CASES, DEFAULT_MODEL, ArmRunner, CameraSource
+from robot_control.auto.real import CASES
 from robot_control.auto.state import AutoState
 from robot_control.auto.web import start_in_thread
 
@@ -74,12 +74,63 @@ def run_auto_twin(model: str, pieces_text: str, mode: str, port: int, with_page:
     return _launch(controller, state, port, with_page, start, f"jumeau ({mode})", once=False)
 
 
+def serve_session(controller: AutoController, state: AutoState, bridge, port: int, with_page: bool, start: bool, once: bool,
+                  mode: str, stop) -> callable:
+    """The page and the controller in background threads of the arm's process. Returns `finish()` to call when the arm's
+    loop ends. `stop()` ends the arm's loop (used with --une-fois when no piece is left)."""
+    import threading
+
+    original_log = state.log
+
+    def log(line: str) -> None:
+        print(line, flush=True)
+        original_log(line)
+
+    state.log = log
+    state.set(mode=mode, status="arrêté")
+    state.set_run(start)
+    server = None
+    if with_page:
+        try:
+            server = start_in_thread(state.folder, port)
+            url = f"http://127.0.0.1:{port}"
+            print(f"Page : {url}  ({'en marche' if start else 'cliquer sur Marche pour démarrer'})")
+            webbrowser.open(url)
+        except OSError as error:
+            print(f"Page indisponible ({error}) : le mode automatique continue dans le terminal.")
+    if not with_page and not start:
+        print("Sans page, il faut --demarrer pour que le robot travaille.")
+
+    def work() -> None:
+        try:
+            controller.run(stop_when_empty=once)
+        except Exception as error:                      # a crash of the controller must not leave the arm running unseen
+            log(f"Le contrôleur s'est arrêté : {error}")
+        stop()
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def finish() -> None:
+        bridge.quit.set()
+        state.set(status="arrêté")
+        state.set_run(False)
+        if server is not None:
+            server.shutdown()
+        print(f"Bilan : {controller.delivered} déposée(s), {controller.trashed} jetée(s), {controller.failed} échec(s).")
+
+    return finish
+
+
 def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, model: str, port: int, with_page: bool,
-                  start: bool, once: bool, tolerance: float | None) -> int:
-    from robot_control.rerun_view.cell import load_cameras
-    from robot_control.rerun_view.kinematics import ArmKinematics
+                  start: bool, once: bool, tolerance: float | None, inference: str = "async", call=None) -> int:
+    """One process for the whole session (scripts/rollout_v2.py --session): the model is loaded once, the pieces follow each other."""
+    import subprocess
+    import sys
+
+    from robot_control.auto.real import V2_SCRIPT
+    from robot_control.modes.test_model import rollout_command
+    from robot_control.modes.train_commands import CAMERA_RENAME_SMOLVLA
     from robot_control.target.live_scene import load_empty_cells
-    from robot_control.twin.scene import load_scene
 
     missing = [name for name in ("dessus", "pc", "paysage") if name not in cameras]
     if missing:
@@ -89,9 +140,6 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
     if not all(name in empties for name in ("dessus", "pc", "paysage")):
         print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 4 → 4 (so101 vide).")
         return 1
-    top_camera = load_cameras()["dessus"]
-    kinematics = ArmKinematics.from_file()
-    source = CameraSource(cameras["dessus"], empties["dessus"], top_camera, [kinematics.base["x_m"], kinematics.base["y_m"]])
     try:
         import torch
 
@@ -101,8 +149,12 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
     if device == "cpu":
         print("Pas de carte graphique : le modèle serait beaucoup trop lent.")
         return 1
-    state = AutoState()
-    runner = ArmRunner(follower_port, follower_id, cameras, backend, model, device, control_file=state.control_file)
-    controller = AutoController(source, runner, load_scene(), state, CASES, tolerance=tolerance)
-    print(f"Modèle : {model}. Premier tour : la caméra du dessus regarde le tapis.")
-    return _launch(controller, state, port, with_page, start, "réel", once)
+    command = rollout_command(model, "smolvla", follower_port, follower_id, cameras, backend, device, task="Pick up the piece",
+                              duration_s=0, rename_map=CAMERA_RENAME_SMOLVLA)
+    argv = [sys.executable, str(V2_SCRIPT), "--session", "--inference", inference, "--port", str(port)]
+    argv += ["--no-page"] * (not with_page) + ["--start"] * start + ["--once"] * once
+    if tolerance is not None:
+        argv += ["--tolerance", str(tolerance)]
+    argv += ["--", *command]
+    print(f"Modèle : {model} ({inference}). Il se charge une fois ; la page s'ouvre quand le bras est connecté.")
+    return (call or subprocess.call)(argv)

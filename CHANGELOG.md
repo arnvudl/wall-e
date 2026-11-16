@@ -4,6 +4,22 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-16
+
+### Corrigé
+- Premier essai sur le bras : `KeyError: 17` (un faux marqueur vu par une caméra latérale faisait planter la lecture de la
+  scène). On ne garde que les marqueurs de notre disposition (`fit_side_camera`).
+
+### Modifié
+- **`so101 auto` sur le bras : un seul processus pour toute la séance** (`robot_control/auto/session.py`,
+  `scripts/rollout_v2.py --session`). Avant, chaque pièce relançait LeRobot : le modèle se rechargeait (27 s à chaque
+  pièce, 7 min au tout premier lancement). Maintenant le modèle, les caméras et le bras sont chargés une fois ; la page et
+  le contrôleur tournent dans le même processus ; entre deux pièces le bras tient sa position de repos.
+  **Arrêter** : retour au repos, puis le bras **reste alimenté au repos** (Ctrl+C le relâche).
+- **Inférence asynchrone par défaut** (`--inference async`, `robot_control/auto/chunker.py`) : le paquet suivant est calculé
+  dans un thread pendant que le bras joue le courant (demandé à 70 % du paquet joué), les deux sont fondus avec `ramp_merge`.
+  `--inference sync` garde l'ancien comportement. Testé avec de faux modèles (11 tests) ; **pas encore essayé sur le bras**.
+
 ## 2026-11-09
 
 ### Ajouté
