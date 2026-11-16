@@ -4,9 +4,9 @@ from robot_control.modes.photo import build_mosaic, next_value, photo_paths
 
 
 def test_photo_paths_one_file_per_camera_in_label_folder(tmp_path):
-    paths = photo_paths(tmp_path, "triangle", "bon", "20260926_101500", ["statif", "boite"])
-    assert paths["statif"] == tmp_path / "triangle_bon" / "20260926_101500_statif.jpg"
-    assert paths["boite"] == tmp_path / "triangle_bon" / "20260926_101500_boite.jpg"
+    paths = photo_paths(tmp_path, "triangle", "conforme", "20260926_101500", ["statif", "boite"])
+    assert paths["statif"] == tmp_path / "triangle_conforme" / "20260926_101500_statif.jpg"
+    assert paths["boite"] == tmp_path / "triangle_conforme" / "20260926_101500_boite.jpg"
 
 
 def test_next_value_cycles():

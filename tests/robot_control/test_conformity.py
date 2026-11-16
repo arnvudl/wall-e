@@ -79,3 +79,18 @@ def test_two_touching_pieces_of_different_colours_stay_two_pieces():
     contour = max(cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=cv2.contourArea).reshape(-1, 2).astype(float)
     assert len(split_by_hue(image, contour)) == 2
     assert len(split_by_hue(with_discs(((390, 300), 10, (255, 140, 20))), contour[:20])) == 1     # a single colour stays one
+
+
+def test_a_winding_red_cable_is_not_a_piece():
+    empty = mat()
+    image = mat()
+    points = np.array([[200 + 14 * i, 150 + (22 if i % 2 else -22)] for i in range(12)], np.int32)
+    cv2.polylines(image, [points], False, (220, 40, 40), 9)        # a thick saturated red zigzag
+    assert analyse(image, empty, TOP) == []
+
+
+def test_stars_are_left_on_the_mat_unless_asked():
+    empty = mat()
+    image = with_discs(((400, 300), 10, (30, 200, 160)))            # a green piece: the colour of the star
+    assert analyse(image, empty, TOP) == []
+    assert len(analyse(image, empty, TOP, ignore_shapes=frozenset())) == 1

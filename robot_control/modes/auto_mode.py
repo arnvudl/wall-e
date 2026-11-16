@@ -125,7 +125,7 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
 
 def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, model: str, port: int, with_page: bool,
                   start: bool, once: bool, tolerance: float | None, inference: str = "async", call=None,
-                  noise_scale: float = DEFAULT_NOISE_SCALE) -> int:
+                  noise_scale: float = DEFAULT_NOISE_SCALE, with_stars: bool = False) -> int:
     """One process for the whole session (scripts/rollout_v2.py --session): the model is loaded once, the pieces follow each other."""
     import subprocess
     import sys
@@ -142,7 +142,7 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
         return 1
     empties = load_empty_cells()
     if not all(name in empties for name in ("dessus", "pc", "paysage")):
-        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 4 → 4 (so101 vide).")
+        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 3 → 1 (so101 vide).")
         return 1
     try:
         import torch
@@ -158,6 +158,8 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
     argv = [sys.executable, str(V2_SCRIPT), "--session", "--inference", inference, "--port", str(port)]
     argv += ["--noise-scale", str(noise_scale)]
     argv += ["--no-page"] * (not with_page) + ["--start"] * start + ["--once"] * once
+    if with_stars:
+        argv.append("--etoiles")
     if tolerance is not None:
         argv += ["--tolerance", str(tolerance)]
     argv += ["--", *command]

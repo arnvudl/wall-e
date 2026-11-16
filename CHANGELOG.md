@@ -6,6 +6,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Modifié
+- **Menu remanié (7 entrées)** : 3 = mode automatique (sous-menu : photo de la cellule vide, lancer, lancer avec les étoiles),
+  4 = **photos des pièces** (une pièce seule, une scène, annotation), 5 = tester un modèle, 6 = données, 7 = plus. L'ancienne
+  entrée « Piloter le robot (choisir la pièce) » n'existait plus : retirée. La photo de la cellule vide est en 3 → 1.
+- **Photos de pièces** (`so101 photo`) : formes étoile / triangle / hexagone / cercle ; états `conforme`, `plus_petit`,
+  `plus_grand`, `autre_couleur`, `bord_plus_long`, `bord_plus_court` (dossier `photos/<forme>_<état>`). `--scene` démarre en mode scène.
+- **Les étoiles (vert) sont ignorées par le mode automatique** pendant la phase de test (`so101 auto --etoiles` les remet).
+- **Détection : les câbles ne sont plus des pièces** (une forme dont l'aire est sous la moitié de son enveloppe convexe est écartée).
+
 ### Corrigé
 - Mode automatique : les paquets arrivés après épuisement de la file ne rejouent plus les commandes
   déjà dépassées. Premier paquet et paquets entièrement périmés couverts par des régressions.

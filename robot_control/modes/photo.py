@@ -13,8 +13,10 @@ import numpy as np
 
 from robot_control import config
 
-SHAPES = ["triangle", "cercle", "hexagone", "etoile"]
-STATES = ["bon", "defaut_couleur", "defaut_deformation"]
+# The four conform pieces are etoile (green), triangle (red), hexagone (yellow), cercle (orange). A defect is told apart
+# by what is wrong with it: smaller, bigger, another colour, a longer or a shorter edge.
+SHAPES = ["etoile", "triangle", "hexagone", "cercle"]
+STATES = ["conforme", "plus_petit", "plus_grand", "autre_couleur", "bord_plus_long", "bord_plus_court"]
 TILE_WIDTH = 480
 
 
@@ -60,7 +62,8 @@ def count_photos(base: Path, shape: str, state: str) -> int:
     return len(list(folder.glob("*_*.jpg"))) if folder.exists() else 0
 
 
-def run_photo(cameras: dict[str, int], base: Path, width: int = config.CAMERA_WIDTH, height: int = config.CAMERA_HEIGHT, initial_state: str = "bon") -> int:
+def run_photo(cameras: dict[str, int], base: Path, width: int = config.CAMERA_WIDTH, height: int = config.CAMERA_HEIGHT, initial_state: str = "conforme",
+              scene_mode: bool = False) -> int:
     import cv2
 
     from robot_control.hardware.cameras import open_camera
@@ -73,12 +76,13 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = config.CAMERA_WI
         return 1
 
     shape, state = SHAPES[0], (initial_state if initial_state in STATES else STATES[0])
-    scene = False
+    scene = scene_mode
     print(
         "\nMode photo — dans la fenêtre :\n"
         "  ESPACE  prendre une photo par caméra\n"
         "  m       basculer PIÈCE SEULE (rangée par forme/état) <-> SCÈNE (plusieurs pièces, à annoter)\n"
-        "  f       forme suivante      e  état suivant (bon / défaut couleur / défaut déformation)\n"
+        "  f       forme suivante (étoile verte, triangle rouge, hexagone jaune, cercle orange)\n"
+        "  e       état suivant (conforme, plus petit, plus grand, autre couleur, bord plus long, bord plus court)\n"
         "  q       quitter (Échap ou la croix de la fenêtre aussi)\n"
     )
     message = ""

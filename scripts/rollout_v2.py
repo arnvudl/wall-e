@@ -224,11 +224,12 @@ def run_session(args, rest: list[str]) -> int:
     bridge = Bridge()
     build, empties = make_builder(print)
     if not all(name in empties for name in ("dessus", "pc", "paysage")):
-        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 4 → 4 (so101 vide).")
+        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 3 → 1 (so101 vide).")
         return 1
     kinematics = ArmKinematics.from_file()
     source = SessionSource(bridge, empties["dessus"], load_cameras()["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]])
-    controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance)
+    controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance,
+                                 ignore_shapes=frozenset() if args.stars else None)
 
     def make_loop(engine):
         chunk = int(getattr(engine._policy.config, "chunk_size", 50))
@@ -268,6 +269,7 @@ def main() -> int:
     parser.add_argument("--no-page", action="store_true", help="session : pas de page")
     parser.add_argument("--start", action="store_true", help="session : démarrer tout de suite")
     parser.add_argument("--once", action="store_true", help="session : s'arrêter quand il n'y a plus de pièce")
+    parser.add_argument("--etoiles", dest="stars", action="store_true", help="session : traiter aussi les étoiles (ignorées par défaut)")
     parser.add_argument("--tolerance", type=float, default=None, help="session : tolérance de taille d'une pièce conforme")
     args, rest = parser.parse_known_args()
     rest = [a for a in rest if a != "--"]

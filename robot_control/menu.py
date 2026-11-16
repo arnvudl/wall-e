@@ -2,7 +2,7 @@
 subcommand you could type by hand (shown before it runs), so the menu is only
 a friendlier front door — see docs/strategie.md for the whole workflow.
 
-Five entries follow a lab session: prepare, record, automatic mode, test a model, send data and train. Everything
+Seven entries follow a lab session: prepare, record, automatic mode, pieces' photos, test a model, send data and train, more. Everything
 else is under "Plus". The analysis and data tools that Claude runs are not in the menu: see docs/outils.md.
 """
 
@@ -23,13 +23,19 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
                        référence (Entrée = valider la vue). S'arrête à la première erreur.
 2 Enregistrer          Le plan v2 avec le nombre d'épisodes déjà enregistrés sur ce PC. Choisir une
                        ligne lance l'enregistrement : 1 = un épisode, 2 = stopper, 3 = quitter.
-3 Mode automatique     La caméra du dessus voit les pièces, la file d'attente choisit la suivante, le robot
-                       la prend (conforme : zone d'échange, non conforme : poubelle). La page montre la
-                       file et a Marche / Arrêter.
-4 Tester un modèle     Essais notés (taux de réussite avec intervalle de confiance), correction au leader
-                       (DAgger), revoir un essai, photo de la cellule vide.
-5 Données              Envoyer un jeu de données sur Hugging Face, commandes d'entraînement.
-6 Plus                 Téléopération, caméras, photos de pièces, installer ce PC, réglages avancés.
+3 Mode automatique     1 = photo de la cellule vide (tapis sans pièce, à refaire si une caméra a bougé),
+                       2 = lancer : la caméra du dessus voit les pièces, la file d'attente choisit la
+                       suivante, le robot la prend (conforme : zone d'échange, non conforme : poubelle).
+                       La page montre la file et a Marche / Arrêter. 3 = idem avec les étoiles
+                       (ignorées pendant la phase de test).
+4 Photos des pièces    Pour régler la conformité : une pièce seule (les 4 conformes, puis les défauts : plus
+                       petit, plus grand, autre couleur, bord plus long, bord plus court), une scène avec
+                       plusieurs pièces, l'annotation des scènes.
+5 Tester un modèle     Essais notés (taux de réussite avec intervalle de confiance), correction au leader
+                       (DAgger), bilan, revoir un essai, photo de la cellule vide (essais v2).
+6 Données              Envoyer un jeu de données sur Hugging Face, commandes d'entraînement.
+7 Plus                 Téléopération, caméras, installer ce PC,
+                       réglages avancés.
                        (Les outils d'analyse et de données que lance Claude : docs/outils.md.)
 
 Les bras s'appellent mon_bras_follower / mon_bras_leader sur tous les PC.
@@ -121,12 +127,40 @@ def _record_menu(input_fn, run_command, count: Callable[[str], int]) -> None:
         _rec(input_fn, run_command, name, task)
 
 
+def _auto_menu(input_fn, run_command) -> None:
+    choice = _ask(input_fn, "Mode automatique", [
+        "Photo de la cellule vide (tapis sans pièce, bras au repos ; à refaire si une caméra a bougé)",
+        "Lancer le mode automatique (page avec la file d'attente, Marche / Arrêter)",
+        "Lancer en traitant aussi les étoiles (ignorées pendant la phase de test)",
+    ])
+    if choice == "1":
+        _run(run_command, ["vide"])
+    elif choice == "2":
+        _run(run_command, ["auto", *ARMS])
+    elif choice == "3":
+        _run(run_command, ["auto", *ARMS, "--etoiles"])
+
+
+def _photos_menu(input_fn, run_command) -> None:
+    choice = _ask(input_fn, "Photos des pièces (ESPACE = photo, f = forme, e = état, m = scène, q = quitter)", [
+        "Une pièce seule : les 4 conformes, puis les défauts (plus petit, plus grand, autre couleur, bord plus long / court)",
+        "Une scène avec plusieurs pièces",
+        "Annoter les scènes (rectangles)",
+    ])
+    if choice == "1":
+        _run(run_command, ["photo"])
+    elif choice == "2":
+        _run(run_command, ["photo", "--scene"])
+    elif choice == "3":
+        _run(run_command, ["annotate"])
+
+
 def _model_menu(input_fn, run_command) -> None:
     choice = _ask(input_fn, "Tester un modèle", [
         "Essais sur le bras (notés réussi / raté) ou correction au leader",
         "Bilan des essais (taux de réussite et intervalle de confiance)",
         "Revoir un essai gardé dans Rerun (ce que le modèle a prévu, bloc par bloc)",
-        "Photo de la cellule vide (avant les essais v2, sans pièce sur le tapis)",
+        "Photo de la cellule vide (avant les essais v2, sans pièce sur le tapis ; aussi en 3 → 1)",
     ])
     if choice == "1":
         _run(run_command, ["test-model", *ARMS])
@@ -168,14 +202,6 @@ def _cameras_menu(input_fn, run_command) -> None:
             _run(run_command, ["cameras", "--references-from", name])
 
 
-def _vision_menu(input_fn, run_command) -> None:
-    _pick(input_fn, run_command, "Photos de pièces (YOLO et réglage de la conformité)", [
-        ("Photos de pièces conformes", ["photo", "--state", "bon"]),
-        ("Photos de pièces NON conformes (couleur, déformation)", ["photo", "--state", "defaut_couleur"]),
-        ("Annoter les photos de scène (rectangles)", ["annotate"]),
-    ])
-
-
 def _advanced_menu(input_fn, run_command) -> None:
     _pick(input_fn, run_command, "Réglages avancés", [
         ("Détecter et mémoriser les ports (débrancher un bras à la fois)", ["ports", *ARMS]),
@@ -196,7 +222,6 @@ def _more_menu(input_fn, run_command) -> None:
     choice = _ask(input_fn, "Plus", [
         "Téléopération (le follower copie le leader)",
         "Caméras (reconnaître, recaler, voir, nouvelles références)",
-        "Photos de pièces pour YOLO (conformes, non conformes) et annotation",
         "Installer ce PC (première fois)",
         "Réglages avancés (ports, moteurs, IDs, calibration, mise à jour)",
     ])
@@ -205,10 +230,8 @@ def _more_menu(input_fn, run_command) -> None:
     elif choice == "2":
         _cameras_menu(input_fn, run_command)
     elif choice == "3":
-        _vision_menu(input_fn, run_command)
-    elif choice == "4":
         _run(run_command, ["install"])
-    elif choice == "5":
+    elif choice == "4":
         _advanced_menu(input_fn, run_command)
 
 
@@ -243,10 +266,11 @@ def run_menu(
             "\n===== SO-101 =====\n"
             "  1. Préparer la séance (moteurs, garde-fou, caméras)\n"
             "  2. Enregistrer (plan v2)\n"
-            "  3. Piloter le robot (interface : choisir la pièce à prendre)\n"
-            "  4. Tester un modèle (essais notés, bilan)\n"
-            "  5. Données (envoyer sur Hugging Face, entraînement)\n"
-            "  6. Plus (téléopération, caméras, photos YOLO, réglages, outils)\n"
+            "  3. Mode automatique (cellule vide, file d'attente, Marche / Arrêter)\n"
+            "  4. Photos des pièces (conformes, défauts, scènes, annotation)\n"
+            "  5. Tester un modèle (essais notés, bilan)\n"
+            "  6. Données (envoyer sur Hugging Face, entraînement)\n"
+            "  7. Plus (téléopération, caméras, réglages)\n"
             "  h. Aide   q. Quitter"
         )
         choice = input_fn("> ").strip().lower()
@@ -259,12 +283,14 @@ def run_menu(
         elif choice == "2":
             _record_menu(input_fn, run_command, count)
         elif choice == "3":
-            _run(run_command, ["auto", *ARMS])
+            _auto_menu(input_fn, run_command)
         elif choice == "4":
-            _model_menu(input_fn, run_command)
+            _photos_menu(input_fn, run_command)
         elif choice == "5":
-            _data_menu(input_fn, run_command)
+            _model_menu(input_fn, run_command)
         elif choice == "6":
+            _data_menu(input_fn, run_command)
+        elif choice == "7":
             _more_menu(input_fn, run_command)
         else:
             print("Choix inconnu. Tapez 'h' pour l'aide.")

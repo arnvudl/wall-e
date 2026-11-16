@@ -31,10 +31,11 @@ class AutoController:
     """`source`: snapshot() -> RGB top picture, empty (RGB), top_camera, base_xy, tip_xy.
     `runner`: run(piece, case) -> RunResult. `cases`: the exchange cells to fill, in turn."""
 
-    def __init__(self, source, runner, scene: dict, state: AutoState, cases: list[str], tolerance: float | None = None,
+    def __init__(self, source, runner, scene: dict, state: AutoState, cases: list[str], tolerance: float | None = None, ignore_shapes=None,
                  sleep: Callable[[float], None] = time.sleep, idle_s: float = 2.0):
         self.source, self.runner, self.scene, self.state, self.cases = source, runner, scene, state, cases
         self.tolerance, self.sleep, self.idle_s = tolerance, sleep, idle_s
+        self.ignore_shapes = ignore_shapes
         self.attempts = Attempts()
         self.delivered = self.trashed = self.failed = 0
         self.case_index = 0
@@ -44,6 +45,8 @@ class AutoController:
         if hasattr(self.source, "detect"):              # the twin knows its pieces: no picture analysis
             return image, self.source.detect()
         kwargs = {} if self.tolerance is None else {"tolerance": self.tolerance}
+        if self.ignore_shapes is not None:
+            kwargs["ignore_shapes"] = self.ignore_shapes
         pieces = analyse(image, self.source.empty, self.source.top_camera, self.source.base_xy, self.source.tip_xy, **kwargs)
         return image, pieces
 

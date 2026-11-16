@@ -27,7 +27,7 @@ robot_control.cli <commande>` ou, si le programme est installé, `so101 <command
 
 | Commande | Ce qu'elle fait |
 |---|---|
-| `so101 train-commands` | Script Runpod ou commande du serveur de l'école (aussi dans le menu 5) |
+| `so101 train-commands` | Script Runpod ou commande du serveur de l'école (aussi dans le menu 6) |
 | `so101 diagnose-training journal.log` | Meilleure étape, sur-apprentissage, plateau |
 | `python scripts/fetch_training_journal.py <modèle>` | Garde le journal d'un entraînement dans `entrainements/` |
 | `python scripts/eval_checkpoints.py <modèle> --test <jeu_test>` | Classe les sauvegardes sur le jeu de test (à lancer sur le pod) |
@@ -42,4 +42,4 @@ robot_control.cli <commande>` ou, si le programme est installé, `so101 <command
 
 ## Mode automatique sur le vrai robot
 
-`so101 auto` (menu 3). Avant : `so101 vide` (menu 4 → 4), photo de la cellule vide, sans pièce, caméras là où elles resteront.
+`so101 auto` (menu 3). Avant : `so101 vide` (menu 3 → 1), photo de la cellule vide, sans pièce, caméras là où elles resteront.

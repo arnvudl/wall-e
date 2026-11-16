@@ -44,6 +44,8 @@ COLOUR_DISTANCE = 22.0       # Lab distance to the piece's median colour, to tak
 AREA_RANGE_MM2 = (120.0, 1500.0)
 MIN_SIDE_PX = 8              # a piece is at least about 15 px wide in the top view; a tape edge is 3 px thick
 MAX_ELONGATION = 3.5         # and never a long thin line
+IGNORED_SHAPES = frozenset({"star"})   # test phase: stars are left on the mat (--etoiles puts them back)
+MIN_SOLIDITY = 0.5           # area / convex hull: a star is about 0.7, a winding cable under 0.4
 
 
 @dataclass
@@ -193,7 +195,7 @@ def split_by_hue(image_rgb: np.ndarray, outline_px: np.ndarray) -> list[np.ndarr
 
 
 def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=None, tip_xy=None,
-            tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M) -> list[PieceInfo]:
+            tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M, ignore_shapes=IGNORED_SHAPES) -> list[PieceInfo]:
     """The pieces seen from above, numbered from left to right as the camera shows them, each with its verdict."""
     infos = []
     # Touching pieces make one big, possibly long blob: no size or shape limit here, split_by_hue cuts it.
@@ -219,8 +221,12 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
             if min(width, height) < MIN_SIDE_PX or max(width, height) > MAX_ELONGATION * min(width, height):
                 continue                                    # a tape edge or a cable, not a piece
             features = contour_features(outline)
+            if features["solidity"] < MIN_SOLIDITY:
+                continue                                    # a winding cable dragged over the mat: no piece is that hollow
             colour = colour_family(hue, saturation)
             shape, reasons = judge(colour, area, features, tolerance)
+            if shape in ignore_shapes:
+                continue                                    # a shape we do not handle yet: not in the queue
             infos.append(PieceInfo(0, (float(centre[0]), float(centre[1])), outline, area, shape, colour, not reasons, reasons,
                                    saturation, features["solidity"], features["fill"]))
     infos.sort(key=lambda info: float(info.outline_px[:, 0].mean()))
