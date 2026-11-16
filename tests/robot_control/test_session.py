@@ -81,3 +81,33 @@ def test_result_of_maps_the_outcomes():
     result = result_of("echec", 5)
     assert not result.success and not result.stopped
     assert not result_of("", 5).success
+
+
+def test_failed_grasp_waits_for_measured_rest_and_fresh_images(tmp_path):
+    loop, _, _ = make_loop(tmp_path)
+    loop.bridge.submit(Piece(), "case_1_1")
+    loop.step(frame(), erase)
+    loop.trial.abort(np.zeros(6))
+    while loop.trial.phase != "fini":
+        loop.step(frame(), erase)
+    for _ in range(20):
+        loop.step(frame(np.zeros(6)), erase)
+    assert not loop.bridge.done.is_set()
+    for _ in range(20):
+        obs = frame(REST)
+        obs["observation.images.dessus"][:] = 123
+        loop.step(obs, erase)
+    assert loop.bridge.done.is_set()
+    assert loop.bridge.result.retryable
+    assert np.all(loop.bridge.snapshot() == 123)
+
+
+def test_failed_return_that_never_reaches_rest_stops_instead_of_retrying(tmp_path):
+    loop, _, _ = make_loop(tmp_path)
+    loop.bridge.submit(Piece(), "case_1_1")
+    loop.step(frame(), erase)
+    loop.trial.abort(np.zeros(6))
+    for _ in range(220):
+        loop.step(frame(np.zeros(6)), erase)
+    assert loop.bridge.result.stopped
+    assert not loop.bridge.result.retryable

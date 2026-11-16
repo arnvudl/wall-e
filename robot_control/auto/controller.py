@@ -11,6 +11,7 @@ The loop only runs while the page (or the terminal) says "marche". "Arrêter" le
 from __future__ import annotations
 
 import time
+import numpy as np
 from dataclasses import dataclass
 from typing import Callable
 
@@ -25,6 +26,7 @@ class RunResult:
     note: str = ""
     seconds: float = 0.0
     stopped: bool = False        # the user pressed Arrêter: not a failure of the piece
+    retryable: bool = False      # returned to rest after a missed grasp
 
 
 class AutoController:
@@ -39,6 +41,8 @@ class AutoController:
         self.attempts = Attempts()
         self.delivered = self.trashed = self.failed = 0
         self.case_index = 0
+        self.retry_target = None
+        self.retry_count = 0
 
     def look(self):
         image = self.source.snapshot()
@@ -73,6 +77,20 @@ class AutoController:
         queue = self.queue_of(pieces)
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
+        if running and self.retry_target is not None:
+            previous = self.retry_target
+            candidates = [p for p in queue if (p.shape, p.colour, p.conform) ==
+                          (previous.shape, previous.colour, previous.conform)
+                          and np.linalg.norm(np.asarray(p.centre_m) - previous.centre_m) <= .06]
+            if len(candidates) != 1:
+                self.state.set_run(False)
+                self.state.set(status="arrêté", message="Reprise interrompue : pièce introuvable ou ambiguë. Vérifiez le tapis avant de relancer.")
+                self.state.log("Aucune reprise aux anciennes coordonnées : pièce introuvable ou ambiguë.")
+                self.retry_target, self.retry_count = None, 0
+                self.publish(image, queue, queue)
+                return "stopped"
+            target = candidates[0]
+            self.state.log(f"Pièce recherchée à nouveau : cible recalculée à {target.centre_m[0]*1000:.0f}, {target.centre_m[1]*1000:.0f} mm.")
         self.publish(image, queue, queue, target if running else None)
         if target is None:
             waiting = len(queue)
@@ -88,6 +106,7 @@ class AutoController:
         self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
         result = self.runner.run(target, case)
         if result.success:
+            self.retry_target, self.retry_count = None, 0
             if target.conform:
                 self.delivered += 1
                 self.case_index += 1
@@ -95,6 +114,7 @@ class AutoController:
                 self.trashed += 1
             self.state.log(f"Pièce {target.number} : fait en {result.seconds:.0f} s. {result.note}".strip())
         elif result.stopped:
+            self.retry_target, self.retry_count = None, 0
             self.state.set_run(False)
             self.state.set(status="arrêté")
             self.state.log(f"Pièce {target.number} : {result.note}.")
@@ -102,6 +122,15 @@ class AutoController:
             self.failed += 1
             self.attempts.failed(target.centre_m)
             self.state.log(f"Pièce {target.number} : échec ({result.note}).")
+            if result.retryable:
+                self.retry_count += 1
+                if self.retry_count >= self.attempts.maximum:
+                    self.state.set_run(False)
+                    self.state.set(status="arrêté", message="Deux prises manquées : vérifiez la pièce et les caméras avant de relancer.")
+                    self.retry_target, self.retry_count = None, 0
+                else:
+                    self.retry_target = target
+                    self.state.log("Bras au repos : nouvelle observation avant la seconde tentative.")
         return "ran"
 
     def run(self, max_turns: int | None = None, stop_when_empty: bool = False) -> None:

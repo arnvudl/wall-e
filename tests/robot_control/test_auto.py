@@ -39,6 +39,39 @@ def test_a_piece_failed_twice_is_set_aside():
     assert next_piece(queue, attempts) is None
 
 
+def test_retry_relocalizes_the_same_piece_and_keeps_the_attempt_limit(tmp_path, monkeypatch):
+    world = [piece(1, (.10, -.10))]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    seen = []
+
+    def miss(target, case):
+        seen.append(target.centre_m)
+        world[:] = [piece(1, (target.centre_m[0] + .04, -.10))]
+        return RunResult(False, "prise vide", retryable=True)
+
+    runner.run = miss
+    state.set_run(True)
+    loop.turn()
+    loop.turn()
+    loop.turn()
+    assert seen == [(.10, -.10), (.14, -.10)]
+    assert not state.wants_to_run()
+
+
+def test_retry_stops_if_the_piece_is_missing_or_ambiguous(tmp_path, monkeypatch):
+    for candidates in ([], [piece(2, (.11, -.10)), piece(3, (.12, -.10))]):
+        world = [piece(1, (.10, -.10))]
+        loop, runner, state = controller(tmp_path, monkeypatch, world)
+        def miss(target, case):
+            world[:] = candidates
+            return RunResult(False, "prise vide", retryable=True)
+        runner.run = miss
+        state.set_run(True)
+        loop.turn()
+        assert loop.turn() == "stopped"
+        assert not state.wants_to_run()
+
+
 class FakeSource:
     base_xy, tip_xy = BASE, (0.26, -0.1)
     top_camera, empty = None, None
