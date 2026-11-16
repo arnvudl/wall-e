@@ -7,6 +7,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from robot_control.auto.cells import SHAPES
 from robot_control.auto.state import AUTO_DIR, read_json, write_json
 from robot_control.auto.runtime import request_settings
 
@@ -70,7 +71,7 @@ def make_handler(folder: Path):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings'):
+            if self.path not in ('/control', '/settings', '/request'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -84,6 +85,12 @@ def make_handler(folder: Path):
                         raise ValueError('Marche ou Arrêter doit être explicite.')
                     with control_lock:
                         write_json(folder / 'control.json', body)
+                    return self._json(200, {})
+                if self.path == '/request':
+                    if set(body) != {'shape'} or body['shape'] not in SHAPES:
+                        raise ValueError('Choisissez une forme : étoile, triangle, hexagone ou cercle.')
+                    with control_lock:
+                        write_json(folder / 'control.json', {'run': True, 'want': body['shape']})
                     return self._json(200, {})
                 if self.headers.get('Content-Type') != 'application/json':
                     raise ValueError('Envoyez les réglages au format application/json.')

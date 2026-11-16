@@ -3,6 +3,7 @@ from pathlib import Path
 """The automatic mode without any camera or arm: the queue, the loop with a fake robot, the files the page reads."""
 
 import numpy as np
+import pytest
 
 from robot_control.auto.controller import AutoController, RunResult
 from robot_control.auto.queue import Attempts, is_done, next_piece, waiting_pieces
@@ -134,6 +135,42 @@ def test_a_stubborn_piece_does_not_block_the_others(tmp_path, monkeypatch):
     assert [n for n, _ in runner.calls] == [2, 1, 1]    # the nearest first, then twice the stubborn one, then it is given up
     assert loop.failed == 2 and loop.delivered == 1
     assert "abandonnée" in read_json(state.state_file, {})["message"]
+
+
+def test_a_requested_shape_is_taken_alone_then_the_loop_stops(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10), shape="circle"), piece(2, (0.20, -0.10), shape="hexagon"),
+             piece(3, (0.05, -0.15), shape="hexagon", conform=False)]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    state.request("hexagon")
+    assert state.wants_to_run() and state.wanted() == "hexagon"
+    assert loop.turn() == "ran"
+    assert runner.calls == [(2, "case_1_1")]            # the conform hexagon, not the nearer circle or the bad hexagon
+    assert not state.wants_to_run() and state.wanted() is None
+
+
+def test_a_requested_shape_that_is_not_on_the_mat_is_reported(tmp_path, monkeypatch):
+    loop, runner, state = controller(tmp_path, monkeypatch, [piece(1, (0.10, -0.10), shape="circle")])
+    state.request("triangle")
+    assert loop.turn() == "idle" and runner.calls == []
+    assert not state.wants_to_run()
+    assert "triangle" in read_json(state.state_file, {})["message"]
+
+
+def test_the_page_sends_a_request_for_one_shape(tmp_path):
+    import urllib.error
+    import urllib.request
+
+    from robot_control.auto.web import start_in_thread
+
+    server = start_in_thread(tmp_path, 0)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        urllib.request.urlopen(urllib.request.Request(base + "/request", data=b'{"shape": "circle"}', method="POST"))
+        assert AutoState(tmp_path).wanted() == "circle"
+        with pytest.raises(urllib.error.HTTPError):
+            urllib.request.urlopen(urllib.request.Request(base + "/request", data=b'{"shape": "cube"}', method="POST"))
+    finally:
+        server.shutdown()
 
 
 def test_the_picture_marks_conform_green_and_the_others_red(tmp_path):

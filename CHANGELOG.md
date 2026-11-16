@@ -6,6 +6,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Ajouté
+- **La page permet de choisir la pièce** : quatre boutons (étoile, triangle, hexagone, cercle). Le bras prend **une** pièce conforme
+  de cette forme (la plus proche), la dépose dans la case de sa forme, puis s'arrête. Aucune pièce de cette forme : la page le dit.
+  Marche reste le mode automatique. Contrôle hors matériel (tests) ; pas essayé avec le bras. `POST /request`, `AutoState.request`.
+
 ### Corrigé
 - **Modes photo : les trois caméras s'ouvrent une par une et le programme dit laquelle ne donne pas d'image** (`open_cameras_checked`).
   Avant, `pc` et `paysage` restaient noires sans explication et seule `dessus` était enregistrée. Cause pas encore établie ; le

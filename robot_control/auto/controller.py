@@ -86,6 +86,14 @@ class AutoController:
         queue = self.queue_of(pieces)
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
+        want = self.state.wanted()
+        if want:                                            # the human chose a shape: only a conform piece of it
+            target = next((p for p in queue if p.shape == want and p.conform and not self.attempts.abandoned(p.centre_m)), None)
+            if target is None:
+                self.publish(image, queue, queue)
+                self.state.set_run(False)
+                self.state.set(status="en attente", message=f"Aucune pièce conforme de forme « {want} » sur le tapis.")
+                return "idle"
         if running and self.retry_target is not None:
             previous = self.retry_target
             candidates = [p for p in queue if (p.shape, p.colour, p.conform) ==
@@ -140,6 +148,9 @@ class AutoController:
                 else:
                     self.retry_target = target
                     self.state.log("Bras au repos : nouvelle observation avant la seconde tentative.")
+        if want and self.retry_target is None:              # one piece per request
+            self.state.set_run(False)
+            self.state.set(status="arrêté")
         return "ran"
 
     def run(self, max_turns: int | None = None, stop_when_empty: bool = False) -> None:

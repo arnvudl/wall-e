@@ -85,7 +85,16 @@ class AutoState:
         return bool(read_json(self.control_file, {"run": False}).get("run"))
 
     def set_run(self, run: bool) -> None:
+        """Marche (automatic: the queue decides) or Arrêter. Either one cancels a pending request for a shape."""
         write_json(self.control_file, {"run": bool(run)})
+
+    def request(self, shape: str) -> None:
+        """Take one conform piece of this shape, then stop: the human chooses the piece."""
+        write_json(self.control_file, {"run": True, "want": shape})
+
+    def wanted(self) -> str | None:
+        control = read_json(self.control_file, {"run": False})
+        return control.get("want") if control.get("run") else None
 
     def log(self, line: str) -> None:
         with self._lock:

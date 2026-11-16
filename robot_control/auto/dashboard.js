@@ -86,6 +86,12 @@ async function control(run){
   catch(error){$('msg').textContent=error.message;}
 }
 $('go').onclick=()=>control(true);$('stop').onclick=()=>control(false);
+async function want(shape){
+  try{const response=await fetch('/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shape})});
+    if(!response.ok)throw new Error('Commande refusée.');}
+  catch(error){$('msg').textContent=error.message;}
+}
+document.querySelectorAll('.want').forEach(b=>{b.onclick=()=>want(b.dataset.shape);});
 async function tick(){
   try{
     const response=await fetch('/state.json',{cache:'no-store'});if(!response.ok)throw new Error();const s=await response.json();
