@@ -21,6 +21,7 @@ class LiveChunker:
         if mode not in ("sync", "async"):
             raise ValueError(f"Mode inconnu : {mode} (sync ou async).")
         self.predict, self.mode, self.chunk, self.threshold = predict, mode, chunk, threshold
+        self.span = chunk                     # length of the last chunk received (it may be cut short or stretched live)
         self._lock = threading.Lock()
         self.generation = 0
         self.reset()
@@ -42,7 +43,7 @@ class LiveChunker:
     def _compute(self, generation: int, frame, first_step: int) -> None:
         started = time.perf_counter()
         try:
-            orders = np.asarray(self.predict(frame), float)[: self.chunk]
+            orders = np.asarray(self.predict(frame), float)
             result, error = (first_step, orders), None
         except BaseException as exc:                 # reported on the next tick, in the control loop
             result, error = None, exc
@@ -62,11 +63,12 @@ class LiveChunker:
             result, self._result = self._result, None
         if result is not None:
             first_step, orders = result
+            self.span = max(1, len(orders))
             incoming = {first_step + i: orders[i] for i in range(len(orders))}
             # Late async chunks must drop expired steps even after the queue ran dry.
             self.queue = incoming if self.mode == "sync" else ramp_merge(self.queue, incoming, self.executed - 1)
         if not self._busy:
-            ready = not self.queue if self.mode == "sync" else len(self.queue) / self.chunk <= self.threshold
+            ready = not self.queue if self.mode == "sync" else len(self.queue) / self.span <= self.threshold
             if ready:
                 started = time.perf_counter()
                 frame = make_frame()

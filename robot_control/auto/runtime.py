@@ -13,13 +13,17 @@ from pathlib import Path
 from robot_control.auto.noise import NoiseProfile
 from robot_control.auto.state import read_json, write_json
 
-FIELDS = {'noise_scale', 'near_noise_scale', 'num_steps', 'inference'}
+BASE_FIELDS = {'noise_scale', 'near_noise_scale', 'num_steps', 'inference'}
+# Live settings added later: arm speed (1 = the demonstrations' speed), steps played before asking again, async trigger.
+EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7}
+FIELDS = BASE_FIELDS | set(EXTRA_DEFAULTS)
 _request_lock = threading.Lock()
 
 
 def validate_settings(value, supports_target=True) -> dict:
-    if not isinstance(value, dict) or set(value) != FIELDS:
-        raise ValueError('Envoyez uniquement le hasard, le profil proche, les étapes de calcul et le mode.')
+    if not isinstance(value, dict) or not BASE_FIELDS <= set(value) <= FIELDS:
+        raise ValueError('Envoyez uniquement le hasard, le profil proche, les étapes de calcul, le mode, la vitesse, les pas joués et le seuil.')
+    value = {**EXTRA_DEFAULTS, **value}
     noise, near = value['noise_scale'], value['near_noise_scale']
     for number in [noise] + ([] if near is None else [near]):
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number):
@@ -32,8 +36,19 @@ def validate_settings(value, supports_target=True) -> dict:
         raise ValueError('Choisissez 5, 10, 20 ou 30 étapes de calcul.')
     if value['inference'] not in ('sync', 'async'):
         raise ValueError('Choisissez le mode synchrone ou asynchrone.')
+    speed, horizon, threshold = value['speed'], value['horizon'], value['threshold']
+    for number in (speed, threshold):
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number):
+            raise ValueError('La vitesse et le seuil doivent être des nombres finis.')
+    if not 0.4 <= speed <= 1.5:
+        raise ValueError('La vitesse doit être comprise entre 0,4 et 1,5.')
+    if type(horizon) is not int or not 10 <= horizon <= 50:
+        raise ValueError('Les pas joués doivent être un entier entre 10 et 50.')
+    if not 0.5 <= threshold <= 0.9:
+        raise ValueError('Le seuil de redemande doit être compris entre 0,5 et 0,9.')
     return {'noise_scale': float(noise), 'near_noise_scale': None if near is None else float(near),
-            'num_steps': steps, 'inference': value['inference']}
+            'num_steps': steps, 'inference': value['inference'], 'speed': float(speed), 'horizon': horizon,
+            'threshold': float(threshold)}
 
 
 def request_settings(folder, settings, revision, session_id) -> dict:

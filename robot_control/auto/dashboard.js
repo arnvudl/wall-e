@@ -6,6 +6,8 @@ function feedback(text, error=false) {$('settingsFeedback').textContent=text;$('
 function fill(settings) {
   $('noise').value=$('noiseNumber').value=settings.noise_scale;
   $('inference').value=settings.inference;$('numSteps').value=settings.num_steps;
+  $('speed').value=$('speedNumber').value=settings.speed??$('speed').value;
+  $('horizon').value=settings.horizon??$('horizon').value;$('threshold').value=settings.threshold??$('threshold').value;
   $('progressive').checked=settings.near_noise_scale!==null;
   $('nearNoise').value=settings.near_noise_scale??.3;
   $('nearField').hidden=!$('progressive').checked;
@@ -13,7 +15,9 @@ function fill(settings) {
 function edit() {dirty=true;feedback('Valeurs préparées. Cliquez sur Appliquer les réglages.');}
 $('noise').oninput=()=>{$('noiseNumber').value=$('noise').value;edit();};
 $('noiseNumber').oninput=()=>{$('noise').value=$('noiseNumber').value;edit();};
-for(const id of ['inference','numSteps','nearNoise']) $(id).onchange=edit;
+$('speed').oninput=()=>{$('speedNumber').value=$('speed').value;edit();};
+$('speedNumber').oninput=()=>{$('speed').value=$('speedNumber').value;edit();};
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold']) $(id).onchange=edit;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
   fill({noise_scale:Number(button.dataset.noise),near_noise_scale:null,num_steps:10,inference:'async'});edit();
@@ -22,7 +26,8 @@ $('reloadSettings').onclick=()=>{if(runtime){fill(runtime.requested);dirty=false
 $('tuningForm').onsubmit=async event=>{
   event.preventDefault();if(!runtime||sending)return;
   const settings={noise_scale:Number($('noiseNumber').value),near_noise_scale:$('progressive').checked?Number($('nearNoise').value):null,
-                  num_steps:Number($('numSteps').value),inference:$('inference').value};
+                  num_steps:Number($('numSteps').value),inference:$('inference').value,
+                  speed:Number($('speedNumber').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value)};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le hasard proche de la cible.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Le hasard proche doit être inférieur ou égal au hasard de départ.',true);return;}
   sending=true;$('applySettings').disabled=true;feedback('Envoi des réglages…');
@@ -60,7 +65,7 @@ async function tick(){
       $('targetSupport').textContent=runtime.supports_target?'Disponible : le modèle reçoit une posture cible.':'Profil progressif indisponible : ce modèle ne reçoit pas de posture cible.';
       const a=runtime.active;
       $('activeSettings').textContent=runtime.prediction_revision===null?'Dernier calcul : aucun pour le moment.':
-        'Dernier calcul : hasard '+fmt(a.noise_scale)+(a.near_noise_scale!==null?' → '+fmt(a.near_noise_scale):'')+' · '+a.num_steps+' étapes'+
+        'Dernier calcul : hasard '+fmt(a.noise_scale)+(a.near_noise_scale!==null?' → '+fmt(a.near_noise_scale):'')+' · '+a.num_steps+' étapes · vitesse '+fmt(a.speed??1)+' · '+(a.horizon??50)+' pas'+
         (runtime.effective_noise!==null?' · facteur utilisé '+fmt(runtime.effective_noise):'');
       $('activeMode').textContent='Mode actif : '+(a.inference==='async'?'asynchrone':'synchrone')+(runtime.pending_piece?' · changement demandé pour la prochaine pièce.':'');
       if(!dirty&&!sending){

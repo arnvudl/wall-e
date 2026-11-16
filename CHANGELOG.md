@@ -7,6 +7,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-16
 
 ### Ajouté
+- **Trois réglages en direct de plus sur la page** (menu 3 → 2, panneau de Tim) : **vitesse du bras** (0,4 à 1,5 ; 1 = vitesse des
+  démonstrations ; chaque paquet du modèle, la dépose et le retour au repos sont rejoués plus vite ou plus lentement, ordres
+  interpolés dans le temps), **pas joués avant de recalculer** (10 à 50 ; 50 = le paquet entier, moins = le modèle regarde plus
+  souvent les caméras) et **seuil de redemande** en asynchrone (0,5 à 0,9 ; 0,7 avant). Prise en compte au prochain calcul ;
+  vitesse de la dépose à la prochaine phase. Défauts inchangés (1, 50, 0,7). Pas encore essayés sur le bras.
+
+### Ajouté
 - Panneau de réglages sur la page automatique : hasard, références 1/0,8/0,5, étapes de calcul et
   profil proche au prochain calcul ; changement synchrone/asynchrone à la prochaine pièce.
   Demandes et valeurs actives distinctes, GPU/temps de calcul/réserve/rythme affichés, historique local.

@@ -112,6 +112,7 @@ class SessionLoop:
         self.phase = None
         self.done_at = None
         self.rest_ticks = 0
+        self.speed = 1.0
         self.started = 0.0
         self.runtime, self.publish_runtime = runtime, publish_runtime
         self._last_publish = self._last_step = 0.0
@@ -173,6 +174,10 @@ class SessionLoop:
             self._start(obs_frame, request)
         trial, tick = self.trial, self.tick
         self.tick += 1
+        if self.runtime is not None and tick % 10 == 0:         # live settings that act on every tick, read 3 times a second
+            live = self.runtime.snapshot()['settings']
+            self.chunker.threshold, self.speed = live['threshold'], live['speed']
+        trial.speed = self.speed
         self._note_phase()
         if trial.phase == "fini":
             self.done_at = self.done_at if self.done_at is not None else tick

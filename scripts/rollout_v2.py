@@ -213,6 +213,9 @@ def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None, runtime=None
             rows.append([values[key] for key in engine._ordered_action_keys])
         result = np.array(rows, dtype=float)
         if snapshot is not None:
+            from robot_control.target.trial import resample_path
+
+            result = resample_path(result, wanted['speed'])[: wanted['horizon']]     # speed first, then how many steps are played
             runtime.mark_prediction(snapshot, scale)
         return result
 

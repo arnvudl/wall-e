@@ -3,7 +3,7 @@ import json
 import pytest
 
 
-INITIAL = {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async'}
+INITIAL = {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7}
 
 
 def test_windows_reader_lock_is_retried_without_losing_the_state(tmp_path, monkeypatch):
@@ -196,3 +196,43 @@ def test_overlapping_workers_cannot_mutate_a_model_mid_prediction(tmp_path, monk
     assert steps_seen == [10, 20]
     assert tuning.status()['prediction_revision'] == 1
 
+
+
+def test_speed_horizon_and_threshold_are_validated_and_default_when_absent():
+    import pytest
+
+    from robot_control.auto.runtime import validate_settings
+
+    base = {k: INITIAL[k] for k in ('noise_scale', 'near_noise_scale', 'num_steps', 'inference')}
+    assert validate_settings(base) == INITIAL                       # an old request without them keeps the usual behaviour
+    for patch in ({'speed': 0.3}, {'speed': 1.6}, {'speed': float('nan')}, {'horizon': 9}, {'horizon': 51}, {'horizon': 25.5},
+                  {'threshold': 0.4}, {'threshold': 0.95}):
+        with pytest.raises(ValueError):
+            validate_settings({**INITIAL, **patch})
+    assert validate_settings({**INITIAL, 'speed': 0.6, 'horizon': 25, 'threshold': 0.6})['horizon'] == 25
+
+
+def test_a_path_is_played_faster_or_slower_with_the_same_ends():
+    import numpy as np
+
+    from robot_control.target.trial import resample_path
+
+    path = np.linspace([0, 0], [10, 20], 11)
+    assert np.allclose(resample_path(path, 1.0), path)
+    fast = resample_path(path, 2.0)
+    assert len(fast) == 6 and np.allclose(fast[0], path[0]) and np.allclose(fast[-1], path[-1])
+    slow = resample_path(path, 0.5)
+    assert len(slow) == 21 and np.allclose(slow[1], [0.5, 1.0])
+
+
+def test_a_chunk_cut_short_asks_for_the_next_one_by_its_own_length():
+    import numpy as np
+
+    from robot_control.auto.chunker import LiveChunker
+
+    asked = []
+    chunker = LiveChunker(lambda frame: asked.append(1) or np.zeros((20, 6)), 'async', chunk=50, threshold=0.7)
+    chunker._result = (0, np.zeros((20, 6)))
+    chunker._busy = True
+    chunker.act(lambda: None)
+    assert chunker.span == 20

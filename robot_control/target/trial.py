@@ -43,6 +43,16 @@ class GraspWatch:
         return self.count >= self.ticks
 
 
+def resample_path(path, speed: float) -> np.ndarray:
+    """The same path played `speed` times as fast (2 = twice as fast, 0.5 = half): linear in time, same first and last order."""
+    path = np.asarray(path, float)
+    if abs(speed - 1.0) < 1e-6 or len(path) < 2:
+        return path
+    count = max(2, int(round((len(path) - 1) / speed)) + 1)
+    times = np.linspace(0.0, len(path) - 1, count)
+    return np.stack([np.interp(times, np.arange(len(path)), path[:, j]) for j in range(path.shape[1])], axis=1)
+
+
 @dataclass
 class V2Trial:
     drop: DropPath
@@ -50,6 +60,7 @@ class V2Trial:
     phase: str = "modele"                # "modele" -> "depose" -> "fini" ; "retour" after a failure
     max_model_ticks: int | None = None   # give up on the grasp after this many steps (30 per second)
     outcome: str = ""                    # "depose" (piece taken and dropped) or "echec" (no grasp in time)
+    speed: float = 1.0                   # drop and return paths are played at this speed (live setting)
 
     def __post_init__(self):
         self.watch = GraspWatch()
@@ -68,7 +79,7 @@ class V2Trial:
         order = np.asarray(order, float)
         if self.watch.update(state, order):
             self.phase, self.grasp_tick, self.outcome = "depose", tick, "depose"
-            self.path = blend_from(state, self.drop.orders)
+            self.path = resample_path(blend_from(state, self.drop.orders), self.speed)
             self.step = 0
             return self.next_order()
         opening = float(np.asarray(state)[GRIPPER_COLUMN])
@@ -86,7 +97,7 @@ class V2Trial:
         """Go back to rest (a straight move of the joints, 3 s): no grasp in time ("echec") or stopped by the user ("arret")."""
         state = np.asarray(state, float)[:6]
         weights = np.linspace(0.0, 1.0, RETURN_TICKS)[:, None]
-        self.path = (1 - weights) * state + weights * REST
+        self.path = resample_path((1 - weights) * state + weights * REST, self.speed)
         self.phase, self.outcome, self.step = "retour", outcome, 0
         return self.next_order()
 
