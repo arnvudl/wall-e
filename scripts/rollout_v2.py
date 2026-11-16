@@ -249,7 +249,10 @@ def run_session(args, rest: list[str]) -> int:
         print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 3 → 1 (so101 vide).")
         return 1
     kinematics = ArmKinematics.from_file()
-    source = SessionSource(bridge, empties["dessus"], load_cameras()["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]])
+    import numpy as np
+    from robot_control.target.trial import REST
+    rest_tip = [float(v) for v in kinematics.tool_point(np.asarray(REST, float))[:2]]       # where the gripper stays between two pieces
+    source = SessionSource(bridge, empties["dessus"], load_cameras()["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]], rest_tip)
     controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance, shape_cases=SHAPE_CASES,
                                  ignore_shapes=frozenset() if args.stars else None)
 

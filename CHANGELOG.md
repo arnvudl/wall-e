@@ -6,6 +6,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Corrigé
+- **Fausses pièces au bout de la pince** : la détection excluait le voisinage du bras avec une position de pince **estimée à la main**
+  (0,26 ; -0,10), alors que la pince repose en (0,24 ; -0,155). Des morceaux de pince ou d'ombre, verts, à 0,003-0,02 m de l'axe du
+  bras, devenaient des « étoiles non conformes » et le bras allait les jeter. La position de repos vient maintenant de la cinématique
+  (`rollout_v2.py`). Vérifié sur les 9 photos guidées de l'étoile : étoile conforme reconnue 9 fois sur 9, à 1-12 mm de la case,
+  sans fausse détection (avant : 8 photos sur 9 avec une pièce fantôme).
+
 ### Ajouté
 - **Page en direct : tous les réglages utiles, avec une infobulle (ⓘ) qui explique chacun.** Nouveaux : **délai pour saisir**
   (10 à 90 s, 30 par défaut ; **il n'existait pas dans la session unique** : un raté n'était jamais déclaré, le bras cherchait
