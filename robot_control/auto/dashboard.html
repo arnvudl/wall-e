@@ -8,7 +8,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/20px var(--sans);
 /* No visible scroll bars: the panels still scroll with the wheel or the keyboard. */
 .hide-bars,.hide-bars *{scrollbar-width:none;-ms-overflow-style:none}.hide-bars::-webkit-scrollbar,.hide-bars *::-webkit-scrollbar{display:none}
 .app{height:100dvh;display:grid;grid-template-columns:280px minmax(0,1fr) 296px;gap:12px;padding:12px}
-.centre{min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px}
+.centre{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:12px}
 .block{background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .bar{display:flex;align-items:center;gap:16px;padding:8px 16px}
 .state{display:flex;align-items:center;gap:12px;min-width:160px}
@@ -35,7 +35,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:24px;max-width:420px}
 dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{margin:0 0 8px}dialog .actions{margin:16px 0 8px}
 .cam .tag{position:absolute;left:8px;top:8px;background:rgba(28,25,21,.8);padding:4px 8px;border-radius:4px;font-size:12px;line-height:16px}
-.side{display:grid;gap:8px;min-height:0;grid-auto-rows:minmax(0,1fr)}
+.side{display:grid;gap:8px;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr)}
 .switches{display:flex;gap:8px}
 .switch{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;user-select:none}
 .switch input{accent-color:var(--accent)}
