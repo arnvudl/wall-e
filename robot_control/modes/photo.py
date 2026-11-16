@@ -66,11 +66,10 @@ def run_photo(cameras: dict[str, int], base: Path, width: int = config.CAMERA_WI
               scene_mode: bool = False) -> int:
     import cv2
 
-    from robot_control.hardware.cameras import open_camera
+    from robot_control.hardware.cameras import open_cameras_checked
 
-    captures = {}
-    for name, index in cameras.items():
-        captures[name] = open_camera(index, width, height)
+    print("Ouverture des caméras :")
+    captures = open_cameras_checked(cameras, width, height)
     if not any(capture.isOpened() for capture in captures.values()):
         print("Aucune caméra ne s'ouvre : vérifiez les câbles et refaites la configuration des caméras.")
         return 1

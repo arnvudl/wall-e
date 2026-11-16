@@ -38,3 +38,30 @@ def open_camera(index: int, width: int = config.CAMERA_WIDTH, height: int = conf
     capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
     return capture
+
+
+def open_cameras_checked(cameras: dict[str, int], width: int = config.CAMERA_WIDTH, height: int = config.CAMERA_HEIGHT,
+                         warmup_s: float = 4.0, log=print) -> dict:
+    """Open every camera, one after the other, and wait for a first real picture from each (a webcam can take a few seconds,
+    and opening three at once on one hub may leave one black). Says which camera gave no picture."""
+    import time
+
+    captures = {}
+    for name, index in cameras.items():
+        capture = open_camera(index, width, height)
+        try:
+            import cv2
+
+            capture.set(cv2.CAP_PROP_FPS, 30)
+        except Exception:
+            pass
+        end = time.time() + warmup_s
+        got = False
+        while capture.isOpened() and time.time() < end:
+            ok, frame = capture.read()
+            if ok and frame is not None and frame.max() > 0:
+                got = True
+                break
+        log(f"  caméra {name} (index {index}) : " + ("image reçue" if got else "AUCUNE IMAGE (câble, hub, autre programme qui la tient ?)"))
+        captures[name] = capture
+    return captures

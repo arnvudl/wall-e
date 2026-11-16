@@ -7,6 +7,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-16
 
 ### Corrigé
+- **Modes photo : les trois caméras s'ouvrent une par une et le programme dit laquelle ne donne pas d'image** (`open_cameras_checked`).
+  Avant, `pc` et `paysage` restaient noires sans explication et seule `dessus` était enregistrée. Cause pas encore établie ; le
+  message au lancement dit si c'est un câble, le hub ou une caméra tenue par un autre programme. Non essayé avec les caméras.
+
+### Corrigé
 - **Fausses pièces au bout de la pince** : la détection excluait le voisinage du bras avec une position de pince **estimée à la main**
   (0,26 ; -0,10), alors que la pince repose en (0,24 ; -0,155). Des morceaux de pince ou d'ombre, verts, à 0,003-0,02 m de l'axe du
   bras, devenaient des « étoiles non conformes » et le bras allait les jeter. La position de repos vient maintenant de la cinématique

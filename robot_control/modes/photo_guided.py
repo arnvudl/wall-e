@@ -136,9 +136,10 @@ def run_guided(cameras: dict[str, int], base: Path, series: list[Series], top_ca
                width: int = config.CAMERA_WIDTH, height: int = config.CAMERA_HEIGHT) -> int:
     import cv2
 
-    from robot_control.hardware.cameras import open_camera
+    from robot_control.hardware.cameras import open_cameras_checked
 
-    captures = {name: open_camera(index, width, height) for name, index in cameras.items()}
+    print("Ouverture des caméras :")
+    captures = open_cameras_checked(cameras, width, height)
     if not any(capture.isOpened() for capture in captures.values()):
         print("Aucune caméra ne s'ouvre : vérifiez les câbles et refaites la configuration des caméras.")
         return 1
