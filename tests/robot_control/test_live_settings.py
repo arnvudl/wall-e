@@ -245,3 +245,15 @@ def test_a_chunk_cut_short_asks_for_the_next_one_by_its_own_length():
     chunker._busy = True
     chunker.act(lambda: None)
     assert chunker.span == 20
+
+
+def test_no_speed_above_one_is_accepted():
+    import pytest
+
+    from robot_control.auto.runtime import validate_settings
+
+    base = {'noise_scale': .55, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async'}
+    assert validate_settings({**base, 'speed': 1.0, 'exchange_speed': 1.0, 'trash_speed': 1.0})['speed'] == 1.0
+    for key in ('speed', 'exchange_speed', 'trash_speed'):
+        with pytest.raises(ValueError):
+            validate_settings({**base, key: 1.1})

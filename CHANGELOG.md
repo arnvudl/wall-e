@@ -7,6 +7,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-16
 
 ### Modifié
+- **Page : réglages à gauche (compacts), caméra au centre (plus grande), file d'attente et journal à droite ; plus aucune barre de
+  défilement visible** (les panneaux défilent toujours à la molette). Regardée dans le navigateur avec de vraies images des jeux
+  de données locaux (dessus, PC, paysage) : pas de défilement de la page à 1366 × 768, 17 infobulles présentes et affichées au survol.
+  Les interrupteurs des caméras sont dans la barre du haut.
+- **Quand on demande une pièce, c'est elle qui passe en n° 1** dans la file d'attente.
+- **Plus aucune vitesse au-dessus de 1** (approche, dépose échange, dépose poubelle) : jamais essayé.
+- **Filtres de forme** (`shape_filter_fails`) : une pièce orange qui a le contour d'un hexagone, une pièce jaune qui a celui d'un cercle,
+  ou une pièce rouge à plus de 4 coins sont jugées non conformes (« forme »). Seuils mesurés sur les 16 pièces de la première image
+  de chaque jeu MULTI local : toutes restent conformes. Les cas entre les deux (remplissage 0,83 à 0,86) sont acceptés.
 - **Menu du terminal réduit à 4 entrées, en couleur, sans ligne de commande affichée** : 1 Lancer la cellule (moteurs, garde-fou,
   recalage des caméras, puis le mode automatique ; une seule question : les étoiles ; le leader n'est jamais demandé), 2 Calibrer les
   caméras, 3 Annoter, 4 Plus. **Enregistrer, Tester un modèle et Données ne sont plus dans le menu** (les commandes `so101 rec`,

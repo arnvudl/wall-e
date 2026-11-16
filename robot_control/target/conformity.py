@@ -87,7 +87,9 @@ def contour_features(outline_px: np.ndarray) -> dict:
     area = max(cv2.contourArea(points), 1e-6)
     hull = max(cv2.contourArea(cv2.convexHull(points)), 1e-6)
     (_, _), radius = cv2.minEnclosingCircle(points)
-    return {"solidity": float(area / hull), "fill": float(area / (np.pi * max(radius, 1e-6) ** 2))}
+    perimeter = cv2.arcLength(points, True)
+    corners = len(cv2.approxPolyDP(points, 0.04 * perimeter, True))
+    return {"solidity": float(area / hull), "fill": float(area / (np.pi * max(radius, 1e-6) ** 2)), "corners": corners}
 
 
 def geometry_class(features: dict) -> str:
@@ -99,6 +101,23 @@ def geometry_class(features: dict) -> str:
 
 
 GEOMETRY_OF_SHAPE = {"circle": "round", "hexagon": "round", "triangle": "triangle", "star": "star"}
+# Shape filters on the outline, thresholds from the pieces seen in the first frame of each local MULTI dataset (top camera):
+# fill (area / enclosing circle) circle 0.87-0.91, hexagon 0.82-0.84; triangle drawn with 3 corners at 4 % of the perimeter.
+# Only clear cases are refused: between 0.83 and 0.86 a round piece is accepted as either.
+CIRCLE_MIN_FILL = 0.86
+HEXAGON_MAX_FILL = 0.83
+TRIANGLE_MAX_CORNERS = 4
+
+
+def shape_filter_fails(shape: str, features: dict) -> bool:
+    """True when the outline clearly is not the shape its colour announces (an orange hexagon, a red piece with five corners)."""
+    if shape == "circle":
+        return features["fill"] < HEXAGON_MAX_FILL
+    if shape == "hexagon":
+        return features["fill"] > CIRCLE_MIN_FILL
+    if shape == "triangle":
+        return features.get("corners", 3) > TRIANGLE_MAX_CORNERS
+    return False
 
 
 def refine_outline(image_rgb: np.ndarray, outline_px: np.ndarray, distance: float = COLOUR_DISTANCE) -> np.ndarray:
@@ -152,7 +171,7 @@ def judge(colour: str, area_mm2: float, features: dict, tolerance: float = SIZE_
     if shape is None:
         return None, ["couleur"]
     reasons = []
-    if geometry_class(features) != GEOMETRY_OF_SHAPE[shape]:
+    if geometry_class(features) != GEOMETRY_OF_SHAPE[shape] or shape_filter_fails(shape, features):
         reasons.append("forme")
     if abs(area_mm2 / REFERENCE_AREA_MM2[shape] - 1.0) > tolerance:
         reasons.append("taille")

@@ -5,7 +5,7 @@ for (const id of Object.values(CASE_IDS)) $(id).innerHTML = Object.entries(CASES
 
 // Parameter names stay in English (the code's names); the explanation is in the tooltip.
 const TIPS = {
-  speed: 'Vitesse du bras pendant l\'approche et la prise, en multiple de la vitesse des démonstrations (1 = identique, plage 0,4 à 1,5). Au-dessus de 1 le bras va plus vite que ce que le modèle a vu : risque de rater. Prochain calcul.',
+  speed: 'Vitesse du bras pendant l\'approche et la prise, en multiple de la vitesse des démonstrations (1 = identique à la démonstration, plage 0,4 à 1). Pas de valeur au-dessus de 1 : jamais essayé. Prochain calcul.',
   exchangeSpeed: 'Vitesse du trajet enregistré vers la case de la zone d\'échange, et du retour au repos. 1 = vitesse de la démonstration. Plus bas = plus lent et plus doux. Prochaine dépose.',
   trashSpeed: 'Vitesse du trajet enregistré vers la poubelle. 1 = vitesse de la démonstration. Prochaine dépose.',
   maxAttempts: 'Essais sur une même pièce (1 à 5). Si la prise rate, le bras revient au repos, regarde de nouveau et réessaie jusqu\'à ce nombre, puis met la pièce de côté.',
@@ -45,9 +45,9 @@ function readTolerance() {
 function fill(settings) {
   $('noise').value=$('noiseNumber').value=settings.noise_scale;
   $('inference').value=settings.inference;$('numSteps').value=settings.num_steps;
-  $('speed').value=$('speedNumber').value=settings.speed??$('speed').value;
-  $('exchangeSpeed').value=$('exchangeSpeedNumber').value=settings.exchange_speed??$('exchangeSpeed').value;
-  $('trashSpeed').value=$('trashSpeedNumber').value=settings.trash_speed??$('trashSpeed').value;
+  $('speed').value=settings.speed??$('speed').value;
+  $('exchangeSpeed').value=settings.exchange_speed??$('exchangeSpeed').value;
+  $('trashSpeed').value=settings.trash_speed??$('trashSpeed').value;
   $('maxAttempts').value=settings.max_attempts??$('maxAttempts').value;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
@@ -59,11 +59,11 @@ function fill(settings) {
   $('nearField').hidden=!$('progressive').checked;
 }
 function edit() {dirty=true;feedback('Modifié. Cliquez sur Appliquer.');}
-for (const [slider, number] of [['noise','noiseNumber'],['speed','speedNumber'],['exchangeSpeed','exchangeSpeedNumber'],['trashSpeed','trashSpeedNumber']]) {
+for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
@@ -74,8 +74,8 @@ $('tuningForm').onsubmit=async event=>{
   event.preventDefault();if(!runtime||sending)return;
   const settings={noise_scale:Number($('noiseNumber').value),near_noise_scale:$('progressive').checked?Number($('nearNoise').value):null,
                   num_steps:Number($('numSteps').value),inference:$('inference').value,
-                  speed:Number($('speedNumber').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
-                  exchange_speed:Number($('exchangeSpeedNumber').value),trash_speed:Number($('trashSpeedNumber').value),max_attempts:Number($('maxAttempts').value),
+                  speed:Number($('speed').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
+                  exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
                   grasp_timeout:Number($('graspTimeout').value),tolerance:Number($('tolerance').value)/100,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
@@ -101,7 +101,7 @@ document.querySelectorAll('.want').forEach(b=>{b.onclick=()=>post('/request',{sh
 
 // Cameras: the top view is always shown; PC and landscape are added on request, and only then fetched (2 pictures a second).
 function picture(parent, alt) {const img=document.createElement('img');img.alt=alt;parent.prepend(img);return img;}
-const top = picture($('camTop'), 'Caméra du dessus, pièces entourées');
+const topView = picture($('camTop'), 'Caméra du dessus, pièces entourées');
 const OTHERS = [{box:'camPc', toggle:'showPc', url:'/cam/pc.jpg', alt:'Caméra PC'}, {box:'camLandscape', toggle:'showLandscape', url:'/cam/paysage.jpg', alt:'Caméra paysage'}];
 function stored(key) {try{return localStorage.getItem(key)==='1';}catch(error){return false;}}
 function remember(key, on) {try{localStorage.setItem(key, on?'1':'0');}catch(error){}}
@@ -127,7 +127,7 @@ async function tick(){
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
     $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');
-    if(s.updated!==lastImage){lastImage=s.updated;top.src='/view.jpg?'+Math.floor(s.updated*10);}
+    if(s.updated!==lastImage){lastImage=s.updated;topView.src='/view.jpg?'+Math.floor(s.updated*10);}
     $('model').textContent=s.settings?.model||'Modèle en cours de chargement';
     $('device').textContent='Calculateur : '+(s.gpu_name||s.device||'en attente');
     const ready=!!(s.live_controls&&s.runtime);$('settingsFields').disabled=!ready;

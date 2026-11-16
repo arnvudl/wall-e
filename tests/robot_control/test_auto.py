@@ -324,3 +324,12 @@ def test_each_shape_goes_to_its_own_fixed_cell(tmp_path, monkeypatch):
     loop.run(stop_when_empty=True)
     assert dict(runner.calls) == {1: SHAPE_CASES["triangle"], 2: SHAPE_CASES["star"], 3: SHAPE_CASES["triangle"]}
     assert SHAPE_CASES["star"] != SHAPE_CASES["triangle"] and len(set(SHAPE_CASES.values())) == 4
+
+
+def test_the_requested_piece_is_number_one_in_the_queue(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10), shape="circle"), piece(2, (0.20, -0.10), shape="hexagon")]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    state.request("circle")                                    # the circle is the farther one from the arm
+    assert [(p.number, p.shape) for p in loop.queue_of(world)] == [(1, "circle"), (2, "hexagon")]
+    state.request("hexagon")
+    assert [(p.number, p.shape) for p in loop.queue_of(world)] == [(1, "hexagon"), (2, "circle")]

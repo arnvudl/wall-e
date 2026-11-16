@@ -58,6 +58,9 @@ class AutoController:
     def queue_of(self, pieces: list) -> list:
         """The pieces still to move, numbered 1, 2, 3 in the order they will be taken (what the page draws)."""
         queue = waiting_pieces(pieces, self.scene, self.source.base_xy)
+        want = self.state.wanted()
+        if want:                                        # the piece the human asked for goes first (sort is stable: nearest first)
+            queue.sort(key=lambda p: not (p.shape == want and p.conform))
         for rank, piece in enumerate(queue, start=1):
             piece.number = rank
         return queue

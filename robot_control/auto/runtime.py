@@ -44,16 +44,16 @@ def validate_settings(value, supports_target=True) -> dict:
     for number in (speed, threshold):
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number):
             raise ValueError('La vitesse et le seuil doivent être des nombres finis.')
-    if not 0.4 <= speed <= 1.5:
-        raise ValueError('La vitesse doit être comprise entre 0,4 et 1,5.')
+    if not 0.4 <= speed <= 1.0:          # never tried above the demonstrations' speed: not offered
+        raise ValueError('La vitesse doit être comprise entre 0,4 et 1.')
     if type(horizon) is not int or not 10 <= horizon <= 50:
         raise ValueError('Les pas joués doivent être un entier entre 10 et 50.')
     if not 0.5 <= threshold <= 0.9:
         raise ValueError('Le seuil de redemande doit être compris entre 0,5 et 0,9.')
     for key in ('trash_speed', 'exchange_speed'):
         number = value[key]
-        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not 0.3 <= number <= 1.5:
-            raise ValueError('Les vitesses de dépose doivent être comprises entre 0,3 et 1,5.')
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not 0.3 <= number <= 1.0:
+            raise ValueError('Les vitesses de dépose doivent être comprises entre 0,3 et 1.')
     if type(value['max_attempts']) is not int or not 1 <= value['max_attempts'] <= 5:
         raise ValueError('Les essais par pièce doivent être un entier entre 1 et 5.')
     for key, low, high, label in (('grasp_timeout', 10, 90, 'Le délai de prise'), ('tolerance', 0.05, 0.4, 'La tolérance de taille')):

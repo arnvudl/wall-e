@@ -94,3 +94,17 @@ def test_stars_are_left_on_the_mat_unless_asked():
     image = with_discs(((400, 300), 10, (30, 200, 160)))            # a green piece: the colour of the star
     assert analyse(image, empty, TOP) == []
     assert len(analyse(image, empty, TOP, ignore_shapes=frozenset())) == 1
+
+
+def test_shape_filters_refuse_only_clear_wrong_outlines():
+    from robot_control.target.conformity import judge
+
+    circle, hexagon = {"solidity": .97, "fill": .90, "corners": 7}, {"solidity": .95, "fill": .82, "corners": 7}
+    assert judge("orange", 527, circle)[1] == [] and judge("jaune", 458, hexagon)[1] == []
+    assert "forme" in judge("orange", 527, hexagon)[1]           # an orange piece shaped like a hexagon
+    assert "forme" in judge("jaune", 458, circle)[1]             # a yellow piece shaped like a circle
+    between = {"solidity": .96, "fill": .845, "corners": 7}
+    assert judge("orange", 527, between)[1] == [] and judge("jaune", 458, between)[1] == []     # ambiguous: accepted
+    triangle = {"solidity": .95, "fill": .51, "corners": 3}
+    assert judge("rouge", 322, triangle)[1] == []
+    assert "forme" in judge("rouge", 322, {**triangle, "corners": 6})[1]
