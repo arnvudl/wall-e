@@ -35,8 +35,16 @@ def test_help_and_unknown_choices_run_nothing():
     assert _run(["h", "zzz", "q"]) == []
 
 
-def test_prepare_session_chains_motors_check_and_cameras():
-    assert _run(["1", "q"]) == [
+def test_prepare_session_skips_the_leader_unless_it_is_plugged():
+    assert _run(["1", "", "q"]) == [
+        ["motors", "--id", "mon_bras_follower"],
+        ["check", "--id", "mon_bras_follower"],
+        ["cameras", "--align"],
+    ]
+
+
+def test_prepare_session_with_the_leader_chains_motors_check_and_cameras():
+    assert _run(["1", "o", "q"]) == [
         ["motors", "--id", "mon_bras_follower"],
         ["motors", "--id", "mon_bras_leader", "--leader"],
         ["check", "--id", "mon_bras_follower"],
@@ -45,9 +53,8 @@ def test_prepare_session_chains_motors_check_and_cameras():
 
 
 def test_prepare_session_stops_at_the_first_failure():
-    assert _run(["1", "q"], codes={"check": 1}) == [
+    assert _run(["1", "", "q"], codes={"check": 1}) == [
         ["motors", "--id", "mon_bras_follower"],
-        ["motors", "--id", "mon_bras_leader", "--leader"],
         ["check", "--id", "mon_bras_follower"],
     ]
 

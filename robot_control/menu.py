@@ -18,7 +18,7 @@ HELP_TEXT = """
 === Aide ===
 Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quitter.
 
-1 Préparer la séance   Enchaîne : les 6 moteurs de chaque bras répondent, garde-fou du follower (petit
+1 Préparer la séance   Enchaîne : les 6 moteurs du follower (et du leader si on le dit) répondent, garde-fou du follower (petit
                        mouvement de chaque articulation, valable 30 min), recalage des caméras sur la
                        référence (Entrée = valider la vue). S'arrête à la première erreur.
 2 Enregistrer          Le plan v2 avec le nombre d'épisodes déjà enregistrés sur ce PC. Choisir une
@@ -70,17 +70,21 @@ def _pick(input_fn, run_command, title: str, entries: list[tuple[str, list[str]]
         _run(run_command, entries[int(choice) - 1][1])
 
 
+LEADER_STEP = ["motors", "--id", DEFAULT_LEADER_ID, "--leader"]
 PREPARE_STEPS = [
     ["motors", "--id", DEFAULT_FOLLOWER_ID],
-    ["motors", "--id", DEFAULT_LEADER_ID, "--leader"],
+    LEADER_STEP,
     ["check", "--id", DEFAULT_FOLLOWER_ID],
     ["cameras", "--align"],
 ]
 
 
-def _prepare_session(run_command) -> None:
-    print("\nPréparation : moteurs du follower, moteurs du leader, garde-fou, recalage des caméras.")
-    for argv in PREPARE_STEPS:
+def _prepare_session(input_fn, run_command) -> None:
+    # The leader arm is only for recording and teleoperation: the automatic mode does not need it (often unplugged).
+    with_leader = input_fn("Bras leader branché (enregistrement, téléopération) ? (o/N) : ").strip().lower() == "o"
+    steps = [step for step in PREPARE_STEPS if with_leader or step is not LEADER_STEP]
+    print("\nPréparation : moteurs du follower, " + ("moteurs du leader, " if with_leader else "") + "garde-fou, recalage des caméras.")
+    for argv in steps:
         if _run(run_command, argv):
             print("Préparation arrêtée : corrigez ce problème puis relancez 1.")
             return
@@ -279,7 +283,7 @@ def run_menu(
         if choice == "h":
             print(HELP_TEXT)
         elif choice == "1":
-            _prepare_session(run_command)
+            _prepare_session(input_fn, run_command)
         elif choice == "2":
             _record_menu(input_fn, run_command, count)
         elif choice == "3":
