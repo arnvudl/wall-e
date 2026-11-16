@@ -4,6 +4,15 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-16
+
+### Hors dépôt
+- Diagnostic de `smolvla_formes_v2_cible_reg` : poids vérifiés, 17 observations de test, 136 paquets.
+  Bruit à 0,3 : irrégularité calculée réduite de 84 %, sans réentraînement ni essai matériel.
+  Bug conditionnel de rejeu de commandes périmées reproduit dans le commit distant `94f61d2` ;
+  correctif préparé hors Git, non intégré. Méthode, résultats et limites consignés dans
+  `docs/rapport-technique.md` (9.2) et `docs/strategie.md`.
+
 ## 2026-10-20
 
 ### Ajouté

@@ -912,6 +912,63 @@ l'influence du bruit initial sur les oscillations finales ; elle n'établit ni u
 l'entraînement, ni une réussite de prise. Le bruit nul est un réglage expérimental, pas un correctif
 déployé sur le bras. Les scripts et résultats détaillés restent dans `outputs/diagnostic-smolvla-v1/`.
 
+### 9.2 Diagnostic du modèle v2 régularisé — 16 novembre 2026
+
+Modèle : Wall-E-Romo/smolvla_formes_v2_cible_reg, révision a9f33b3f065c93e8b3747d4923b8198fe6998fc6.
+Poids récupérés intégralement, SHA-256 vérifié : 3c026d1a0be73704b87b9e26777a41cb52b3296945f55662cf22c33087d1490b.
+Code distant analysé : 94f61d2. Aucun mouvement physique, aucun entraînement, aucun envoi.
+
+#### Ce qui a été mesuré
+
+17 observations réelles du jeu de test so101_formes_v2_cible_test, épisodes 0, 6, 12, 18, 24, 28 : départ et approche de la prise, cinq consignes représentées.
+Deux tirages identiques entre réglages, quatre intensités du bruit de départ (1 ; 0,5 ; 0,3 ; 0), soit 136 paquets calculés avec les mêmes poids.
+Les 10 valeurs d'état réellement utilisées par l'entraînement sont fournies : six articulations et quatre angles cibles. config.json annonce 6, mais les statistiques sauvegardées et le jeu de données en ont 10 ; le code v2 détecte déjà cette dimension depuis les statistiques.
+Les trois caméras sont les vraies images préparées du test v2, renommées comme à l'entraînement. Aucun recours aux images de synthèse du vieux simulateur.
+
+| Bruit | Irrégularité (seconde différence absolue moyenne, cinq angles, °) | Erreur sur les 15 premières commandes (°) | Erreur sur le paquet disponible (°) |
+|---|---:|---:|---:|
+| 1.0 | 2.087 | 3.41 | 8.31 |
+| 0.5 | 0.626 | 2.55 | 7.53 |
+| 0.3 | 0.337 | 2.44 | 7.37 |
+| 0.0 | 0.087 | 2.45 | 7.24 |
+
+À bruit 0,3, l'irrégularité baisse de 83,8 %, avec un écart au geste démontré lui aussi plus faible sur cet échantillon. Un EMA causal à 0,5 sur les cinq angles (pince inchangée), appliqué au bruit normal, donne une irrégularité de 0,804 : moins bon ici que réduire le bruit. Le retard induit par ce lissage n'a pas été testé en boucle fermée.
+
+Ces valeurs décrivent les commandes, pas le tremblement mécanique ni un taux de réussite. Les observations suivantes restent celles de l'opérateur, pas le résultat des commandes du modèle. Le cas bruit nul n'est pas recommandé comme réglage initial : une moindre erreur moyenne ne garantit pas le bon choix de trajectoire ni la prise.
+
+#### Dernier code d'Arnaud
+
+Le commit 94f61d2 met le mode automatique en asynchrone avec fondu progressif. L'essai v2 isolé reste synchrone. chunk_predictor appelle predict_action_chunk sans bruit explicite : bruit standard. Le réglage 0,3 de l'ancien mode asynchrone n'est pas transmis à cette nouvelle session.
+
+Bug reproduit dans LiveChunker : si le calcul arrive après épuisement de la file, la branche « not self.queue » reprend tout le paquet, y compris ses actions déjà dépassées. Reproduction sans bras : executed=50, paquet demandé à 15 et reçu tard ; le code joue l'action 15 puis remet executed à 16. Le filtrage des commandes périmées dans ramp_merge n'est alors pas appelé. Correction : en asynchrone, toujours passer par ramp_merge, même si la file est vide. Le patch préparé dans les résultats hors Git est vérifié par reproduction de ce cas, du premier paquet et d'un paquet entièrement périmé.
+
+Avec 50 commandes à 30 Hz et une demande à 35 commandes restantes, le tampon est d'environ 1,17 s. Inférence mesurée après échauffement sur ce PC : médiane 0,536 s, 95e centile 0,890 s, hors acquisition/effacement réels et charge du poste. Le bug est donc conditionnel ; il n'est pas établi qu'il se produise dans les essais de l'équipe.
+
+#### Proposition sans réentraînement
+
+1. Vérifier le nom réellement chargé : le défaut de so101 auto est encore la sauvegarde reg_step2000, alors que le modèle indiqué par l'utilisateur est reg final.
+2. Garder l'asynchrone et le fondu du dernier commit ; filtrer les actions périmées dans tous les cas.
+3. Exposer le facteur de bruit dans le nouveau mode, comparer 0,5 puis 0,3 au réglage normal, sans changer les poids ni la détection de prise/dépose.
+4. Mesurer avec les mêmes pièces et positions la réussite, le temps, les commandes et positions mesurées. Pas de lancement matériel sans accord et so101 check.
+5. N'ajouter un faible lissage ou une limite de vitesse/accélération que si des secousses subsistent : lissage = retard, donc vérifier qu'il ne dégrade pas la prise. Ne pas lisser arbitrairement la pince ni toucher aux gains/calibrations moteur à l'aveugle.
+
+
+**État de livraison : diagnostic uniquement.** Le correctif des commandes périmées est préparé mais
+**pas intégré au programme**. Le facteur de bruit n'a pas été ajouté au mode automatique. Aucun
+réglage du vrai bras n'a changé. La vérification du correctif porte sur trois cas isolés, pas sur
+la suite de tests de la dernière version distante ni sur le matériel.
+
+**Sources et reproduction.** Modèle et configurations :
+[Hugging Face, révision analysée](https://huggingface.co/Wall-E-Romo/smolvla_formes_v2_cible_reg/tree/a9f33b3f065c93e8b3747d4923b8198fe6998fc6).
+Jeu de test :
+[révision analysée](https://huggingface.co/datasets/Wall-E-Romo/so101_formes_v2_cible_test/tree/0d8c1add8fe5517871bbcaf4d155cf46d5712117).
+Code distant : commit `94f61d2`, `scripts/rollout_v2.py` (`chunk_predictor`) et
+`robot_control/auto/chunker.py` (`LiveChunker.act`). La gestion du bruit et des paquets a également
+été vérifiée dans LeRobot 0.6.1 installé (`policies/smolvla/modeling_smolvla.py`). Les scripts,
+mesures JSON, prédictions et patch préparé restent dans
+`outputs/diagnostic-smolvla-v2-2026-11-16/`, hors Git ; aucun poids ni image ajouté à Git.
+
+
 ## 10. Conclusion
 
 Une politique entraînée sur des scènes à un seul objet ne peut pas, par construction, choisir entre

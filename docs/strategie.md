@@ -282,3 +282,18 @@ fortement ; un bruit initial nul supprime les inversions comptées sur les 16 ob
 mais laisse des écarts de trajectoire. Aucun changement du pilotage réel n'est appliqué. On compare
 d'abord hors matériel, puis on valide sur le bras avec accord et garde-fou, avant de décider d'un
 nouvel entraînement ou de refaire les données.
+
+
+### Diagnostic v2 du 16 novembre : réduire les secousses sans réentraîner
+
+Le modèle `smolvla_formes_v2_cible_reg` a été téléchargé et vérifié. Sur 17 observations réelles du
+jeu de test v2, réduire le bruit de départ à 0,3 diminue de 84 % l'irrégularité des commandes
+calculées, tout en réduisant l'écart au geste démontré. **Ce n'est pas un taux de réussite sur le bras.**
+Le dernier code d'Arnaud (`94f61d2`) rend déjà le mode automatique asynchrone, mais conserve le bruit
+normal. Un bug de commandes périmées a aussi été reproduit si le calcul arrive après épuisement
+de la file. Son correctif est préparé, pas appliqué.
+
+À intégrer puis comparer avec accord matériel : filtrer ces commandes, rendre le facteur de bruit
+réglable et essayer 0,5 puis 0,3, en conservant les poids et la logique de prise/dépose. Vérifier le
+nom du modèle chargé : le défaut de `so101 auto` est `reg_step2000`, pas le modèle final `reg` indiqué
+pour ce diagnostic. Les détails et limites sont dans le rapport technique, section 9.2.
