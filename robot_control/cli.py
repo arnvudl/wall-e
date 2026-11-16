@@ -158,6 +158,8 @@ def build_parser() -> argparse.ArgumentParser:
     cameras_parser.add_argument("--capture-references", action="store_true", help="Références = caméras actuelles")
 
     photo_parser = subparsers.add_parser("photo", help="Mode photo : vue des caméras en direct, une touche = une photo par caméra")
+    photo_parser.add_argument("--guide", choices=["conformes", "defauts"], default=None,
+                              help="Photos guidées sur les 9 cases : les 4 pièces conformes, ou les défauts (plus grand, plus petit, autre couleur)")
     photo_parser.add_argument("--scene", action="store_true", help="Démarrer en mode scène (plusieurs pièces à la fois)")
     photo_parser.add_argument("--state", default="conforme",
                               help="État de départ : conforme, plus_petit, plus_grand, autre_couleur, bord_plus_long, bord_plus_court")
@@ -471,6 +473,11 @@ def _dispatch(args: argparse.Namespace) -> int:
             if run_cameras_setup(config.CAMERA_CONFIG_PATH) != 0:
                 return 1
             cameras = load_cameras(config.CAMERA_CONFIG_PATH)
+        if args.guide:
+            from robot_control.modes.photo_guided import SETS, run_guided
+            from robot_control.rerun_view.cell import load_cameras as calibrated_cameras
+
+            return run_guided(cameras, config.PHOTOS_DIR, SETS[args.guide], top_camera=calibrated_cameras().get("dessus"))
         return run_photo(cameras, config.PHOTOS_DIR, initial_state=args.state, scene_mode=args.scene)
 
     if args.mode == "visualize":

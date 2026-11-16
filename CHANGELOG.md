@@ -6,6 +6,14 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Ajouté
+- **Photos guidées pour régler la conformité** (`so101 photo --guide conformes|defauts`, menu 4 → 1 et 2,
+  `robot_control/modes/photo_guided.py`) : le programme dit quelle pièce poser sur laquelle des **9 cases** du carré de
+  prise (grille dessinée sur la vue du dessus), ESPACE = photo puis case suivante, `n` passe la case, `b` revient, `s` passe
+  la série. Conformes : étoile verte, triangle rouge, hexagone jaune, cercle orange. Défauts : plus grande, plus petite,
+  autre couleur. Photos dans `photos/guide/<série>/case<k>_…`. Menu 4 → 3 : plusieurs pièces à la fois (`--scene`).
+  Les anciennes photos de `photos/` ont été mises à la corbeille à la demande d'Arnaud.
+
 ### Modifié
 - À la demande de l'équipe : mode automatique à bruit **0,8 par défaut**, modèle step2000 et
   asynchrone conservés, profil progressif désactivé. `--noise-scale 1` revient à la référence.
