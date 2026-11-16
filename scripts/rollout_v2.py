@@ -274,7 +274,7 @@ def main() -> int:
     parser.add_argument("--control", type=Path, default=None, help="control.json de la page : Arrêter = retour au repos tout de suite")
     parser.add_argument("--session", action="store_true", help="mode automatique : un seul processus, le modèle chargé une fois")
     parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_AUTO_NOISE,
-                        help="session automatique : bruit initial de 0 à 1 (défaut : 1, habituel)")
+                        help="session automatique : bruit initial de 0 à 1 (défaut : 0.8 ; habituel : 1)")
     parser.add_argument('--near-noise-scale', type=validate_noise_scale, default=None,
                         help='session : essai progressif près de la posture cible, désactivé par défaut')
     parser.add_argument("--inference", choices=["sync", "async"], default="async", help="session : inférence des paquets")

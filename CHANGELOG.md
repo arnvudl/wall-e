@@ -7,6 +7,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-16
 
 ### Modifié
+- À la demande de l'équipe : mode automatique à bruit **0,8 par défaut**, modèle step2000 et
+  asynchrone conservés, profil progressif désactivé. `--noise-scale 1` revient à la référence.
+- Référence du diagnostic corrigée d'après le compte rendu des sessions d'Arnaud : les prises
+  réussies étaient asynchrones à bruit 1, aucune référence synchrone réussie établie. Filtres de
+  câbles et exclusion temporaire des étoiles conservés. Caméra PC à remettre physiquement en place.
+
+### Modifié
 - **Menu remanié (7 entrées)** : 3 = mode automatique (sous-menu : photo de la cellule vide, lancer, lancer avec les étoiles),
   4 = **photos des pièces** (une pièce seule, une scène, annotation), 5 = tester un modèle, 6 = données, 7 = plus. L'ancienne
   entrée « Piloter le robot (choisir la pièce) » n'existait plus : retirée. La photo de la cellule vide est en 3 → 1.

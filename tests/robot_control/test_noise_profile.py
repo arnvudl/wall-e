@@ -2,10 +2,11 @@ import numpy as np
 import pytest
 
 
-def test_constant_profile_keeps_native_noise_without_requiring_a_target():
+def test_constant_profile_uses_mild_noise_without_requiring_a_target():
     from robot_control.auto.noise import NoiseProfile
 
-    assert NoiseProfile().scale(None) == 1
+    assert NoiseProfile().scale(None) == .8
+    assert NoiseProfile(1).scale(None) == 1
     assert NoiseProfile(.5).scale(np.zeros(6)) == .5
 
 
@@ -37,12 +38,15 @@ def test_progressive_noise_rejects_missing_targets_and_invalid_configuration():
             NoiseProfile(1, .3).scale(state)
 
 
-def test_auto_restores_normal_noise_and_only_enables_progressive_mode_explicitly():
+def test_auto_uses_mild_noise_and_only_enables_progressive_mode_explicitly():
     from robot_control.cli import build_parser
 
     parser = build_parser()
     args = parser.parse_args(['auto'])
-    assert args.noise_scale == 1
+    assert args.noise_scale == .8
+    assert args.inference == "async"
+    from robot_control.auto.real import DEFAULT_MODEL
+    assert DEFAULT_MODEL == "Wall-E-Romo/smolvla_formes_v2_cible_reg_step2000"
     assert args.near_noise_scale is None
     args = parser.parse_args(['auto', '--noise-scale', '1', '--near-noise-scale', '.3'])
     assert args.near_noise_scale == .3

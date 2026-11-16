@@ -101,7 +101,7 @@ révision fixe dans `robot_control_data/simulation/`, les résultats vont dans `
 
 ## Réduire les secousses du modèle en mode automatique
 
-`so101 auto` garde l'inférence asynchrone et utilise le bruit habituel **1** par défaut.
+`so101 auto` garde l'inférence asynchrone et utilise un bruit légèrement réduit, **0,8**, par défaut.
 Le réglage 0,3 avait rendu le mouvement plus fluide mais moins précis selon les essais de l’équipe.
 Le régler avec `--noise-scale 0.5`, ou revenir au bruit habituel avec `--noise-scale 1`.
 Le réglage vaut aussi pour `--jumeau`. Les poids du modèle ne changent pas.
@@ -116,9 +116,17 @@ Les mesures hors matériel montrent moins de commandes irrégulières ; la réus
 à comparer sur le bras. Voir le rapport technique, section 9.2.
 
 
-Pour retrouver la référence synchrone : `--inference sync --noise-scale 1`.
+La référence qui saisissait selon les sessions d’Arnaud est **step2000, asynchrone, bruit 1** :
+`--inference async --noise-scale 1`. Le synchrone est seulement un contrôle éventuel.
 L'option expérimentale `--noise-scale 1 --near-noise-scale 0.3` réduit progressivement le bruit près
 de la posture cible. Elle est désactivée par défaut, exige un modèle avec cible (10 valeurs) et ne
 garantit pas l'alignement au-dessus de la pièce. Comparer d'abord la prise à bruit 1 avant cet essai.
 Le protocole de comparaison est dans `docs/rapport-technique.md`, section 9.3. Pas d'essai matériel
 lancé par l'agent.
+
+
+Réglage du prochain essai : **menu 3 → 2 = step2000, asynchrone, bruit 0,8**, sans profil progressif.
+Pour revenir à la référence observée : `so101 auto --noise-scale 1`. Avant cet essai, remettre la
+caméra PC à sa place (menu 1), puis refaire la cellule vide sans câble (menu 3 → 1). Une photo vide
+ne corrige pas une caméra déplacée. Le filtre anti-câbles et l'exclusion temporaire des étoiles
+sont conservés ; 0,8 reste à valider sur les prises réelles.

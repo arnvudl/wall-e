@@ -327,7 +327,7 @@ pour ce diagnostic. Les détails et limites sont dans le rapport technique, sect
 
 Une commande plus lisse n'est pas forcément une meilleure prise. Le bruit habituel **1** redevient
 la référence en automatique, sur le bras comme dans le jumeau. Le fondu asynchrone d'Arnaud et le
-filtrage des commandes périmées sont conservés. L'ancien comportement synchrone se retrouve
+filtrage des commandes périmées sont conservés. Un contrôle synchrone est accessible
 explicitement avec `--inference sync --noise-scale 1`, sans retirer les corrections de sécurité.
 
 Le mode progressif est une **expérience désactivée par défaut** :
@@ -341,3 +341,17 @@ Comparer avec le même modèle nommé explicitement, les mêmes pièces et posit
 une prise fiable à bruit 1, puis changer **une seule chose à la fois** (synchrone/asynchrone, facteur
 constant, enfin profil progressif). Noter les prises réelles avant les tremblements. Le protocole
 et les commandes sont dans `docs/rapport-technique.md`, section 9.3. Aucun essai matériel n'a été lancé.
+
+
+### Réglage retenu pour le prochain essai : bruit 0,8
+
+Le compte rendu d'Arnaud corrige notre référence : le bras saisissait avec **step2000, asynchrone,
+bruit 1**, pas en synchrone. Sur cette même base, le bruit du mode automatique est maintenant
+**0,8 par défaut**, réduction légère demandée par l'équipe ; pas de profil progressif activé.
+`--noise-scale 1` revient à la référence observée. Comparer les prises avec ces deux facteurs,
+les mêmes pièces et les mêmes positions. 0,8 n'est pas encore validé sur le bras.
+
+Les filtres de câbles d'Arnaud sont conservés, et les étoiles restent ignorées par défaut pendant
+les tests. **Sur place, remettre d'abord la caméra PC comme la référence, puis menu 1 et photo de
+cellule vide (menu 3 → 1), sans câble sur le tapis.** Une nouvelle photo vide ne remplace pas un
+recalage de caméra. Aucun mouvement, recalibrage ni remplacement de référence réalisé par l'agent.

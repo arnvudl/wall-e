@@ -1065,9 +1065,11 @@ au calcul de la trajectoire. La réduction du bruit change les commandes prédit
 change aussi le moment où de nouvelles observations sont utilisées. Le gain d'irrégularité hors
 ligne de la section 9.2 ne suffit donc pas pour sélectionner un réglage de production.
 
-**Décision :** `so101 auto` revient à un bruit initial **1 par défaut** (réel et jumeau), sans modifier
-les poids ni le modèle chargé. L'asynchrone reste celui d'Arnaud ; `--inference sync` permet une
-référence proche de l'ancien essai v2 synchrone. Le filtrage des commandes périmées reste actif.
+**Décision initiale (commit `2a53636`) :** retour à un bruit 1 par défaut. La proposition de
+référence synchrone de cette section était une hypothèse, pas un essai réussi ; elle est corrigée
+par le compte rendu d’Arnaud : la session qui saisissait utilisait **step2000, asynchrone, bruit 1**.
+Le synchrone est seulement un contrôle éventuel, pas la référence de réussite. Le filtrage des
+commandes périmées reste actif. Le réglage courant choisi ensuite est 0,8 (section 9.4).
 Le mode asynchrone séparé du menu `test-model` (mode 3) garde son ancien réglage : cette modification
 ne change que le mode automatique et ses options.
 
@@ -1098,18 +1100,14 @@ secousses. Le fichier `robot_control_data/auto/state.json` conserve les réglage
 en cours (`settings`) ; il est remplacé aux sessions suivantes, ce n'est pas un historique d'essais.
 
 ```powershell
-# Référence : retrouver le comportement qui saisissait, bruit habituel et synchrone.
-so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference sync --noise-scale 1
+# Référence observée qui saisissait : même step2000, asynchrone, bruit habituel.
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg_step2000 --inference async --noise-scale 1
 
-# Même modèle et bruit ; seule l'exécution devient asynchrone.
-so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 1
+# Seule différence : réduction légère du bruit à 0,8, demandée par l'équipe.
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg_step2000 --inference async --noise-scale 0.8
 
-# Comparer ensuite séparément les deux facteurs constants, toujours en asynchrone.
-so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 0.5
-so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 0.3
-
-# Enfin, comparer au bruit constant 1 : approche habituelle, réduction près de la cible.
-so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 1 --near-noise-scale 0.3
+# Contrôle éventuel uniquement, sans réussite synchrone établie.
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg_step2000 --inference sync --noise-scale 1
 ```
 
 Ces commandes utilisent le vrai bras, sans contourner les confirmations. Ajouter `--jumeau` les
@@ -1143,6 +1141,41 @@ préparé pour un essai contrôlé, pas sélectionné comme solution validée. R
 hors Git. Suite de tests : **525 réussis, 17 ignorés**, avec les fonctions de calcul et de propagation
 des réglages vérifiées sans bras. Le profil continu est recalculé selon la posture ; il ne dépend
 pas d'un nombre de secondes écoulées.
+
+### 9.4 Référence corrigée et réduction légère à 0,8 (16 novembre)
+
+Le compte rendu transmis par Claude sur le PC d'Arnaud précise les fichiers de session : la
+session de 14:36–14:46, commit `94f61d2`, utilisait **`reg_step2000`, asynchrone, bruit natif 1**,
+avec un état indiquant une pièce déposée et deux jetées. Les essais synchrones précédents ont été
+arrêtés ou ont planté. La session de 15:43 utilise encore step2000/asynchrone/1, sans profil progressif.
+Ces observations viennent du compte rendu fourni par l'équipe ; les fichiers de ce PC ne sont pas
+présents sur celui de Tim. Elles corrigent la référence synchrone proposée précédemment dans 9.3.
+
+À la demande de l'équipe, le mode automatique adopte **0,8 par défaut**, sur le bras et dans le
+jumeau : même modèle step2000, même asynchrone, même fondu, même filtrage des commandes périmées.
+Le bruit initial est multiplié par 0,8 ; les ordres, vitesses et poids ne sont pas multipliés par 0,8.
+Le profil progressif reste **désactivé**, et les facteurs 0,3 ou 0,5 ne sont pas imposés. `--noise-scale 1`
+retrouve la référence observée. **0,8 est un compromis demandé à essayer, pas une amélioration de
+prise démontrée.** Comparer 1 contre 0,8 sur la même pièce aux mêmes positions avant de le retenir.
+
+Les correctifs d'Arnaud (`6849c0b` à `495cb41`) sont conservés : les contours de trop faible solidité
+(câbles) sont exclus, les étoiles sont ignorées par défaut durant les tests et réactivables avec
+`--etoiles`. Ce contournement exclut aussi de vraies étoiles ; ce n'est pas une solution générale
+à la reconnaissance des étoiles vertes. Leurs tests de régression sont relancés.
+
+Le déplacement de la caméra PC reste une **action physique à effectuer par l'équipe** : remettre
+sa vue comme la référence existante (`calibration/cameras/pc.jpg`), puis menu 1 pour le recalage.
+Ne pas remplacer cette référence pour masquer l'écart. Refaire ensuite la cellule vide (menu 3 → 1),
+tapis sans câble. Cette photo sert au masquage des pièces ; elle ne remet pas la vue du modèle dans
+la géométrie d'entraînement. Aucun réglage de bruit ne corrige cette différence de caméra.
+
+Le menu 3 → 2 lance donc désormais step2000/asynchrone/0,8 sans profil progressif. Les réglages effectifs
+restent affichés au démarrage et dans `robot_control_data/auto/state.json` (`settings`). Aucun bras
+ni caméra physique n'a été lancé par l'agent ; la validation matérielle reste à faire sur place.
+
+Validation logicielle de cette révision : **529 tests réussis, 17 ignorés** (ressources optionnelles).
+Tests ciblés : défaut 0,8, retour explicite à 1, conservation de step2000/asynchrone et absence de
+profil progressif par défaut ; tests des filtres anti-câbles et du menu d’Arnaud. Aucun essai matériel.
 
 ## 10. Conclusion
 

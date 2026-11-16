@@ -269,7 +269,7 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument("--inference", choices=["sync", "async"], default="async",
                              help="inférence des paquets : asynchrone (défaut, le bras n'attend pas le modèle) ou synchrone")
     auto_parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_AUTO_NOISE,
-                             help="facteur de bruit du modèle entre 0 et 1 : 1 par défaut = habituel (réel et jumeau)")
+                             help="facteur de bruit du modèle entre 0 et 1 : 0.8 par défaut = réduction légère ; 1 = habituel (réel et jumeau)")
     auto_parser.add_argument('--near-noise-scale', type=validate_noise_scale, default=None,
                              help='essai progressif : bruit réduit près de la posture cible, désactivé par défaut')
     auto_parser.add_argument("--port", type=int, default=8765, help="port de la page de suivi")
