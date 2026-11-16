@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 V2_SCRIPT = ROOT / "scripts" / "rollout_v2.py"
 DEFAULT_MODEL = "Wall-E-Romo/smolvla_formes_v2_cible_reg_step2000"
 CASES = ["case_1_1", "case_1_2", "case_2_1", "case_2_2"]
+# One fixed cell of the exchange zone per shape (a conform piece always goes to the same place).
+SHAPE_CASES = {"star": "case_1_1", "triangle": "case_1_2", "hexagon": "case_2_1", "circle": "case_2_2"}
 
 
 class CameraSource:

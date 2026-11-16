@@ -158,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     cameras_parser.add_argument("--capture-references", action="store_true", help="Références = caméras actuelles")
 
     photo_parser = subparsers.add_parser("photo", help="Mode photo : vue des caméras en direct, une touche = une photo par caméra")
-    photo_parser.add_argument("--guide", choices=["conformes", "defauts"], default=None,
+    photo_parser.add_argument("--guide", choices=["etoile", "conformes", "defauts"], default=None,
                               help="Photos guidées sur les 9 cases : les 4 pièces conformes, ou les défauts (plus grand, plus petit, autre couleur)")
     photo_parser.add_argument("--scene", action="store_true", help="Démarrer en mode scène (plusieurs pièces à la fois)")
     photo_parser.add_argument("--state", default="conforme",

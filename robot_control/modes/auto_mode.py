@@ -11,7 +11,7 @@ import webbrowser
 from pathlib import Path
 
 from robot_control.auto.controller import AutoController
-from robot_control.auto.real import CASES
+from robot_control.auto.real import CASES, SHAPE_CASES
 from robot_control.auto.state import AutoState
 from robot_control.auto.web import start_in_thread
 from robot_control.modes.async_inference import validate_noise_scale
@@ -85,7 +85,7 @@ def run_auto_twin(model: str, pieces_text: str, mode: str, port: int, with_page:
         state.set(runtime=world.runtime.status(), live_controls=True,
                   settings={'model': model}, device=world.chunks.device,
                   gpu_name=torch.cuda.get_device_name() if world.chunks.device == 'cuda' else 'CPU')
-    controller = AutoController(world, world, load_scene(), state, CASES)
+    controller = AutoController(world, world, load_scene(), state, CASES, shape_cases=SHAPE_CASES)
     return _launch(controller, state, port, with_page, start, f"jumeau ({mode})", once=False)
 
 

@@ -275,3 +275,15 @@ def test_the_arm_runner_hands_the_control_file_to_the_loop_so_arreter_reaches_it
     result = runner.run(piece(1, (0.1, -0.1)), "case_1_1")
     assert seen[0][seen[0].index("--control") + 1] == str(tmp_path / "control.json")
     assert result.stopped and not result.success
+
+
+def test_each_shape_goes_to_its_own_fixed_cell(tmp_path, monkeypatch):
+    from robot_control.auto.real import SHAPE_CASES
+
+    world = [piece(1, (0.10, -0.10), shape="triangle"), piece(2, (0.15, -0.20), shape="star"), piece(3, (0.05, -0.15), shape="triangle")]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    loop.shape_cases = SHAPE_CASES
+    state.set_run(True)
+    loop.run(stop_when_empty=True)
+    assert dict(runner.calls) == {1: SHAPE_CASES["triangle"], 2: SHAPE_CASES["star"], 3: SHAPE_CASES["triangle"]}
+    assert SHAPE_CASES["star"] != SHAPE_CASES["triangle"] and len(set(SHAPE_CASES.values())) == 4

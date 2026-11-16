@@ -126,10 +126,9 @@ def test_more_menu():
 
 
 def test_the_pieces_photos_have_their_own_menu():
-    assert _run(["4", "1", "q"]) == [["photo", "--guide", "conformes"]]
-    assert _run(["4", "2", "q"]) == [["photo", "--guide", "defauts"]]
-    assert _run(["4", "3", "q"]) == [["photo", "--scene"]]
-    assert _run(["4", "4", "q"]) == [["annotate"]]
+    assert _run(["4", "1", "q"]) == [["photo", "--guide", "etoile"]]
+    assert _run(["4", "2", "q"]) == [["photo", "--scene"]]
+    assert _run(["4", "3", "q"]) == [["annotate"]]
 
 
 def test_advanced_settings():

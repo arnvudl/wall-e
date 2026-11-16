@@ -15,7 +15,9 @@ from robot_control.auto.state import read_json, write_json
 
 BASE_FIELDS = {'noise_scale', 'near_noise_scale', 'num_steps', 'inference'}
 # Live settings added later: arm speed (1 = the demonstrations' speed), steps played before asking again, async trigger.
-EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7}
+# trash_speed / exchange_speed: the recorded drop paths (and the return to rest), slower than the demonstrations by default;
+# max_attempts: tries on a piece before it is set aside.
+EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2}
 FIELDS = BASE_FIELDS | set(EXTRA_DEFAULTS)
 _request_lock = threading.Lock()
 
@@ -46,9 +48,16 @@ def validate_settings(value, supports_target=True) -> dict:
         raise ValueError('Les pas joués doivent être un entier entre 10 et 50.')
     if not 0.5 <= threshold <= 0.9:
         raise ValueError('Le seuil de redemande doit être compris entre 0,5 et 0,9.')
+    for key in ('trash_speed', 'exchange_speed'):
+        number = value[key]
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not 0.3 <= number <= 1.5:
+            raise ValueError('Les vitesses de dépose doivent être comprises entre 0,3 et 1,5.')
+    if type(value['max_attempts']) is not int or not 1 <= value['max_attempts'] <= 5:
+        raise ValueError('Les essais par pièce doivent être un entier entre 1 et 5.')
     return {'noise_scale': float(noise), 'near_noise_scale': None if near is None else float(near),
             'num_steps': steps, 'inference': value['inference'], 'speed': float(speed), 'horizon': horizon,
-            'threshold': float(threshold)}
+            'threshold': float(threshold), 'trash_speed': float(value['trash_speed']),
+            'exchange_speed': float(value['exchange_speed']), 'max_attempts': value['max_attempts']}
 
 
 def request_settings(folder, settings, revision, session_id) -> dict:

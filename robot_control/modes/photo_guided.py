@@ -41,7 +41,8 @@ DEFAUTS = [
     Series("defaut_plus_petit", "PIECE PLUS PETITE (non conforme)", "une pièce plus petite que la normale"),
     Series("defaut_autre_couleur", "PIECE D'UNE AUTRE COULEUR (non conforme)", "une pièce d'une autre couleur"),
 ]
-SETS = {"conformes": CONFORMES, "defauts": DEFAUTS}
+ETOILE = CONFORMES[:1]       # the model recognises everything well except the green star: only it needs photos
+SETS = {"etoile": ETOILE, "conformes": CONFORMES, "defauts": DEFAUTS}
 
 
 def case_bounds(index: int, area=FEED_SQUARE_M, grid: int = GRID) -> tuple[tuple[float, float], tuple[float, float]]:

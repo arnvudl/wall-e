@@ -7,6 +7,9 @@ function fill(settings) {
   $('noise').value=$('noiseNumber').value=settings.noise_scale;
   $('inference').value=settings.inference;$('numSteps').value=settings.num_steps;
   $('speed').value=$('speedNumber').value=settings.speed??$('speed').value;
+  $('exchangeSpeed').value=$('exchangeSpeedNumber').value=settings.exchange_speed??$('exchangeSpeed').value;
+  $('trashSpeed').value=$('trashSpeedNumber').value=settings.trash_speed??$('trashSpeed').value;
+  $('maxAttempts').value=settings.max_attempts??$('maxAttempts').value;
   $('horizon').value=settings.horizon??$('horizon').value;$('threshold').value=settings.threshold??$('threshold').value;
   $('progressive').checked=settings.near_noise_scale!==null;
   $('nearNoise').value=settings.near_noise_scale??.3;
@@ -17,7 +20,11 @@ $('noise').oninput=()=>{$('noiseNumber').value=$('noise').value;edit();};
 $('noiseNumber').oninput=()=>{$('noise').value=$('noiseNumber').value;edit();};
 $('speed').oninput=()=>{$('speedNumber').value=$('speed').value;edit();};
 $('speedNumber').oninput=()=>{$('speed').value=$('speedNumber').value;edit();};
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold']) $(id).onchange=edit;
+$('exchangeSpeed').oninput=()=>{$('exchangeSpeedNumber').value=$('exchangeSpeed').value;edit();};
+$('exchangeSpeedNumber').oninput=()=>{$('exchangeSpeed').value=$('exchangeSpeedNumber').value;edit();};
+$('trashSpeed').oninput=()=>{$('trashSpeedNumber').value=$('trashSpeed').value;edit();};
+$('trashSpeedNumber').oninput=()=>{$('trashSpeed').value=$('trashSpeedNumber').value;edit();};
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts']) $(id).onchange=edit;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
   fill({noise_scale:Number(button.dataset.noise),near_noise_scale:null,num_steps:10,inference:'async'});edit();
@@ -27,7 +34,8 @@ $('tuningForm').onsubmit=async event=>{
   event.preventDefault();if(!runtime||sending)return;
   const settings={noise_scale:Number($('noiseNumber').value),near_noise_scale:$('progressive').checked?Number($('nearNoise').value):null,
                   num_steps:Number($('numSteps').value),inference:$('inference').value,
-                  speed:Number($('speedNumber').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value)};
+                  speed:Number($('speedNumber').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
+                  exchange_speed:Number($('exchangeSpeedNumber').value),trash_speed:Number($('trashSpeedNumber').value),max_attempts:Number($('maxAttempts').value)};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le hasard proche de la cible.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Le hasard proche doit être inférieur ou égal au hasard de départ.',true);return;}
   sending=true;$('applySettings').disabled=true;feedback('Envoi des réglages…');
@@ -65,7 +73,7 @@ async function tick(){
       $('targetSupport').textContent=runtime.supports_target?'Disponible : le modèle reçoit une posture cible.':'Profil progressif indisponible : ce modèle ne reçoit pas de posture cible.';
       const a=runtime.active;
       $('activeSettings').textContent=runtime.prediction_revision===null?'Dernier calcul : aucun pour le moment.':
-        'Dernier calcul : hasard '+fmt(a.noise_scale)+(a.near_noise_scale!==null?' → '+fmt(a.near_noise_scale):'')+' · '+a.num_steps+' étapes · vitesse '+fmt(a.speed??1)+' · '+(a.horizon??50)+' pas'+
+        'Dernier calcul : hasard '+fmt(a.noise_scale)+(a.near_noise_scale!==null?' → '+fmt(a.near_noise_scale):'')+' · '+a.num_steps+' étapes · vitesse '+fmt(a.speed??1)+' · '+(a.horizon??50)+' pas · dépose ×'+fmt(a.exchange_speed??1)+' / poubelle ×'+fmt(a.trash_speed??1)+' · '+(a.max_attempts??2)+' essais'+
         (runtime.effective_noise!==null?' · facteur utilisé '+fmt(runtime.effective_noise):'');
       $('activeMode').textContent='Mode actif : '+(a.inference==='async'?'asynchrone':'synchrone')+(runtime.pending_piece?' · changement demandé pour la prochaine pièce.':'');
       if(!dirty&&!sending){

@@ -28,9 +28,8 @@ Tapez le numéro d'une entrée puis Entrée. 'q' ou Entrée vide = retour / quit
                        suivante, le robot la prend (conforme : zone d'échange, non conforme : poubelle).
                        La page montre la file et a Marche / Arrêter. 3 = idem avec les étoiles
                        (ignorées pendant la phase de test).
-4 Photos des pièces    Pour régler la conformité, guidé : 1 = les 4 pièces conformes sur les 9 cases,
-                       2 = les défauts (plus grandes, plus petites, autres couleurs) sur les 9 cases,
-                       3 = plusieurs pièces en même temps, 4 = annotation des scènes.
+4 Photos des pièces    Guidé : 1 = l'étoile verte sur les 9 cases (le modèle reconnaît bien le reste),
+                       2 = plusieurs pièces en même temps, 3 = annotation des scènes.
 5 Tester un modèle     Essais notés (taux de réussite avec intervalle de confiance), correction au leader
                        (DAgger), bilan, revoir un essai, photo de la cellule vide (essais v2).
 6 Données              Envoyer un jeu de données sur Hugging Face, commandes d'entraînement.
@@ -147,18 +146,15 @@ def _auto_menu(input_fn, run_command) -> None:
 
 def _photos_menu(input_fn, run_command) -> None:
     choice = _ask(input_fn, "Photos des pièces (guidé : ESPACE = photo, n = passer la case, s = passer la série)", [
-        "Pièces CONFORMES : les 4 pièces, chacune sur les 9 cases",
-        "Pièces NON CONFORMES : plus grandes, plus petites, autres couleurs, sur les 9 cases (série passable)",
+        "ÉTOILE VERTE (la seule que le modèle reconnaît mal) : 9 cases",
         "PLUSIEURS pièces en même temps (scènes, ESPACE = photo, q = quitter)",
         "Annoter les scènes (rectangles)",
     ])
     if choice == "1":
-        _run(run_command, ["photo", "--guide", "conformes"])
+        _run(run_command, ["photo", "--guide", "etoile"])
     elif choice == "2":
-        _run(run_command, ["photo", "--guide", "defauts"])
-    elif choice == "3":
         _run(run_command, ["photo", "--scene"])
-    elif choice == "4":
+    elif choice == "3":
         _run(run_command, ["annotate"])
 
 
@@ -274,7 +270,7 @@ def run_menu(
             "  1. Préparer la séance (moteurs, garde-fou, caméras)\n"
             "  2. Enregistrer (plan v2)\n"
             "  3. Mode automatique (cellule vide, file d'attente, Marche / Arrêter)\n"
-            "  4. Photos des pièces (conformes, non conformes, plusieurs pièces)\n"
+            "  4. Photos des pièces (étoile verte, plusieurs pièces)\n"
             "  5. Tester un modèle (essais notés, bilan)\n"
             "  6. Données (envoyer sur Hugging Face, entraînement)\n"
             "  7. Plus (téléopération, caméras, réglages)\n"

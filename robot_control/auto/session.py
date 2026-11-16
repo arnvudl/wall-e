@@ -112,7 +112,7 @@ class SessionLoop:
         self.phase = None
         self.done_at = None
         self.rest_ticks = 0
-        self.speed = 1.0
+        self.trash_speed, self.exchange_speed = 0.7, 0.6
         self.started = 0.0
         self.runtime, self.publish_runtime = runtime, publish_runtime
         self._last_publish = self._last_step = 0.0
@@ -176,8 +176,9 @@ class SessionLoop:
         self.tick += 1
         if self.runtime is not None and tick % 10 == 0:         # live settings that act on every tick, read 3 times a second
             live = self.runtime.snapshot()['settings']
-            self.chunker.threshold, self.speed = live['threshold'], live['speed']
-        trial.speed = self.speed
+            self.chunker.threshold = live['threshold']
+            self.trash_speed, self.exchange_speed = live['trash_speed'], live['exchange_speed']
+        trial.speed = self.trash_speed if getattr(getattr(trial, 'drop', None), 'name', '') == 'poubelle' else self.exchange_speed
         self._note_phase()
         if trial.phase == "fini":
             self.done_at = self.done_at if self.done_at is not None else tick

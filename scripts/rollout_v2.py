@@ -233,7 +233,7 @@ def run_session(args, rest: list[str]) -> int:
 
     from robot_control.auto.chunker import LiveChunker
     from robot_control.auto.controller import AutoController
-    from robot_control.auto.real import CASES
+    from robot_control.auto.real import CASES, SHAPE_CASES
     from robot_control.auto.session import Bridge, SessionLoop, SessionRunner, SessionSource
     from robot_control.auto.state import AutoState
     from robot_control.auto.runtime import RuntimeTuning
@@ -250,7 +250,7 @@ def run_session(args, rest: list[str]) -> int:
         return 1
     kinematics = ArmKinematics.from_file()
     source = SessionSource(bridge, empties["dessus"], load_cameras()["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]])
-    controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance,
+    controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance, shape_cases=SHAPE_CASES,
                                  ignore_shapes=frozenset() if args.stars else None)
 
     def make_loop(engine):
@@ -259,6 +259,7 @@ def run_session(args, rest: list[str]) -> int:
             raise ValueError('Le mode progressif nécessite un modèle avec posture cible (10 valeurs).')
         runtime = RuntimeTuning(state.folder, {'noise_scale': args.noise_scale, 'near_noise_scale': args.near_noise_scale,
             'num_steps': engine._policy.config.num_steps, 'inference': args.inference}, supports_target=state_size(engine) == 10)
+        controller.live_settings = lambda: runtime.snapshot()['settings']      # tries per piece follow the page
         loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log,
                            runtime=runtime, publish_runtime=state.set)
         loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale, args.near_noise_scale, runtime), args.inference, chunk=chunk)

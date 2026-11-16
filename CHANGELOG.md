@@ -6,6 +6,16 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Modifié
+- **Une case fixe par forme dans la zone d'échange** (`SHAPE_CASES`) : étoile → case 1-1 (en haut à gauche sur la vue du dessus),
+  triangle → 1-2 (en haut à droite), hexagone → 2-1 (en bas à gauche), cercle → 2-2 (en bas à droite). Avant, les cases se
+  remplissaient dans l'ordre 1, 2, 3, 4 quelle que soit la forme. Deux pièces de la même forme vont dans la même case.
+- **Vitesses de dépose séparées** (panneau en direct) : vers la zone d'échange (0,6 par défaut) et vers la poubelle (0,7), plus lentes
+  que les démonstrations ; le retour au repos après un raté suit la vitesse de la case. La vitesse d'approche (prise) garde son réglage.
+- **Essais par pièce réglables en direct** (1 à 5, 2 par défaut) : après un raté, le bras revient au repos, regarde de nouveau et réessaie
+  jusqu'à ce nombre, puis met la pièce de côté.
+- **Photos guidées : seulement l'étoile verte** (menu 4 → 1, `so101 photo --guide etoile`), le modèle reconnaissant bien le reste.
+
 ### Ajouté
 - **Trois réglages en direct de plus sur la page** (menu 3 → 2, panneau de Tim) : **vitesse du bras** (0,4 à 1,5 ; 1 = vitesse des
   démonstrations ; chaque paquet du modèle, la dépose et le retour au repos sont rejoués plus vite ou plus lentement, ordres

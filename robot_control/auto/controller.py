@@ -34,10 +34,11 @@ class AutoController:
     `runner`: run(piece, case) -> RunResult. `cases`: the exchange cells to fill, in turn."""
 
     def __init__(self, source, runner, scene: dict, state: AutoState, cases: list[str], tolerance: float | None = None, ignore_shapes=None,
-                 sleep: Callable[[float], None] = time.sleep, idle_s: float = 2.0):
+                 shape_cases: dict | None = None, sleep: Callable[[float], None] = time.sleep, idle_s: float = 2.0):
         self.source, self.runner, self.scene, self.state, self.cases = source, runner, scene, state, cases
         self.tolerance, self.sleep, self.idle_s = tolerance, sleep, idle_s
-        self.ignore_shapes = ignore_shapes
+        self.ignore_shapes, self.shape_cases = ignore_shapes, shape_cases
+        self.live_settings = None        # callable -> the page's live settings (tries per piece)
         self.attempts = Attempts()
         self.delivered = self.trashed = self.failed = 0
         self.case_index = 0
@@ -100,7 +101,7 @@ class AutoController:
         if not running:
             self.state.set(status="arrêté")
             return "stopped"
-        case = self.cases[self.case_index % len(self.cases)]
+        case = (self.shape_cases or {}).get(target.shape) or self.cases[self.case_index % len(self.cases)]
         where = "poubelle" if not target.conform else case
         self.state.set(status="marche")
         self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")

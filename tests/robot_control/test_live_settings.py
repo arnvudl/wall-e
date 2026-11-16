@@ -3,7 +3,8 @@ import json
 import pytest
 
 
-INITIAL = {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7}
+INITIAL = {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7,
+           'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2}
 
 
 def test_windows_reader_lock_is_retried_without_losing_the_state(tmp_path, monkeypatch):
@@ -204,6 +205,9 @@ def test_speed_horizon_and_threshold_are_validated_and_default_when_absent():
     from robot_control.auto.runtime import validate_settings
 
     base = {k: INITIAL[k] for k in ('noise_scale', 'near_noise_scale', 'num_steps', 'inference')}
+    for patch in ({'trash_speed': 0.2}, {'exchange_speed': 1.6}, {'max_attempts': 0}, {'max_attempts': 6}, {'max_attempts': 2.5}):
+        with pytest.raises(ValueError):
+            validate_settings({**INITIAL, **patch})
     assert validate_settings(base) == INITIAL                       # an old request without them keeps the usual behaviour
     for patch in ({'speed': 0.3}, {'speed': 1.6}, {'speed': float('nan')}, {'horizon': 9}, {'horizon': 51}, {'horizon': 25.5},
                   {'threshold': 0.4}, {'threshold': 0.95}):

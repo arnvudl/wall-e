@@ -107,7 +107,7 @@ def test_failed_return_that_never_reaches_rest_stops_instead_of_retrying(tmp_pat
     loop.bridge.submit(Piece(), "case_1_1")
     loop.step(frame(), erase)
     loop.trial.abort(np.zeros(6))
-    for _ in range(220):
+    for _ in range(320):                                  # the return at the exchange speed (0.6) lasts 150 ticks
         loop.step(frame(np.zeros(6)), erase)
     assert loop.bridge.result.stopped
     assert not loop.bridge.result.retryable
