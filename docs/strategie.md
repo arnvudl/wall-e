@@ -369,3 +369,14 @@ Temps de calcul, préparation des images, réserve d'ordres et rythme de boucle 
 piste du processeur trop lent. L'historique local conserve chaque demande. La référence reste
 step2000/asynchrone/1, avec 0,8 comme essai léger actuel. Aucun essai réel de prise n'a été lancé
 pendant le développement du panneau ; navigateur et session simulée uniquement.
+## Reprendre une pièce déplacée après un raté
+
+En mode automatique, si la pince s'est ouverte puis reste complètement refermée à vide,
+le modèle cesse de viser l'ancien point. Le bras reçoit le retour au repos existant ;
+le programme attend que les articulations atteignent cette position et que les images
+soient renouvelées. Il recherche ensuite la même forme et couleur à proximité et recalcule
+la cible et les masques pour une seconde tentative. Les anciennes commandes sont écartées.
+
+Deux prises manquées, une pièce introuvable ou plusieurs candidates arrêtent le mode automatique.
+Cette reprise est testée par logiciel, pas encore sur le bras : elle ne garantit ni une prise réussie
+ni l'absence de collision sur le retour. Le dégagement réel doit être vérifié en séance.

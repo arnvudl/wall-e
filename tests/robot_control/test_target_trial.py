@@ -27,6 +27,24 @@ def test_jaws_closed_on_nothing_are_not_a_grasp():
     assert not any(watch.update(_state(0.5), _state(0.0)) for _ in range(20))
 
 
+def test_empty_closure_after_opening_returns_to_rest_instead_of_repeating():
+    trial = V2Trial(DROP)
+    trial.after_model(0, _state(30), _state(30))
+    for tick in range(1, 25):
+        if trial.phase != "modele":
+            break
+        trial.after_model(tick, _state(.5), _state(0))
+    assert trial.phase == "retour"
+    assert trial.outcome == "echec"
+
+
+def test_initial_closed_gripper_does_not_trigger_a_failed_attempt():
+    trial = V2Trial(DROP)
+    for tick in range(25):
+        trial.after_model(tick, _state(.5), _state(0))
+    assert trial.phase == "modele"
+
+
 def test_the_model_drives_until_the_grasp_then_the_drop_path_plays_to_its_end():
     trial = V2Trial(DROP, target=np.array([1.0, 2.0, 3.0, 4.0]))
     assert trial.model_state(np.arange(6)).tolist() == [0, 1, 2, 3, 4, 5, 1, 2, 3, 4]

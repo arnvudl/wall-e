@@ -13,6 +13,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Réglages sans rechargement du modèle ni changement de code, dans la session réelle et le jumeau.
 
 ### Corrigé
+- Reprise automatique après fermeture à vide : retour au repos vérifié sur les articulations,
+  images renouvelées, recherche de la même pièce et nouvelle cible avant le second essai.
+  Arrêt si la pièce est absente/ambiguë, le repos non atteint ou deux prises manquées ;
+  anciennes commandes invalidées et tentative bornée à 900 pas. Vérifié sans matériel.
 - Écritures d'état concurrentes protégées et remplacement de fichier repris en cas de lecture
   Windows simultanée. Prédictions sérialisées lors de chevauchements entre pièces. Requêtes de réglage
   validées et anciennes révisions refusées ; réglage et Marche restent deux actions séparées.

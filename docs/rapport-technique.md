@@ -1321,3 +1321,28 @@ version complète du défi, destinée au grand public, se trouve dans [defi-3-si
     [arXiv:1707.01495](https://arxiv.org/abs/1707.01495).
 21. Rerun. *The Data Layer for Physical AI* (SDK 0.33 : enregistrement, visualiseur, catalogue).
     [rerun.io/docs](https://rerun.io/docs/overview/what-is-rerun).
+## Reprise après prise vide — 16 novembre 2026
+
+Sources : `robot_control/target/trial.py`, `robot_control/auto/session.py`,
+`robot_control/auto/controller.py` et leurs tests. La cible articulaire et les masques étaient
+figés pendant toute la tentative : un nouveau paquet de commandes ne recalculait pas cette cible.
+
+La surveillance détecte maintenant une ouverture mesurée supérieure à 20 %, suivie de
+12 pas consécutifs avec ouverture et consigne inférieures à 3 %. Cela signale une fermeture
+à vide, pas une preuve visuelle d'échec. La détection de pièce tenue reste prioritaire.
+En automatique, chaque approche est aussi limitée à 900 pas (30 s à 30 Hz).
+
+L'échec emprunte le retour articulaire existant sur 90 pas ; aucun trajet cartésien avec
+évitement de collision n'est ajouté. Les prédictions en attente sont invalidées au changement
+de phase et au démarrage suivant. Avant d'autoriser la nouvelle observation, les cinq axes
+doivent rester à moins de 5° du repos pendant au moins 15 pas (et au moins la taille du
+tampon d'images). Sans stabilisation après 90 pas supplémentaires, arrêt et maintien de
+la position mesurée : aucune reprise automatique.
+
+Le contrôleur reprend une image médiane récente et exige exactement une pièce de même
+forme, couleur et conformité à 6 cm maximum de l'ancienne position. Ce rapprochement
+est une heuristique, pas une identification certaine. Absence ou ambiguïté : arrêt.
+La position fraîche est transmise au constructeur de scène qui recalcule cible et masques.
+Le compteur de la reprise suit la pièce même déplacée : deux échecs au total arrêtent
+le mode automatique. Les seuils de fermeture, de repos et de rapprochement sont à valider
+sur la cellule ; aucun mouvement réel n'a été effectué pour cette correction.

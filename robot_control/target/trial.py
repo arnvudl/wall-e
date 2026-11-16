@@ -53,6 +53,8 @@ class V2Trial:
 
     def __post_init__(self):
         self.watch = GraspWatch()
+        self.opened = False
+        self.empty_ticks = 0
         self.path: np.ndarray | None = None
         self.step = 0
         self.grasp_tick: int | None = None
@@ -69,6 +71,13 @@ class V2Trial:
             self.path = blend_from(state, self.drop.orders)
             self.step = 0
             return self.next_order()
+        opening = float(np.asarray(state)[GRIPPER_COLUMN])
+        self.opened = self.opened or opening > HOLD_OPENING_RANGE[1]
+        # Require an open/close cycle, then 0.4 s fully closed on nothing.
+        empty = self.opened and opening < 3.0 and order[GRIPPER_COLUMN] < 3.0
+        self.empty_ticks = self.empty_ticks + 1 if empty else 0
+        if self.empty_ticks >= 12:
+            return self.abort(state)
         if self.max_model_ticks is not None and tick >= self.max_model_ticks:
             return self.abort(state)
         return order

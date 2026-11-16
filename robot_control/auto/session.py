@@ -89,7 +89,7 @@ def result_of(outcome: str, seconds: float) -> RunResult:
     if outcome == "arret":
         return RunResult(False, "arrêté : le bras est rentré au repos", seconds, stopped=True)
     if outcome == "echec":
-        return RunResult(False, "pas de prise à temps, le bras est rentré au repos", seconds)
+        return RunResult(False, "prise vide ou délai dépassé, le bras est rentré au repos", seconds, retryable=True)
     return RunResult(False, f"fin inattendue ({outcome or 'inconnue'}) : vérifiez le bras avant de relancer", seconds)
 
 
@@ -111,6 +111,7 @@ class SessionLoop:
         self.tick = 0
         self.phase = None
         self.done_at = None
+        self.rest_ticks = 0
         self.started = 0.0
         self.runtime, self.publish_runtime = runtime, publish_runtime
         self._last_publish = self._last_step = 0.0
@@ -126,6 +127,8 @@ class SessionLoop:
 
     def _note_phase(self) -> None:
         if self.trial.phase != self.phase:
+            if self.trial.phase in ("depose", "retour"):
+                self.chunker.reset()
             self.phase = self.trial.phase
             self.log(f"{NAMES[self.phase]} (pas {self.tick})")
 
@@ -133,10 +136,13 @@ class SessionLoop:
         piece, case = request
         self.task = piece.task
         self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, piece.centre_m)
+        if getattr(self.trial, "max_model_ticks", None) is None:
+            self.trial.max_model_ticks = 30 * 30
         self.chunker.reset()
         if self.runtime is not None:
             self.chunker.mode = self.runtime.begin_piece()
         self.tick, self.phase, self.done_at, self.started = 0, None, None, time.time()
+        self.rest_ticks = 0
 
     def step(self, obs_frame, erase) -> np.ndarray:
         started = time.perf_counter()
@@ -170,12 +176,24 @@ class SessionLoop:
         self._note_phase()
         if trial.phase == "fini":
             self.done_at = self.done_at if self.done_at is not None else tick
+            if trial.outcome == "echec":
+                # Re-observe only after measured joints settle and the camera buffer refreshes.
+                at_rest = np.max(np.abs(state[:5] - np.asarray(trial.path[-1])[:5])) <= 5.0
+                self.rest_ticks = self.rest_ticks + 1 if at_rest else 0
+                if self.rest_ticks < max(self.finish_ticks, self.bridge.frames.maxlen):
+                    if tick - self.done_at >= 90:
+                        self.hold = state.copy()
+                        self.trial = None
+                        self.bridge.finish(RunResult(False, "repos non atteint : vérifiez le bras avant de relancer", stopped=True))
+                        return self.hold
+                    return np.asarray(trial.path[-1], np.float32)
             if tick - self.done_at >= self.finish_ticks:
                 self.hold = np.asarray(trial.path[-1], np.float32)
                 self.trial = None
                 self.bridge.finish(result_of(trial.outcome, time.time() - self.started))
             return np.asarray(trial.path[-1], np.float32)
         if tick % 10 == 0 and trial.phase in ("modele", "depose") and not self.wanted():
+            self.chunker.reset()
             self.phase = "retour"
             self.log(f"Arrêt demandé (pas {tick}) : retour au repos.")
             return np.asarray(trial.abort(state, "arret"), np.float32)
@@ -193,7 +211,9 @@ class SessionLoop:
         action = self.chunker.act(make_frame)
         if action is None:                                  # no chunk yet (the first one is being computed): hold the arm
             if trial.max_model_ticks is not None and tick >= trial.max_model_ticks:
-                return np.asarray(trial.abort(state), np.float32)
+                order = trial.abort(state)
+                self._note_phase()
+                return np.asarray(order, np.float32)
             return state
         order = trial.after_model(tick, state, np.asarray(action, np.float32))
         self._note_phase()
