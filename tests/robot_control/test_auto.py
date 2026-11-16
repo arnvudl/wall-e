@@ -358,3 +358,22 @@ def test_the_page_sends_rec_stop_and_the_decision(tmp_path):
             post("erase-everything")
     finally:
         server.shutdown()
+
+
+def test_a_piece_the_side_camera_does_not_see_is_dropped_unless_it_sees_none(tmp_path, monkeypatch):
+    import robot_control.auto.controller as module
+
+    world = [piece(1, (0.10, -0.10)), piece(2, (0.20, -0.10)), piece(3, (0.15, -0.20), shape="star", colour="vert")]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    loop.source.side = lambda: (None, None, None)
+    monkeypatch.setattr(module, "confirm", lambda pieces, *a: [True, False, None][:len(pieces)])
+    _, kept = loop.look()
+    assert [p.tag for p in kept] == [1, 3]                       # the ghost goes, the green one (None) stays
+    assert "écartée" in read_json(state.state_file, {})["message"]
+    monkeypatch.setattr(module, "confirm", lambda pieces, *a: [False, False, None][:len(pieces)])
+    _, kept = loop.look()
+    assert [p.tag for p in kept] == [1, 2, 3]                    # sees none of them: the camera moved, the check is skipped
+    assert "ignoré" in read_json(state.state_file, {})["message"]
+    loop.crosscheck = False
+    monkeypatch.setattr(module, "confirm", lambda *a: (_ for _ in ()).throw(AssertionError("must not be called")))
+    assert len(loop.look()[1]) == 3

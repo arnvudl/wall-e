@@ -18,6 +18,7 @@ from typing import Callable
 from robot_control.auto.queue import Attempts, next_piece, waiting_pieces
 from robot_control.auto.state import AutoState, annotate
 from robot_control.target.conformity import analyse
+from robot_control.target.crosscheck import confirm
 
 
 @dataclass
@@ -44,6 +45,31 @@ class AutoController:
         self.case_index = 0
         self.retry_target = None
         self.retry_count = 0
+        self.crosscheck = True           # a piece seen from above must also be seen by the side camera (when the source has one)
+        self._ghost_note = None
+
+    def _cross_checked(self, pieces: list) -> list:
+        """Drops what the side camera does not see (cables, shadows). Fails open: if it sees none of the pieces it can judge, the
+        camera has probably moved or is hidden, so the check is ignored this turn and the page says so."""
+        side = getattr(self.source, "side", None)
+        data = side() if (self.crosscheck and side is not None and pieces) else None
+        if data is None:
+            return pieces
+        image, empty, camera = data
+        verdicts = confirm(pieces, image, empty, camera)
+        judged = [v for v in verdicts if v is not None]
+        if judged and not any(judged):
+            note = "Paysage ne confirme aucune pièce : contrôle ignoré (caméra déplacée ou masquée ?)."
+            kept = pieces
+        else:
+            kept = [p for p, v in zip(pieces, verdicts) if v is not False]
+            dropped = len(pieces) - len(kept)
+            note = f"{dropped} pièce(s) vue(s) du dessus mais pas de côté : écartée(s) (câble, ombre ?)." if dropped else None
+        if note != self._ghost_note:
+            self._ghost_note = note
+            if note:
+                self.state.log(note)
+        return kept
 
     def look(self):
         image = self.source.snapshot()
@@ -53,7 +79,7 @@ class AutoController:
         if self.ignore_shapes is not None:
             kwargs["ignore_shapes"] = self.ignore_shapes
         pieces = analyse(image, self.source.empty, self.source.top_camera, self.source.base_xy, self.source.tip_xy, **kwargs)
-        return image, pieces
+        return image, self._cross_checked(pieces)
 
     def queue_of(self, pieces: list) -> list:
         """The pieces still to move, numbered 1, 2, 3 in the order they will be taken (what the page draws)."""
@@ -83,6 +109,7 @@ class AutoController:
                 self.attempts.maximum = int(live["max_attempts"])
                 self.tolerance = float(live["tolerance"])
                 self.shape_cases = dict(live["cases"])
+                self.crosscheck = bool(live.get("crosscheck", True))
             except (KeyError, TypeError, ValueError):
                 pass
         image, pieces = self.look()

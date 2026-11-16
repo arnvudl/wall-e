@@ -274,7 +274,9 @@ def run_session(args, rest: list[str]) -> int:
     import numpy as np
     from robot_control.target.trial import REST
     rest_tip = [float(v) for v in kinematics.tool_point(np.asarray(REST, float))[:2]]       # where the gripper stays between two pieces
-    source = SessionSource(bridge, empties["dessus"], load_cameras()["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]], rest_tip)
+    cameras = load_cameras()
+    source = SessionSource(bridge, empties["dessus"], cameras["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]], rest_tip,
+                           side=(empties["paysage"], cameras["paysage"]) if "paysage" in cameras else None)
     controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance, shape_cases=SHAPE_CASES,
                                  ignore_shapes=frozenset() if args.stars else None)
 

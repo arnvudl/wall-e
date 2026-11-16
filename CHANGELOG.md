@@ -7,6 +7,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-16
 
 ### Ajouté
+- **Détection avec une deuxième caméra (Paysage) : « Cross-check »** (`robot_control/target/crosscheck.py`, case à cocher dans Recognition,
+  cochée par défaut). Une pièce vue du dessus doit aussi apparaître dans la vue Paysage : le centre de la pièce est projeté dans cette
+  caméra et on compte, autour, les pixels de la bonne couleur qui diffèrent de la photo de la cellule vide. Mesuré sur la première image
+  de chaque jeu MULTI local : pièces orange, jaune et rouge réelles de 154 à 654 pixels, endroits sans pièce de 0 à 40 ; seuil 90.
+  **L'étoile verte ne peut pas être vérifiée ainsi** (le tapis est vert : étoiles réelles 92 à 267 pixels, endroits vides jusqu'à 150) :
+  elle est gardée sans contrôle. **La caméra PC n'est pas utilisée** : elle est déplacée de temps en temps et sa pose n'est pas celle
+  enregistrée. Garde-fou : si Paysage ne confirme aucune pièce jugeable (caméra déplacée ou masquée), le contrôle est ignoré et la
+  page le dit. Contrôle hors matériel de bout en bout (vraie détection sur les images locales : les 4 pièces de chaque jeu gardées ;
+  une vue Paysage d'une autre scène fait écarter les pièces). Pas essayé avec le bras.
 - **Enregistrement depuis la page (Rec / Stop, puis Garder ou Supprimer)** (`robot_control/auto/recorder.py`) : pour garder les bonnes
   prises en vue d'un réentraînement. Rec enregistre états, ordres et images des trois caméras (non effacées, une image sur deux, JPEG
   encodé dans un fil à part pour ne pas ralentir la boucle ; les images en retard sont perdues et comptées, jamais la boucle ralentie).

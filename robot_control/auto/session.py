@@ -67,8 +67,16 @@ class Bridge:
 class SessionSource:
     """For AutoController.look(): the top camera as seen by the running control loop."""
 
-    def __init__(self, bridge: Bridge, empty_rgb, top_camera, base_xy, tip_xy=(0.26, -0.10)):
+    def __init__(self, bridge: Bridge, empty_rgb, top_camera, base_xy, tip_xy=(0.26, -0.10), side=None):
         self.bridge, self.empty, self.top_camera, self.base_xy, self.tip_xy = bridge, empty_rgb, top_camera, base_xy, tip_xy
+        self._side = side                                  # (empty picture, calibrated camera) of the side camera, or None
+
+    def side(self):
+        """The side camera's latest picture with its empty photo and camera, for the cross-check; None until it sends pictures."""
+        image = self.bridge.latest("paysage")
+        if self._side is None or image is None:
+            return None
+        return np.asarray(image), self._side[0], self._side[1]
 
     def snapshot(self) -> np.ndarray:
         return self.bridge.snapshot()

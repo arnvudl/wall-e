@@ -17,6 +17,7 @@ const TIPS = {
   caseCircle: 'Case de la zone d\'échange où va tout cercle conforme.',
   gripperSpeed: 'Vitesse de la pince, de 0,2 à 1 (1 = les ordres du modèle, sans limite). En dessous, la pince ferme et ouvre plus doucement : sa cible avance au plus de 6 unités × cette valeur par pas. Agit à la prise comme à la dépose. Non testé sur le bras.',
   gripperForce: 'Force de la pince, de 20 à 100 %. 100 % = la limite de couple que LeRobot règle déjà (jamais plus). Plus bas = serrage plus doux, mais la pièce peut glisser. Écrit dans le moteur de la pince, une fois à chaque changement. Non testé sur le bras.',
+  crosscheck: 'Coché : une pièce vue du dessus doit aussi être vue par la caméra Paysage (câbles et ombres écartés). L\'étoile verte ne peut pas être vérifiée ainsi : elle est gardée. Si Paysage ne confirme aucune pièce (caméra déplacée), le contrôle est ignoré. Prochaine pièce.',
   erase: 'Coché : le modèle ne voit que la pièce visée, les autres sont effacées des images (comme à l\'entraînement). Décoché : il voit toutes les pièces, ce qui permet de comparer. Prochain calcul.',
   noise: 'Part de hasard au départ du calcul du modèle (0 à 1). 1 = comportement habituel, gestes plus variés et plus de secousses. Plus bas = gestes plus réguliers, mais le modèle peut viser moins juste. 0,55 est la valeur retenue au laboratoire. Prochain calcul.',
   inference: 'async : le bras continue de bouger pendant que le modèle calcule la suite (plus fluide). sync : le bras attend la fin du calcul à chaque paquet. Change à la prochaine pièce.',
@@ -53,7 +54,7 @@ function fill(settings) {
   $('trashSpeed').value=settings.trash_speed??$('trashSpeed').value;
   $('maxAttempts').value=settings.max_attempts??$('maxAttempts').value;
   $('gripperSpeed').value=settings.gripper_speed??$('gripperSpeed').value;$('gripperForce').value=settings.gripper_force??$('gripperForce').value;
-  $('erase').checked=settings.erase??$('erase').checked;
+  $('erase').checked=settings.erase??$('erase').checked;$('crosscheck').checked=settings.crosscheck??$('crosscheck').checked;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
   readTolerance();
@@ -68,7 +69,7 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
@@ -81,7 +82,7 @@ $('tuningForm').onsubmit=async event=>{
                   num_steps:Number($('numSteps').value),inference:$('inference').value,
                   speed:Number($('speed').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
-                  grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,tolerance:Number($('tolerance').value)/100,
+                  grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,tolerance:Number($('tolerance').value)/100,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Near-target noise doit être inférieur ou égal à Noise.',true);return;}
