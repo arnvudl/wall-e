@@ -111,3 +111,68 @@ def test_failed_return_that_never_reaches_rest_stops_instead_of_retrying(tmp_pat
         loop.step(frame(np.zeros(6)), erase)
     assert loop.bridge.result.stopped
     assert not loop.bridge.result.retryable
+
+
+def test_gripper_speed_limits_how_fast_the_gripper_target_moves(tmp_path):
+    loop, _, _ = make_loop(tmp_path)
+    loop.gripper_speed = 0.5                                     # at most 3 units a tick
+    order = loop._limit_gripper(np.array([0, 0, 0, 0, 0, 30.0]), frame((0, 0, 0, 0, 0, 0.0)))
+    assert order[5] == 3.0
+    assert loop._limit_gripper(np.array([0, 0, 0, 0, 0, 30.0]), frame())[5] == 6.0       # keeps closing from its last target
+    assert loop._limit_gripper(np.array([0, 0, 0, 0, 0, 0.0]), frame())[5] == 3.0        # and opens at the same rate
+    loop.gripper_speed = 1.0                                      # 1 = the model's own orders, untouched
+    assert loop._limit_gripper(np.array([0, 0, 0, 0, 0, 30.0]), frame())[5] == 30.0
+
+
+def test_gripper_force_is_set_once_per_change_and_a_failure_does_not_stop_the_loop(tmp_path):
+    from robot_control.auto.runtime import RuntimeTuning, request_settings
+
+    tuning = RuntimeTuning(tmp_path, {'noise_scale': .55, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async'}, supports_target=False)
+    loop, _, _ = make_loop(tmp_path)
+    loop.runtime = tuning
+    sent, logged = [], []
+    loop.set_force = sent.append
+    loop.log = logged.append
+    loop._live_gripper_and_erase()
+    assert sent == []                                             # 100 % is already LeRobot's limit: nothing written
+    snap = tuning.snapshot()
+    request_settings(tmp_path, {**snap['settings'], 'gripper_force': 60.0, 'erase': False}, snap['revision'], snap['session_id'])
+    loop._live_gripper_and_erase()
+    loop._live_gripper_and_erase()
+    assert sent == [60.0] and loop.erase_on is False
+    loop.set_force = lambda percent: (_ for _ in ()).throw(RuntimeError("bus"))
+    snap = tuning.snapshot()
+    request_settings(tmp_path, {**snap['settings'], 'gripper_force': 40.0}, snap['revision'], snap['session_id'])
+    loop._live_gripper_and_erase()                                # no exception
+    assert any("non réglée" in line for line in logged)
+
+
+def test_rec_stop_and_the_human_decision_drive_the_recorder(tmp_path):
+    import time
+
+    from robot_control.auto.recorder import Recorder
+    from robot_control.auto.state import write_json
+
+    loop, _, _ = make_loop(tmp_path)
+    recycled, published = [], {}
+    loop.recorder = Recorder(tmp_path / "rec", every=1, recycle=recycled.append)
+    loop.record_file = tmp_path / "record.json"
+    loop.publish_runtime = lambda **fields: published.update(fields)
+    write_json(loop.record_file, {"want": True, "decision": None})
+    for _ in range(3):
+        loop.step(frame(), erase)
+    assert loop.recorder.active and published["recording"]["active"]
+    write_json(loop.record_file, {"want": False, "decision": None})
+    for _ in range(11):                                           # the poll runs every 10 ticks
+        loop.step(frame(), erase)
+    for _ in range(100):                                          # the writer finishes in its own thread
+        if loop.pending_recording:
+            break
+        time.sleep(0.05)
+    assert loop.pending_recording and not loop.recorder.active
+    identifier = loop.pending_recording["id"]
+    assert (tmp_path / "rec" / "_pending" / identifier / "episode.json").is_file()
+    write_json(loop.record_file, {"want": False, "decision": "delete"})
+    for _ in range(11):
+        loop.step(frame(), erase)
+    assert recycled == [tmp_path / "rec" / "_pending" / identifier] and loop.pending_recording is None

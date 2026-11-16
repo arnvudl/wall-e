@@ -6,6 +6,21 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Ajouté
+- **Enregistrement depuis la page (Rec / Stop, puis Garder ou Supprimer)** (`robot_control/auto/recorder.py`) : pour garder les bonnes
+  prises en vue d'un réentraînement. Rec enregistre états, ordres et images des trois caméras (non effacées, une image sur deux, JPEG
+  encodé dans un fil à part pour ne pas ralentir la boucle ; les images en retard sont perdues et comptées, jamais la boucle ralentie).
+  Stop ouvre une fenêtre : **Garder** déplace l'enregistrement dans `robot_control_data/recordings/`, **Supprimer** l'envoie à la
+  **corbeille**. Rien n'est gardé sans décision. Testé hors matériel (tests, page avec de vraies images) ; pas essayé avec le bras.
+- **Effacer les autres pièces : case à cocher dans Model** (`erase`), pour comparer avec et sans l'effacement. Par défaut coché.
+- **Vitesse de la pince** (0,2 à 1 ; 1 = les ordres du modèle) : la cible de la pince avance au plus de 6 unités × vitesse par pas
+  (99e centile des démonstrations : 4). **Force de la pince** (20 à 100 %) : écrit `Torque_Limit` de la pince ; 100 % = 500, la limite
+  que LeRobot règle déjà, jamais plus. Aucune écriture tant qu'on reste à 100 %. **Pas essayé sur le bras** : à tester pièce en main.
+
+### Corrigé
+- **Caméras PC et Paysage sans image cassée** : tant que la caméra n'envoie rien, un message « En attente de la caméra… » remplace l'image
+  brisée. **Paysage est affichée avec le dessus par défaut** (PC est le second interrupteur).
+
 ### Modifié
 - **Page : réglages à gauche (compacts), caméra au centre (plus grande), file d'attente et journal à droite ; plus aucune barre de
   défilement visible** (les panneaux défilent toujours à la molette). Regardée dans le navigateur avec de vraies images des jeux

@@ -29,6 +29,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .cams.multi{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 .cam{position:relative;min-height:0;min-width:0;background:#000;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cam img{width:100%;height:100%;display:block;object-fit:contain}
+.cam img.off{visibility:hidden;position:absolute}.cam .empty{display:none;color:var(--mute);padding:16px;text-align:center}.cam img.off~.empty{display:block}
+.rec{display:flex;align-items:center;gap:8px;margin-left:auto}.recbtn{min-height:32px;padding:4px 12px}
+#recStart{color:var(--bad);border-color:var(--bad)}#recStart.on{background:var(--bad);color:var(--text)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:24px;max-width:420px}
+dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{margin:0 0 8px}dialog .actions{margin:16px 0 8px}
 .cam .tag{position:absolute;left:8px;top:8px;background:rgba(28,25,21,.8);padding:4px 8px;border-radius:4px;font-size:12px;line-height:16px}
 .side{display:grid;gap:8px;min-height:0;grid-auto-rows:minmax(0,1fr)}
 .switches{display:flex;gap:8px}
@@ -76,6 +81,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="field"><label for="trashSpeed">Trash drop</label><div class="row"><input id="trashSpeed" type="number" min="0.3" max="1" step="0.1" value="0.7" required><span class="unit">×</span></div></div></section>
 <section class="group"><h3>Grasp</h3>
 <div class="field"><label for="maxAttempts">Max attempts</label><div class="row"><input id="maxAttempts" type="number" min="1" max="5" step="1" value="2"><span class="unit">×</span></div></div>
+<div class="field"><label for="gripperSpeed">Gripper speed</label><div class="row"><input id="gripperSpeed" type="number" min="0.2" max="1" step="0.1" value="1"><span class="unit">×</span></div></div>
+<div class="field"><label for="gripperForce">Gripper force</label><div class="row"><input id="gripperForce" type="number" min="20" max="100" step="5" value="100"><span class="unit">%</span></div></div>
 <div class="field"><label for="graspTimeout">Grasp timeout</label><div class="row"><input id="graspTimeout" type="number" min="10" max="90" step="5" value="30"><span class="unit">s</span></div></div></section>
 <section class="group"><h3>Recognition</h3>
 <div class="field"><label for="tolerance">Size tolerance</label><div class="row"><input id="tolerance" type="number" min="5" max="40" step="1" value="20"><span class="unit">%</span></div><div id="tolReadout" class="readout wide"></div></div>
@@ -84,6 +91,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <section class="group"><h3>Model</h3>
 <div class="field"><label for="noise">Noise</label><div class="row"><input id="noiseNumber" aria-label="Noise" type="number" min="0" max="1" step="0.01" value="0.55" required><span class="unit">×</span></div><input id="noise" class="wide" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="Noise slider"></div>
 <div class="presets" aria-label="Noise presets"><button type="button" data-noise="0.55">0.55</button><button type="button" data-noise="0.8">0.8</button><button type="button" data-noise="1">1</button></div>
+<div class="field"><label class="check" for="erase"><input id="erase" type="checkbox" checked>Erase other pieces</label></div>
 <div class="field"><label for="inference">Inference</label><select id="inference"><option value="async">async</option><option value="sync">sync</option></select></div>
 <div class="field"><label for="numSteps">Compute steps</label><select id="numSteps"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="30">30</option></select></div>
 <div class="field"><label for="horizon">Horizon</label><div class="row"><input id="horizon" type="number" min="10" max="50" step="5" value="50"><span class="unit">pas</span></div></div>
@@ -94,13 +102,18 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="foot"><button id="applySettings" class="primary" type="submit">Appliquer</button><button id="reloadSettings" type="button">Relire</button><div id="settingsFeedback" class="fb" role="status" aria-live="polite">Les réglages seront disponibles quand le modèle sera chargé.</div></div></form></aside>
 <section class="centre">
 <header class="block bar"><div class="state"><span id="dot" class="dot"></span><span id="status">…</span></div><span id="msg" class="msg"></span>
-<div class="switches" role="group" aria-label="Caméras affichées"><label class="switch"><input type="checkbox" checked disabled>Dessus</label><label class="switch"><input id="showPc" type="checkbox">PC</label><label class="switch"><input id="showLandscape" type="checkbox">Paysage</label></div>
+<div class="switches" role="group" aria-label="Caméras affichées"><label class="switch"><input type="checkbox" checked disabled>Dessus</label><label class="switch"><input id="showLandscape" type="checkbox">Paysage</label><label class="switch"><input id="showPc" type="checkbox">PC</label></div>
 <div class="actions"><button id="go" class="primary">Marche</button><button id="stop" class="danger">Arrêter</button></div></header>
-<div class="block take"><span class="lbl">Prendre une pièce conforme</span><button class="want" data-shape="star">Étoile</button><button class="want" data-shape="triangle">Triangle</button><button class="want" data-shape="hexagon">Hexagone</button><button class="want" data-shape="circle">Cercle</button></div>
+<div class="block take"><span class="lbl">Prendre une pièce conforme</span><button class="want" data-shape="star">Étoile</button><button class="want" data-shape="triangle">Triangle</button><button class="want" data-shape="hexagon">Hexagone</button><button class="want" data-shape="circle">Cercle</button>
+<div class="rec"><button id="recStart" class="recbtn" title="Enregistrer ce que le bras voit et fait">● Rec</button><button id="recStop" class="recbtn" disabled>■ Stop</button><span id="recInfo" class="mute"></span></div>
+</div>
 <div class="block cams" id="cams"><div class="cam" id="camTop"><span class="tag">Dessus</span></div>
-<div class="side" id="side" hidden><div class="cam" id="camPc" hidden><span class="tag">PC</span></div><div class="cam" id="camLandscape" hidden><span class="tag">Paysage</span></div></div></div>
+<div class="side" id="side" hidden><div class="cam" id="camLandscape" hidden><span class="tag">Paysage</span><span class="empty">En attente de la caméra…</span></div><div class="cam" id="camPc" hidden><span class="tag">PC</span><span class="empty">En attente de la caméra…</span></div></div></div>
 </section>
 <aside class="block right hide-bars"><div class="counters"><div><b id="delivered">0</b><span>déposées</span></div><div><b id="trashed">0</b><span>jetées</span></div><div><b id="failed">0</b><span>échecs</span></div></div>
 <div><h2>File d'attente</h2><table><thead><tr><th>#</th><th>Pièce</th><th>Verdict</th><th>État</th></tr></thead><tbody id="queue"></tbody></table></div>
 <div><h2>Journal</h2><pre id="log"></pre></div></aside>
-</div><script src="/dashboard.js"></script></body></html>
+</div>
+<dialog id="keepDialog" aria-labelledby="keepTitle"><h2 id="keepTitle">Garder cet enregistrement ?</h2><p id="keepInfo" class="mute"></p>
+<div class="actions"><button id="keepYes" class="primary">Garder</button><button id="keepNo" class="danger">Supprimer</button></div><p class="hint">Supprimer envoie l'enregistrement à la corbeille.</p></dialog>
+<script src="/dashboard.js"></script></body></html>

@@ -90,7 +90,7 @@ def make_handler(folder: Path, camera=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request'):
+            if self.path not in ('/control', '/settings', '/request', '/record'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -104,6 +104,17 @@ def make_handler(folder: Path, camera=None):
                         raise ValueError('Marche ou Arrêter doit être explicite.')
                     with control_lock:
                         write_json(folder / 'control.json', body)
+                    return self._json(200, {})
+                if self.path == '/record':
+                    if set(body) != {'action'} or body['action'] not in ('start', 'stop', 'keep', 'delete'):
+                        raise ValueError('Rec, Stop, Garder ou Supprimer.')
+                    with control_lock:
+                        current = read_json(folder / 'record.json', {'want': False, 'decision': None})
+                        if body['action'] in ('start', 'stop'):
+                            current = {'want': body['action'] == 'start', 'decision': None}
+                        else:
+                            current = {**current, 'decision': body['action']}
+                        write_json(folder / 'record.json', current)
                     return self._json(200, {})
                 if self.path == '/request':
                     if set(body) != {'shape'} or body['shape'] not in SHAPES:

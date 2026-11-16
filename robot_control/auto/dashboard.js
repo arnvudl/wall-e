@@ -15,6 +15,9 @@ const TIPS = {
   caseTriangle: 'Case de la zone d\'échange où va tout triangle conforme.',
   caseHexagon: 'Case de la zone d\'échange où va tout hexagone conforme.',
   caseCircle: 'Case de la zone d\'échange où va tout cercle conforme.',
+  gripperSpeed: 'Vitesse de la pince, de 0,2 à 1 (1 = les ordres du modèle, sans limite). En dessous, la pince ferme et ouvre plus doucement : sa cible avance au plus de 6 unités × cette valeur par pas. Agit à la prise comme à la dépose. Non testé sur le bras.',
+  gripperForce: 'Force de la pince, de 20 à 100 %. 100 % = la limite de couple que LeRobot règle déjà (jamais plus). Plus bas = serrage plus doux, mais la pièce peut glisser. Écrit dans le moteur de la pince, une fois à chaque changement. Non testé sur le bras.',
+  erase: 'Coché : le modèle ne voit que la pièce visée, les autres sont effacées des images (comme à l\'entraînement). Décoché : il voit toutes les pièces, ce qui permet de comparer. Prochain calcul.',
   noise: 'Part de hasard au départ du calcul du modèle (0 à 1). 1 = comportement habituel, gestes plus variés et plus de secousses. Plus bas = gestes plus réguliers, mais le modèle peut viser moins juste. 0,55 est la valeur retenue au laboratoire. Prochain calcul.',
   inference: 'async : le bras continue de bouger pendant que le modèle calcule la suite (plus fluide). sync : le bras attend la fin du calcul à chaque paquet. Change à la prochaine pièce.',
   numSteps: 'Étapes de calcul du modèle pour chaque paquet de 50 ordres. Plus d\'étapes = calcul plus long, pas forcément une meilleure prise. 10 est la valeur d\'entraînement. Prochain calcul.',
@@ -49,6 +52,8 @@ function fill(settings) {
   $('exchangeSpeed').value=settings.exchange_speed??$('exchangeSpeed').value;
   $('trashSpeed').value=settings.trash_speed??$('trashSpeed').value;
   $('maxAttempts').value=settings.max_attempts??$('maxAttempts').value;
+  $('gripperSpeed').value=settings.gripper_speed??$('gripperSpeed').value;$('gripperForce').value=settings.gripper_force??$('gripperForce').value;
+  $('erase').checked=settings.erase??$('erase').checked;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
   readTolerance();
@@ -63,7 +68,7 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
@@ -76,7 +81,7 @@ $('tuningForm').onsubmit=async event=>{
                   num_steps:Number($('numSteps').value),inference:$('inference').value,
                   speed:Number($('speed').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
-                  grasp_timeout:Number($('graspTimeout').value),tolerance:Number($('tolerance').value)/100,
+                  grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,tolerance:Number($('tolerance').value)/100,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Near-target noise doit être inférieur ou égal à Noise.',true);return;}
@@ -102,8 +107,9 @@ document.querySelectorAll('.want').forEach(b=>{b.onclick=()=>post('/request',{sh
 // Cameras: the top view is always shown; PC and landscape are added on request, and only then fetched (2 pictures a second).
 function picture(parent, alt) {const img=document.createElement('img');img.alt=alt;parent.prepend(img);return img;}
 const topView = picture($('camTop'), 'Caméra du dessus, pièces entourées');
-const OTHERS = [{box:'camPc', toggle:'showPc', url:'/cam/pc.jpg', alt:'Caméra PC'}, {box:'camLandscape', toggle:'showLandscape', url:'/cam/paysage.jpg', alt:'Caméra paysage'}];
-function stored(key) {try{return localStorage.getItem(key)==='1';}catch(error){return false;}}
+topView.onerror = () => topView.classList.add('off');topView.onload = () => topView.classList.remove('off');
+const OTHERS = [{box:'camLandscape', toggle:'showLandscape', url:'/cam/paysage.jpg', alt:'Caméra paysage', fallback:true}, {box:'camPc', toggle:'showPc', url:'/cam/pc.jpg', alt:'Caméra PC', fallback:false}];
+function stored(key, fallback=false) {try{const v=localStorage.getItem(key);return v===null?fallback:v==='1';}catch(error){return fallback;}}
 function remember(key, on) {try{localStorage.setItem(key, on?'1':'0');}catch(error){}}
 function layout() {
   const shown = OTHERS.filter(c => $(c.toggle).checked).length;
@@ -113,17 +119,29 @@ function layout() {
 for (const camera of OTHERS) {
   const img = picture($(camera.box), camera.alt);
   const refresh = () => {if ($(camera.toggle).checked) img.src = camera.url + '?' + Date.now();};
-  img.onload = img.onerror = () => setTimeout(refresh, 500);
-  $(camera.toggle).checked = stored(camera.toggle);
+  img.onload = () => {img.classList.remove('off');setTimeout(refresh, 500);};
+  img.onerror = () => {img.classList.add('off');setTimeout(refresh, 1500);};          // no picture yet: a message, not a broken image
+  $(camera.toggle).checked = stored(camera.toggle, camera.fallback);
   $(camera.toggle).onchange = () => {remember(camera.toggle, $(camera.toggle).checked);layout();refresh();};
   refresh();
 }
 layout();
 
+$('recStart').onclick=()=>post('/record',{action:'start'});$('recStop').onclick=()=>post('/record',{action:'stop'});
+$('keepYes').onclick=()=>{post('/record',{action:'keep'});$('keepDialog').close();};
+$('keepNo').onclick=()=>{post('/record',{action:'delete'});$('keepDialog').close();};
+function showRecording(r) {
+  const on=!!r?.active;$('recStart').classList.toggle('on',on);$('recStart').disabled=on;$('recStop').disabled=!on;
+  $('recInfo').textContent=on?`${fmt(r.seconds)} s · ${r.images} images${r.dropped?' · '+r.dropped+' perdues':''}`:'';
+  if (r?.pending && !$('keepDialog').open) {
+    $('keepInfo').textContent=`${fmt(r.pending.seconds)} s, ${r.pending.images} images.`;$('keepDialog').showModal();
+  }
+}
 async function tick(){
   try{
     const response=await fetch('/state.json',{cache:'no-store'});if(!response.ok)throw new Error();const s=await response.json();
     $('status').textContent=s.status;$('dot').className='dot '+(s.status==='marche'?'marche':'');
+    showRecording(s.recording);
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
     $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');

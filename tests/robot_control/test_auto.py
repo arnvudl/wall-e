@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 """The automatic mode without any camera or arm: the queue, the loop with a fake robot, the files the page reads."""
@@ -333,3 +334,27 @@ def test_the_requested_piece_is_number_one_in_the_queue(tmp_path, monkeypatch):
     assert [(p.number, p.shape) for p in loop.queue_of(world)] == [(1, "circle"), (2, "hexagon")]
     state.request("hexagon")
     assert [(p.number, p.shape) for p in loop.queue_of(world)] == [(1, "hexagon"), (2, "circle")]
+
+
+def test_the_page_sends_rec_stop_and_the_decision(tmp_path):
+    import urllib.error
+    import urllib.request
+
+    from robot_control.auto.web import start_in_thread
+
+    server = start_in_thread(tmp_path, 0)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def post(action):
+        urllib.request.urlopen(urllib.request.Request(base + "/record", data=json.dumps({"action": action}).encode(), method="POST"))
+        return read_json(tmp_path / "record.json", {})
+
+    try:
+        assert post("start") == {"want": True, "decision": None}
+        assert post("stop") == {"want": False, "decision": None}
+        assert post("keep") == {"want": False, "decision": "keep"}
+        assert post("start") == {"want": True, "decision": None}          # a new recording cancels a stale decision
+        with pytest.raises(urllib.error.HTTPError):
+            post("erase-everything")
+    finally:
+        server.shutdown()

@@ -3,7 +3,7 @@ import json
 import pytest
 
 
-INITIAL = {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7,
+INITIAL = {'noise_scale': .8, 'erase': True, 'gripper_speed': 1.0, 'gripper_force': 100.0, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7,
            'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2, 'grasp_timeout': 30.0, 'tolerance': 0.2,
            'cases': {'star': 'case_1_1', 'triangle': 'case_1_2', 'hexagon': 'case_2_1', 'circle': 'case_2_2'}}
 

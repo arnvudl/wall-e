@@ -107,7 +107,7 @@ class SessionLoop:
     `chunker`: LiveChunker whose predict reads `self.task`; `erase(scene, key, image)` is the training-time masking."""
 
     def __init__(self, bridge: Bridge, builder, chunker, wants_target: bool, control_file: Path | None = None,
-                 log=print, finish_ticks: int = 15, runtime=None, publish_runtime=None):
+                 log=print, finish_ticks: int = 15, runtime=None, publish_runtime=None, recorder=None, record_file: Path | None = None):
         self.bridge, self.builder, self.chunker, self.wants_target = bridge, builder, chunker, wants_target
         self.control_file, self.log, self.finish_ticks = control_file, log, finish_ticks
         self.task = ""
@@ -122,6 +122,11 @@ class SessionLoop:
         self.runtime, self.publish_runtime = runtime, publish_runtime
         self._last_publish = self._last_step = 0.0
         self._intervals = deque(maxlen=30)
+        self.erase_on, self.gripper_speed, self.gripper_force = True, 1.0, 100.0
+        self.recorder, self.record_file = recorder, record_file       # Rec / Stop / keep or delete, asked from the page
+        self.pending_recording, self._finishing = None, False
+        self.set_force = None                 # callable(percent): the arm's process sets the gripper torque limit
+        self._force_sent, self._last_gripper, self._steps = 100.0, None, 0
 
     def wanted(self) -> bool:
         if self.control_file is None:
@@ -155,13 +160,85 @@ class SessionLoop:
         if self._last_step:
             self._intervals.append(started - self._last_step)
         self._last_step = started
-        order = self._step(obs_frame, erase)
+        self._steps += 1
+        if self.runtime is not None and self._steps % 10 == 1:
+            self._live_gripper_and_erase()
+        order = self._limit_gripper(self._step(obs_frame, erase), obs_frame)
+        if self.recorder is not None:
+            if self._steps % 10 == 1 and self.record_file is not None:
+                self._poll_record()
+            if self.recorder.active and not self._finishing:
+                self.recorder.add(obs_frame, order, self.phase or "repos", self.task)
         if self.runtime is not None and self.publish_runtime is not None and started - self._last_publish >= .5:
             self._last_publish = started
             telemetry = self.chunker.telemetry()
             telemetry['loop_hz'] = 1 / (sum(self._intervals) / len(self._intervals)) if self._intervals else None
             telemetry['phase'] = self.trial.phase if self.trial is not None else 'repos'
             self.publish_runtime(runtime=self.runtime.status(), telemetry=telemetry)
+        return order
+
+    def _publish_recording(self) -> None:
+        if self.publish_runtime is not None:
+            self.publish_runtime(recording={**self.recorder.status(), "pending": self.pending_recording})
+
+    def _poll_record(self) -> None:
+        """The page's Rec / Stop / Garder / Supprimer, read 3 times a second from record.json."""
+        from robot_control.auto.state import read_json, write_json
+
+        command = read_json(self.record_file, {})
+        recorder, want, decision = self.recorder, bool(command.get("want")), command.get("decision")
+        if want and not recorder.active and not self._finishing:
+            self.pending_recording = None
+            recorder.start({"settings": self.runtime.snapshot()['settings'] if self.runtime else {}})
+            self.log("Enregistrement démarré.")
+        elif not want and recorder.active and not self._finishing:
+            self._finishing = True                               # the writer's last pictures and the file are finished off the control loop
+
+            def finish() -> None:
+                info = recorder.stop()
+                self.pending_recording, self._finishing = info, False
+                self.log(f"Enregistrement arrêté : {info['seconds']:g} s, {info['images']} images. Garder ou supprimer ?")
+                self._publish_recording()
+
+            threading.Thread(target=finish, daemon=True).start()
+        if decision and self.pending_recording:
+            info, self.pending_recording = self.pending_recording, None
+            try:
+                if decision == "keep":
+                    self.log(f"Enregistrement gardé : {recorder.keep(info['id'])}")
+                elif decision == "delete":
+                    recorder.delete(info["id"])
+                    self.log("Enregistrement supprimé (corbeille).")
+            except Exception as error:                           # a failed move or recycle must not stop the arm
+                self.log(f"Enregistrement {info['id']} : {error}")
+        if decision:
+            write_json(self.record_file, {"want": False, "decision": None})
+        self._publish_recording()
+
+    def _live_gripper_and_erase(self) -> None:
+        """Settings that act on every tick, read 3 times a second: erasing, gripper speed and gripper force."""
+        live = self.runtime.snapshot()['settings']
+        self.erase_on, self.gripper_speed = live['erase'], live['gripper_speed']
+        self.gripper_force = live['gripper_force']
+        if self.set_force is not None and abs(self.gripper_force - self._force_sent) > 0.5:
+            try:
+                self.set_force(self.gripper_force)
+                self._force_sent = self.gripper_force
+                self.log(f"Force de la pince réglée à {self.gripper_force:g} %.")
+            except Exception as error:               # a failed register write must not stop the arm's loop
+                self._force_sent = self.gripper_force
+                self.log(f"Force de la pince non réglée : {error}")
+
+    def _limit_gripper(self, order, obs_frame) -> np.ndarray:
+        """Gripper speed below 1: its target moves at most 6 units x speed a tick (the demonstrations' 99th percentile is 4)."""
+        order = np.asarray(order, np.float32).copy()
+        if self.gripper_speed < 1.0:
+            previous = self._last_gripper
+            if previous is None:
+                previous = float(np.asarray(obs_frame["observation.state"], np.float32)[5])
+            step = 6.0 * self.gripper_speed
+            order[5] = previous + float(np.clip(order[5] - previous, -step, step))
+        self._last_gripper = float(order[5])
         return order
 
     def _step(self, obs_frame, erase) -> np.ndarray:
@@ -219,7 +296,8 @@ class SessionLoop:
         def make_frame():
             frame = dict(obs_frame)
             for key in [k for k in frame if k.startswith("observation.images.")]:
-                frame[key] = erase(self.scene, key.removeprefix("observation.images."), np.asarray(frame[key]))
+                if self.erase_on:
+                    frame[key] = erase(self.scene, key.removeprefix("observation.images."), np.asarray(frame[key]))
             frame["observation.state"] = trial.model_state(state)
             frame["__task"] = self.task                     # read (and removed) by the predictor, in its thread
             return frame

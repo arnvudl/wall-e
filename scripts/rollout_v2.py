@@ -158,7 +158,16 @@ def install_session(make_loop) -> dict:
     import torch
     from lerobot.rollout.inference.sync import SyncInferenceEngine
 
-    holder = {"loop": None}
+    holder = {"loop": None, "robot": None}
+    import lerobot.rollout.context as rollout_context
+
+    create_engine = rollout_context.create_inference_engine
+
+    def create_engine_and_keep_robot(*args, **kwargs):
+        holder["robot"] = kwargs.get("robot_wrapper")          # to set the gripper torque limit from the page
+        return create_engine(*args, **kwargs)
+
+    rollout_context.create_inference_engine = create_engine_and_keep_robot
 
     def erase(scene, view, image):
         return scene.erase(view, np.asarray(image))
@@ -168,10 +177,22 @@ def install_session(make_loop) -> dict:
             return None
         if holder["loop"] is None:
             holder["loop"] = make_loop(self)
+            holder["loop"].set_force = gripper_force_setter(holder)
         return torch.tensor(holder["loop"].step(obs_frame, erase), dtype=torch.float32)
 
     SyncInferenceEngine.get_action = session_get_action
     return holder
+
+
+def gripper_force_setter(holder):
+    """percent -> writes the gripper's working torque limit (RAM register, 0-1000). 100 % = 500, the limit LeRobot sets: never more."""
+    def set_force(percent: float) -> None:
+        wrapper = holder.get("robot")
+        if wrapper is None:
+            raise RuntimeError("bras pas encore connu")
+        value = int(round(500 * max(20.0, min(100.0, float(percent))) / 100.0))
+        wrapper.inner.bus.write("Torque_Limit", "gripper", value)
+    return set_force
 
 
 def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None, runtime=None):
@@ -235,6 +256,7 @@ def run_session(args, rest: list[str]) -> int:
     from robot_control.auto.controller import AutoController
     from robot_control.auto.real import CASES, SHAPE_CASES
     from robot_control.auto.session import Bridge, SessionLoop, SessionRunner, SessionSource
+    from robot_control.auto.recorder import Recorder
     from robot_control.auto.state import AutoState
     from robot_control.auto.runtime import RuntimeTuning
     from robot_control.modes.auto_mode import serve_session
@@ -264,7 +286,7 @@ def run_session(args, rest: list[str]) -> int:
             'num_steps': engine._policy.config.num_steps, 'inference': args.inference}, supports_target=state_size(engine) == 10)
         controller.live_settings = lambda: runtime.snapshot()['settings']      # tries per piece follow the page
         loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log,
-                           runtime=runtime, publish_runtime=state.set)
+                           runtime=runtime, publish_runtime=state.set, recorder=Recorder(), record_file=state.folder / 'record.json')
         loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale, args.near_noise_scale, runtime), args.inference, chunk=chunk)
         import torch
         device = str(engine._device)
