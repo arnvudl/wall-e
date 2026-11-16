@@ -174,7 +174,7 @@ def install_session(make_loop) -> dict:
     return holder
 
 
-def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None):
+def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None, runtime=None):
     """frame (erased pictures, state with the target posture, "__task") -> the whole chunk as (steps, 6), like LeRobot's RTC engine."""
     from contextlib import nullcontext
     from copy import copy
@@ -187,11 +187,18 @@ def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None):
 
     noise_scale = validate_noise_scale(noise_scale)
     profile = NoiseProfile(noise_scale, near_noise_scale)
+    import threading
+    prediction_lock = threading.Lock()
 
-    def predict(frame):
+    def compute(frame, snapshot):
         observation = copy(frame)
         task = observation.pop("__task")
-        scale = profile.scale(observation.get('observation.state'))
+        current_profile = profile
+        if snapshot is not None:
+            wanted = snapshot['settings']
+            current_profile = NoiseProfile(wanted['noise_scale'], wanted['near_noise_scale'])
+            engine._policy.config.num_steps = wanted['num_steps']
+        scale = current_profile.scale(observation.get('observation.state'))
         autocast = (torch.autocast(device_type=engine._device.type)
                     if engine._device.type == "cuda" and engine._policy.config.use_amp else nullcontext())
         with torch.inference_mode(), autocast:
@@ -204,7 +211,15 @@ def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None):
         for action in chunk:
             values = make_robot_action(action, engine._dataset_features)
             rows.append([values[key] for key in engine._ordered_action_keys])
-        return np.array(rows, dtype=float)
+        result = np.array(rows, dtype=float)
+        if snapshot is not None:
+            runtime.mark_prediction(snapshot, scale)
+        return result
+
+    def predict(frame):
+        # Resetting a piece may leave an obsolete worker finishing: never race shared processors/GPU state.
+        with prediction_lock:
+            return compute(frame, runtime.snapshot() if runtime is not None else None)
 
     return predict
 
@@ -218,6 +233,7 @@ def run_session(args, rest: list[str]) -> int:
     from robot_control.auto.real import CASES
     from robot_control.auto.session import Bridge, SessionLoop, SessionRunner, SessionSource
     from robot_control.auto.state import AutoState
+    from robot_control.auto.runtime import RuntimeTuning
     from robot_control.modes.auto_mode import serve_session
     from robot_control.rerun_view.cell import load_cameras
     from robot_control.rerun_view.kinematics import ArmKinematics
@@ -236,10 +252,18 @@ def run_session(args, rest: list[str]) -> int:
 
     def make_loop(engine):
         chunk = int(getattr(engine._policy.config, "chunk_size", 50))
-        loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log)
         if args.near_noise_scale is not None and state_size(engine) != 10:
             raise ValueError('Le mode progressif nécessite un modèle avec posture cible (10 valeurs).')
-        loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale, args.near_noise_scale), args.inference, chunk=chunk)
+        runtime = RuntimeTuning(state.folder, {'noise_scale': args.noise_scale, 'near_noise_scale': args.near_noise_scale,
+            'num_steps': engine._policy.config.num_steps, 'inference': args.inference}, supports_target=state_size(engine) == 10)
+        loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log,
+                           runtime=runtime, publish_runtime=state.set)
+        loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale, args.near_noise_scale, runtime), args.inference, chunk=chunk)
+        import torch
+        device = str(engine._device)
+        state.set(runtime=runtime.status(), device=device,
+                  gpu_name=torch.cuda.get_device_name(engine._device) if engine._device.type == 'cuda' else 'CPU',
+                  live_controls=True)
         state.log(f"Modèle chargé une fois ({args.inference}, paquets de {chunk} pas, bruit ×{args.noise_scale:g}) : la boucle tourne.")
         state.set(settings={'model': next((a.split('=', 1)[1] for a in rest if a.startswith('--policy.path=')), ''),
                             'inference': args.inference, 'noise_scale': args.noise_scale,

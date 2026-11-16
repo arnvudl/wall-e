@@ -130,3 +130,20 @@ Pour revenir à la référence observée : `so101 auto --noise-scale 1`. Avant c
 caméra PC à sa place (menu 1), puis refaire la cellule vide sans câble (menu 3 → 1). Une photo vide
 ne corrige pas une caméra déplacée. Le filtre anti-câbles et l'exclusion temporaire des étoiles
 sont conservés ; 0,8 reste à valider sur les prises réelles.
+
+
+## Régler pendant une session, sans modifier le code
+
+Dans la page du **mode automatique (menu 3 → 2)**, le panneau **Réglages en direct** permet de
+préparer une référence (1), une réduction légère (0,8), une réduction à 0,5 ou une valeur au curseur,
+puis de cliquer **Appliquer les réglages**. Le hasard et les étapes de calcul s'appliquent au prochain
+calcul, le choix synchrone/asynchrone à la prochaine pièce. La page distingue la demande des valeurs
+utilisées par le dernier calcul. Les commandes déjà en file se terminent avec leur fondu habituel.
+Aucun rechargement du modèle, changement de code ou push nécessaire entre ces essais.
+
+Les réglages avancés proposent 5/10/20/30 étapes et le profil proche optionnel. Le panneau affiche le
+calculateur réellement utilisé, le temps du calcul, la préparation des images, la réserve de commandes
+et le rythme de la boucle. Ces mesures aident à identifier les retards ; elles ne prouvent pas une
+cause mécanique. Les changements restent dans `robot_control_data/auto/settings-history.jsonl`.
+Modifier les réglages ne lance pas le bras ; **Marche / Arrêter** restent séparés et les garde-fous
+initiaux sont conservés. Un changement de modèle exige toujours une nouvelle session.

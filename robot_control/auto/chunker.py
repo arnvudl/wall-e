@@ -8,6 +8,7 @@ async: the chunk is computed in a thread while the arm plays the current one; th
 from __future__ import annotations
 
 import threading
+import time
 from typing import Callable
 
 import numpy as np
@@ -33,8 +34,13 @@ class LiveChunker:
             self._result = None
             self._busy = False
             self.error: BaseException | None = None
+            self.calculation_ms = None
+            self.preparation_ms = 0.0
+            self.chunks_calculated = 0
+            self.wait_ticks = 0
 
     def _compute(self, generation: int, frame, first_step: int) -> None:
+        started = time.perf_counter()
         try:
             orders = np.asarray(self.predict(frame), float)[: self.chunk]
             result, error = (first_step, orders), None
@@ -44,6 +50,8 @@ class LiveChunker:
             if generation == self.generation:
                 self._result, self._busy = result, False
                 self.error = error
+                self.calculation_ms = (time.perf_counter() - started) * 1000
+                self.chunks_calculated += 1
 
     def act(self, make_frame: Callable):
         """The next order, or None if no chunk has arrived yet. `make_frame()` builds the model's input; it is called only
@@ -60,7 +68,9 @@ class LiveChunker:
         if not self._busy:
             ready = not self.queue if self.mode == "sync" else len(self.queue) / self.chunk <= self.threshold
             if ready:
+                started = time.perf_counter()
                 frame = make_frame()
+                self.preparation_ms = (time.perf_counter() - started) * 1000
                 with self._lock:
                     self._busy = True
                     generation = self.generation
@@ -69,8 +79,15 @@ class LiveChunker:
                     return self.act(lambda: frame) if self._result is not None else None
                 threading.Thread(target=self._compute, args=(generation, frame, self.executed), daemon=True).start()
         if not self.queue:
+            self.wait_ticks += 1
             return None
         step = min(self.queue)
         order = self.queue.pop(step)
         self.executed = step + 1
         return order
+
+    def telemetry(self):
+        with self._lock:
+            return {'calculation_ms': self.calculation_ms, 'preparation_ms': self.preparation_ms,
+                    'queue_actions': len(self.queue), 'queue_seconds': len(self.queue) / 30,
+                    'chunks_calculated': self.chunks_calculated, 'wait_ticks': self.wait_ticks}

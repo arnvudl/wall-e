@@ -355,3 +355,17 @@ Les filtres de câbles d'Arnaud sont conservés, et les étoiles restent ignoré
 les tests. **Sur place, remettre d'abord la caméra PC comme la référence, puis menu 1 et photo de
 cellule vide (menu 3 → 1), sans câble sur le tapis.** Une nouvelle photo vide ne remplace pas un
 recalage de caméra. Aucun mouvement, recalibrage ni remplacement de référence réalisé par l'agent.
+
+
+### Panneau de réglages pendant les essais
+
+La page automatique affiche maintenant les réglages actifs, un curseur de hasard, des références
+préparées en un clic et le mode de pilotage. On applique depuis la page : hasard et étapes au prochain
+calcul, changement synchrone/asynchrone à la prochaine pièce. Plus besoin d'un commit/push pour
+chaque valeur. Le modèle reste chargé ; son nom et le calculateur sont visibles. Les réglages avancés
+et le profil proche restent des expériences, pas une garantie de meilleure prise.
+
+Temps de calcul, préparation des images, réserve d'ordres et rythme de boucle aident à vérifier la
+piste du processeur trop lent. L'historique local conserve chaque demande. La référence reste
+step2000/asynchrone/1, avec 0,8 comme essai léger actuel. Aucun essai réel de prise n'a été lancé
+pendant le développement du panneau ; navigateur et session simulée uniquement.

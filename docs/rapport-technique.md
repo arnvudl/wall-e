@@ -1177,6 +1177,47 @@ Validation logicielle de cette révision : **529 tests réussis, 17 ignorés** (
 Tests ciblés : défaut 0,8, retour explicite à 1, conservation de step2000/asynchrone et absence de
 profil progressif par défaut ; tests des filtres anti-câbles et du menu d’Arnaud. Aucun essai matériel.
 
+### 9.5 Réglages de session depuis la page (16 novembre)
+
+`robot_control/auto/runtime.py` valide un instantané complet : `noise_scale` fini dans [0,1],
+`near_noise_scale` optionnel inférieur ou égal au premier et réservé aux modèles à dix états,
+`num_steps` parmi 5/10/20/30, `inference` sync/async. Le panneau ne permet pas de changer les poids,
+le modèle, les caméras, la calibration ou les gains. Le modèle se charge une fois. Les curseurs
+préparent une demande ; **Appliquer** l'envoie, sans écrire la commande Marche.
+
+Les demandes atomiques sont dans `tuning.json`, avec identifiant unique de session et révision.
+Une demande d'un ancien onglet, incomplète ou invalide est refusée sans changement partiel. Le service
+reste sur 127.0.0.1, contrôle Host/Origin, borne les corps de requête et échappe les textes de la file.
+`settings-history.jsonl` conserve les demandes horodatées (dont l'initialisation) entre les sessions.
+Ce journal n'est pas une mesure de réussite des prises et ne contient pas les images.
+
+Le prédicteur prélève un instantané au début de son calcul, choisit le facteur selon la posture
+brute, met à jour le nombre d'étapes et acquitte seulement un calcul terminé sans erreur. Un verrou
+sérialise les prédicteurs qui pourraient se chevaucher lors d'un changement de pièce ; les processeurs
+et le GPU ne sont pas modifiés au milieu d'un calcul. Le changement de mode s'applique au démarrage
+de la prochaine pièce, après réinitialisation de la file. Aucun paquet déjà en cours n'est effacé par
+un changement de hasard. La page affiche séparément demande, dernier calcul et mode actif.
+
+`state.json.runtime` expose ces acquittements ; `state.json.settings` reprend les valeurs actives
+avec le nom du modèle. La boucle publie au plus deux fois par seconde pour ne pas écrire à 30 Hz.
+`LiveChunker` mesure le temps de prédiction, la préparation des observations, les ordres en réserve,
+les calculs terminés et les ticks sans nouvel ordre. Le rythme affiché mesure les intervalles
+entre appels à la boucle et inclut les attentes ; il ne mesure pas la fréquence électrique des servos.
+Les compteurs concernent la pièce courante. Le jumeau affiche son calcul mais pas une fréquence réelle
+ni des attentes matérielles ; sa latence de planification demeure simulée.
+
+Les écritures d'état sont protégées entre les threads. Sous Windows, un remplacement de fichier peut
+être brièvement refusé pendant une lecture de la page : temporaires uniques et reprises courtes bornées
+couvrent ce cas réellement rencontré dans l'aperçu. Le modèle ne passe pas sur CPU par le panneau ; le
+calculateur affiché provient du moteur chargé. Plus d'étapes peut coûter du temps sans améliorer la prise.
+
+Validation : régressions des requêtes, conflits de révision/session, cibles absentes, acquittements,
+mode appliqué à la prochaine pièce, absence de commande Marche, accès HTTP local, verrous Windows et
+prédicteurs concurrents. Panneau essayé dans un navigateur sur une session simulée sans matériel :
+changement de hasard, étapes, mode différé et retour à 0,8. Vérification mobile à 390 px sans débordement.
+La capture et la session d'aperçu sont dans `outputs/live-panel-preview/`, hors Git ; le code de
+production ne crée pas de faux résultats ni de connexion physique pendant ces vérifications.
+
 ## 10. Conclusion
 
 Une politique entraînée sur des scènes à un seul objet ne peut pas, par construction, choisir entre

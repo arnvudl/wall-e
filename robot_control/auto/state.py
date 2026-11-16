@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 import time
+import threading
+import uuid
 from pathlib import Path
 
 import cv2
@@ -22,9 +24,17 @@ GREEN, RED, YELLOW, GREY = (60, 200, 90), (230, 60, 60), (255, 220, 40), (150, 1
 def write_json(path: Path, data: dict) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary = path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
     temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    os.replace(temporary, path)
+    # Windows can briefly deny replacement while the page reads the destination.
+    for attempt in range(6):
+        try:
+            os.replace(temporary, path)
+            break
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(.001 * (attempt + 1))
 
 
 def read_json(path: Path, default: dict) -> dict:
@@ -53,6 +63,7 @@ class AutoState:
     """The controller's side: keeps the counters and the last lines, writes state.json and view.jpg, reads control.json."""
 
     def __init__(self, folder: Path = AUTO_DIR, keep_lines: int = 12):
+        self._lock = threading.RLock()
         self.folder = Path(folder)
         self.keep_lines = keep_lines
         self.data = {"status": "arrêté", "message": "En attente.", "queue": [], "current": None,
@@ -77,17 +88,22 @@ class AutoState:
         write_json(self.control_file, {"run": bool(run)})
 
     def log(self, line: str) -> None:
-        self.data["log"] = (self.data["log"] + [f"{time.strftime('%H:%M:%S')}  {line}"])[-self.keep_lines:]
-        self.data["message"] = line
-        self.save()
+        with self._lock:
+            self.data["log"] = (self.data["log"] + [f"{time.strftime('%H:%M:%S')}  {line}"])[-self.keep_lines:]
+            self.data["message"] = line
+            self.save()
 
     def set(self, **fields) -> None:
-        self.data.update(fields)
-        self.save()
+        with self._lock:
+            self.data.update(fields)
+            if 'runtime' in fields:
+                self.data['settings'] = {**self.data.get('settings', {}), **fields['runtime']['active']}
+            self.save()
 
     def save(self) -> None:
-        self.data["updated"] = time.time()
-        write_json(self.state_file, self.data)
+        with self._lock:
+            self.data["updated"] = time.time()
+            write_json(self.state_file, self.data)
 
     def save_view(self, image_rgb: np.ndarray) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
