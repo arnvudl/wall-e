@@ -6,6 +6,14 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Ajouté
+- **Page en direct : tous les réglages utiles, avec une infobulle (ⓘ) qui explique chacun.** Nouveaux : **délai pour saisir**
+  (10 à 90 s, 30 par défaut ; **il n'existait pas dans la session unique** : un raté n'était jamais déclaré, le bras cherchait
+  sans fin), **tolérance de taille** d'une pièce conforme (0,05 à 0,4, 0,2 par défaut), et **la case de chaque forme**
+  (étoile, triangle, hexagone, cercle). Les essais par pièce, la tolérance et les cases sont relus à chaque pièce, le délai
+  toutes les 0,3 s. Les gains des moteurs et la pince ne sont volontairement pas proposés (risque pour le bras). Contrôle
+  hors matériel : page servie, enregistrement des réglages complets vérifié.
+
 ### Modifié
 - **Une case fixe par forme dans la zone d'échange** (`SHAPE_CASES`) : étoile → case 1-1 (en haut à gauche sur la vue du dessus),
   triangle → 1-2 (en haut à droite), hexagone → 2-1 (en bas à gauche), cercle → 2-2 (en bas à droite). Avant, les cases se

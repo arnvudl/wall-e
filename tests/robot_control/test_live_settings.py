@@ -4,7 +4,8 @@ import pytest
 
 
 INITIAL = {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7,
-           'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2}
+           'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2, 'grasp_timeout': 30.0, 'tolerance': 0.2,
+           'cases': {'star': 'case_1_1', 'triangle': 'case_1_2', 'hexagon': 'case_2_1', 'circle': 'case_2_2'}}
 
 
 def test_windows_reader_lock_is_retried_without_losing_the_state(tmp_path, monkeypatch):
@@ -205,6 +206,10 @@ def test_speed_horizon_and_threshold_are_validated_and_default_when_absent():
     from robot_control.auto.runtime import validate_settings
 
     base = {k: INITIAL[k] for k in ('noise_scale', 'near_noise_scale', 'num_steps', 'inference')}
+    for patch in ({'grasp_timeout': 5}, {'grasp_timeout': 100}, {'tolerance': 0.01}, {'tolerance': 0.9},
+                  {'cases': {'star': 'case_1_1'}}, {'cases': {**INITIAL['cases'], 'star': 'case_9_9'}}):
+        with pytest.raises(ValueError):
+            validate_settings({**INITIAL, **patch})
     for patch in ({'trash_speed': 0.2}, {'exchange_speed': 1.6}, {'max_attempts': 0}, {'max_attempts': 6}, {'max_attempts': 2.5}):
         with pytest.raises(ValueError):
             validate_settings({**INITIAL, **patch})

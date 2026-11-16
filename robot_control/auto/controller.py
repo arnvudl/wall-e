@@ -74,6 +74,14 @@ class AutoController:
 
     def turn(self) -> str:
         """One decision. Returns "idle" (nothing to take), "ran" or "stopped"."""
+        if self.live_settings is not None:                  # tries per piece, size tolerance and cells follow the page
+            try:
+                live = self.live_settings()
+                self.attempts.maximum = int(live["max_attempts"])
+                self.tolerance = float(live["tolerance"])
+                self.shape_cases = dict(live["cases"])
+            except (KeyError, TypeError, ValueError):
+                pass
         image, pieces = self.look()
         queue = self.queue_of(pieces)
         target = next_piece(queue, self.attempts)

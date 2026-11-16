@@ -10,6 +10,7 @@ import time
 import uuid
 from pathlib import Path
 
+from robot_control.auto.cells import CASES, SHAPE_CASES, SHAPES
 from robot_control.auto.noise import NoiseProfile
 from robot_control.auto.state import read_json, write_json
 
@@ -17,7 +18,8 @@ BASE_FIELDS = {'noise_scale', 'near_noise_scale', 'num_steps', 'inference'}
 # Live settings added later: arm speed (1 = the demonstrations' speed), steps played before asking again, async trigger.
 # trash_speed / exchange_speed: the recorded drop paths (and the return to rest), slower than the demonstrations by default;
 # max_attempts: tries on a piece before it is set aside.
-EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2}
+EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2,
+                  'grasp_timeout': 30.0, 'tolerance': 0.2, 'cases': SHAPE_CASES}
 FIELDS = BASE_FIELDS | set(EXTRA_DEFAULTS)
 _request_lock = threading.Lock()
 
@@ -54,10 +56,18 @@ def validate_settings(value, supports_target=True) -> dict:
             raise ValueError('Les vitesses de dépose doivent être comprises entre 0,3 et 1,5.')
     if type(value['max_attempts']) is not int or not 1 <= value['max_attempts'] <= 5:
         raise ValueError('Les essais par pièce doivent être un entier entre 1 et 5.')
+    for key, low, high, label in (('grasp_timeout', 10, 90, 'Le délai de prise'), ('tolerance', 0.05, 0.4, 'La tolérance de taille')):
+        number = value[key]
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
+            raise ValueError(f'{label} doit être compris entre {low} et {high}.')
+    cases = value['cases']
+    if not isinstance(cases, dict) or set(cases) != set(SHAPES) or any(c not in CASES for c in cases.values()):
+        raise ValueError('Donnez une case valide (1-1, 1-2, 2-1 ou 2-2) pour chacune des quatre formes.')
     return {'noise_scale': float(noise), 'near_noise_scale': None if near is None else float(near),
             'num_steps': steps, 'inference': value['inference'], 'speed': float(speed), 'horizon': horizon,
             'threshold': float(threshold), 'trash_speed': float(value['trash_speed']),
-            'exchange_speed': float(value['exchange_speed']), 'max_attempts': value['max_attempts']}
+            'exchange_speed': float(value['exchange_speed']), 'max_attempts': value['max_attempts'],
+            'grasp_timeout': float(value['grasp_timeout']), 'tolerance': float(value['tolerance']), 'cases': dict(cases)}
 
 
 def request_settings(folder, settings, revision, session_id) -> dict:

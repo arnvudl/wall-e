@@ -1,4 +1,32 @@
 const $ = id => document.getElementById(id);
+const CASES = {case_1_1:'Case 1-1 (haut gauche)', case_1_2:'Case 1-2 (haut droite)', case_2_1:'Case 2-1 (bas gauche)', case_2_2:'Case 2-2 (bas droite)'};
+const CASE_IDS = {star:'caseStar', triangle:'caseTriangle', hexagon:'caseHexagon', circle:'caseCircle'};
+for (const id of Object.values(CASE_IDS)) $(id).innerHTML = Object.entries(CASES).map(([key, text]) => `<option value="${key}">${text}</option>`).join('');
+const TIPS = {
+  noise: 'Part de hasard au départ du calcul du modèle. 1 = comportement habituel (gestes variés, mais plus de secousses). Plus bas = gestes plus réguliers et plus lisses, mais le modèle peut viser moins juste. Essayez entre 0,55 et 0,8. Pris en compte au prochain calcul.',
+  inference: 'Asynchrone : le bras continue à bouger pendant que le modèle calcule la suite (plus fluide). Synchrone : le bras attend la fin du calcul à chaque paquet. Change à la prochaine pièce.',
+  speed: 'Vitesse du bras pendant l\'approche et la prise. 1 = vitesse des démonstrations. Plus bas = plus lent. Au-dessus de 1, le bras va plus vite que ce que le modèle a vu : risque de rater. Prochain calcul.',
+  exchangeSpeed: 'Vitesse du trajet enregistré vers la case de la zone d\'échange (et du retour au repos). 1 = vitesse de la démonstration. Plus bas = plus lent et plus doux. Prochaine dépose.',
+  trashSpeed: 'Vitesse du trajet enregistré vers la poubelle. 1 = vitesse de la démonstration. Plus bas = plus lent. Prochaine dépose.',
+  maxAttempts: 'Nombre d\'essais sur une même pièce. Si la prise rate, le bras revient au repos, regarde de nouveau et réessaie jusqu\'à ce nombre, puis met la pièce de côté.',
+  numSteps: 'Nombre d\'étapes de calcul du modèle pour chaque paquet. Plus d\'étapes = calcul plus long, pas forcément une meilleure prise. 10 est la valeur d\'entraînement. Prochain calcul.',
+  progressive: 'Expérimental : réduit le hasard quand le bras est proche des angles cibles. Ne mesure pas la hauteur au-dessus de la pièce.',
+  nearNoise: 'Part de hasard utilisée près de la cible (doit être inférieure ou égale à la part de départ).',
+  horizon: 'Nombre de pas joués d\'un paquet avant d\'en demander un nouveau (30 pas = 1 seconde). 50 = le paquet entier. Moins = le modèle regarde plus souvent les caméras et corrige plus vite, avec plus de calculs. Essayez 25.',
+  threshold: 'Asynchrone : un nouveau calcul est demandé quand il reste cette part des ordres du paquet. 0,7 = quand il en reste 70 %. Plus bas = on attend plus longtemps.',
+  graspTimeout: 'Temps laissé au modèle pour saisir la pièce. Passé ce délai le bras rentre au repos et compte un échec (puis réessaie selon les essais par pièce).',
+  tolerance: 'Écart de taille accepté pour une pièce conforme, par rapport à sa taille de référence : 0,2 = plus ou moins 20 %. Plus petit = plus de pièces jugées non conformes.',
+  caseStar: 'Case de la zone d\'échange où est déposée toute étoile conforme. Vue du dessus : 1-1 en haut à gauche, 1-2 en haut à droite, 2-1 en bas à gauche, 2-2 en bas à droite. Prochaine pièce.',
+  caseTriangle: 'Case de la zone d\'échange où est déposé tout triangle conforme.',
+  caseHexagon: 'Case de la zone d\'échange où est déposé tout hexagone conforme.',
+  caseCircle: 'Case de la zone d\'échange où est déposé tout cercle conforme.',
+};
+for (const [id, text] of Object.entries(TIPS)) {
+  const label = document.querySelector(`label[for="${id}"]`);
+  if (!label) continue;
+  const tip = document.createElement('span');tip.className = 'tip';tip.tabIndex = 0;tip.textContent = 'i';tip.title = text;tip.setAttribute('aria-label', text);
+  label.appendChild(tip);if ($(id)) $(id).title = text;
+}
 let runtime = null, dirty = false, sending = false, session = null, lastImage = null;
 const fmt = value => Number(value).toLocaleString('fr-FR', {maximumFractionDigits: 2});
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,6 +38,8 @@ function fill(settings) {
   $('exchangeSpeed').value=$('exchangeSpeedNumber').value=settings.exchange_speed??$('exchangeSpeed').value;
   $('trashSpeed').value=$('trashSpeedNumber').value=settings.trash_speed??$('trashSpeed').value;
   $('maxAttempts').value=settings.max_attempts??$('maxAttempts').value;
+  $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;$('tolerance').value=settings.tolerance??$('tolerance').value;
+  for (const [shape, id] of Object.entries(CASE_IDS)) $(id).value=settings.cases?.[shape]??$(id).value;
   $('horizon').value=settings.horizon??$('horizon').value;$('threshold').value=settings.threshold??$('threshold').value;
   $('progressive').checked=settings.near_noise_scale!==null;
   $('nearNoise').value=settings.near_noise_scale??.3;
@@ -24,7 +54,7 @@ $('exchangeSpeed').oninput=()=>{$('exchangeSpeedNumber').value=$('exchangeSpeed'
 $('exchangeSpeedNumber').oninput=()=>{$('exchangeSpeed').value=$('exchangeSpeedNumber').value;edit();};
 $('trashSpeed').oninput=()=>{$('trashSpeedNumber').value=$('trashSpeed').value;edit();};
 $('trashSpeedNumber').oninput=()=>{$('trashSpeed').value=$('trashSpeedNumber').value;edit();};
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts']) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','tolerance',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
   fill({noise_scale:Number(button.dataset.noise),near_noise_scale:null,num_steps:10,inference:'async'});edit();
@@ -35,7 +65,9 @@ $('tuningForm').onsubmit=async event=>{
   const settings={noise_scale:Number($('noiseNumber').value),near_noise_scale:$('progressive').checked?Number($('nearNoise').value):null,
                   num_steps:Number($('numSteps').value),inference:$('inference').value,
                   speed:Number($('speedNumber').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
-                  exchange_speed:Number($('exchangeSpeedNumber').value),trash_speed:Number($('trashSpeedNumber').value),max_attempts:Number($('maxAttempts').value)};
+                  exchange_speed:Number($('exchangeSpeedNumber').value),trash_speed:Number($('trashSpeedNumber').value),max_attempts:Number($('maxAttempts').value),
+                  grasp_timeout:Number($('graspTimeout').value),tolerance:Number($('tolerance').value),
+                  cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le hasard proche de la cible.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Le hasard proche doit être inférieur ou égal au hasard de départ.',true);return;}
   sending=true;$('applySettings').disabled=true;feedback('Envoi des réglages…');

@@ -178,6 +178,7 @@ class SessionLoop:
             live = self.runtime.snapshot()['settings']
             self.chunker.threshold = live['threshold']
             self.trash_speed, self.exchange_speed = live['trash_speed'], live['exchange_speed']
+            trial.max_model_ticks = int(live['grasp_timeout'] * 30)      # give up on the grasp after this long (30 ticks a second)
         trial.speed = self.trash_speed if getattr(getattr(trial, 'drop', None), 'name', '') == 'poubelle' else self.exchange_speed
         self._note_phase()
         if trial.phase == "fini":
