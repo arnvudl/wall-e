@@ -1,0 +1,310 @@
+r"""A v2 trial on the arm: `lerobot-rollout` (synchronous inference) with the v2 loop hooked in
+(robot_control/target/trial.py):
+  - first step: the scene is read (target piece of the instruction's colour, its target posture through the translator,
+    the other pieces to erase), from the pictures of the empty cell taken with `so101 vide`;
+  - every step: pictures erased as in training, state augmented with the target posture if the model expects it;
+  - once the gripper holds the piece: the model is no longer asked, the drop path (calibration/depose) is played.
+Optionally the trial is kept for Rerun (--rrd), as in scripts/rollout_rerun.py.
+
+Usage (the menu does it: so101 test-model, mode 4):
+  .venv\Scripts\python.exe scripts\rollout_v2.py --case case_1_1 [--rrd FILE] -- <lerobot-rollout arguments>
+The arm moves: run it only through `so101 test-model`, after the safety check.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def state_size(engine) -> int:
+    """How many state values the model was trained with (the normaliser's statistics of observation.state)."""
+    for step in getattr(engine._preprocessor, "steps", []):
+        stats = getattr(step, "stats", None) or {}
+        state = stats.get("observation.state") if isinstance(stats, dict) else None
+        if state is not None and "mean" in state:
+            return int(len(state["mean"]))
+    return 6
+
+
+def install_v2(trial_factory, log=print, result_file: Path | None = None, finish_ticks: int = 15,
+               control_file: Path | None = None) -> dict:
+    """Hook the v2 loop into LeRobot's synchronous inference. `trial_factory(obs_frame, wants_target)` reads the scene on
+    the first step and returns (V2Trial, LiveScene). When the trial is over (drop done and arm at rest, or a failed grasp
+    and the arm back at rest) the run stops itself, like Ctrl+C, and the result is written to `result_file`."""
+    import json
+    import signal
+
+    import numpy as np
+    import torch
+    from lerobot.rollout.inference.sync import SyncInferenceEngine
+
+    original = SyncInferenceEngine.get_action
+    shared = {"tick": 0, "trial": None, "scene": None, "phase": None, "done_at": None}
+    names = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : dépose rejouée.",
+             "retour": "Pas de prise à temps : retour au repos.", "fini": "Terminé : le bras est au repos."}
+
+    def write_result() -> None:
+        trial = shared["trial"]
+        if result_file is None:
+            return
+        outcome = trial.outcome if trial is not None else "erreur"
+        Path(result_file).write_text(json.dumps({"outcome": outcome or "interrompu", "grasp_tick": getattr(trial, "grasp_tick", None),
+                                                 "ticks": shared["tick"]}), encoding="utf-8")
+
+    def v2_get_action(self, obs_frame):
+        if obs_frame is None:
+            return original(self, obs_frame)
+        tick = shared["tick"]
+        shared["tick"] += 1
+        state = np.asarray(obs_frame["observation.state"], np.float32)[:6]
+        if shared["trial"] is None:
+            wants_target = state_size(self) > 6
+            shared["trial"], shared["scene"] = trial_factory(obs_frame, wants_target)
+        trial, scene = shared["trial"], shared["scene"]
+        if trial.phase != shared["phase"]:
+            shared["phase"] = trial.phase
+            log(f"{names[trial.phase]} (pas {tick})")
+        if trial.phase == "fini":
+            shared["done_at"] = shared["done_at"] if shared["done_at"] is not None else tick
+            if tick - shared["done_at"] >= finish_ticks:
+                write_result()
+                signal.raise_signal(signal.SIGINT)      # stops lerobot-rollout the way Ctrl+C does
+            return torch.tensor(trial.path[-1], dtype=torch.float32)
+        if control_file is not None and tick % 10 == 0 and trial.phase in ("modele", "depose"):
+            try:
+                wanted = bool(json.loads(Path(control_file).read_text(encoding="utf-8")).get("run"))
+            except (OSError, ValueError):
+                wanted = True
+            if not wanted:                                  # "Arrêter" on the page: back to rest at once, then the arm is released
+                shared["phase"] = "retour"
+                log(f"Arrêt demandé (pas {tick}) : retour au repos.")
+                return torch.tensor(trial.abort(state, "arret"), dtype=torch.float32)
+        if trial.phase != "modele":
+            return torch.tensor(trial.next_order(), dtype=torch.float32)
+        frame = dict(obs_frame)
+        for key in [k for k in frame if k.startswith("observation.images.")]:
+            frame[key] = scene.erase(key.removeprefix("observation.images."), np.asarray(frame[key]))
+        frame["observation.state"] = trial.model_state(state)
+        action = original(self, frame)
+        order = trial.after_model(tick, state, action.numpy())
+        if trial.phase != shared["phase"]:
+            shared["phase"] = trial.phase
+            log(f"{names[trial.phase]} (pas {tick})")
+        return torch.tensor(order, dtype=torch.float32)
+
+    SyncInferenceEngine.get_action = v2_get_action
+    shared["write_result"] = write_result
+    return shared
+
+
+def make_builder(log=print):
+    """`build(obs_frame, wants_target, task, case, target_xy, timeout_s)` -> (V2Trial, LiveScene), and the empty-cell pictures.
+    Everything heavy (translator, cameras, kinematics) is loaded once."""
+    import cv2
+    import numpy as np
+
+    from robot_control.rerun_view.cell import load_cameras
+    from robot_control.rerun_view.kinematics import ArmKinematics
+    from robot_control.target.collect import colour_of
+    from robot_control.target.drops import load_paths
+    from robot_control.target.live_scene import load_empty_cells, read_scene
+    from robot_control.target.translator import Translator
+    from robot_control.target.trial import V2Trial, choose_drop
+    from robot_control.twin.grasps import PIECE_CENTRE_Z, piece_position
+    from robot_control.twin.store import load_twin_cameras
+    from robot_control.modes.target_prep import TRANSLATOR_FILE
+
+    translator = Translator.load(TRANSLATOR_FILE)
+    empties = load_empty_cells()
+    if not empties:
+        log("Pas de photo de la cellule vide (so101 vide) : rien ne sera effacé.")
+    stored = load_twin_cameras(ROOT / "calibration" / "twin" / "cameras.json")
+    top_view = cv2.imread(str(ROOT / "calibration" / "twin" / "mat_top_view.png"))
+    kinematics = ArmKinematics.from_file()
+
+    def build(obs_frame, wants_target, task, case, target_xy=None, timeout_s=None):
+        drop = choose_drop(task, load_paths(), case)
+        firsts ={k.removeprefix("observation.images."): np.asarray(v) for k, v in obs_frame.items()
+                  if k.startswith("observation.images.")}
+        state = np.asarray(obs_frame["observation.state"], float)[:6]
+        scene = read_scene(firsts, empties, task, translator, dict(load_cameras()), stored.layout, top_view,
+                           [kinematics.base["x_m"], kinematics.base["y_m"]], kinematics.tool_point(state), colour_of,
+                           lambda image, camera, colour: piece_position(image, camera, colour, PIECE_CENTRE_Z),
+                           target_xy=target_xy)
+        log(f"Cible en ({scene.target_xy[0]:.3f} ; {scene.target_xy[1]:.3f}) m, posture cible "
+            f"{np.round(scene.target_posture, 1).tolist()} ; {scene.pieces} pièces vues, {scene.erased} effacées ; "
+            f"dépose : {drop.name}" + ("" if wants_target else " (modèle sans posture cible)"))
+        limit = None if timeout_s is None else int(timeout_s * 30)
+        return V2Trial(drop, scene.target_posture if wants_target else None, max_model_ticks=limit), scene
+
+    return build, empties
+
+
+def make_factory(case: str, task: str, log=print, target_xy=None, timeout_s: float | None = None):
+    build, _ = make_builder(log)
+    return lambda obs_frame, wants_target: build(obs_frame, wants_target, task, case, target_xy, timeout_s)
+
+
+def install_session(make_loop) -> dict:
+    """One process for the whole automatic mode: every tick of LeRobot's control loop goes to a SessionLoop (created on the
+    first tick, with the engine that holds the model). Chunks are predicted with `predict_action_chunk`, in a thread (async)."""
+    import numpy as np
+    import torch
+    from lerobot.rollout.inference.sync import SyncInferenceEngine
+
+    holder = {"loop": None}
+
+    def erase(scene, view, image):
+        return scene.erase(view, np.asarray(image))
+
+    def session_get_action(self, obs_frame):
+        if obs_frame is None:
+            return None
+        if holder["loop"] is None:
+            holder["loop"] = make_loop(self)
+        return torch.tensor(holder["loop"].step(obs_frame, erase), dtype=torch.float32)
+
+    SyncInferenceEngine.get_action = session_get_action
+    return holder
+
+
+def chunk_predictor(engine, noise_scale=1.0):
+    """frame (erased pictures, state with the target posture, "__task") -> the whole chunk as (steps, 6), like LeRobot's RTC engine."""
+    from contextlib import nullcontext
+    from copy import copy
+
+    import numpy as np
+    import torch
+    from lerobot.policies.utils import make_robot_action, prepare_observation_for_inference
+    from robot_control.modes.async_inference import flow_noise, validate_noise_scale
+
+    noise_scale = validate_noise_scale(noise_scale)
+
+    def predict(frame):
+        observation = copy(frame)
+        task = observation.pop("__task")
+        autocast = (torch.autocast(device_type=engine._device.type)
+                    if engine._device.type == "cuda" and engine._policy.config.use_amp else nullcontext())
+        with torch.inference_mode(), autocast:
+            observation = prepare_observation_for_inference(observation, engine._device, task, engine._robot_type)
+            observation = engine._preprocessor(observation)
+            noise = flow_noise(engine._policy, engine._device, noise_scale)
+            chunk = engine._policy.predict_action_chunk(observation, noise=noise)
+            chunk = engine._postprocessor(chunk).squeeze(0).cpu()
+        rows = []
+        for action in chunk:
+            values = make_robot_action(action, engine._dataset_features)
+            rows.append([values[key] for key in engine._ordered_action_keys])
+        return np.array(rows, dtype=float)
+
+    return predict
+
+
+def run_session(args, rest: list[str]) -> int:
+    """so101 auto, real arm: the page, the controller and the arm in this one process (the model is loaded once)."""
+    import signal
+
+    from robot_control.auto.chunker import LiveChunker
+    from robot_control.auto.controller import AutoController
+    from robot_control.auto.real import CASES
+    from robot_control.auto.session import Bridge, SessionLoop, SessionRunner, SessionSource
+    from robot_control.auto.state import AutoState
+    from robot_control.modes.auto_mode import serve_session
+    from robot_control.rerun_view.cell import load_cameras
+    from robot_control.rerun_view.kinematics import ArmKinematics
+    from robot_control.twin.scene import load_scene
+
+    state = AutoState()
+    bridge = Bridge()
+    build, empties = make_builder(print)
+    if not all(name in empties for name in ("dessus", "pc", "paysage")):
+        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 4 → 4 (so101 vide).")
+        return 1
+    kinematics = ArmKinematics.from_file()
+    source = SessionSource(bridge, empties["dessus"], load_cameras()["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]])
+    controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance)
+
+    def make_loop(engine):
+        chunk = int(getattr(engine._policy.config, "chunk_size", 50))
+        loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log)
+        loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale), args.inference, chunk=chunk)
+        state.log(f"Modèle chargé une fois ({args.inference}, paquets de {chunk} pas, bruit ×{args.noise_scale:g}) : la boucle tourne.")
+        return loop
+
+    install_session(make_loop)
+    finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
+                           f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT))
+    from lerobot.scripts.lerobot_rollout import main as rollout_main
+
+    sys.argv = ["lerobot-rollout", *[a for a in rest if not a.startswith("--display_data")]]
+    try:
+        rollout_main()
+    finally:
+        finish()
+    return 0
+
+
+def main() -> int:
+    from robot_control.modes.async_inference import DEFAULT_NOISE_SCALE, validate_noise_scale
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--case", default="case_1_1", help="case de la zone d'échange (calibration/depose)")
+    parser.add_argument("--rrd", type=Path, default=None, help="garder l'essai pour Rerun")
+    parser.add_argument("--target-xy", type=float, nargs=2, default=None, metavar=("X", "Y"), help="position de la pièce (m, repère ArUco 0)")
+    parser.add_argument("--timeout", type=float, default=None, help="secondes pour saisir avant de rentrer au repos")
+    parser.add_argument("--result", type=Path, default=None, help="fichier JSON du résultat (mode automatique)")
+    parser.add_argument("--control", type=Path, default=None, help="control.json de la page : Arrêter = retour au repos tout de suite")
+    parser.add_argument("--session", action="store_true", help="mode automatique : un seul processus, le modèle chargé une fois")
+    parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_NOISE_SCALE,
+                        help="session automatique : bruit initial de 0 à 1 (défaut : 0.3 ; habituel : 1)")
+    parser.add_argument("--inference", choices=["sync", "async"], default="async", help="session : inférence des paquets")
+    parser.add_argument("--port", type=int, default=8765, help="session : port de la page")
+    parser.add_argument("--no-page", action="store_true", help="session : pas de page")
+    parser.add_argument("--start", action="store_true", help="session : démarrer tout de suite")
+    parser.add_argument("--once", action="store_true", help="session : s'arrêter quand il n'y a plus de pièce")
+    parser.add_argument("--tolerance", type=float, default=None, help="session : tolérance de taille d'une pièce conforme")
+    args, rest = parser.parse_known_args()
+    rest = [a for a in rest if a != "--"]
+    if args.session:
+        return run_session(args, rest)
+    task =next((a.split("=", 1)[1] for a in rest if a.startswith("--task=")), "")
+
+    shared = install_v2(make_factory(args.case, task, target_xy=args.target_xy, timeout_s=args.timeout), result_file=args.result, control_file=args.control)
+    if args.rrd is not None:          # the trace wraps the v2 loop: it sees the orders really sent
+        spec = importlib.util.spec_from_file_location("rollout_rerun", ROOT / "scripts" / "rollout_rerun.py")
+        trace_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trace_module)
+        import rerun as rr
+
+        from robot_control.rerun_view.live import ModelTrace
+        from robot_control.rerun_view.recording import APPLICATION
+
+        args.rrd.parent.mkdir(parents=True, exist_ok=True)
+        rr.init(APPLICATION, recording_id=args.rrd.stem)
+        rr.save(str(args.rrd))
+        trace_module.install_trace(ModelTrace(rr.get_global_data_recording(), camera_names=["dessus", "pc", "paysage"]))
+
+    from lerobot.scripts.lerobot_rollout import main as rollout_main
+
+    sys.argv = ["lerobot-rollout", *[a for a in rest if not a.startswith("--display_data")]]
+    try:
+        rollout_main()
+    finally:
+        if args.result is not None and not args.result.exists():
+            shared["write_result"]()
+        if args.rrd is not None:
+            import rerun as rr
+
+            rr.get_global_data_recording().flush()
+            print(f"Essai enregistré pour Rerun : {args.rrd}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

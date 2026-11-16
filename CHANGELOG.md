@@ -6,12 +6,373 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Corrigé
+- Mode automatique : les paquets arrivés après épuisement de la file ne rejouent plus les commandes
+  déjà dépassées. Premier paquet et paquets entièrement périmés couverts par des régressions.
+
+### Ajouté
+- `so101 auto --noise-scale` : facteur de bruit initial entre 0 et 1, **0,3 par défaut**, **1 pour
+  revenir au réglage habituel**, transmis à la session réelle et au jumeau. Modèle et poids inchangés.
+  Diagnostic et limites dans `docs/rapport-technique.md` (9.2). Aucun mouvement matériel lancé.
+- Fusion du dernier code d'Arnaud avec l'ancien atelier virtuel, toujours accessible via `so101 sim` ;
+  nouveau menu d'Arnaud conservé. Documentation du diagnostic v2 intégrée.
+
 ### Hors dépôt
 - Diagnostic de `smolvla_formes_v2_cible_reg` : poids vérifiés, 17 observations de test, 136 paquets.
   Bruit à 0,3 : irrégularité calculée réduite de 84 %, sans réentraînement ni essai matériel.
   Bug conditionnel de rejeu de commandes périmées reproduit dans le commit distant `94f61d2` ;
-  correctif préparé hors Git, non intégré. Méthode, résultats et limites consignés dans
+  correctif initialement préparé hors Git, puis intégré ci-dessous. Méthode, résultats et limites consignés dans
   `docs/rapport-technique.md` (9.2) et `docs/strategie.md`.
+
+### Corrigé
+- Premier essai sur le bras : `KeyError: 17` (un faux marqueur vu par une caméra latérale faisait planter la lecture de la
+  scène). On ne garde que les marqueurs de notre disposition (`fit_side_camera`).
+
+### Modifié
+- **`so101 auto` sur le bras : un seul processus pour toute la séance** (`robot_control/auto/session.py`,
+  `scripts/rollout_v2.py --session`). Avant, chaque pièce relançait LeRobot : le modèle se rechargeait (27 s à chaque
+  pièce, 7 min au tout premier lancement). Maintenant le modèle, les caméras et le bras sont chargés une fois ; la page et
+  le contrôleur tournent dans le même processus ; entre deux pièces le bras tient sa position de repos.
+  **Arrêter** : retour au repos, puis le bras **reste alimenté au repos** (Ctrl+C le relâche).
+- **Inférence asynchrone par défaut** (`--inference async`, `robot_control/auto/chunker.py`) : le paquet suivant est calculé
+  dans un thread pendant que le bras joue le courant (demandé à 70 % du paquet joué), les deux sont fondus avec `ramp_merge`.
+  `--inference sync` garde l'ancien comportement. Testé avec de faux modèles (11 tests) ; **pas encore essayé sur le bras**.
+
+## 2026-11-09
+
+### Ajouté
+- **Rerun exploité à fond** (`robot_control/rerun_view/`, `so101 rerun …`, menus 3 et 4). Tout reste sur ce PC.
+  Les enregistrements sont seulement lus.
+  - **Un épisode en 3D** (`so101 rerun episode STAR_V2 3`, menu 4 → 1) : le bras d'après le URDF, placé par
+    `arm_base.json` sur la vraie vue du tapis, avec les zones, la poubelle et les ArUco. Les trois caméras calées sont
+    en place, avec leurs images, et la caméra du PC prend la pose mesurée pour cet épisode. Le bras s'affiche aussi
+    projeté dans chaque image. Courbes ordre / mesure par articulation, trajet du bout de pince (mesuré et
+    commandé), prise et dépôt dans les événements, contrôle qualité dans les propriétés. Environ 7 s par épisode.
+  - **Le jumeau à côté du réel** (`--jumeau`, menu 4 → 2) : MuJoCo rejoue les ordres de l'épisode. Le bras simulé
+    s'affiche en orange avec son trajet et son écart au vrai bras pour chaque articulation. Ses images sont en
+    option (`--images-jumeau 6`), car lentes : environ 1 s par image.
+  - **Contrôle qualité de tous les épisodes** (`so101 rerun qualite`, menu 4 → 3) : images perdues, pas de prise,
+    saut du leader de plus de 25°, attente de plus de 3 s, durée anormale. Le tableau est écrit dans
+    `robot_control_data/rerun/qualite.csv`. Avec `--catalogue`, un fichier Rerun allégé par épisode est créé
+    (trajets de la pince, courbes, événements, sans maillages du bras : 94 Mo et 19 s pour les 247 épisodes v2,
+    contre 5 Go avec les maillages) dans un catalogue local (`rerun.server`). La liste à revoir est une requête
+    sur ce catalogue, et le visionneur connecté ouvre n'importe quel épisode.
+  - **Chaque essai du modèle gardé** (question dans `so101 test-model`, `scripts/rollout_rerun.py`). À chaque
+    pas : posture, ordre, durée du pas, et les images un pas sur trois. À chaque bloc : les 50 ordres prévus
+    (courbe « prévu » et trajet prévu de la pince en 3D) et le temps de calcul. Le fichier prend le résultat
+    dans son nom. Pour l’inférence synchrone de SmolVLA ; pas pour RTC (pi0.5).
+- `rerun-sdk[datafusion]` (le catalogue en a besoin) dans les dépendances.
+- **Données v2 avec posture cible** (`so101 cible NOM`, menu 4 → 5, `robot_control/target/`), à lancer après
+  « Préparer » (menu 4 → 4). Le programme écrit les deux jeux de l'expérience décisive (E4) :
+  - `so101_NOM_cible_{train,test}` : épisodes coupés 10 images après la prise, état de 10 valeurs (6 articulations, puis
+    la posture cible des 4 articulations de position, éq. 9) ;
+  - `so101_NOM_coupe_{train,test}` : les mêmes épisodes, coupés de la même façon, avec l'état de 6 valeurs (la base de
+    comparaison).
+
+  Les épisodes sans prise sont laissés de côté. La posture cible est celle du bras au moment où la pince tient la pièce.
+  Pour 25 % des épisodes d'entraînement (tirés une fois, toujours les mêmes), c'est plutôt la prédiction du traducteur
+  ĝ (éq. 10), pour que le modèle tolère ses erreurs.
+
+  Le traducteur est ajusté sur l'entraînement seul et gardé dans `calibration/traducteur_v2.json`. La position de la
+  pièce vient de la caméra du dessus, contrôlée par le bout de la pince à la prise ; si les deux sont à plus de 3 cm
+  l'une de l'autre, on prend le bout de la pince. Les vidéos ne sont pas recopiées : liens physiques vers les fichiers
+  d'origine, qui ne sont que lus.
+- **Trajets de dépose par case** (`so101 depose`, menu 4 → 6, `calibration/depose/`) : pour chaque case d'une grille
+  posée sur la zone d'échange (2 × 2 par défaut), on garde le trajet de démo qui lâche le plus près du centre de la case
+  sans saut du leader, de la prise jusqu'à 1 s après le lâcher. Au départ, `blend_from` raccorde le trajet à la posture
+  réelle du bras en 0,5 s. Une case qu'aucune démo n'atteint à 15 mm près est signalée « à enregistrer au leader ».
+
+### Corrigé
+- Références des caméras du 9 novembre 13 h 50 abandonnées (noms `pc` / `paysage` échangés, vues différentes du
+  montage v2) : retour aux références de la séance v2 du 19 octobre dans `calibration/cameras/`.
+
+- **Retirer des épisodes ratés** (`so101 retirer JEU N…`, menu 2 → x) : une copie sans ces épisodes est écrite et
+  relue, puis l'enregistrement va à la corbeille et la copie prend son nom. Les épisodes suivants sont renumérotés et
+  l'on peut continuer à enregistrer sous le même nom (vérifié par un test avec `LeRobotDataset.resume`).
+
+- Plan v2 : MULTI réduit à 5 épisodes par forme, **pièce posée sur une autre** seulement (on prend celle du dessus).
+  Les pièces côte à côte seront collées dans les images enregistrées (masquage et collage à partir du dataset,
+  `robot_control/target/masking.py`) : total 300 épisodes.
+- **Masquage à partir du dataset, base** (`robot_control/target/masking.py`). L'image de la cellule vide est la
+  médiane, par caméra, des épisodes d'un même bloc : un nouveau bloc commence quand la caméra a bougé de plus de
+  1,5 px (corrélation de phase). Les pièces sont trouvées dans la vue de dessus par différence avec la cellule vide, en
+  laissant de côté ce qui longe le bras (cinématique directe). Elles sont placées dans les vues de côté par les caméras
+  calibrées. L'effacement garde les pixels qui ont changé depuis la première image (le bras qui passe dessus).
+  Essayé sur HEX_V2 n° 23 : l'hexagone disparaît des trois vues, au début comme en pleine approche.
+
+- Masquage sur les épisodes MULTI. La cible est la pièce qui a disparu de la vue de dessus à la fin de l'épisode ;
+  le bout de la pince à la prise n'est pas assez précis quand les pièces sont à 3 cm l'une de l'autre. On n'efface
+  que les pièces encore entièrement en place à la fin et à plus de 6 mm de la cible (éq. 20). Dans les vues de côté,
+  la projection désigne la pièce, et c'est l'image qui donne son contour exact ; on n'efface jamais autour de la
+  cible. Si la cible est inconnue, on n'efface rien. La vue de dessus ne garde que ce qui est sur le tapis, et le seuil
+  de différence passe à 25, pour l'étoile verte.
+- Détection de la prise, revenue à la règle du rapport (éq. 23). Une pince qui tient la pièce lit de 5 à 20 %
+  d'ouverture (au lieu de 9 à 20 %), avec un ordre de fermeture sous 10 % (au lieu de 2 %), et elle est bloquée au
+  moins 3 % plus ouverte que l'ordre. Une étoile prise par une pointe est tenue à 7 ou 8 % (6 des 10 MULTI_STAR_V2,
+  et STAR_V2 n° 34). Le leader n'est pas toujours serré à fond : 6 à 9 % dans MULTI_HEX n° 1 et MULTI_TRIANGLE
+  n° 5 et 8, où la pièce est tenue à 13 à 15 %. Une pince vide lit 0,5 %. Les 325 épisodes v2 ont maintenant tous
+  une prise.
+- `so101 retirer` : un fichier de la copie qui ne contient plus aucun épisode est retiré (cas des épisodes ajoutés
+  par une reprise d'enregistrement).
+
+- **Copies effacées pour l'entraînement** (`so101 effacer`, `robot_control/target/masked_dataset.py`) :
+  `so101_MULTI_*_V2_EFFACE`, où les pièces autres que la cible sont effacées des trois vues, avec le même code que
+  pendant les essais (`regions_for`). La caméra du PC et la vue paysage sont recalées à chaque épisode sur les
+  marqueurs et le tapis. Une planche avant / après par épisode est écrite dans `robot_control_data/masquage/`.
+- **Trajet vers la poubelle** (`so101 depose`, avec POUBELLE_V2) : le trajet de démonstration qui lâche le plus
+  près du centre du bac (POUBELLE_V2 n° 12, lâcher à 1 cm du centre).
+- **Essai v2 sur le bras** (`so101 test-model`, mode 4, `scripts/rollout_v2.py`, `robot_control/target/trial.py` et
+  `live_scene.py`) :
+  - au premier pas, la pièce cible est trouvée (pièce vue contre la cellule vide, choisie par la couleur que nomme la
+    consigne) et sa posture est donnée par le traducteur ; les autres pièces sont effacées comme à l'entraînement ;
+  - l'état reçoit la posture cible si le modèle a été entraîné avec ;
+  - dès que la pince tient la pièce (éq. 23, 0,2 s), le modèle n'est plus interrogé et le trajet de la case choisie,
+    ou de la poubelle pour « Trash », est rejoué.
+
+  `so101 vide` (menu 3 → 4) photographie la cellule vide avant les essais. Une pièce hors de la zone apprise par le
+  traducteur est refusée.
+
+  Contrôlé hors ligne sur MULTI_HEX_V2 n° 6 avec le modèle v1, sans bras : posture cible [39,6 ; 66,4 ; −80,5 ;
+  102,4] contre [39,5 ; 64,1 ; −75,3 ; 101,7] en vrai, prise vue au pas 118, trajet de la case 2-2 rejoué jusqu'au
+  bout. Sur 16 épisodes MULTI, la cible est trouvée dans 15 cas et le bout de pince visé tombe à 1,8 cm du vrai
+  point de saisie (médiane). **Pas encore essayé sur le bras.**
+
+- **Script Runpod : le journal part aussi sur Hugging Face** toutes les 10 minutes et à la fin, dans le dépôt
+  privé `<modèle>_journal` : le journal de `lerobot-train` (pertes, `eval_loss`, vitesse), celui des envois et l'état
+  du GPU. On peut ainsi relire et diagnostiquer un entraînement sans le pod. Prix de l'A100 mis à jour (1,79 $/h).
+- **Recette « SmolVLA régularisé »** (menu 4 → 8). La validation interne de LeRobot (`eval_split=0.1`) met de côté
+  les derniers épisodes de chaque consigne (lu dans `lerobot/datasets/factory.py`). Dans nos jeux préparés, ce sont
+  les MULTI : le premier entraînement v2 n'en a donc appris qu'environ 2 sur 9 par forme. La nouvelle recette apprend
+  tous les épisodes (`eval_split=0`), et la sauvegarde est choisie sur notre propre jeu de test. Elle ajoute un
+  weight decay de 0,01 (celui de SmolVLA vaut 1e-10, donc rien). Script : 5 000 étapes, 10 sauvegardes.
+- **Choisir une sauvegarde sans la validation de LeRobot** (`scripts/eval_checkpoints.py`, autonome, à lancer sur le
+  pod après l'entraînement). Pour chaque sauvegarde, sur `formes_v2_cible_test` (épisodes jamais vus), il calcule la
+  perte avec le même bruit pour toutes les sauvegardes, puis l'écart en degrés entre le geste prédit et celui de
+  l'opérateur, sur 0,5 s et sur un bloc entier. Le résultat part dans le dépôt `_journal`.
+- **Essai d'un modèle dans le jumeau** (`scripts/twin_trial.py`) : bras simulé avec le retard des servos, 3 caméras
+  calibrées, posture cible donnée par le traducteur. Il écrit un fichier Rerun (bras en 3D, images, bloc prévu à
+  chaque fois, prise) et une planche d'images JPEG à regarder sans Rerun. `twin/model_policy.py` ajoute la posture
+  cible à l'état quand le modèle a été entraîné avec.
+- **Journaux d'entraînement gardés dans le dépôt** (`entrainements/<modèle>/`, `scripts/fetch_training_journal.py`) :
+  journaux de `lerobot-train`, des envois et du GPU, et `resume.md` (vitesse, toutes les `eval_loss`, sauvegardes).
+- **Mode automatique** (`so101 auto`, menu 3 ; `robot_control/auto/`, `robot_control/modes/auto_mode.py`). La caméra du
+  dessus voit les pièces, une file d'attente choisit la suivante (hors zone d'échange et poubelle, la plus proche du pied
+  du bras d'abord), `scripts/rollout_v2.py` la fait prendre et déposer, puis on regarde de nouveau le tapis : la caméra est
+  la seule source de vérité. Une pièce conforme va dans les cases de la zone d'échange à tour de rôle, une pièce non
+  conforme à la poubelle. Une pièce ratée deux fois est mise de côté (« abandonnée ») pour ne pas bloquer les autres.
+  - **La page** (http://127.0.0.1:8765, local, sans bibliothèque externe) : la vue du dessus avec les pièces cerclées
+    (vert : conforme, rouge : non conforme, jaune : en cours), la file d'attente, les compteurs, le journal, et deux
+    boutons, **Marche** et **Arrêter** (le robot finit la pièce en cours, le bras rentre au repos, puis il attend).
+    Elle ne sert à rien d'autre : tout le reste est automatique.
+  - **La boucle v2 s'arrête toute seule** : à la fin de la dépose (le bras est revenu au repos) ou après 30 s sans prise (le
+    bras rentre au repos en 3 s). `rollout_v2.py` reçoit la position de la pièce (`--target-xy`), la limite de temps
+    (`--timeout`) et écrit un fichier de résultat (`--result`). Les trajets de dépose vont maintenant jusqu'à la fin de la
+    démonstration : l'opérateur y ramène le bras au repos.
+  - **`so101 auto --jumeau [--inference async]`** : le même cycle avec le jumeau à la place du robot (bras simulé, modèle,
+    pièces effacées, posture cible, trajet de dépose), sans matériel. Le jumeau connaît ses pièces : il teste la file, le
+    modèle et la dépose, pas la détection.
+- **Conformité d'une pièce** (`robot_control/target/conformity.py`), à partir de la caméra du dessus seule. Zone vue contre la
+  photo de la cellule vide, contour affiné par la couleur de la pièce, pièces qui se touchent séparées par teinte,
+  famille de couleur (orange, jaune, vert, rouge ; autre : inconnue), forme (rond, triangle, étoile ; un cercle et un
+  hexagone se ressemblent à cette résolution, la couleur les distingue) et aire en mm² contre l'aire mesurée sur les 326
+  épisodes (cercle 527, hexagone 458, étoile 332, triangle 322 ; dispersion de ±8 %). Conforme si couleur, forme et taille
+  (±20 %) concordent. Sur les épisodes à une pièce : 59/60 hexagones, 55/60 étoiles, 62/63 triangles et 59/64 cercles
+  reconnus conformes. Les pièces non conformes se règleront avec les photos (`so101 photo --state defaut_couleur`).
+  Seules les pièces de la zone de prise (le carré blanc de gauche, avec une marge : x 0 à 0,26 m, y −0,26 à −0,06 m) comptent :
+  les câbles, le bras et les pièces déjà déposées sont ignorés.
+  Les traits fins (bord de ruban, câble) ne sont pas des pièces : côté mini 8 px, jamais plus de 3,5 fois plus long que large.
+- **Arrêter** (page) : le bras retourne au repos tout de suite (mouvement droit des articulations, 3 s), puis la boucle s'arrête et
+  le bras est relâché (les moteurs sont coupés, comme avec Ctrl+C, mais bras replié). Ce n'est pas compté comme un échec de la
+  pièce, et le robot ne repart que sur **Marche**. `rollout_v2.py --control` lit le `control.json` de la page toutes les 10 images.
+- La file de la page est numérotée dans l'ordre où les pièces seront prises (1 = la plus proche du pied du bras), pas de gauche à droite.
+- `docs/outils.md` : les outils d'analyse et de données que lance Claude, sortis du menu.
+
+### Modifié
+- **Menu allégé** : 6 entrées (préparer, enregistrer, mode automatique, tester un modèle, données, plus). Les outils
+  Rerun / jumeau / préparation des données ne sont plus dans le menu mais dans `docs/outils.md`.
+
+### Corrigé
+- **« Préparer » (menu 4 → 4) s'arrêtait au découpage entraînement / test** (`FileNotFoundError` sur
+  `meta/episodes/chunk-000/file-001.parquet`). C'était la cause de l'échec de la préparation `formes_v2` du
+  9 novembre. HEX_V2 a été enregistré en deux séances : ses métadonnées d'épisodes sont réparties sur deux fichiers.
+  La fusion de LeRobot 0.6.1 les regroupe dans un seul fichier, mais garde pour chaque épisode le numéro de fichier
+  d'origine. `fix_episode_file_columns` fait pointer chaque épisode vers le fichier où il est vraiment.
+
+### Hors dépôt
+- **Cycle automatique complet dans le jumeau** (`smolvla_formes_v2_cible`, trois pièces : cercle, triangle, hexagone, posées
+  dans la zone de prise) : les trois sont prises puis déposées dans trois cases différentes de la zone d'échange, sans
+  échec, avec les deux autres pièces effacées à chaque prise. Synchrone : 13 à 16 s par pièce (prise vers le pas 175 à 234).
+  Asynchrone : prises plus tôt (pas 131 à 184), mêmes dépôts. Le temps de calcul réel du modèle et les à-coups n'y sont pas
+  mesurés : c'est la boucle, pas la fluidité.
+- **Le modèle v2 dans le jumeau, sans le bras** (`smolvla_formes_v2_cible`, final) : cercle en (0,115 ; −0,165) pris en
+  4,0 s, bout de pince à 1,0 cm de la pièce ; hexagone en (0,080 ; −0,200) pris en 5,8 s, à 0,2 cm. Après la prise,
+  le modèle n'a rien appris (les épisodes sont coupés) : sur le bras, c'est le trajet de dépose qui prend le relais.
+  Sur le jeu de test (une image sur 200, sur ce PC) : perte 0,319, écart du geste sur 0,5 s de 2,4° à la base,
+  3,5° à l'épaule et 4,0° au coude.
+- **Premier entraînement v2** (`smolvla_formes_v2_cible`, Runpod L40S, pod `zqziry651ess4o`, démarré à 11:14 UTC le
+  12 novembre). 0,85 s par étape, mémoire 20 Go, 74 images/s. `eval_loss` : 0,272 (400), 0,252 (1 600),
+  **0,250 (2 000)**, 0,302 (2 800), 0,260 (3 200), 0,298 (4 400). Elle remonte alors que la perte d'entraînement
+  descend à 0,08, mais elle est mesurée surtout sur les MULTI que ce modèle n'a pas appris (voir la recette
+  régularisée).
+- **Données v2 prêtes à entraîner** (sur ce PC). `formes_v2` est préparé à partir de CERCLE, HEX, STAR, TRIANGLE,
+  POUBELLE et des 4 MULTI effacés : 326 épisodes, 294 pour l'entraînement et 32 pour le test. Quatre jeux en sont
+  tirés : `formes_v2_cible_{train,test}` (état de 10 valeurs) et `formes_v2_coupe_{train,test}` (6 valeurs). Côté
+  entraînement : 51 352 images après la coupe, 3,5 Go à envoyer pour chacun des deux jeux, car les vidéos complètes
+  partent. Traducteur `calibration/traducteur_v2.json` : degré 2, 294 saisies, erreur sur des zones jamais vues
+  1,6° (base), 5,3° (épaule), 7,9° (coude), 7,8° (poignet). 74 épisodes d'entraînement sur 294 reçoivent sa
+  posture.
+- Copies effacées des 4 jeux MULTI : la cible est trouvée dans 37 épisodes sur 40 (rien n'est effacé dans les 3
+  autres), 91 pièces effacées. Les vues du dessus et du PC sont propres. Dans la vue paysage, une pièce qui recouvre
+  la cible à l'image reste en partie, parce qu'on protège la cible.
+- MULTI enregistré (10 épisodes par forme, pièces côte à côte, souvent collées, pas empilées).
+- POUBELLE_V2 : 39 épisodes. L'ancien n° 4 est retiré (pince fermée à vide). L'ancien n° 10, retiré par erreur à
+  cause de l'ancienne règle de prise, a été remis en recopiant la version à 39 épisodes de la corbeille. Les 6
+  épisodes MULTI enregistrés là par erreur sont retirés.
+- Jeux v1 locaux (CERCLE_1, HEX_1, STAR_2, TRIANGLE_1, 5,6 Go) mis à la corbeille après avoir vérifié qu'ils sont sur
+  Hugging Face avec le même nombre d'épisodes et d'images.
+- La préparation `formes_v2` (menu 4 → 4) s'est arrêtée en route (dossier `_prep_formes_v2` incomplet). Elle est à
+  relancer quand POUBELLE et MULTI seront enregistrés.
+- Contrôle qualité des 247 épisodes v2 de ce PC (CERCLE 64, HEX 60, STAR 60, TRIANGLE 63) : aucune image perdue,
+  aucun saut du leader. Un seul épisode à revoir, **STAR_V2 n° 34** (pas de prise détectée : la pince s'est fermée
+  presque à fond, de 0,5 à 8 %, alors qu'une étoile tenue reste vers 9 à 20 %). La pièce a sans doute été manquée.
+- **Traducteur ĝ sur les jeux v2** (HEX, STAR, TRIANGLE : 182 saisies ; CERCLE_V2 était à la corbeille de ce PC
+  après son envoi). Positions de la pièce en mètres dans le repère ArUco ; erreur moyenne sur des zones du tapis
+  jamais vues (9 zones, chacune prédite par les autres) :
+
+  | Degré | Base | Épaule | Coude | Flexion du poignet |
+  |---|---:|---:|---:|---:|
+  | 2 | 2,0° | 4,4° | 6,7° | 7,8° |
+  | 3 | 2,5° | 8,8° | 10,7° | 10,4° |
+
+  Pour comparaison, deux positions à 3 cm d'écart diffèrent de 6,5° à la base, 10 à 11° à l'épaule, 15° au coude et
+  5 à 7° au poignet. Le degré 2 est retenu : la base, l'épaule et le coude distinguent deux pièces voisines, pas la
+  flexion du poignet.
+- Trajets de dépose tirés des 246 démos v2 (CERCLE_V2 restauré compris), grille 2 × 2 retenue : les 4 cases sont
+  atteintes à 2 à 5 mm près. Sans le cercle, la case 2-2 (en bas à droite) ne l'était pas (44 mm).
+- Chaîne v2 essayée de bout en bout sur des copies liées de HEX_V2 (entraînement) et TRIANGLE_V2 (test) : 60 épisodes,
+  10 530 images au lieu de 19 792 après la coupe, état de 10 valeurs, images lues par LeRobot.
+- **Pas d'entraînement SmolVLA sur le jeu « cible »**, fait sur ce PC à partir de `smolvla_formes_v1` (les poids de
+  `smolvla_base` ne sont pas sur ce PC, le wifi était trop lent pour les télécharger). La perte passe de 0,43 à 0,35 en
+  deux pas et `state_proj` (960 × 32) apprend sur les 10 valeurs. SmolVLA complète l'état par des zéros jusqu'à 32
+  valeurs, mais sa configuration (comme celle de `smolvla_base`) annonce toujours un état de 6 valeurs.
+  **Attention aux essais :** un modèle « cible » lancé avec `lerobot-rollout` ne reçoit que les 6 valeurs du bras, et
+  la cible est remplacée par des zéros sans aucun message. Il faudra l'essayer avec notre propre boucle, qui ajoute
+  ĝ(p\*) à l'état (à écrire).
+- Accroche de l'essai contrôlée hors ligne, sans le bras : `smolvla_formes_v1` sur 60 images de CERCLE_V2 n° 3 donne
+  2 blocs de 50 ordres, en degrés comme les vrais ordres, le 2e calculé en 0,43 s. Pas encore essayé sur le bras.
+
+### Modifié
+- Menu 4 renuméroté : 1 et 2 Rerun, 3 qualité, 4 préparer, 5 posture cible, 6 trajets de dépose, 7 envoyer,
+  8 commandes d'entraînement, 9 diagnostic. Menu 3 → 3 : revoir un essai.
+- Jumeau : les cartes de distorsion de l'objectif sont calculées une fois par caméra, plus à chaque image
+  (`twin/fit.py`, 70 ms gagnés par image simulée).
+
+## 2026-10-23
+
+### Ajouté
+- **Jumeau numérique, étape 1 : les trois caméras calées** (`robot_control/twin/`, `scripts/calibrate_twin.py`,
+  résultat dans `calibration/twin/cameras.json`). Sans damier : les 4 ArUco (48 mm, corrigé plus bas) et la hauteur de la caméra du
+  dessus (82,6 cm) donnent l'échelle ; la vue du dessus sert de plan métrique du tapis (1 px = 1 mm) pour caler la
+  focale, la distorsion et la pose des deux caméras latérales sur des milliers de points du quadrillage. Sur 50
+  séries d'images des jeux v2 : dessus 0,15 px d'erreur sur les marqueurs ; vue basse fixe (`paysage`, f ≈ 709 px) dont
+  le centre varie de 0,2 à 1,3 mm ; caméra du PC (`pc`, f ≈ 549 px) dont la pose bougée exprès est gardée par épisode
+  (`moved_poses`). Contrôle indépendant fait une fois à la main : le cylindre orange triangulé depuis les 3 vues se
+  reprojette à 0,1 à 0,9 px.
+- **Page web du jumeau** (`scripts/twin_viewer.py`, `robot_control/twin/web/`) : scène 3D (tapis, ArUco, bras SO-101 d'après
+  le URDF, 3 caméras calées), les 3 vues réelles d'un épisode avec le jumeau en transparence (distorsion de l'objectif
+  reproduite), lecture de l'épisode, bras plein = position mesurée et bras fantôme = ordre du leader, curseurs de la
+  pose du pied du bras et des articulations. Serveur local (127.0.0.1) ; three.js chargé depuis un CDN.
+  `scripts/export_twin_episode.py DATASET ÉPISODE...` prépare les épisodes (hors Git).
+- **Échelle du monde corrigée de 4 %** : un gros carré du tapis fait 5 cm (le fabricant imprime la grille au millimètre) et
+  mesurait 52 mm dans la première calibration. Les ArUco imprimés à partir du PDF de 50 mm mesurent donc 48 mm
+  (`MARKER_SIDE_M`) et la caméra du dessus est à 82,6 cm, pas 86 (`--height`). `scripts/calibrate_twin.py` mesure maintenant
+  le pas du quadrillage sur la vue métrique (9,96 mm après correction, attendu 10) pour que cet écart se voie tout de suite.
+  Les calibrations des caméras et du bras ont été refaites dans cette échelle.
+- **Bras calé dans le jumeau** (`scripts/fit_arm_pose.py`, `robot_control/twin/grasps.py`, `calibration/twin/arm_base.json`) :
+  à chaque saisie et chaque dépôt (détectés par le signal de la pince), le bout de la pince doit être sur la pièce, dont la
+  position est vue par la caméra du dessus. 181 saisies des 4 formes (363 points) fixent la pose du pied du bras
+  (x 0,270 m, y 0,035 m, cap −96,5°), le décalage entre le zéro des angles LeRobot et celui du modèle 3D (poignet −12°,
+  coude +2,3°, épaule +3,6°, pan et roulis ≈ 0) et le point d'outil. Erreur du bout de pince : 23 mm avant, 10 mm après ;
+  8,2 mm sur le triangle, non utilisé pour l'ajustement. Le décalage du poignet dépend de l'échelle du monde : il valait −18°
+  avec l'échelle fausse. Contrôle indépendant dans les caméras latérales (32 saisies du
+  cercle) : écart du bout de pince projeté à la pièce orange, médiane 25 → 12 px dans `pc` et 15,5 → 6,9 px dans
+  `paysage`, environ 6 mm. Une silhouette vue du dessus ne voit pas ces erreurs de hauteur : `scripts/fit_arm_base.py`
+  (silhouette, `arm_base_silhouette.json`) reste comme recoupement de la position et du cap.
+- **Ouverture de la pince** : 1,32° par % (amplitude de 132° de la calibration) avec le zéro à −8° ; le cylindre (29 mm,
+  tenu à 14,4 %) tombe entre des mâchoires écartées de 29 mm sur le modèle. L'ancien réglage (110° sur 100 %) serrait les
+  mâchoires d'environ 8 mm.
+- **Cellule v2 entièrement en 3D** (`calibration/twin/scene.json`, `robot_control/twin/scene.py`) : tapis (610 × 448 mm) avec
+  sa grille dessinée au pas de 10 mm et lignes majeures tous les 5 cm, 9 bandes blanches, 4 ArUco de 48 mm dans leur
+  bordure blanche (textures générées, relues par le détecteur dans les tests), table, boîte blanche ouverte
+  (120 × 84 × 60 mm, hauteur triangulée avec la vue basse) et les 4 pièces (cercle 29 mm ; hexagone, triangle et étoile
+  dimensionnés d'après leur surface vue du dessus ; épaisseur 13,4 mm supposée la même pour toutes). Le même fichier sera
+  lu par la page et, plus tard, par le simulateur. La page rejoue la saisie : la pièce est à sa position de départ, suit le
+  bout de la pince entre la saisie et le dépôt, puis reste à sa position d'arrivée (le bout de pince de la page tombe à
+  7–11 mm de la pièce, comme l'ajustement). Case « scène simulée complète dans les caméras » pour comparer au réel, case
+  « photo du tapis » pour comparer le tapis simulé à la photo. Couleurs réglées pour approcher les moyennes de la vue du
+  dessus (tapis ~104/126/106 simulé contre 112/133/121 réel : encore un peu plus sombre et plus jaune). Pas encore
+  modélisés : rapporteurs et chiffres du tapis, trou de la boîte, pièce de poubelle, fond de la salle.
+- **Simulateur du jumeau : essayer le modèle ou le bras sans le bras** (`robot_control/twin/sim.py`, `dynamics.py`, `rollout.py`,
+  `model_policy.py`, `scripts/sim_rollout.py`). MuJoCo rend les 3 caméras calibrées (distorsion de l'objectif comprise) ; les ArUco
+  rendus retombent à 0,3 px (dessus) et 0,7 px (caméras latérales) des positions de la calibration. Le bras suit les ordres
+  comme le vrai : un premier ordre par articulation, mesuré sur les 64 enregistrements du cercle (erreur par pas 0,15–0,5°
+  contre 0,9–1,9° si le bras copiait l'ordre). La saisie est une règle, pas de la physique : la pince prend la pièce quand
+  elle se ferme dessus (ouverture proche de la largeur de la pièce, bout de pince à moins de 25 mm), la porte, la lâche
+  quand elle s'ouvre. `ChunkScheduler` reproduit la chronologie des vrais essais (latence du modèle mesurée, synchrone ou
+  asynchrone avec fondu). Réussite = pièce posée dans la zone d'échange.
+  **Vérification** : `scripts/sim_rollout.py replay` rejoue les ordres réels de l'opérateur : 39 épisodes sur 44 réussis (cercle
+  10/11, hexagone 11/12, étoile 7/9, triangle 11/12), bras à 0,9–1,2° près. Les échecs viennent surtout d'un bout de pince à plus
+  de 25 mm de la pièce à la fermeture (précision de la calibration, ~10 mm). Premier essai du modèle `smolvla_formes_v1` en boucle
+  fermée (async, bruit ×0,3, latence 0,47 s mesurée) : la boucle tourne et l'épisode s'ouvre dans la page, échec attendu (ce modèle
+  a été entraîné sur l'ancien montage de caméras). **Aucun modèle v2 n'a encore été essayé** : il n'est pas encore entraîné.
+- **Rendu moins « propre » : fonds réels + réglage du bras** (`robot_control/twin/plates.py`, `look.py`, `scripts/build_plates.py`,
+  `fit_camera_look.py`, `measure_realism.py`, `calibration/twin/look.json`). Une caméra fixe voit la même cellule à chaque image ;
+  la médiane de chaque pixel là où le bras et la pièce ne sont pas (masques tirés du simulateur) donne une photo de la cellule
+  vide : mur, câbles, rapporteurs et chiffres du tapis, carton de la boîte, bruit et compression de la caméra. Le simulateur ne
+  dessine plus que le bras et la pièce par-dessus. Sur le bras, un gain de couleur et un flou mesurés par caméra (dessus : gain
+  0,88, flou 1,2 px, le gradient des bords passe de 188 à 141 comme le réel). Similarité des représentations visuelles de
+  SmolVLA entre une vraie image et son jumeau (50 images par caméra) : simulation seule 0,976 / 0,970, avec fonds réels
+  0,991 / 0,991, deux vraies images voisines 0,997 / 0,998. Les fonds sont régénérés par `scripts/build_plates.py`
+  (`robot_control_data/twin_plates/`, hors Git) ; la caméra du PC (bougée exprès) prend la pose de l'épisode qui a servi au fond.
+- Bibliothèque 3D : extra `twin` (MuJoCo) ; modèle du SO-101 (dépôt public SO-ARM100) dans
+  `robot_control_data/so101_model_src/` (hors Git).
+
+- **Asynchrone amélioré** : client `scripts/robot_client_ramp.py` qui fond l'ancien paquet dans le nouveau (fondu
+  linéaire sur le recouvrement) au lieu de la fusion fixe 0,3 / 0,7 de LeRobot ; seuil de demande du paquet suivant 0,7
+  (à 0,5 la file se vide) ; bruit de départ 0,3 par défaut. `scripts/replay_async.py` rejoue la logique du client avec le
+  vrai modèle sans le bras : plus grand pas 43,7° (LeRobot) → 9,0°, secousse 1,81 → 0,31 (opérateur 0,24). **Pas
+  essayé sur le bras.** Mesures dans `docs/entrainement-runpod.md` §5.
+
+### Corrigé
+- `robot_control/modes/workflows.py` ne compilait pas (chaîne coupée par un retour à la ligne, commit `0eb4d56`) :
+  `so101 test-model` ne démarrait pas. Nouveau test qui compile tous les fichiers de `robot_control/` et `scripts/`.
+
+### Corrigé
+- **Scène : le quadrillage ne couvre que le rectangle bordé par les ArUco** (collés dans les angles, vérifié sur la vraie image :
+  autour, le tapis est uni) ; avant, la grille allait jusqu'au bord du tapis. **Zones définies par les lignes, pas par le ruban**
+  (`zones` de `scene.json`) : la prise est le carré de 15 × 15 cm et l'échange le carré de 10 × 10 cm bordés par les lignes
+  majeures du quadrillage ; le ruban du carré de gauche est collé juste à l'extérieur, celui de droite est un repère approximatif
+  (décalé de ~17 mm en y). Les zones sont tracées en cyan et magenta dans la vue 3D.
+- Hauteurs des couches (tapis, ruban, marqueurs) ramenées à 0,1–0,5 mm : à 1,2 mm, la parallaxe décalait les marqueurs de ~2 px
+  dans les caméras basses.
+- **Page du jumeau : ancienne pose du pied du bras mémorisée dans le navigateur.** La première version de la page enregistrait la
+  pose au chargement (−90°, avant calibrage) et la laissait passer par-dessus la pose calibrée : le bout de pince tombait à
+  54 mm de la pièce au lieu de 11 mm (mesuré en réinjectant l'ancienne valeur), d'où des mâchoires décalées de plusieurs
+  centimètres. L'ancienne clé est purgée ; une pose réglée à la main n'est mémorisée que si on bouge un curseur ; la page
+  indique « calibrée » ou « réglée à la main » et un bouton « ↺ calibrée » revient à la pose de `arm_base.json`.
+- Page du jumeau : quand la caméra du dessus ne retrouve pas la pièce (6 épisodes sur 9 à l'arrivée : les caméras surexposent
+  et l'hexagone ou l'étoile deviennent presque blancs), la pièce restait à l'origine, sur l'ArUco 0. Sa position est
+  maintenant déduite du bout de pince à la saisie ou au dépôt et l'écran l'indique (« pièce estimée »). Les 9 épisodes
+  exportés ont été rechargés un par un : aucune erreur, aucune image manquante, bout de pince à 0–14 mm de la pièce.
+
+### Modifié
+- `logs/` (journaux du serveur asynchrone) ignoré par Git.
+
+### Hors dépôt
+- Nettoyage (corbeille) : copie du dépôt SO-ARM100 réduite à `Simulation/` (350 → 23 Mo : sans `.git`, CAD, STL, médias ;
+  `git clone https://github.com/TheRobotStudio/SO-ARM100` la refait), 5 épisodes exportés de test supprimés (242 → 115 Mo,
+  `scripts/export_twin_episode.py` les régénère), fichiers XML de rendu générés, `logs/`. Paquets installés dans le venv :
+  `grpcio` (extra `async`), `mujoco` (extra `twin`) et leurs dépendances (matplotlib, glfw, pyopengl, absl-py, etils…).
 
 ## 2026-10-20
 
@@ -39,6 +400,33 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   bruit initial atténue fortement les allers-retours ; bruit nul testé hors matériel uniquement.
 - MuJoCo installé sur le PC de Tim ; modèle CAD et banque d'observations dans `robot_control_data/simulation/`,
   poids, mesures et résultats dans `outputs/`. Aucun entraînement, envoi ou mouvement du vrai bras.
+
+### Ajouté
+- `so101 diagnose-training <journal>` (menu Données et entraînement, 5) : lit le journal de `lerobot-train`, donne
+  la meilleure étape de validation, détecte sur-apprentissage, plateau ou courbe encore descendante, et nomme la
+  sauvegarde à tester en premier.
+- `scripts/diagnose_model.py` : mesure un modèle sans le bras (erreur, dispersion entre départs aléatoires,
+  rugosité, saut entre paquets, `--noise-scale` pour diviser le bruit). Premières mesures dans
+  `docs/entrainement-runpod.md` §5 : le hasard explique les secousses dans un paquet, pas le saut entre paquets.
+- **Mode asynchrone** pour SmolVLA (`so101 test-model`, mode 3) : serveur de politique + client LeRobot, paquets
+  fondus, bruit de départ réglable (`scripts/policy_server.py`). Demande `grpcio` (extra `async` du projet) ;
+  commandes testées, **pas essayé sur le bras**.
+
+### Modifié
+- **Consignes courtes, dans le style de SmolVLA** (moins de 30 caractères, verbe d'abord) : « Pick the yellow
+  hexagon », « Pick the red triangle », « Trash the defective piece »… La préparation les écrit sur la copie ;
+  les enregistrements ne sont pas touchés.
+- Recette SmolVLA : **14 passages** (≈ 20 000 étapes, comme le blog) au lieu de 5, **10 sauvegardes** au lieu de 5 ;
+  le nombre de passages se choisit dans `so101 train-commands`.
+
+### Corrigé
+- **Noms de caméras échangés dans les enregistrements du 19 octobre** : la caméra près du PC (celle qu'on bouge
+  exprès pour la robustesse) était enregistrée sous `paysage`, et la vue basse fixe sous `pc`. La préparation
+  (`so101 prepare`) échange maintenant les deux noms sur la copie des jeux `CERCLE_V2`, `HEX_V2`, `STAR_V2` et
+  `TRIANGLE_V2` ; les enregistrements d'origine ne sont pas touchés. Les prochains enregistrements doivent
+  porter les bons noms (menu 5 → 2 → 3).
+- Images de référence `pc.jpg` et `paysage.jpg` échangées (`calibration/cameras/`), descriptions des vues
+  corrigées : `pc` = la caméra qu'on bouge exprès, `paysage` = la vue basse fixe.
 
 ## 2026-10-19
 

@@ -383,9 +383,19 @@ la main) est retirée. Lorsque la vérification conduit à s'abstenir sur une pi
 est remise en fin de file plutôt que de bloquer le tri ; après trois abstentions, elle est signalée à
 l'opérateur.
 
-La consigne est écrite à partir d'un gabarit fixe (« *Pick the defective star and place it in the
-trash* ») : elle n'est jamais rédigée librement. Le choix manuel de la cible ne sert qu'aux phases de
+La consigne est écrite à partir d'un gabarit fixe (« *Trash the defective star* ») : elle n'est jamais rédigée librement. Le choix manuel de la cible ne sert qu'aux phases de
 test, pour contrôler chaque situation une par une.
+
+**Réalisation.** La file est tenue par la caméra du dessus, seule source de vérité : à chaque tour, les pièces sont
+segmentées (écart à la photo de la cellule vide, séparées par teinte quand elles se touchent, contour affiné par la couleur
+de la pièce), puis jugées. Une pièce est conforme si sa famille de couleur (orange, jaune, vert, rouge), son contour (rond,
+triangle ou étoile ; un cercle et un hexagone ne se distinguent pas à 25 pixels de large, la couleur les départage) et son aire
+en mm² (contour posé sur le plan du dessus de la pièce, caméra calibrée) concordent avec la forme annoncée, à ±20 % près.
+Les aires de référence sont mesurées sur 326 épisodes et dispersées de ±8 % seulement : cercle 527, hexagone 458,
+étoile 332, triangle 322 mm². Sur les épisodes à une pièce, 59/60, 55/60, 62/63 et 59/64 pièces sont reconnues conformes, les
+autres tombant à tort en « non conforme », soit environ 5 % de pièces conformes envoyées à la poubelle. Les pièces défectueuses
+seront réglées avec les photos prévues. L'ordre est celui de la distance au pied du bras ; une pièce échouée deux fois (à
+3 cm près) est abandonnée.
 
 ### 5.4 Traducteur de coordonnées
 
@@ -633,6 +643,13 @@ un écart de 12 à 16 unités pendant toute la saisie. La politique est alors in
 enregistré une fois au bras meneur est rejoué vers la poubelle ou vers une case de la zone d'échange :
 dépose répétable, case connue exactement, ce que le Stäubli exige.
 
+Une première version de ces trajets est tirée des démonstrations elles-mêmes, qui en contiennent un chacune. Pour
+chaque case d'une grille posée sur la zone d'échange, on garde le trajet qui lâche la pièce le plus près du centre de
+la case (bout de pince par cinématique directe), sans saut de plus de 8° entre deux ordres. Le trajet commence à la
+posture de saisie de sa propre démonstration. Au départ, l'écart avec la posture réelle du bras, Δ = q<sub>t₀</sub> − a<sub>0</sub>,
+est donc ajouté aux ordres puis s'efface linéairement en 15 pas (0,5 s) : a'<sub>k</sub> = a<sub>k</sub> + max(0, 1 − k/15) Δ.
+Avec une grille 2 × 2 et les 246 démonstrations v2, les quatre cases sont atteintes à 2 à 5 mm près.
+
 ### 5.12 Algorithme
 
 **Algorithme 1. Une décision de 3-Monkeys.**
@@ -719,6 +736,25 @@ autres : elle mesure la capacité à traiter une position jamais vue.
 comparée à l'écart réel entre les postures de deux positions voisines et à la variabilité des
 démonstrations pour une même position. Rotation du poignet exclue.*
 
+**Montage v2, repère des marqueurs.** Sur les enregistrements v2 (hexagone, étoile, triangle : 182 saisies), la
+position de la pièce est mesurée en mètres dans le repère de l'ArUco 0, par la caméra du dessus calibrée. Elle est
+contrôlée par le bout de la pince à l'instant de la saisie (cinématique directe, section 7), et remplacée par lui en cas
+de désaccord de plus de 3 cm. Les 182 saisies sont regroupées en neuf zones du tapis, et chaque zone est prédite à
+partir des huit autres :
+
+| Degré | Base | Épaule | Coude | Flexion du poignet |
+|---|---:|---:|---:|---:|
+| 2 | **2,0°** | **4,4°** | **6,7°** | 7,8° |
+| 3 | 2,5° | 8,8° | 10,7° | 10,4° |
+| Écart entre deux positions à 3 cm | 6,5° | 10 à 11° | 15° | 5 à 7° |
+
+*Tableau 6 bis. Erreur moyenne absolue du traducteur v2 sur des zones jamais vues.*
+
+Le degré 2 l'emporte : les pièces n'occupent que la zone d'alimentation (20 × 13 cm), et le degré 3 y extrapole
+mal. La base, l'épaule et le coude distinguent deux pièces voisines ; la flexion du poignet, non : elle dépend surtout
+de l'opérateur. Le traducteur retenu (`calibration/traducteur_v2.json`) est ajusté sur les seuls épisodes
+d'entraînement.
+
 Trois enseignements. **(i)** Sur un jeu homogène (le cercle), l'erreur sur la base (1,7°) est près de
 cinq fois plus petite que l'écart entre deux positions voisines (7,9°) : la posture cible désigne sans
 ambiguïté une pièce parmi ses voisines, même sur une position jamais vue. **(ii)** Sur les trois autres
@@ -784,6 +820,17 @@ $$
 qui reste informatif aux extrêmes : un résultat de 10 sur 10 correspond à un taux réel compris entre 72 et
 100 %. Nous ne concluons qu'aux écarts qui dépassent ces intervalles.
 
+**Instrumentation des essais.** Chaque essai sur le bras est enregistré dans un fichier Rerun [21] :
+à chaque pas de contrôle, la posture mesurée, l'ordre envoyé, la durée du pas et, un pas sur trois, les
+images ; à chaque bloc calculé par la politique, les 50 ordres prévus, sous deux formes : la valeur prévue
+de chaque articulation aux pas où elle sera jouée, et le trajet prévu du bout de la pince en 3D, par la
+cinématique directe du URDF dans le repère des marqueurs. Le bras est placé dans ce repère par la pose du pied
+et les décalages de zéro des articulations ajustés sur 181 saisies (`calibration/twin/arm_base.json`). Sur
+trois postures, le bout de pince calculé coïncide à moins de 1 mm avec celui du jumeau MuJoCo. Un essai raté
+se relit donc ainsi : la politique a-t-elle prévu un trajet vers la pièce que le bras n'a pas suivi
+(exécution), ou un trajet à côté (perception) ? Le temps de calcul de chaque bloc et le saut entre deux blocs
+s'y lisent directement. Le fichier porte le résultat de l'essai dans son nom.
+
 ---
 
 ## 8. Données de la v2
@@ -800,11 +847,32 @@ politique tolère un montage qui n'est jamais exactement le même d'une séance 
 |---|---:|---|
 | Hexagone, étoile, triangle, cercle | 60 chacun | pièce seule, posée partout, coins compris |
 | Pièces non conformes (un seul jeu, consigne « defective piece ») | 40 | saisir une pièce plus grande ou plus petite |
-| Plusieurs pièces | 4 × 10 | pièce collée ou empilée à une autre : la cible doit être lue |
+| Plusieurs pièces | 4 × 5 | pièce posée sur une autre : la cible doit être lue ; les pièces côte à côte sont collées dans les images, éq. (11) |
 | Distracteurs ajoutés | à volonté | pièces collées dans les images des démonstrations, éq. (11) |
 
 *Tableau 8. Données de la v2. Les postures cibles de tous les épisodes sont déduites du signal de la
 pince, éq. (10).*
+
+**Mise en forme pour l'entraînement.** Chaque épisode est coupé dix images après la saisie : au-delà, le bras suit
+un trajet rejoué (section 5.11) et non la politique. Les épisodes sans saisie sont écartés. Deux jeux sont écrits à
+partir des mêmes épisodes et de la même coupe : l'un avec l'état augmenté (9), l'autre avec l'état seul. Ils servent à
+entraîner les deux politiques de l'expérience E4. Dans le premier, η = 25 % des épisodes d'entraînement, tirés une
+fois pour toutes, reçoivent la posture prédite par ĝ au lieu de la vraie, éq. (10). Le jeu de test reçoit toujours la
+vraie posture. Sur l'hexagone, la coupe ramène 19 792 images à 10 530.
+SmolVLA complète l'état par des zéros jusqu'à 32 valeurs, quelle que soit la forme annoncée par sa configuration (6 valeurs pour
+`smolvla_base`). L'entraînement sur l'état augmenté est vérifié (la couche `state_proj` reçoit les 10 valeurs). À
+l'exécution, en revanche, l'état augmenté doit être construit par notre boucle : la boucle standard de LeRobot ne
+transmettrait que les 6 valeurs du bras, et la cible deviendrait silencieusement un vecteur nul.
+
+**Contrôle des démonstrations avant l'entraînement.** Chaque épisode est vérifié à partir de ses seules
+valeurs articulaires et horodatages : images perdues (trous dans les horodatages), absence de saisie
+(signal de la pince, éq. (10)), saut de plus de 25° d'une articulation du leader entre deux images (une main
+ne va pas aussi vite : défaut de lecture du bras ou du bus), attente de plus de 3 s avant le premier
+mouvement, durée hors de [0,5 ; 1,6] fois la médiane du jeu. Ces mesures sont écrites comme propriétés des
+fichiers Rerun des épisodes. Un serveur de catalogue local [21] les indexe, et la liste des épisodes à revoir
+est obtenue par une requête sur ce catalogue, sur tous les jeux à la fois. Le même catalogue ouvre n'importe
+quel épisode dans le visualiseur, et le jumeau peut en rejouer les ordres à côté du vrai bras pour mesurer
+l'écart entre simulation et réalité.
 
 ---
 
@@ -953,10 +1021,30 @@ Avec 50 commandes à 30 Hz et une demande à 35 commandes restantes, le tampon e
 5. N'ajouter un faible lissage ou une limite de vitesse/accélération que si des secousses subsistent : lissage = retard, donc vérifier qu'il ne dégrade pas la prise. Ne pas lisser arbitrairement la pince ni toucher aux gains/calibrations moteur à l'aveugle.
 
 
-**État de livraison : diagnostic uniquement.** Le correctif des commandes périmées est préparé mais
-**pas intégré au programme**. Le facteur de bruit n'a pas été ajouté au mode automatique. Aucun
-réglage du vrai bras n'a changé. La vérification du correctif porte sur trois cas isolés, pas sur
-la suite de tests de la dernière version distante ni sur le matériel.
+**Correctifs intégrés le 16 novembre.** `LiveChunker` filtre maintenant les commandes périmées même
+lorsque la file est vide. `so101 auto --noise-scale FACTEUR` transmet le facteur au calcul des paquets
+sur le bras et au jumeau : **0,3 par défaut**, **1 pour retrouver le bruit habituel**, valeurs finies
+de 0 à 1 seulement. Le facteur multiplie le bruit initial du modèle, jamais les commandes finales.
+L'asynchrone et le fondu sont conservés ; pas de lissage ajouté, de changement de poids, de gains,
+de calibration, de détection de prise ou de trajet de dépose. L'essai v2 isolé (`test-model`, mode 4)
+conserve son comportement ; cette option concerne le mode automatique.
+
+Le défaut du modèle reste `reg_step2000`, choisi précédemment par l'équipe. Pour tester le modèle
+final analysé, le nommer explicitement :
+
+```powershell
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --noise-scale 0.3
+```
+
+Cette commande pilote du matériel et conserve les garde-fous et la confirmation de mouvement.
+Pour revenir au bruit habituel, remplacer `0.3` par `1`. Pour le jumeau, ajouter `--jumeau`.
+La validation logicielle comprend les résultats retardés/entièrement périmés, le premier paquet,
+la validation du facteur, sa transmission à la session et au prédicteur. Aucun essai physique
+n'a été lancé : l'effet sur la réussite de prise doit encore être mesuré avec l'accord de l'opérateur.
+Validation finale sur ce PC : **519 tests réussis, 17 ignorés** (ressources optionnelles absentes).
+Le vrai prédicteur de session a également produit un paquet de 50 commandes à six valeurs avec
+le modèle régularisé, bruit 0,3 : résultat identique au diagnostic à graine identique (écart maximal
+0), sans connexion au matériel.
 
 **Sources et reproduction.** Modèle et configurations :
 [Hugging Face, révision analysée](https://huggingface.co/Wall-E-Romo/smolvla_formes_v2_cible_reg/tree/a9f33b3f065c93e8b3747d4923b8198fe6998fc6).
@@ -1070,3 +1158,5 @@ version complète du défi, destinée au grand public, se trouve dans [defi-3-si
     [arXiv:1906.05838](https://arxiv.org/abs/1906.05838).
 20. M. Andrychowicz *et al.* Hindsight Experience Replay. *NeurIPS*, 2017.
     [arXiv:1707.01495](https://arxiv.org/abs/1707.01495).
+21. Rerun. *The Data Layer for Physical AI* (SDK 0.33 : enregistrement, visualiseur, catalogue).
+    [rerun.io/docs](https://rerun.io/docs/overview/what-is-rerun).

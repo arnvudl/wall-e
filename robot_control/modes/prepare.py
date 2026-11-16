@@ -24,15 +24,17 @@ from robot_control.modes.record import DATASET_ORG
 
 # Instructions in English: the language models inside SmolVLA / pi0.5 were
 # pretrained mostly on English text, so short English instructions are the
-# safest. One instruction per shape; the colour helps tell pieces apart.
+# safest. SmolVLA's pretraining labels were rewritten to under 30 characters starting with an action verb
+# (blog "Improving task annotations"): we follow that style. One instruction per shape; the colour helps
+# tell pieces apart. The exchange zone is the default destination, so it is not repeated.
 SHAPE_INSTRUCTIONS = {
-    "hex": "Pick the yellow hexagon and place it in the exchange zone",
-    "star": "Pick the green star and place it in the exchange zone",
-    "etoile": "Pick the green star and place it in the exchange zone",
-    "tri": "Pick the red triangle and place it in the exchange zone",
-    "circle": "Pick the orange circle and place it in the exchange zone",
-    "cercle": "Pick the orange circle and place it in the exchange zone",
-    "rond": "Pick the orange circle and place it in the exchange zone",
+    "hex": "Pick the yellow hexagon",
+    "star": "Pick the green star",
+    "etoile": "Pick the green star",
+    "tri": "Pick the red triangle",
+    "circle": "Pick the orange circle",
+    "cercle": "Pick the orange circle",
+    "rond": "Pick the orange circle",
 }
 # Recordings of defective pieces going to the trash. A defect can be the colour itself, so these
 # instructions name the shape only; the orchestrator writes the same words.
@@ -40,6 +42,11 @@ TRASH_KEYS = ("poubelle", "trash")
 SHAPE_NAMES = {"hex": "hexagon", "star": "star", "etoile": "star", "tri": "triangle",
                "circle": "circle", "cercle": "circle", "rond": "circle"}
 TEST_EVERY = 10
+# The 19 October recordings stored the camera next to the PC under "paysage" and the low fixed view under
+# "pc" (the PC camera is the one moved on purpose). Preparation swaps the two names on a copy; recordings
+# made after the setup was corrected already carry the right names.
+SWAPPED_CAMERA_DATASETS = ("CERCLE_V2", "HEX_V2", "STAR_V2", "TRIANGLE_V2")
+SWAPPED_CAMERAS = ("pc", "paysage")
 
 
 @dataclass
@@ -56,11 +63,11 @@ def suggest_instruction(dataset_name: str) -> str:
     lowered = dataset_name.lower()
     if any(key in lowered for key in TRASH_KEYS):
         shape = next((name for key, name in SHAPE_NAMES.items() if key in lowered), "piece")
-        return f"Pick the defective {shape} and place it in the trash"
+        return f"Trash the defective {shape}"
     for key, instruction in SHAPE_INSTRUCTIONS.items():
         if key in lowered:
             return instruction
-    return "Pick the piece and place it in the exchange zone"
+    return "Pick the piece"
 
 
 def proposed_instruction(source: SourceDataset) -> str:
@@ -73,6 +80,65 @@ def proposed_instruction(source: SourceDataset) -> str:
     if len(source.tasks) == 1 and source.tasks[0].lower().startswith("pick"):
         return source.tasks[0]
     return suggest_instruction(source.name)
+
+
+def needs_camera_swap(dataset_name: str) -> bool:
+    return dataset_name.removeprefix("so101_") in SWAPPED_CAMERA_DATASETS
+
+
+def swap_camera_keys(root: Path, first: str, second: str) -> None:
+    """Exchange the names of two cameras in a dataset folder (a copy: never call it on a recording).
+    Touches the feature list, the statistics, the per-episode columns and the video folders."""
+    import pandas as pd
+
+    root = Path(root)
+    a, b = f"observation.images.{first}", f"observation.images.{second}"
+
+    def swapped(key: str) -> str:
+        return b if key == a else a if key == b else key
+
+    for name in ("info.json", "stats.json"):
+        path = root / "meta" / name
+        data = json.loads(path.read_text(encoding="utf-8"))
+        target = data["features"] if name == "info.json" else data
+        renamed = {swapped(key): value for key, value in target.items()}
+        if name == "info.json":
+            data["features"] = renamed
+        else:
+            data = renamed
+        path.write_text(json.dumps(data, indent=4), encoding="utf-8")
+
+    def swap_in_column(column: str) -> str:
+        return column.replace(a, "@@swap@@").replace(b, a).replace("@@swap@@", b)
+
+    for path in (root / "meta" / "episodes").rglob("*.parquet"):
+        frame = pd.read_parquet(path)
+        frame.columns = [swap_in_column(c) for c in frame.columns]
+        frame.to_parquet(path)
+
+    videos = root / "videos"
+    (videos / a).rename(videos / "_swap_tmp")
+    (videos / b).rename(videos / a)
+    (videos / "_swap_tmp").rename(videos / b)
+
+
+def fix_episode_file_columns(root: Path) -> int:
+    """LeRobot 0.6.1's merge writes the episodes' metadata of a source recorded in several sessions into one file, but
+    keeps each episode's "meta/episodes/file_index" from its source: the split then looks for a file that does not
+    exist. Point every episode at the file it is really in. Returns how many rows were wrong."""
+    import pandas as pd
+
+    fixed = 0
+    for path in sorted((Path(root) / "meta" / "episodes").glob("chunk-*/file-*.parquet")):
+        chunk, file = int(path.parent.name.split("-")[1]), int(path.stem.split("-")[1])
+        table = pd.read_parquet(path)
+        wrong = (table["meta/episodes/chunk_index"] != chunk) | (table["meta/episodes/file_index"] != file)
+        if wrong.any():
+            fixed += int(wrong.sum())
+            table["meta/episodes/chunk_index"] = chunk
+            table["meta/episodes/file_index"] = file
+            table.to_parquet(path, index=False)
+    return fixed
 
 
 def episode_tasks_after_merge(episode_counts: list[int], instructions: list[str]) -> dict[int, str]:
@@ -159,10 +225,16 @@ def prepare_for_training(
         datasets = []
         for source in sources:
             root = source.root
-            if needs_reencoding(source.video_info, target):
-                log(f"  {source.name} : copie puis réencodage en H.264 (quelques minutes)...")
+            swap = needs_camera_swap(source.name)
+            reencode = needs_reencoding(source.video_info, target)
+            if swap or reencode:
                 root = work / source.root.name
                 shutil.copytree(source.root, root)
+            if swap:
+                log(f"  {source.name} : caméras pc et paysage échangées (sur la copie)...")
+                swap_camera_keys(root, *SWAPPED_CAMERAS)
+            if reencode:
+                log(f"  {source.name} : réencodage en H.264 (quelques minutes)...")
                 reencode_dataset(LeRobotDataset(f"{DATASET_ORG}/{source.root.name}", root=root), rgb_encoder=fast_encoder())
             datasets.append(LeRobotDataset(f"{DATASET_ORG}/{source.root.name}", root=root))
 
@@ -174,6 +246,11 @@ def prepare_for_training(
         modify_tasks(merged, episode_tasks=episode_tasks_after_merge(counts, instructions))
 
         log("  Mise de côté du jeu de test...")
+        del merged
+        gc.collect()
+        fixed = fix_episode_file_columns(merged_dir)
+        if fixed:
+            log(f"  ({fixed} épisodes pointaient vers un fichier de métadonnées inexistant : corrigé)")
         merged = LeRobotDataset(merged_repo, root=merged_dir)
         splits = train_test_split(merged.meta.total_episodes, held_out_episodes_after_merge(counts))
         split_dataset(merged, splits=splits, output_dir=work / "split")

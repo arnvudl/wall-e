@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import datetime
+from pathlib import Path
 
 from robot_control import config
+from robot_control.modes.async_inference import DEFAULT_NOISE_SCALE, validate_noise_scale
 from robot_control.hardware.port_registry import load_known_ports, resolve_port_for_id
 from robot_control.hardware.session import ArmConnectionError
 from robot_control.modes.calibrate import run_calibrate, run_calibrate_leader
@@ -160,6 +162,12 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("install", help="Installer ce PC : calibrations du dépôt, ports, caméras, moteurs")
     subparsers.add_parser("prepare", help="Préparer les données pour l'entraînement (fusion, consignes, jeu de test)")
     subparsers.add_parser("train-commands", help="Générer les commandes d'entraînement (Runpod / serveur de l'école)")
+    diagnose_parser = subparsers.add_parser(
+        "diagnose-training", help="Lire le journal d'un entraînement : meilleure étape, sur-apprentissage, plateau"
+    )
+    diagnose_parser.add_argument("log", help="Fichier train_<modèle>.log copié depuis le pod ou le serveur")
+    diagnose_parser.add_argument("--steps", type=int, default=None, help="Nombre total d'étapes (pour nommer la sauvegarde à tester)")
+    diagnose_parser.add_argument("--save-every", type=int, default=None, help="Une sauvegarde toutes les N étapes (save_freq)")
     test_model_parser = subparsers.add_parser("test-model", help="Tester un modèle sur le bras (essais notés ou correction DAgger)")
     test_model_parser.add_argument("--follower-id", required=True)
     test_model_parser.add_argument("--leader-id", required=True)
@@ -227,6 +235,54 @@ def build_parser() -> argparse.ArgumentParser:
     visualize_parser = subparsers.add_parser("visualize", help="Relit un épisode enregistré")
     visualize_parser.add_argument("--name", default="triangle_good")
     visualize_parser.add_argument("--episode", type=int, default=0)
+
+    rerun_parser = subparsers.add_parser("rerun", help="Revoir dans Rerun : un épisode en 3D, la qualité de tous, un essai du modèle")
+    rerun_sub = rerun_parser.add_subparsers(dest="rerun_mode", required=True)
+    rerun_episode = rerun_sub.add_parser("episode", help="Un épisode : bras en 3D dans la cellule, caméras en place, courbes")
+    rerun_episode.add_argument("dataset", help="ex. STAR_V2")
+    rerun_episode.add_argument("episode", type=int)
+    rerun_episode.add_argument("--jumeau", action="store_true", help="le jumeau MuJoCo rejoue les mêmes ordres, à côté")
+    rerun_episode.add_argument("--images-jumeau", type=int, default=0, metavar="N",
+                               help="images du jumeau toutes les N images (lent : environ 1 s par image ; 6 = 5 par seconde)")
+    rerun_episode.add_argument("--une-image-sur", type=int, default=1, metavar="N", help="alléger : une image des caméras sur N")
+    rerun_quality = rerun_sub.add_parser("qualite", help="Contrôle de tous les épisodes, et catalogue Rerun")
+    rerun_quality.add_argument("datasets", nargs="*", help="par défaut : tous les jeux _V2 de ce PC")
+    rerun_quality.add_argument("--catalogue", action="store_true", help="ouvrir tous les épisodes dans le catalogue Rerun")
+    rerun_quality.add_argument("--images", type=int, default=0, metavar="N",
+                               help="mettre les images des caméras dans les fichiers du catalogue (une sur N)")
+    rerun_open = rerun_sub.add_parser("ouvrir", help="Ouvrir un fichier Rerun (par défaut le dernier essai du modèle)")
+    rerun_open.add_argument("path", nargs="?")
+
+    remove_parser = subparsers.add_parser("retirer", help="Retirer des épisodes ratés d'un enregistrement (l'ancien va à la corbeille)")
+    remove_parser.add_argument("dataset", help="ex. POUBELLE_V2")
+    remove_parser.add_argument("episodes", type=int, nargs="+")
+    remove_parser.add_argument("--yes", action="store_true", help="sans confirmation")
+    auto_parser = subparsers.add_parser("auto", help="Mode automatique : la file d'attente des pièces, le robot les prend (page de suivi)")
+    auto_parser.add_argument("--follower-id", default="mon_bras_follower")
+    auto_parser.add_argument("--leader-id", default="mon_bras_leader")
+    auto_parser.add_argument("--model", default=None, help="modèle SmolVLA v2 (défaut : smolvla_formes_v2_cible_reg_step2000)")
+    auto_parser.add_argument("--jumeau", action="store_true", help="dans le jumeau numérique, sans le bras")
+    auto_parser.add_argument("--pieces", default=None, help='jumeau : "circle:0.12:-0.15 star:0.06:-0.22" (forme:x:y en mètres)')
+    auto_parser.add_argument("--inference", choices=["sync", "async"], default="async",
+                             help="inférence des paquets : asynchrone (défaut, le bras n'attend pas le modèle) ou synchrone")
+    auto_parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_NOISE_SCALE,
+                             help="facteur de bruit du modèle entre 0 et 1 : 0.3 par défaut, 1 = habituel (réel et jumeau)")
+    auto_parser.add_argument("--port", type=int, default=8765, help="port de la page de suivi")
+    auto_parser.add_argument("--sans-page", action="store_true", help="pas de page, seulement le terminal")
+    auto_parser.add_argument("--demarrer", action="store_true", help="démarrer tout de suite (sinon : bouton Marche)")
+    auto_parser.add_argument("--une-fois", action="store_true", help="s'arrêter quand il n'y a plus de pièce à prendre")
+    auto_parser.add_argument("--tolerance", type=float, default=None, help="tolérance de taille d'une pièce conforme (défaut 0,20)")
+    auto_parser.add_argument("--skip-check", action="store_true")
+    auto_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
+    subparsers.add_parser("vide", help="Photo de la cellule vide (sans pièce, bras au repos), pour effacer les pièces pendant les essais v2")
+    erase_parser = subparsers.add_parser("effacer", help="Copies des enregistrements avec les pièces autres que la cible effacées")
+    erase_parser.add_argument("datasets", nargs="*", help="par défaut : les jeux MULTI de ce PC")
+    target_parser = subparsers.add_parser("cible", help="v2 : posture cible et coupe après la prise, à partir d'un jeu préparé")
+    target_parser.add_argument("name", help="nom du jeu préparé (so101_<nom>_train et _test)")
+    target_parser.add_argument("--part", type=float, default=0.25, help="part des épisodes qui reçoivent la posture du traducteur")
+    drop_parser = subparsers.add_parser("depose", help="v2 : trajets de dépose par case de la zone d'échange, tirés des démos")
+    drop_parser.add_argument("datasets", nargs="*", help="par défaut : tous les jeux _V2 de ce PC (POUBELLE donne le trajet vers la poubelle)")
+    drop_parser.add_argument("--grille", type=int, nargs=2, default=[2, 2], metavar=("LIGNES", "COLONNES"))
 
     run_parser = subparsers.add_parser("run", help="Pipeline complet (stub)")
     run_parser.add_argument("--skip-check", action="store_true")
@@ -360,6 +416,11 @@ def _dispatch(args: argparse.Namespace) -> int:
 
         return run_train_commands(HF_LEROBOT_HOME)
 
+    if args.mode == "diagnose-training":
+        from robot_control.modes.diagnose import run_diagnose_training
+
+        return run_diagnose_training(Path(args.log), save_every=args.save_every, total_steps=args.steps)
+
     if args.mode == "results":
         from robot_control.modes.evaluation import format_summary, summarize
 
@@ -408,6 +469,96 @@ def _dispatch(args: argparse.Namespace) -> int:
 
     if args.mode == "visualize":
         return run_visualize(args.name, args.episode)
+
+    if args.mode == "retirer":
+        from robot_control.rerun_view.episode import dataset_root
+        from robot_control.target.dataset_edit import remove_episodes
+
+        root = dataset_root(args.dataset)
+        if not root.is_dir():
+            print(f"Introuvable : {root}")
+            return 1
+        print(f"{args.dataset} : retirer les épisodes {', '.join(map(str, args.episodes))}. Les suivants seront renumérotés ; "
+              "l'enregistrement actuel ira à la corbeille.")
+        if not args.yes and input("Confirmer ? (o/N) : ").strip().lower() != "o":
+            print("Annulé.")
+            return 0
+        try:
+            kept = remove_episodes(root, args.episodes)
+        except (KeyError, RuntimeError, FileExistsError) as error:
+            print(error)
+            return 1
+        print(f"Fait : {kept} épisodes gardés. On peut continuer à enregistrer sous le même nom.")
+        return 0
+
+    if args.mode == "auto":
+        from robot_control.modes import auto_mode
+        from robot_control.auto.real import DEFAULT_MODEL
+
+        if args.jumeau:
+            return auto_mode.run_auto_twin(args.model or "Wall-E-Romo/smolvla_formes_v2_cible",
+                                           args.pieces or auto_mode.DEFAULT_TWIN_PIECES, args.inference, args.port,
+                                           not args.sans_page, args.demarrer, noise_scale=args.noise_scale)
+        follower_port = _resolve_port(None, args.follower_id)
+        if follower_port is None:
+            return 1
+        cameras = _cameras_from_args([])
+        if not cameras:
+            return 1
+        if not _require_recent_check(args.skip_check):
+            return 1
+        if not _confirm_movement(args.yes):
+            return 1
+        return auto_mode.run_auto_real(follower_port, args.follower_id, cameras, lerobot_backend_name(), args.model or DEFAULT_MODEL,
+                                       args.port, not args.sans_page, args.demarrer, args.une_fois, args.tolerance, args.inference,
+                                       noise_scale=args.noise_scale)
+
+    if args.mode == "vide":
+        from robot_control.hardware.camera_store import load_cameras as configured_cameras
+        from robot_control.target.live_scene import capture_empty_cells
+
+        cameras = configured_cameras(config.CAMERA_CONFIG_PATH)
+        if not cameras:
+            print("Caméras pas encore configurées (menu 5 → 2).")
+            return 1
+        input("Retirez toutes les pièces du tapis, bras au repos, caméras à leur place pour la séance. Entrée...")
+        for name, path in capture_empty_cells(cameras).items():
+            print(f"  {name} : {path}")
+        print("Cellule vide gardée. Ne bougez plus les caméras pendant les essais.")
+        return 0
+
+    if args.mode == "effacer":
+        from lerobot.utils.constants import HF_LEROBOT_HOME
+
+        from robot_control.modes.rerun_tools import local_datasets
+        from robot_control.modes.target_prep import run_erase
+
+        datasets = args.datasets or [d for d in local_datasets() if d.startswith("MULTI") and not d.endswith("_EFFACE")]
+        return run_erase(datasets, HF_LEROBOT_HOME)
+
+    if args.mode == "cible":
+        from lerobot.utils.constants import HF_LEROBOT_HOME
+
+        from robot_control.modes.target_prep import run_target
+
+        return run_target(args.name, HF_LEROBOT_HOME, share=args.part)
+
+    if args.mode == "depose":
+        from robot_control.modes.rerun_tools import local_datasets
+        from robot_control.modes.target_prep import run_drops
+
+        datasets = args.datasets or [d for d in local_datasets() if not d.endswith("_EFFACE")]
+        return run_drops(datasets, *args.grille)
+
+    if args.mode == "rerun":
+        from robot_control.modes import rerun_tools
+
+        if args.rerun_mode == "episode":
+            return rerun_tools.run_episode(args.dataset, args.episode, twin=args.jumeau,
+                                           twin_pictures_every=args.images_jumeau, every=args.une_image_sur)
+        if args.rerun_mode == "qualite":
+            return rerun_tools.run_quality(args.datasets, pictures_every=args.images, serve=args.catalogue)
+        return rerun_tools.run_open(args.path)
 
     if args.mode == "record":
         follower_port = _resolve_port(None, args.follower_id)

@@ -1,0 +1,112 @@
+"""The loop of the automatic mode.
+
+Each turn: look at the mat (source), outline and judge every piece (conformity), drop the pieces already delivered,
+order the rest (queue), take the first one that is not abandoned (runner), note how it went, look again. Nothing is
+decided from memory: the camera is the only truth, so a piece pushed away or put back by hand is simply seen again.
+
+The loop only runs while the page (or the terminal) says "marche". "Arrêter" lets the piece in progress end
+(the arm goes back to rest by itself) and holds the next one.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Callable
+
+from robot_control.auto.queue import Attempts, next_piece, waiting_pieces
+from robot_control.auto.state import AutoState, annotate
+from robot_control.target.conformity import analyse
+
+
+@dataclass
+class RunResult:
+    success: bool
+    note: str = ""
+    seconds: float = 0.0
+    stopped: bool = False        # the user pressed Arrêter: not a failure of the piece
+
+
+class AutoController:
+    """`source`: snapshot() -> RGB top picture, empty (RGB), top_camera, base_xy, tip_xy.
+    `runner`: run(piece, case) -> RunResult. `cases`: the exchange cells to fill, in turn."""
+
+    def __init__(self, source, runner, scene: dict, state: AutoState, cases: list[str], tolerance: float | None = None,
+                 sleep: Callable[[float], None] = time.sleep, idle_s: float = 2.0):
+        self.source, self.runner, self.scene, self.state, self.cases = source, runner, scene, state, cases
+        self.tolerance, self.sleep, self.idle_s = tolerance, sleep, idle_s
+        self.attempts = Attempts()
+        self.delivered = self.trashed = self.failed = 0
+        self.case_index = 0
+
+    def look(self):
+        image = self.source.snapshot()
+        if hasattr(self.source, "detect"):              # the twin knows its pieces: no picture analysis
+            return image, self.source.detect()
+        kwargs = {} if self.tolerance is None else {"tolerance": self.tolerance}
+        pieces = analyse(image, self.source.empty, self.source.top_camera, self.source.base_xy, self.source.tip_xy, **kwargs)
+        return image, pieces
+
+    def queue_of(self, pieces: list) -> list:
+        """The pieces still to move, numbered 1, 2, 3 in the order they will be taken (what the page draws)."""
+        queue = waiting_pieces(pieces, self.scene, self.source.base_xy)
+        for rank, piece in enumerate(queue, start=1):
+            piece.number = rank
+        return queue
+
+    def publish(self, image, pieces, queue, current=None) -> None:
+        abandoned = {p.number for p in pieces if self.attempts.abandoned(p.centre_m)}
+        self.state.save_view(annotate(image, pieces, current.number if current else None, abandoned))
+        self.state.set(queue=[{"n": p.number, "label": p.label, "conform": p.conform, "raisons": p.reasons,
+                               "x_mm": round(p.centre_m[0] * 1000), "y_mm": round(p.centre_m[1] * 1000),
+                               "etat": "abandonnée" if p.number in abandoned else ("en cours" if current and p.number == current.number else "attend")}
+                              for p in queue],
+                       current=None if current is None else current.number,
+                       delivered=self.delivered, trashed=self.trashed, failed=self.failed)
+
+    def turn(self) -> str:
+        """One decision. Returns "idle" (nothing to take), "ran" or "stopped"."""
+        image, pieces = self.look()
+        queue = self.queue_of(pieces)
+        target = next_piece(queue, self.attempts)
+        running = self.state.wants_to_run()
+        self.publish(image, queue, queue, target if running else None)
+        if target is None:
+            waiting = len(queue)
+            self.state.set(status="en attente", message="Aucune pièce à prendre." if not waiting
+                           else f"{waiting} pièce(s) abandonnée(s) après {self.attempts.maximum} échecs.")
+            return "idle"
+        if not running:
+            self.state.set(status="arrêté")
+            return "stopped"
+        case = self.cases[self.case_index % len(self.cases)]
+        where = "poubelle" if not target.conform else case
+        self.state.set(status="marche")
+        self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
+        result = self.runner.run(target, case)
+        if result.success:
+            if target.conform:
+                self.delivered += 1
+                self.case_index += 1
+            else:
+                self.trashed += 1
+            self.state.log(f"Pièce {target.number} : fait en {result.seconds:.0f} s. {result.note}".strip())
+        elif result.stopped:
+            self.state.set_run(False)
+            self.state.set(status="arrêté")
+            self.state.log(f"Pièce {target.number} : {result.note}.")
+        else:
+            self.failed += 1
+            self.attempts.failed(target.centre_m)
+            self.state.log(f"Pièce {target.number} : échec ({result.note}).")
+        return "ran"
+
+    def run(self, max_turns: int | None = None, stop_when_empty: bool = False) -> None:
+        turns = 0
+        while max_turns is None or turns < max_turns:
+            outcome = self.turn()
+            turns += 1
+            if outcome == "idle" and stop_when_empty:
+                return
+            if outcome != "ran":
+                self.sleep(self.idle_s)

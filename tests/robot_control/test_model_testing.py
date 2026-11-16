@@ -92,3 +92,34 @@ def test_camera_mismatch_lists_what_this_pc_cannot_provide():
     model = ["observation.images.trepied", "observation.images.statif"]
     assert camera_mismatch(model, None, CAMS) == sorted(model)
     assert camera_mismatch(["observation.images.globale"], None, CAMS) == []
+
+
+def test_a_traced_trial_runs_lerobot_rollout_through_the_rerun_script(tmp_path):
+    from robot_control.modes.test_model import TRACE_SCRIPT, traced_rollout_argv
+
+    argv = traced_rollout_argv("python.exe", tmp_path / "essai.rrd", ["--policy.path=x", "--duration=40"])
+    assert argv[:2] == ["python.exe", str(TRACE_SCRIPT)]
+    assert argv[2:5] == ["--rrd", str(tmp_path / "essai.rrd"), "--"]
+    assert argv[5:] == ["--policy.path=x", "--duration=40"]
+    assert "--viewer" in traced_rollout_argv("python.exe", tmp_path / "e.rrd", [], viewer=True)
+
+
+def test_each_trial_file_is_named_after_the_model_and_the_time_then_its_result(tmp_path):
+    from datetime import datetime
+
+    from robot_control.modes.test_model import mark_trial, trial_file
+
+    path = trial_file(tmp_path, "smolvla_formes_v2", datetime(2026, 11, 9, 14, 3, 7))
+    assert path == tmp_path / "smolvla_formes_v2_20261109-140307.rrd"
+    path.write_bytes(b"x")
+    marked = mark_trial(path, "r")
+    assert marked.name == "smolvla_formes_v2_20261109-140307_reussi.rrd" and marked.is_file() and not path.exists()
+    assert mark_trial(tmp_path / "absent.rrd", "e") is None
+
+
+def test_a_v2_trial_runs_lerobot_rollout_through_the_v2_script(tmp_path):
+    from robot_control.modes.test_model import V2_SCRIPT, v2_rollout_argv
+
+    argv = v2_rollout_argv("python.exe", "case_2_1", ["--policy.path=x"], rrd=tmp_path / "e.rrd")
+    assert argv == ["python.exe", str(V2_SCRIPT), "--case", "case_2_1", "--rrd", str(tmp_path / "e.rrd"), "--", "--policy.path=x"]
+    assert "--rrd" not in v2_rollout_argv("python.exe", "case_1_1", [])

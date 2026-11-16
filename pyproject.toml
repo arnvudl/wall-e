@@ -7,6 +7,8 @@ dependencies = [
     "lerobot[feetech,core-scripts]",
     "opencv-python",
     "pyserial",
+    # Rerun views and the local catalog of episodes (so101 rerun ...).
+    "rerun-sdk[datafusion]",
 ]
 
 [project.optional-dependencies]
@@ -18,7 +20,11 @@ sim = [
 ]
 # Run SmolVLA / pi0.5 models on this PC (needs an NVIDIA card; see scripts/setup.ps1).
 models = [
-    "lerobot[pi,smolvla,peft]",
+    "lerobot[pi,smolvla,peft,async]",
+]
+# Digital twin of the cell (3D scene, simulated cameras).
+twin = [
+    "mujoco",
 ]
 # Train locally (Linux GPU recommended; on Windows enable Developer Mode for checkpoint links).
 train = [

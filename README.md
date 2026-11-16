@@ -54,7 +54,7 @@ calibrations versionnées dans [`calibration/`](calibration/).
 
 ## Atelier virtuel (sans bras ni caméras)
 
-Sur ce PC, MuJoCo et le modèle 3D sont installés. **Menu 6**, ou :
+Sur ce PC, MuJoCo et le modèle 3D sont installés. L’ancien atelier reste accessible en ligne de commande :
 
 ```powershell
 so101 sim
@@ -97,3 +97,19 @@ révision fixe dans `robot_control_data/simulation/`, les résultats vont dans `
 ```powershell
 .venv\Scripts\python.exe -m pytest
 ```
+
+
+## Réduire les secousses du modèle en mode automatique
+
+`so101 auto` garde l'inférence asynchrone et utilise maintenant un facteur de bruit de **0,3**.
+Le régler avec `--noise-scale 0.5`, ou revenir au bruit habituel avec `--noise-scale 1`.
+Le réglage vaut aussi pour `--jumeau`. Les poids du modèle ne changent pas.
+Le modèle par défaut reste `reg_step2000` ; pour le modèle final analysé :
+
+```powershell
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --noise-scale 0.3
+```
+
+Cette commande utilise le vrai bras après ses garde-fous et sa confirmation de mouvement.
+Les mesures hors matériel montrent moins de commandes irrégulières ; la réussite de prise reste
+à comparer sur le bras. Voir le rapport technique, section 9.2.

@@ -60,7 +60,7 @@ fait le travail.
 ```mermaid
 flowchart LR
     V["🙈 Celui qui voit<br/>vision"] -- "étoile 1 en (3, 1)<br/>étoile 2 en (3, 3), ratée" --> P["🙊 Celui qui parle<br/>orchestrateur"]
-    P -- "« Pick the defective star… »<br/>+ ??? laquelle ???" --> O["🙉 Celui qui obéit<br/>bras SmolVLA"]
+    P -- "« Trash the defective star »<br/>+ ??? laquelle ???" --> O["🙉 Celui qui obéit<br/>bras SmolVLA"]
     O --> T["Table"]
 ```
 
@@ -217,13 +217,18 @@ trajet enregistré une fois** : vers la poubelle, ou vers la case k de la zone d
 - **Une partie des postures cibles venant du traducteur** plutôt que de la vraie posture, pour qu'il
   tolère ses petites erreurs.
 
-**Les données : on refait tout, d'un coup, dans le montage v2** (320 épisodes, suivis dans le menu 2) :
+**Les données : on refait tout, d'un coup, dans le montage v2** (300 épisodes, suivis dans le menu 2) :
 
 | Cas | Épisodes |
 |---|---:|
 | Une pièce seule, par forme (hexagone, étoile, triangle, cercle) | 4 × 60 |
 | Pièce non conforme vers la poubelle, toutes formes dans un seul jeu | 40 |
-| Pièce collée ou empilée à une autre | 4 × 10 |
+| Pièce posée sur une autre (les pièces côte à côte sont collées dans les images après coup) | 4 × 5 |
+
+**La chaîne est prête** (menu 4) : « Préparer » (4) fusionne les jeux, puis « posture cible » (5) écrit deux jeux,
+`…_cible` (épisodes coupés juste après la prise, avec la posture cible) et `…_coupe` (mêmes épisodes, sans cible). On
+entraîne un modèle sur chacun : c'est la comparaison décisive. « Trajets de dépose » (6) garde, pour chaque case de la
+zone d'échange, le trajet de démo qui y lâche le plus près.
 
 Formes mélangées, pièces posées **partout** (coins compris), et tous les 10 épisodes une caméra bougée
 un peu : le modèle doit supporter un montage jamais remis exactement au même endroit (détail :
@@ -238,13 +243,29 @@ en mode simple (un paquet de gestes, une courte pause de calcul, le paquet suiva
 **Comment on saura que ça marche :** on entraîne deux v2, une avec la posture cible et une sans, et on
 compare leur taux de bonne pièce sur les mêmes scènes à plusieurs pièces. C'est le test décisif.
 
+**Le mode automatique** (menu 3, `so101 auto`). Tout est automatique : la caméra du dessus voit les pièces, une **file
+d'attente** choisit la suivante (la plus proche du bras d'abord), le robot la prend et la dépose, puis on regarde de nouveau
+le tapis. Une pièce **conforme** va dans la zone d'échange, une pièce **non conforme** est jetée à la poubelle. Une pièce
+ratée deux fois est mise de côté. La page ne sert qu'à voir la file et à appuyer sur **Marche** ou **Arrêter**. Une pièce est
+conforme si sa couleur, sa forme et sa taille (±20 %) sont celles de sa forme ; tout est mesuré par la caméra du dessus,
+calibrée en millimètres. Prochaine séance : [seance-2026-11-16.md](seance-2026-11-16.md).
+
+**Voir ce qui se passe : Rerun.** On ne devine plus, on regarde :
+- **un épisode** (`docs/outils.md`) : le bras en 3D sur le vrai tapis, les trois caméras à leur place, l'ordre du
+  leader et la mesure du bras pour chaque articulation, le moment de la prise ;
+- **le même épisode à côté du jumeau** (`docs/outils.md`) : MuJoCo rejoue les mêmes ordres, on voit l'écart ;
+- **la qualité de tous les épisodes** (`docs/outils.md`) avant d'entraîner : images perdues, pas de prise, saut
+  du leader, attente, durée anormale ; la liste des épisodes à revoir, et tous les épisodes dans un catalogue ;
+- **chaque essai du modèle** (menu 3 → 1 puis 3 → 3) : ce que le modèle avait prévu, bloc par bloc, en 3D.
+  Quand la pince part à côté, on voit si le modèle a visé à côté (il voit mal) ou si le bras n'a pas suivi.
+
 ## 7. L'ordre
 
 ```mermaid
 flowchart LR
     A["✅ Traducteur testé<br/>✅ v1 testée (16 oct.)"] --> B["19 oct.<br/>Montage v2 : caméras 16:9<br/>+ ArUco aux coins"]
     B --> C["Nouvelles références<br/>caméras + 20 points<br/>du traducteur"]
-    C --> D["Enregistrer la v2<br/>320 épisodes (menu 2)"]
+    C --> D["Enregistrer la v2<br/>300 épisodes (menu 2)"]
     D --> E["Préparer : posture cible<br/>+ pièces collées"]
     E --> F["Entraîner v2<br/>avec et sans cible"]
     F --> G["Garde-fous 3-Monkeys<br/>+ contrôle 3D<br/>puis P-Robo"]
@@ -252,7 +273,7 @@ flowchart LR
 
 ## 8. Tester sans remonter la cellule
 
-Depuis le 20 octobre, **menu 6 / `so101 sim`** ouvre un atelier virtuel MuJoCo sur le PC. On peut voir
+Depuis le 20 octobre, **`so101 sim`** ouvre un atelier virtuel MuJoCo sur le PC. On peut voir
 le bras bouger, ralentir, avancer image par image, comparer les commandes d'une démonstration avec
 celles du modèle et piloter les six articulations au clavier. Aucun bras ni aucune webcam n'est utilisé.
 
@@ -291,9 +312,11 @@ jeu de test v2, réduire le bruit de départ à 0,3 diminue de 84 % l'irrégular
 calculées, tout en réduisant l'écart au geste démontré. **Ce n'est pas un taux de réussite sur le bras.**
 Le dernier code d'Arnaud (`94f61d2`) rend déjà le mode automatique asynchrone, mais conserve le bruit
 normal. Un bug de commandes périmées a aussi été reproduit si le calcul arrive après épuisement
-de la file. Son correctif est préparé, pas appliqué.
+de la file. Ce bug est corrigé : les commandes déjà dépassées ne sont plus rejouées.
 
-À intégrer puis comparer avec accord matériel : filtrer ces commandes, rendre le facteur de bruit
-réglable et essayer 0,5 puis 0,3, en conservant les poids et la logique de prise/dépose. Vérifier le
+Le mode automatique utilise maintenant un bruit de **0,3 par défaut**, réglable avec
+`so101 auto --noise-scale 0.5` ; `--noise-scale 1` rétablit le bruit habituel. Le réglage s’applique
+aussi au jumeau (`--jumeau`). Les poids et la logique de prise/dépose sont conservés.
+Il reste à comparer la réussite sur le bras avec accord matériel. Vérifier le
 nom du modèle chargé : le défaut de `so101 auto` est `reg_step2000`, pas le modèle final `reg` indiqué
 pour ce diagnostic. Les détails et limites sont dans le rapport technique, section 9.2.

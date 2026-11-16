@@ -1,0 +1,1 @@
+"""Automatic mode: the camera sees the pieces, a queue decides which one is next, the v2 loop takes it (conform: exchange zone, non-conform: trash), then the next. A small page shows the queue and starts or stops it."""

@@ -1,0 +1,36 @@
+Thu Nov 12 11:21:38 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 0 %, 0 MiB, 46068 MiB
+Thu Nov 12 11:31:40 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 93 %, 21703 MiB, 46068 MiB
+Thu Nov 12 11:41:41 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 99 %, 21801 MiB, 46068 MiB
+Thu Nov 12 11:51:43 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21801 MiB, 46068 MiB
+Thu Nov 12 12:01:44 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21801 MiB, 46068 MiB
+Thu Nov 12 12:11:46 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 99 %, 21801 MiB, 46068 MiB
+Thu Nov 12 12:21:47 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 94 %, 21801 MiB, 46068 MiB
+Thu Nov 12 12:31:49 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21801 MiB, 46068 MiB
+Thu Nov 12 12:41:50 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 99 %, 21801 MiB, 46068 MiB
+Thu Nov 12 12:51:51 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21801 MiB, 46068 MiB
+Thu Nov 12 13:01:53 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21801 MiB, 46068 MiB
+Thu Nov 12 13:11:54 UTC 2026
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+NVIDIA L40S, 100 %, 21801 MiB, 46068 MiB

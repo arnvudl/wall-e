@@ -1,0 +1,23 @@
+[
+  {
+    "repo": "Wall-E-Romo/smolvla_formes_v2_cible",
+    "frames": 29,
+    "test_loss": 0.3190416118194317,
+    "mae_05s_deg": {
+      "shoulder_pan": 2.402894053117783,
+      "shoulder_lift": 3.4902073109122402,
+      "elbow_flex": 3.961264806311345,
+      "wrist_flex": 2.59070162519847,
+      "wrist_roll": 6.454934910868937,
+      "gripper": 1.8962743464022807
+    },
+    "mae_chunk_deg": {
+      "shoulder_pan": 4.798326365955244,
+      "shoulder_lift": 6.912737825315458,
+      "elbow_flex": 7.835361420544164,
+      "wrist_flex": 5.035213626897674,
+      "wrist_roll": 13.987662041600947,
+      "gripper": 4.5962553295051265
+    }
+  }
+]

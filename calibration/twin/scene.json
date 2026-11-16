@@ -1,0 +1,42 @@
+{
+  "note": "Cellule v2 en 3D, mesurée sur les images (vue métrique du dessus, triangulation avec la vue basse). Mètres, repère du jumeau : origine au centre de l'ArUco 0, x à droite et y vers le haut sur la vue du dessus, z vers le haut, la surface du tapis est z = 0. Les couleurs sont des valeurs de départ à ajuster en comparant avec les images réelles. Le quadrillage ne couvre que le rectangle bordé par les ArUco (collés dans les angles) ; autour, le tapis est uni. Pas encore modélisés : rapporteurs et chiffres imprimés sur le tapis, trou de la boîte, pièce de poubelle.",
+  "table": {"x": [-0.35, 1.0], "y": [-0.85, 0.45], "top_z": -0.002, "color": [236, 228, 232]},
+  "mat": {
+    "x": [-0.040, 0.570], "y": [-0.405, 0.043], "thickness": 0.002,
+    "color": [92, 116, 106], "grid_minor": 0.01, "grid_minor_color": [146, 172, 150], "grid_minor_width": 0.0005,
+    "grid_major_color": [178, 184, 132], "grid_major_width": 0.0009,
+    "grid_origin": [0.0375, -0.0385], "major_every": 5
+  },
+  "markers": [
+    {"id": 0, "x": 0.0, "y": 0.0, "yaw": 0.0, "size": 0.048, "border": 0.008},
+    {"id": 1, "x": 0.5275, "y": -0.0032, "yaw": 3.1351, "size": 0.048, "border": 0.008},
+    {"id": 2, "x": -0.0008, "y": -0.3575, "yaw": 0.0024, "size": 0.048, "border": 0.008},
+    {"id": 3, "x": 0.5276, "y": -0.3628, "yaw": 1.5774, "size": 0.048, "border": 0.008}
+  ],
+  "tapes": [
+    {"name": "carré gauche, haut", "x": [0.041, 0.184], "y": [-0.088, -0.077], "color": [250, 249, 249]},
+    {"name": "carré gauche, gauche", "x": [0.028, 0.038], "y": [-0.235, -0.091], "color": [250, 249, 249]},
+    {"name": "carré gauche, droite", "x": [0.189, 0.201], "y": [-0.236, -0.092], "color": [250, 249, 249]},
+    {"name": "carré gauche, bas", "x": [0.040, 0.185], "y": [-0.252, -0.239], "color": [250, 249, 249]},
+    {"name": "barre centrale", "x": [0.251, 0.271], "y": [-0.314, -0.060], "color": [250, 249, 249]},
+    {"name": "carré droit, haut", "x": [0.425, 0.550], "y": [-0.071, -0.061], "color": [248, 247, 246]},
+    {"name": "carré droit, bas", "x": [0.425, 0.550], "y": [-0.186, -0.176], "color": [248, 247, 246]},
+    {"name": "carré droit, gauche", "x": [0.425, 0.435], "y": [-0.176, -0.071], "color": [248, 247, 246]},
+    {"name": "carré droit, droite", "x": [0.540, 0.550], "y": [-0.176, -0.071], "color": [248, 247, 246]}
+  ],
+  "box": {"x": [0.205, 0.325], "y": [-0.390, -0.306], "height": 0.060, "wall": 0.003, "color": [200, 190, 184]},
+  "zones": {
+    "pick": {"x": [0.0375, 0.1875], "y": [-0.2385, -0.0885], "note": "carré de gauche : 15 x 15 cm bordé par les lignes majeures du quadrillage ; le ruban est collé juste à l'extérieur"},
+    "exchange": {"x": [0.4375, 0.5375], "y": [-0.1885, -0.0885], "note": "carré de droite : 10 x 10 cm bordé par les lignes majeures ; son ruban est un repère approximatif (décalé de ~17 mm en y), la zone, ce sont les lignes"}
+  },
+  "piece_height": 0.0134,
+  "piece_shapes": {
+    "circle": {"diameter": 0.0291, "color": [255, 140, 20]},
+    "hexagon": {"circumradius": 0.0131, "color": [255, 226, 60]},
+    "triangle": {"side": 0.0313, "color": [215, 35, 45]},
+    "star": {"outer_radius": 0.0159, "inner_ratio": 0.382, "color": [40, 150, 125]}
+  },
+  "pieces": [
+    {"shape": "circle", "x": 0.115, "y": -0.165, "yaw": 0.0}
+  ]
+}

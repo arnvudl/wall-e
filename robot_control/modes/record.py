@@ -132,8 +132,8 @@ def run_cameras() -> int:
 VIEW_NAMES = {
     # v2 setup (19 Oct). v1 datasets and models used globale / gauche / droite.
     "dessus": "vue de dessus, tout le tapis et les 4 marqueurs",
-    "pc": "caméra posée près du PC, vers la zone d'alimentation",
-    "paysage": "vue paysage, basse, sur la zone d'alimentation",
+    "pc": "caméra posée près du PC : c'est elle qu'on bouge un peu tous les 10 épisodes, exprès",
+    "paysage": "vue basse FIXE sur la zone d'alimentation (avec la boîte), on n'y touche pas",
 }
 
 

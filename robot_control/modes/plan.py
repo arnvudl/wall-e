@@ -26,7 +26,8 @@ _SHAPES = [("HEX", "Hexagone"), ("STAR", "Étoile"), ("TRIANGLE", "Triangle"), (
 PLAN_V2 = (
     [PlanStep(f"{key}_V2", f"{label}, pièce seule", 60) for key, label in _SHAPES]
     + [PlanStep("POUBELLE_V2", "Toute pièce non conforme, vers la poubelle", 40)]
-    + [PlanStep(f"MULTI_{key}_V2", f"{label} contre ou sur une autre pièce", 10) for key, label in _SHAPES]
+    # Only the stacked case is recorded: pieces side by side are pasted into the recorded pictures afterwards.
+    + [PlanStep(f"MULTI_{key}_V2", f"{label} SUR une autre pièce", 5) for key, label in _SHAPES]
 )
 
 
