@@ -1023,7 +1023,7 @@ Avec 50 commandes à 30 Hz et une demande à 35 commandes restantes, le tampon e
 
 **Correctifs intégrés le 16 novembre.** `LiveChunker` filtre maintenant les commandes périmées même
 lorsque la file est vide. `so101 auto --noise-scale FACTEUR` transmet le facteur au calcul des paquets
-sur le bras et au jumeau : **0,3 par défaut**, **1 pour retrouver le bruit habituel**, valeurs finies
+sur le bras et au jumeau : **0,3 au premier correctif**, puis **1 par défaut après le retour opérateur** (section 9.3), valeurs finies
 de 0 à 1 seulement. Le facteur multiplie le bruit initial du modèle, jamais les commandes finales.
 L'asynchrone et le fondu sont conservés ; pas de lissage ajouté, de changement de poids, de gains,
 de calibration, de détection de prise ou de trajet de dépose. L'essai v2 isolé (`test-model`, mode 4)
@@ -1056,6 +1056,93 @@ Code distant : commit `94f61d2`, `scripts/rollout_v2.py` (`chunk_predictor`) et
 mesures JSON, prédictions et patch préparé restent dans
 `outputs/diagnostic-smolvla-v2-2026-11-16/`, hors Git ; aucun poids ni image ajouté à Git.
 
+
+### 9.3 Retour opérateur : séparer précision, bruit et raccordement (16 novembre)
+
+**Retour reçu après le premier correctif :** le bras semble plus fluide, mais saisit à côté de la
+pièce et réussit moins bien qu'avant. Ce constat ne prouve pas que les secousses sont nécessaires
+au calcul de la trajectoire. La réduction du bruit change les commandes prédites ; l'asynchrone
+change aussi le moment où de nouvelles observations sont utilisées. Le gain d'irrégularité hors
+ligne de la section 9.2 ne suffit donc pas pour sélectionner un réglage de production.
+
+**Décision :** `so101 auto` revient à un bruit initial **1 par défaut** (réel et jumeau), sans modifier
+les poids ni le modèle chargé. L'asynchrone reste celui d'Arnaud ; `--inference sync` permet une
+référence proche de l'ancien essai v2 synchrone. Le filtrage des commandes périmées reste actif.
+Le mode asynchrone séparé du menu `test-model` (mode 3) garde son ancien réglage : cette modification
+ne change que le mode automatique et ses options.
+
+**Profil progressif expérimental, optionnel :** `--near-noise-scale` active une interpolation entre
+`--noise-scale` loin de la posture cible et ce facteur proche. Les données brutes non normalisées
+sont six articulations suivies des quatre angles cibles. Si l'état ne comporte pas dix valeurs
+finies, ce mode refuse le calcul ; aucun objectif n'est inventé pour un modèle sans cible.
+
+Soit e = max(|état[0:4] − cible[0:4]|), en degrés LeRobot. Le facteur vaut
+`proche + clamp((e − 5) / 15, 0, 1) × (loin − proche)`. À e ≥ 20°, le bruit reste habituel ; à e ≤ 5°,
+il vaut le facteur proche. Ces bornes sont des **choix expérimentaux non calibrés**, pas des distances
+en centimètres. La rotation du poignet et la pince ne définissent pas cet écart. Il est recalculé
+à chaque demande de paquet, y compris après changement de pièce ou éloignement de la cible.
+Le facteur proche doit être inférieur ou égal au facteur de départ, tous deux finis entre 0 et 1.
+
+Ce profil ne certifie pas que le bras est au-dessus de la pièce : le traducteur, la calibration et
+la détection peuvent avoir une erreur. Il modifie la génération des nouveaux paquets, pas les ordres
+qui sont déjà en file ; le fondu existant s'applique au recouvrement. Le rendu d'une posture cible
+plus calme n'est pas une garantie de saisie. Pas de filtre des ordres, de limite de vitesse, de
+changement des gains moteurs, de pince ou de trajet de dépose ajouté.
+
+**Protocole matériel à réaliser par l'équipe, après garde-fou et accord.** Nommer le même modèle
+explicitement et garder les mêmes caméras, éclairage, pièce et position. Pour chaque paire de
+conditions, alterner l'ordre A/B puis B/A, sur trois positions et plusieurs répétitions. Confirmer
+visuellement la prise et le dépôt : le seul verdict automatique de la pince n'est pas une vérité
+terrain. Noter : condition, modèle, position, prise du premier coup, décalage visible, temps et
+secousses. Le fichier `robot_control_data/auto/state.json` conserve les réglages de la session réelle
+en cours (`settings`) ; il est remplacé aux sessions suivantes, ce n'est pas un historique d'essais.
+
+```powershell
+# Référence : retrouver le comportement qui saisissait, bruit habituel et synchrone.
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference sync --noise-scale 1
+
+# Même modèle et bruit ; seule l'exécution devient asynchrone.
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 1
+
+# Comparer ensuite séparément les deux facteurs constants, toujours en asynchrone.
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 0.5
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 0.3
+
+# Enfin, comparer au bruit constant 1 : approche habituelle, réduction près de la cible.
+so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --inference async --noise-scale 1 --near-noise-scale 0.3
+```
+
+Ces commandes utilisent le vrai bras, sans contourner les confirmations. Ajouter `--jumeau` les
+applique au jumeau, dont les images synthétiques et le modèle de prise ne valident pas le succès réel.
+Une régression de précision impose de revenir à la référence, pas d'augmenter automatiquement le
+lissage. La documentation des modes reste séparée du futur protocole TCP/IP et de la validation
+visuelle des pièces : aucun changement de ces fonctions dans cette étape.
+
+**Validation hors matériel :** régressions du facteur constant, interpolation, cible absente,
+valeurs invalides, changement de cible, valeurs de poignet/pince ignorées pour la proximité, passage
+des options à la session et au jumeau, et facteur effectif transmis au prédicteur. Les poids et
+calibrations ne sont pas modifiés. Les résultats sur les observations enregistrées restent des
+comparaisons de commandes avec retour humain enregistré ; pas une preuve de réussite en boucle fermée.
+
+**Comparaison hors ligne du profil progressif.** Même modèle final régularisé, mêmes 17 observations
+et deux mêmes graines par observation que dans le diagnostic précédent ; 34 paquets supplémentaires.
+Les cibles sont celles enregistrées du jeu de test, pas celles du traducteur réel. Le profil laisse
+10 observations à bruit 1, en place 4 à bruit 0,3 et interpole les 3 autres.
+
+| Condition | Irrégularité des cinq angles (°) | Erreur sur les 15 premières commandes (°) |
+|---|---:|---:|
+| Bruit habituel 1 | 2,087 | 3,41 |
+| Bruit constant 0,5 | 0,626 | 2,55 |
+| Bruit constant 0,3 | 0,337 | 2,44 |
+| Profil progressif 1 → 0,3 | 1,562 | 3,25 |
+
+Cette comparaison ne contredit pas le retour opérateur : une erreur moyenne sur les gestes humains
+peut baisser sans que les prises du modèle en boucle fermée s'améliorent. Le profil progressif est
+préparé pour un essai contrôlé, pas sélectionné comme solution validée. Résultats et prédictions :
+`outputs/diagnostic-smolvla-v2-2026-11-16/progressive-analysis.json` et `progressive-predictions.npz`,
+hors Git. Suite de tests : **525 réussis, 17 ignorés**, avec les fonctions de calcul et de propagation
+des réglages vérifiées sans bras. Le profil continu est recalculé selon la posture ; il ne dépend
+pas d'un nombre de secondes écoulées.
 
 ## 10. Conclusion
 

@@ -6,6 +6,17 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Modifié
+- Après retour opérateur « plus fluide mais saisit à côté », le mode automatique retrouve le bruit
+  habituel **1 par défaut**, sans retirer l'asynchrone ni le filtrage des commandes périmées.
+  Référence synchrone et comparaison d'un seul facteur à la fois documentées (rapport 9.3).
+
+### Ajouté
+- `so101 auto --near-noise-scale` : profil expérimental désactivé par défaut, réduction progressive
+  du bruit près des quatre angles cibles (bornes 20° / 5°), dans la session réelle et le jumeau.
+  Aucune détection de hauteur, aucun lissage des ordres, aucun changement de pince ni de poids.
+  Réglages conservés dans l'état de session. Tests hors matériel uniquement.
+
 ### Corrigé
 - Mode automatique : les paquets arrivés après épuisement de la file ne rejouent plus les commandes
   déjà dépassées. Premier paquet et paquets entièrement périmés couverts par des régressions.

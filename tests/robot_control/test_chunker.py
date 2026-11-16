@@ -120,7 +120,7 @@ def test_auto_noise_option_is_explicit_and_rejects_invalid_values():
     from robot_control.cli import build_parser
 
     parser = build_parser()
-    assert parser.parse_args(['auto']).noise_scale == .3
+    assert parser.parse_args(['auto']).noise_scale == 1
     assert parser.parse_args(['auto', '--noise-scale', '1']).noise_scale == 1
     for invalid in ['nan', '-1', '2']:
         with pytest.raises(SystemExit):
@@ -150,6 +150,12 @@ def test_session_predictor_passes_scaled_noise_to_policy(monkeypatch):
     torch.testing.assert_close(calls[-1], torch.full((1, 4, 8), .3))
     chunk_predictor(engine, 1)(frame)
     assert calls[-1] is None
+    progressive_frame = {**frame, 'observation.state': np.zeros(10)}
+    chunk_predictor(engine, 1, near_noise_scale=.3)(progressive_frame)
+    torch.testing.assert_close(calls[-1], torch.full((1, 4, 8), .3))
+    progressive_frame['observation.state'][0] = 25
+    chunk_predictor(engine, 1, near_noise_scale=.3)(progressive_frame)
+    assert calls[-1] is None
     assert frame['__task'] == 'Pick the orange circle'
 
 
@@ -163,6 +169,7 @@ def test_auto_session_command_forwards_noise_without_starting_hardware(monkeypat
     commands = []
     result = run_auto_real('COM7', 'test_follower', {'dessus': 0, 'pc': 1, 'paysage': 2}, None,
         'Wall-E-Romo/smolvla_formes_v2_cible_reg', 8765, False, False, False, None,
-        call=lambda argv: (commands.append(argv) or 0), noise_scale=.5)
+        call=lambda argv: (commands.append(argv) or 0), noise_scale=.5, near_noise_scale=.3)
     assert result == 0
     assert commands[0][commands[0].index('--noise-scale') + 1] == '0.5'
+    assert commands[0][commands[0].index('--near-noise-scale') + 1] == '0.3'

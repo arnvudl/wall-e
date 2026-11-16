@@ -314,9 +314,30 @@ Le dernier code d'Arnaud (`94f61d2`) rend déjà le mode automatique asynchrone,
 normal. Un bug de commandes périmées a aussi été reproduit si le calcul arrive après épuisement
 de la file. Ce bug est corrigé : les commandes déjà dépassées ne sont plus rejouées.
 
-Le mode automatique utilise maintenant un bruit de **0,3 par défaut**, réglable avec
+Le premier correctif avait mis le bruit à 0,3 par défaut. Après le retour opérateur
+« plus fluide mais saisit à côté », le défaut est rétabli à **1 (habituel)**, réglable avec
 `so101 auto --noise-scale 0.5` ; `--noise-scale 1` rétablit le bruit habituel. Le réglage s’applique
 aussi au jumeau (`--jumeau`). Les poids et la logique de prise/dépose sont conservés.
 Il reste à comparer la réussite sur le bras avec accord matériel. Vérifier le
 nom du modèle chargé : le défaut de `so101 auto` est `reg_step2000`, pas le modèle final `reg` indiqué
 pour ce diagnostic. Les détails et limites sont dans le rapport technique, section 9.2.
+
+
+### Comparer la précision après le retour opérateur (16 novembre)
+
+Une commande plus lisse n'est pas forcément une meilleure prise. Le bruit habituel **1** redevient
+la référence en automatique, sur le bras comme dans le jumeau. Le fondu asynchrone d'Arnaud et le
+filtrage des commandes périmées sont conservés. L'ancien comportement synchrone se retrouve
+explicitement avec `--inference sync --noise-scale 1`, sans retirer les corrections de sécurité.
+
+Le mode progressif est une **expérience désactivée par défaut** :
+`--noise-scale 1 --near-noise-scale 0.3`. Il réduit graduellement le bruit quand les quatre angles
+mesurés approchent des quatre angles cibles. Ce n'est ni une mesure de hauteur au-dessus de la
+pièce, ni une garantie de précision. Le facteur est choisi au calcul de chaque paquet ; la file
+et le fondu empêchent une bascule instantanée. Aucun lissage, ralentissement ou changement de
+pince/dépose ajouté. Une cible inventée ou mal localisée reste un problème de vision à traiter.
+
+Comparer avec le même modèle nommé explicitement, les mêmes pièces et positions. D'abord retrouver
+une prise fiable à bruit 1, puis changer **une seule chose à la fois** (synchrone/asynchrone, facteur
+constant, enfin profil progressif). Noter les prises réelles avant les tremblements. Le protocole
+et les commandes sont dans `docs/rapport-technique.md`, section 9.3. Aucun essai matériel n'a été lancé.

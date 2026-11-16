@@ -2,7 +2,7 @@
 
 The three simulated cameras are given to the model under the names it was trained with (camera1 = top view, camera2 = PC
 camera, camera3 = low view); the state is the joint values; the random start of the flow matching can be scaled down
-(`noise_scale`, 0.3 by default in the twin: see the CHANGELOG of 23 October).
+(`noise_scale`; automatic mode defaults to normal noise 1, with an optional target-proximity experiment).
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def observation_to_batch(observation, device: str = "cpu", target=None) -> dict:
 class SmolVLAChunks:
     """Calling it with an observation returns the next chunk of orders (chunk_size x 6, in LeRobot units)."""
 
-    def __init__(self, model: str, device: str = "cuda", noise_scale: float = 1.0, seed: int = 0):
+    def __init__(self, model: str, device: str = "cuda", noise_scale: float = 1.0, seed: int = 0, near_noise_scale: float | None = None):
         import torch
         from lerobot.policies.factory import make_pre_post_processors
         from lerobot.policies.smolvla.configuration_smolvla import SmolVLAConfig
@@ -50,6 +50,9 @@ class SmolVLAChunks:
         self.policy = SmolVLAPolicy.from_pretrained(model, config=config).eval()
         self.pre, self.post = make_pre_post_processors(
             self.policy.config, pretrained_path=model, preprocessor_overrides={"device_processor": {"device": device}})
+        from robot_control.auto.noise import NoiseProfile
+
+        self.noise_profile = NoiseProfile(noise_scale, near_noise_scale)
         self.device, self.noise_scale = device, noise_scale
         self.generator = torch.Generator(device=device)
         self.generator.manual_seed(seed)
@@ -69,7 +72,11 @@ class SmolVLAChunks:
         import torch
 
         shape = (1, self.chunk_size, self.policy.config.max_action_dim)
-        noise = torch.randn(shape, device=self.device, generator=self.generator) * self.noise_scale
+        state = np.asarray(observation.state, float)[:6]
+        if self.target is not None:
+            state = np.concatenate([state, np.asarray(self.target, float)])
+        scale = self.noise_profile.scale(state)
+        noise = torch.randn(shape, device=self.device, generator=self.generator) * scale
         self.policy.reset()
         with torch.no_grad():
             batch = observation_to_batch(observation, self.device, self.target)

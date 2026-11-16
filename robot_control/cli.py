@@ -8,7 +8,8 @@ from datetime import datetime
 from pathlib import Path
 
 from robot_control import config
-from robot_control.modes.async_inference import DEFAULT_NOISE_SCALE, validate_noise_scale
+from robot_control.modes.async_inference import validate_noise_scale
+from robot_control.auto.noise import DEFAULT_AUTO_NOISE, NoiseProfile
 from robot_control.hardware.port_registry import load_known_ports, resolve_port_for_id
 from robot_control.hardware.session import ArmConnectionError
 from robot_control.modes.calibrate import run_calibrate, run_calibrate_leader
@@ -265,8 +266,10 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument("--pieces", default=None, help='jumeau : "circle:0.12:-0.15 star:0.06:-0.22" (forme:x:y en mètres)')
     auto_parser.add_argument("--inference", choices=["sync", "async"], default="async",
                              help="inférence des paquets : asynchrone (défaut, le bras n'attend pas le modèle) ou synchrone")
-    auto_parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_NOISE_SCALE,
-                             help="facteur de bruit du modèle entre 0 et 1 : 0.3 par défaut, 1 = habituel (réel et jumeau)")
+    auto_parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_AUTO_NOISE,
+                             help="facteur de bruit du modèle entre 0 et 1 : 1 par défaut = habituel (réel et jumeau)")
+    auto_parser.add_argument('--near-noise-scale', type=validate_noise_scale, default=None,
+                             help='essai progressif : bruit réduit près de la posture cible, désactivé par défaut')
     auto_parser.add_argument("--port", type=int, default=8765, help="port de la page de suivi")
     auto_parser.add_argument("--sans-page", action="store_true", help="pas de page, seulement le terminal")
     auto_parser.add_argument("--demarrer", action="store_true", help="démarrer tout de suite (sinon : bouton Marche)")
@@ -492,13 +495,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.mode == "auto":
+        NoiseProfile(args.noise_scale, args.near_noise_scale)
         from robot_control.modes import auto_mode
         from robot_control.auto.real import DEFAULT_MODEL
 
         if args.jumeau:
             return auto_mode.run_auto_twin(args.model or "Wall-E-Romo/smolvla_formes_v2_cible",
                                            args.pieces or auto_mode.DEFAULT_TWIN_PIECES, args.inference, args.port,
-                                           not args.sans_page, args.demarrer, noise_scale=args.noise_scale)
+                                           not args.sans_page, args.demarrer, noise_scale=args.noise_scale, near_noise_scale=args.near_noise_scale)
         follower_port = _resolve_port(None, args.follower_id)
         if follower_port is None:
             return 1
@@ -511,7 +515,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             return 1
         return auto_mode.run_auto_real(follower_port, args.follower_id, cameras, lerobot_backend_name(), args.model or DEFAULT_MODEL,
                                        args.port, not args.sans_page, args.demarrer, args.une_fois, args.tolerance, args.inference,
-                                       noise_scale=args.noise_scale)
+                                       noise_scale=args.noise_scale, near_noise_scale=args.near_noise_scale)
 
     if args.mode == "vide":
         from robot_control.hardware.camera_store import load_cameras as configured_cameras

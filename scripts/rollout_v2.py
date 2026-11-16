@@ -174,7 +174,7 @@ def install_session(make_loop) -> dict:
     return holder
 
 
-def chunk_predictor(engine, noise_scale=1.0):
+def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None):
     """frame (erased pictures, state with the target posture, "__task") -> the whole chunk as (steps, 6), like LeRobot's RTC engine."""
     from contextlib import nullcontext
     from copy import copy
@@ -183,18 +183,21 @@ def chunk_predictor(engine, noise_scale=1.0):
     import torch
     from lerobot.policies.utils import make_robot_action, prepare_observation_for_inference
     from robot_control.modes.async_inference import flow_noise, validate_noise_scale
+    from robot_control.auto.noise import NoiseProfile
 
     noise_scale = validate_noise_scale(noise_scale)
+    profile = NoiseProfile(noise_scale, near_noise_scale)
 
     def predict(frame):
         observation = copy(frame)
         task = observation.pop("__task")
+        scale = profile.scale(observation.get('observation.state'))
         autocast = (torch.autocast(device_type=engine._device.type)
                     if engine._device.type == "cuda" and engine._policy.config.use_amp else nullcontext())
         with torch.inference_mode(), autocast:
             observation = prepare_observation_for_inference(observation, engine._device, task, engine._robot_type)
             observation = engine._preprocessor(observation)
-            noise = flow_noise(engine._policy, engine._device, noise_scale)
+            noise = flow_noise(engine._policy, engine._device, scale)
             chunk = engine._policy.predict_action_chunk(observation, noise=noise)
             chunk = engine._postprocessor(chunk).squeeze(0).cpu()
         rows = []
@@ -233,8 +236,15 @@ def run_session(args, rest: list[str]) -> int:
     def make_loop(engine):
         chunk = int(getattr(engine._policy.config, "chunk_size", 50))
         loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log)
-        loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale), args.inference, chunk=chunk)
+        if args.near_noise_scale is not None and state_size(engine) != 10:
+            raise ValueError('Le mode progressif nécessite un modèle avec posture cible (10 valeurs).')
+        loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale, args.near_noise_scale), args.inference, chunk=chunk)
         state.log(f"Modèle chargé une fois ({args.inference}, paquets de {chunk} pas, bruit ×{args.noise_scale:g}) : la boucle tourne.")
+        state.set(settings={'model': next((a.split('=', 1)[1] for a in rest if a.startswith('--policy.path=')), ''),
+                            'inference': args.inference, 'noise_scale': args.noise_scale,
+                            'near_noise_scale': args.near_noise_scale})
+        if args.near_noise_scale is not None:
+            state.log(f'Essai progressif : bruit {args.noise_scale:g} → {args.near_noise_scale:g}, écart de posture 20° → 5°. Non validé sur le bras.')
         return loop
 
     install_session(make_loop)
@@ -251,7 +261,8 @@ def run_session(args, rest: list[str]) -> int:
 
 
 def main() -> int:
-    from robot_control.modes.async_inference import DEFAULT_NOISE_SCALE, validate_noise_scale
+    from robot_control.modes.async_inference import validate_noise_scale
+    from robot_control.auto.noise import DEFAULT_AUTO_NOISE, NoiseProfile
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--case", default="case_1_1", help="case de la zone d'échange (calibration/depose)")
@@ -261,8 +272,10 @@ def main() -> int:
     parser.add_argument("--result", type=Path, default=None, help="fichier JSON du résultat (mode automatique)")
     parser.add_argument("--control", type=Path, default=None, help="control.json de la page : Arrêter = retour au repos tout de suite")
     parser.add_argument("--session", action="store_true", help="mode automatique : un seul processus, le modèle chargé une fois")
-    parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_NOISE_SCALE,
-                        help="session automatique : bruit initial de 0 à 1 (défaut : 0.3 ; habituel : 1)")
+    parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_AUTO_NOISE,
+                        help="session automatique : bruit initial de 0 à 1 (défaut : 1, habituel)")
+    parser.add_argument('--near-noise-scale', type=validate_noise_scale, default=None,
+                        help='session : essai progressif près de la posture cible, désactivé par défaut')
     parser.add_argument("--inference", choices=["sync", "async"], default="async", help="session : inférence des paquets")
     parser.add_argument("--port", type=int, default=8765, help="session : port de la page")
     parser.add_argument("--no-page", action="store_true", help="session : pas de page")
@@ -270,6 +283,7 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="session : s'arrêter quand il n'y a plus de pièce")
     parser.add_argument("--tolerance", type=float, default=None, help="session : tolérance de taille d'une pièce conforme")
     args, rest = parser.parse_known_args()
+    NoiseProfile(args.noise_scale, args.near_noise_scale)
     rest = [a for a in rest if a != "--"]
     if args.session:
         return run_session(args, rest)
