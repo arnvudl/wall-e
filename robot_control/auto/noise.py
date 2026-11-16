@@ -6,7 +6,7 @@ import numpy as np
 
 from robot_control.modes.async_inference import validate_noise_scale
 
-DEFAULT_AUTO_NOISE = 0.8
+DEFAULT_AUTO_NOISE = 0.55        # found "much better" than 1 on the real arm (16 Nov 2026)
 
 
 @dataclass(frozen=True)

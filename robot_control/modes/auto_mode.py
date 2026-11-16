@@ -107,7 +107,7 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
     server = None
     if with_page:
         try:
-            server = start_in_thread(state.folder, port)
+            server = start_in_thread(state.folder, port, camera=getattr(bridge, "latest", None))
             url = f"http://127.0.0.1:{port}"
             print(f"Page : {url}  ({'en marche' if start else 'cliquer sur Marche pour démarrer'})")
             webbrowser.open(url)
@@ -153,11 +153,11 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
 
     missing = [name for name in ("dessus", "pc", "paysage") if name not in cameras]
     if missing:
-        print(f"Caméras manquantes : {', '.join(missing)} (menu 6 → Caméras).")
+        print(f"Caméras manquantes : {', '.join(missing)} (menu 2 → 4).")
         return 1
     empties = load_empty_cells()
     if not all(name in empties for name in ("dessus", "pc", "paysage")):
-        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 3 → 1 (so101 vide).")
+        print("Pas de photo de la cellule vide : retirez les pièces, bras au repos, puis menu 2 → 2 (so101 vide).")
         return 1
     try:
         import torch

@@ -14,7 +14,20 @@ from robot_control.auto.runtime import request_settings
 PAGE = Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
 
 
-def make_handler(folder: Path):
+def encode_camera(image, width: int = 640, quality: int = 70) -> bytes:
+    """A camera picture (RGB) as a small JPEG for the page."""
+    import cv2
+    import numpy as np
+
+    image = np.asarray(image)
+    if image.shape[1] > width:
+        image = cv2.resize(image, (width, round(image.shape[0] * width / image.shape[1])), interpolation=cv2.INTER_AREA)
+    ok, data = cv2.imencode('.jpg', cv2.cvtColor(image, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, quality])
+    return data.tobytes() if ok else b''
+
+
+def make_handler(folder: Path, camera=None):
+    """`camera(name)` returns the last RGB picture of 'pc' or 'paysage' (the arm's process), or None."""
     folder = Path(folder)
     control_lock = threading.Lock()
 
@@ -65,6 +78,12 @@ def make_handler(folder: Path):
                 self._json(200, state)
             elif route == '/view.jpg' and (folder / 'view.jpg').is_file():
                 self._send(200, (folder / 'view.jpg').read_bytes(), 'image/jpeg')
+            elif route in ('/cam/pc.jpg', '/cam/paysage.jpg') and camera is not None:
+                image = camera(route[5:-4])
+                if image is None:
+                    self._send(404, b'', 'text/plain')
+                else:
+                    self._send(200, encode_camera(image), 'image/jpeg')
             else:
                 self._send(404, b'', 'text/plain')
 
@@ -107,11 +126,11 @@ def make_handler(folder: Path):
     return Handler
 
 
-def serve(folder: Path = AUTO_DIR, port: int = 8765) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder))
+def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera))
 
 
-def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765) -> ThreadingHTTPServer:
-    server = serve(folder, port)
+def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None) -> ThreadingHTTPServer:
+    server = serve(folder, port, camera)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

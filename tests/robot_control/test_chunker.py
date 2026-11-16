@@ -120,7 +120,7 @@ def test_auto_noise_option_is_explicit_and_rejects_invalid_values():
     from robot_control.cli import build_parser
 
     parser = build_parser()
-    assert parser.parse_args(['auto']).noise_scale == .8
+    assert parser.parse_args(['auto']).noise_scale == .55
     assert parser.parse_args(['auto', '--noise-scale', '1']).noise_scale == 1
     for invalid in ['nan', '-1', '2']:
         with pytest.raises(SystemExit):

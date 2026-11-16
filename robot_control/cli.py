@@ -95,7 +95,7 @@ def _cameras_from_args(items: list[str]) -> dict[str, int]:
     if not cameras:
         cameras = load_cameras(config.CAMERA_CONFIG_PATH)
     if not cameras:
-        print("Aucune caméra configurée : menu 3 → Reconnaître les caméras (ou so101 cameras --auto).")
+        print("Aucune caméra configurée : menu 2 → 4, reconnaître les caméras (ou so101 cameras --auto).")
     return cameras
 
 
@@ -271,7 +271,7 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument("--inference", choices=["sync", "async"], default="async",
                              help="inférence des paquets : asynchrone (défaut, le bras n'attend pas le modèle) ou synchrone")
     auto_parser.add_argument("--noise-scale", type=validate_noise_scale, default=DEFAULT_AUTO_NOISE,
-                             help="facteur de bruit du modèle entre 0 et 1 : 0.8 par défaut = réduction légère ; 1 = habituel (réel et jumeau)")
+                             help="facteur de bruit du modèle entre 0 et 1 : 0.55 par défaut ; 1 = habituel (réel et jumeau)")
     auto_parser.add_argument('--near-noise-scale', type=validate_noise_scale, default=None,
                              help='essai progressif : bruit réduit près de la posture cible, désactivé par défaut')
     auto_parser.add_argument("--port", type=int, default=8765, help="port de la page de suivi")
@@ -534,7 +534,7 @@ def _dispatch(args: argparse.Namespace) -> int:
 
         cameras = configured_cameras(config.CAMERA_CONFIG_PATH)
         if not cameras:
-            print("Caméras pas encore configurées (menu 5 → 2).")
+            print("Caméras pas encore configurées (menu 2 → 4).")
             return 1
         input("Retirez toutes les pièces du tapis, bras au repos, caméras à leur place pour la séance. Entrée...")
         for name, path in capture_empty_cells(cameras).items():

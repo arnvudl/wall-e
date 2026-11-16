@@ -5,7 +5,7 @@ import pytest
 def test_constant_profile_uses_mild_noise_without_requiring_a_target():
     from robot_control.auto.noise import NoiseProfile
 
-    assert NoiseProfile().scale(None) == .8
+    assert NoiseProfile().scale(None) == .55
     assert NoiseProfile(1).scale(None) == 1
     assert NoiseProfile(.5).scale(np.zeros(6)) == .5
 
@@ -43,7 +43,7 @@ def test_auto_uses_mild_noise_and_only_enables_progressive_mode_explicitly():
 
     parser = build_parser()
     args = parser.parse_args(['auto'])
-    assert args.noise_scale == .8
+    assert args.noise_scale == .55
     assert args.inference == "async"
     from robot_control.auto.real import DEFAULT_MODEL
     assert DEFAULT_MODEL == "Wall-E-Romo/smolvla_formes_v2_cible_reg_step2000"

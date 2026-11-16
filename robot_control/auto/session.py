@@ -25,6 +25,7 @@ class Bridge:
 
     def __init__(self, frames: int = 7):
         self.frames: deque = deque(maxlen=frames)
+        self.views: dict = {}                 # the last picture of the other cameras (a reference: no copy, no encoding here)
         self.lock = threading.Lock()
         self.request = None                   # (piece, case)
         self.result: RunResult | None = None
@@ -33,6 +34,10 @@ class Bridge:
 
     def push(self, image) -> None:
         self.frames.append(np.asarray(image))
+
+    def latest(self, name: str):
+        """For the page: the last picture of a camera ('pc', 'paysage'), or None. Encoded only when the page asks."""
+        return self.views.get(name)
 
     def snapshot(self, wait_s: float = 900.0) -> np.ndarray:
         """Median of the last pictures (noise and flicker go), RGB. The first call waits for the model and the arm to load."""
@@ -165,6 +170,10 @@ class SessionLoop:
         image = obs_frame.get("observation.images.dessus")
         if image is not None:
             self.bridge.push(image)
+        for name in ("pc", "paysage"):
+            other = obs_frame.get(f"observation.images.{name}")
+            if other is not None:
+                self.bridge.views[name] = other
         if self.hold is None:
             self.hold = state.copy()
         if self.trial is None:

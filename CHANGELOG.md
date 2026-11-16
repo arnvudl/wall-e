@@ -6,6 +6,17 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-16
 
+### Modifié
+- **Menu du terminal réduit à 4 entrées, en couleur, sans ligne de commande affichée** : 1 Lancer la cellule (moteurs, garde-fou,
+  recalage des caméras, puis le mode automatique ; une seule question : les étoiles ; le leader n'est jamais demandé), 2 Calibrer les
+  caméras, 3 Annoter, 4 Plus. **Enregistrer, Tester un modèle et Données ne sont plus dans le menu** (les commandes `so101 rec`,
+  `push`, `test-model`… existent toujours). Les couleurs ne s'activent que sur un vrai terminal.
+- **Page refaite selon `DESIGN.md` (style WALL-E)** : les caméras sont l'élément principal (dessus toujours, PC et Paysage au choix
+  par interrupteurs, encodées et téléchargées seulement quand on les affiche), la page ne défile plus, seuls les réglages défilent.
+  Réglages regroupés (Motion, Grasp, Recognition, Model, Performance), **noms de paramètres en anglais, explication en infobulle**
+  (survol et clavier). Tolérance de taille en %, avec l'équivalent en millimètres. Non vérifié avec la session réelle.
+- **Hasard par défaut : 0,55** (valeur jugée « beaucoup mieux » sur le bras le 16 novembre) au lieu de 0,8.
+
 ### Ajouté
 - **La page permet de choisir la pièce** : quatre boutons (étoile, triangle, hexagone, cercle). Le bras prend **une** pièce conforme
   de cette forme (la plus proche), la dépose dans la case de sa forme, puis s'arrête. Aucune pièce de cette forme : la page le dit.

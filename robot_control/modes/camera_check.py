@@ -150,7 +150,7 @@ def _align_one_view(view: str, index: int, reference, edges) -> tuple[str, str]:
                     last_hint = hint
             else:
                 tile = reference.copy() // 4
-                text = "pas d'image : cable USB ou index (menu 3 -> 1)"
+                text = "pas d'image : cable USB ou index (menu 2 -> 4)"
                 color = (0, 0, 255)
                 if time.monotonic() - last_frame_at > NO_FRAME_SECONDS:
                     status = "pas d'image"

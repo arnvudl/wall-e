@@ -194,7 +194,7 @@ def test_the_page_reads_the_state_and_writes_the_control(tmp_path):
     server = start_in_thread(tmp_path, port=0)
     base = f"http://127.0.0.1:{server.server_address[1]}"
     try:
-        assert "SO-101 automatique" in urllib.request.urlopen(base + "/").read().decode("utf-8")
+        assert "SO-101 · WALL-E" in urllib.request.urlopen(base + "/").read().decode("utf-8")
         assert json.loads(urllib.request.urlopen(base + "/state.json").read())["status"] == "marche"
         assert urllib.request.urlopen(base + "/view.jpg").read()[:2] == b"\xff\xd8"
         urllib.request.urlopen(urllib.request.Request(base + "/control", data=b'{"run": true}', method="POST"))
