@@ -14,7 +14,8 @@ from robot_control.auto.controller import AutoController
 from robot_control.auto.real import CASES
 from robot_control.auto.state import AutoState
 from robot_control.auto.web import start_in_thread
-from robot_control.modes.async_inference import DEFAULT_NOISE_SCALE, validate_noise_scale
+from robot_control.modes.async_inference import validate_noise_scale
+from robot_control.auto.noise import DEFAULT_AUTO_NOISE, NoiseProfile
 
 DEFAULT_TWIN_PIECES = "circle:0.12:-0.15 hexagon:0.06:-0.22 triangle:0.16:-0.20"
 
@@ -65,11 +66,13 @@ def _launch(controller: AutoController, state: AutoState, port: int, with_page: 
 
 
 def run_auto_twin(model: str, pieces_text: str, mode: str, port: int, with_page: bool, start: bool, device: str = "cuda",
-                  noise_scale: float = DEFAULT_NOISE_SCALE) -> int:
+                  noise_scale: float = DEFAULT_AUTO_NOISE, near_noise_scale: float | None = None) -> int:
     from robot_control.auto.twin_world import TwinWorld
     from robot_control.twin.scene import load_scene
 
-    world = TwinWorld(model, parse_pieces(pieces_text), mode=mode, device=device, noise=validate_noise_scale(noise_scale))
+    NoiseProfile(noise_scale, near_noise_scale)
+    world = TwinWorld(model, parse_pieces(pieces_text), mode=mode, device=device, noise=validate_noise_scale(noise_scale),
+                      near_noise=near_noise_scale)
     state = AutoState()
     world.on_picture = state.save_view                      # the page shows the simulated top view while the arm moves
     controller = AutoController(world, world, load_scene(), state, CASES)
@@ -125,11 +128,13 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
 
 def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, model: str, port: int, with_page: bool,
                   start: bool, once: bool, tolerance: float | None, inference: str = "async", call=None,
-                  noise_scale: float = DEFAULT_NOISE_SCALE, with_stars: bool = False) -> int:
+                  noise_scale: float = DEFAULT_AUTO_NOISE, near_noise_scale: float | None = None,
+                  with_stars: bool = False) -> int:
     """One process for the whole session (scripts/rollout_v2.py --session): the model is loaded once, the pieces follow each other."""
     import subprocess
     import sys
     noise_scale = validate_noise_scale(noise_scale)
+    NoiseProfile(noise_scale, near_noise_scale)
 
     from robot_control.auto.real import V2_SCRIPT
     from robot_control.modes.test_model import rollout_command
@@ -157,6 +162,8 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
                               duration_s=0, rename_map=CAMERA_RENAME_SMOLVLA)
     argv = [sys.executable, str(V2_SCRIPT), "--session", "--inference", inference, "--port", str(port)]
     argv += ["--noise-scale", str(noise_scale)]
+    if near_noise_scale is not None:
+        argv += ["--near-noise-scale", str(near_noise_scale)]
     argv += ["--no-page"] * (not with_page) + ["--start"] * start + ["--once"] * once
     if with_stars:
         argv.append("--etoiles")

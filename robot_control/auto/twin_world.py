@@ -46,8 +46,8 @@ class V2Policy:
 
 
 class TwinWorld:
-    def __init__(self, model: str, pieces: dict, mode: str = "sync", noise: float = 0.3, latency_s: float = 0.45,
-                 device: str = "cuda", grasp_timeout_s: float = 25.0):
+    def __init__(self, model: str, pieces: dict, mode: str = "sync", noise: float = 1.0, latency_s: float = 0.45,
+                 device: str = "cuda", grasp_timeout_s: float = 25.0, near_noise: float | None = None):
         from robot_control.modes.target_prep import TRANSLATOR_FILE
         from robot_control.rerun_view.kinematics import ArmKinematics
         from robot_control.target.drops import load_paths
@@ -58,7 +58,7 @@ class TwinWorld:
         from robot_control.twin.store import load_twin_cameras
 
         self.sim, self.scene = TwinSim(), load_scene()
-        self.chunks = SmolVLAChunks(model, device=device, noise_scale=noise)
+        self.chunks = SmolVLAChunks(model, device=device, noise_scale=noise, near_noise_scale=near_noise)
         self.translator, self.paths = Translator.load(TRANSLATOR_FILE), load_paths()
         self.mode, self.latency, self.timeout = mode, max(1, round(latency_s * 30)), grasp_timeout_s
         self.pieces = {shape: tuple(xy) for shape, xy in pieces.items()}

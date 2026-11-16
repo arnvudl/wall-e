@@ -101,7 +101,8 @@ révision fixe dans `robot_control_data/simulation/`, les résultats vont dans `
 
 ## Réduire les secousses du modèle en mode automatique
 
-`so101 auto` garde l'inférence asynchrone et utilise maintenant un facteur de bruit de **0,3**.
+`so101 auto` garde l'inférence asynchrone et utilise le bruit habituel **1** par défaut.
+Le réglage 0,3 avait rendu le mouvement plus fluide mais moins précis selon les essais de l’équipe.
 Le régler avec `--noise-scale 0.5`, ou revenir au bruit habituel avec `--noise-scale 1`.
 Le réglage vaut aussi pour `--jumeau`. Les poids du modèle ne changent pas.
 Le modèle par défaut reste `reg_step2000` ; pour le modèle final analysé :
@@ -113,3 +114,11 @@ so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --noise-scale 0.3
 Cette commande utilise le vrai bras après ses garde-fous et sa confirmation de mouvement.
 Les mesures hors matériel montrent moins de commandes irrégulières ; la réussite de prise reste
 à comparer sur le bras. Voir le rapport technique, section 9.2.
+
+
+Pour retrouver la référence synchrone : `--inference sync --noise-scale 1`.
+L'option expérimentale `--noise-scale 1 --near-noise-scale 0.3` réduit progressivement le bruit près
+de la posture cible. Elle est désactivée par défaut, exige un modèle avec cible (10 valeurs) et ne
+garantit pas l'alignement au-dessus de la pièce. Comparer d'abord la prise à bruit 1 avant cet essai.
+Le protocole de comparaison est dans `docs/rapport-technique.md`, section 9.3. Pas d'essai matériel
+lancé par l'agent.

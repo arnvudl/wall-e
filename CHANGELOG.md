@@ -14,6 +14,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   `plus_grand`, `autre_couleur`, `bord_plus_long`, `bord_plus_court` (dossier `photos/<forme>_<état>`). `--scene` démarre en mode scène.
 - **Les étoiles (vert) sont ignorées par le mode automatique** pendant la phase de test (`so101 auto --etoiles` les remet).
 - **Détection : les câbles ne sont plus des pièces** (une forme dont l'aire est sous la moitié de son enveloppe convexe est écartée).
+- Après retour opérateur « plus fluide mais saisit à côté », le mode automatique retrouve le bruit
+  habituel **1 par défaut**, sans retirer l'asynchrone ni le filtrage des commandes périmées.
+  Référence synchrone et comparaison d'un seul facteur à la fois documentées (rapport 9.3).
+
+### Ajouté
+- `so101 auto --near-noise-scale` : profil expérimental désactivé par défaut, réduction progressive
+  du bruit près des quatre angles cibles (bornes 20° / 5°), dans la session réelle et le jumeau.
+  Aucune détection de hauteur, aucun lissage des ordres, aucun changement de pince ni de poids.
+  Réglages conservés dans l'état de session. Tests hors matériel uniquement.
 
 ### Corrigé
 - Mode automatique : les paquets arrivés après épuisement de la file ne rejouent plus les commandes
