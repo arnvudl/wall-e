@@ -127,7 +127,7 @@ def test_auto_noise_option_is_explicit_and_rejects_invalid_values():
             parser.parse_args(['auto', '--noise-scale', invalid])
 
 
-def test_session_predictor_passes_scaled_noise_to_policy(monkeypatch):
+def test_session_predictor_passes_scaled_noise_to_policy(monkeypatch, tmp_path):
     from types import SimpleNamespace
     import torch
     from lerobot.policies import utils
@@ -157,6 +157,17 @@ def test_session_predictor_passes_scaled_noise_to_policy(monkeypatch):
     chunk_predictor(engine, 1, near_noise_scale=.3)(progressive_frame)
     assert calls[-1] is None
     assert frame['__task'] == 'Pick the orange circle'
+    from robot_control.auto.runtime import RuntimeTuning, request_settings
+    tuning = RuntimeTuning(tmp_path, {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async'})
+    live_predict = chunk_predictor(engine, runtime=tuning)
+    live_predict(frame)
+    torch.testing.assert_close(calls[-1], torch.full((1, 4, 8), .8))
+    snap = tuning.snapshot()
+    request_settings(tmp_path, {**snap['settings'], 'noise_scale': .5, 'num_steps': 20}, snap['revision'], snap['session_id'])
+    live_predict(frame)
+    torch.testing.assert_close(calls[-1], torch.full((1, 4, 8), .5))
+    assert policy.config.num_steps == 20
+    assert tuning.status()['prediction_revision'] == 1
 
 
 def test_auto_session_command_forwards_noise_without_starting_hardware(monkeypatch):

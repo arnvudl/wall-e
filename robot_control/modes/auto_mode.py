@@ -75,6 +75,16 @@ def run_auto_twin(model: str, pieces_text: str, mode: str, port: int, with_page:
                       near_noise=near_noise_scale)
     state = AutoState()
     world.on_picture = state.save_view                      # the page shows the simulated top view while the arm moves
+    if hasattr(world, 'chunks'):
+        from robot_control.auto.runtime import RuntimeTuning
+        import torch
+
+        world.runtime = RuntimeTuning(state.folder, {'noise_scale': noise_scale, 'near_noise_scale': near_noise_scale,
+            'num_steps': world.chunks.policy.config.num_steps, 'inference': mode}, supports_target=world.chunks.state_size() == 10)
+        world.on_runtime = state.set
+        state.set(runtime=world.runtime.status(), live_controls=True,
+                  settings={'model': model}, device=world.chunks.device,
+                  gpu_name=torch.cuda.get_device_name() if world.chunks.device == 'cuda' else 'CPU')
     controller = AutoController(world, world, load_scene(), state, CASES)
     return _launch(controller, state, port, with_page, start, f"jumeau ({mode})", once=False)
 

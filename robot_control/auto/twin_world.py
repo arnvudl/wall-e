@@ -73,6 +73,7 @@ class TwinWorld:
         self.empty = self.empties["dessus"]
         self.log = print
         self.on_picture = None      # called with the simulated top view (RGB) each time the model looks
+        self.runtime = self.on_runtime = None
 
     @staticmethod
     def _rgb(image: np.ndarray) -> np.ndarray:
@@ -116,6 +117,8 @@ class TwinWorld:
         if shape is None or not piece.conform or shape not in self.pieces:
             return RunResult(False, "pièce non conforme : le jumeau ne sait pas la dessiner")
         started = time.time()
+        if self.runtime is not None:
+            self.mode = self.runtime.begin_piece()
         task = piece.task
         views = self.views()
         scene = read_scene(views, self.empties, task, self.translator, dict(self.sim.cameras), self.layout, self.top_view,
@@ -125,12 +128,36 @@ class TwinWorld:
         self.chunks.target = scene.target_posture if self.chunks.state_size() > 6 else None
         trial = V2Trial(choose_drop(task, self.paths, case), self.chunks.target, max_model_ticks=int(self.timeout * 30))
 
+        computed = 0
         def predict(observation):
+            nonlocal computed
+            preparation_start = time.perf_counter()
             images = observation.images
             if self.on_picture is not None:
                 self.on_picture(self._rgb(images["dessus"]))
             observation._images = {view: self._rgb(scene.erase(view, self._rgb(image))) for view, image in images.items()}
-            return self.chunks(observation)
+            preparation_ms = (time.perf_counter() - preparation_start) * 1000
+            snapshot = self.runtime.snapshot() if self.runtime is not None else None
+            if snapshot is not None:
+                from robot_control.auto.noise import NoiseProfile
+                settings = snapshot['settings']
+                self.chunks.noise_profile = NoiseProfile(settings['noise_scale'], settings['near_noise_scale'])
+                self.chunks.policy.config.num_steps = settings['num_steps']
+            compute_start = time.perf_counter()
+            orders = self.chunks(observation)
+            computed += 1
+            if snapshot is not None:
+                values = np.asarray(observation.state, float)[:6]
+                if self.chunks.target is not None:
+                    values = np.concatenate([values, self.chunks.target])
+                self.runtime.mark_prediction(snapshot, self.chunks.noise_profile.scale(values))
+                if self.on_runtime is not None:
+                    self.on_runtime(runtime=self.runtime.status(), telemetry={
+                        'calculation_ms': (time.perf_counter() - compute_start) * 1000,
+                        'preparation_ms': preparation_ms, 'queue_actions': len(scheduler.queue),
+                        'queue_seconds': len(scheduler.queue) / 30, 'chunks_calculated': computed,
+                        'loop_hz': None, 'phase': trial.phase})
+            return orders
 
         scheduler = ChunkScheduler(predict, mode=self.mode, chunk=self.chunks.chunk_size, latency_ticks=self.latency)
         policy = V2Policy(scheduler, trial)

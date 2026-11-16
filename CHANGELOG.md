@@ -7,6 +7,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-16
 
 ### Ajouté
+- Panneau de réglages sur la page automatique : hasard, références 1/0,8/0,5, étapes de calcul et
+  profil proche au prochain calcul ; changement synchrone/asynchrone à la prochaine pièce.
+  Demandes et valeurs actives distinctes, GPU/temps de calcul/réserve/rythme affichés, historique local.
+  Réglages sans rechargement du modèle ni changement de code, dans la session réelle et le jumeau.
+
+### Corrigé
+- Écritures d'état concurrentes protégées et remplacement de fichier repris en cas de lecture
+  Windows simultanée. Prédictions sérialisées lors de chevauchements entre pièces. Requêtes de réglage
+  validées et anciennes révisions refusées ; réglage et Marche restent deux actions séparées.
 - **Photos guidées pour régler la conformité** (`so101 photo --guide conformes|defauts`, menu 4 → 1 et 2,
   `robot_control/modes/photo_guided.py`) : le programme dit quelle pièce poser sur laquelle des **9 cases** du carré de
   prise (grille dessinée sur la vue du dessus), ESPACE = photo puis case suivante, `n` passe la case, `b` revient, `s` passe

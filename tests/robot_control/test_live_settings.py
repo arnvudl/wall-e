@@ -1,0 +1,198 @@
+import json
+
+import pytest
+
+
+INITIAL = {'noise_scale': .8, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async'}
+
+
+def test_windows_reader_lock_is_retried_without_losing_the_state(tmp_path, monkeypatch):
+    from robot_control.auto import state
+
+    original = state.os.replace
+    attempts = []
+    def replace(source, destination):
+        attempts.append(source)
+        if len(attempts) <= 2:
+            raise PermissionError('Reader temporarily holds the destination')
+        original(source, destination)
+    monkeypatch.setattr(state.os, 'replace', replace)
+    state.write_json(tmp_path / 'state.json', {'value': 42})
+    assert json.loads((tmp_path / 'state.json').read_text()) == {'value': 42}
+    assert len(attempts) == 3
+
+
+def test_settings_validate_the_whole_request_without_partial_application():
+    from robot_control.auto.runtime import validate_settings
+
+    assert validate_settings(INITIAL) == INITIAL
+    for patch in [{'noise_scale': float('nan')}, {'noise_scale': True}, {'num_steps': 0},
+                  {'num_steps': 10.5}, {'near_noise_scale': .9}, {'inference': 'other'}, {'model': 'new-model'}]:
+        with pytest.raises(ValueError):
+            validate_settings({**INITIAL, **patch})
+    with pytest.raises(ValueError):
+        validate_settings({**INITIAL, 'near_noise_scale': .3}, supports_target=False)
+
+
+def test_requested_prediction_and_piece_settings_have_separate_acknowledgements(tmp_path):
+    from robot_control.auto.runtime import RuntimeTuning, request_settings
+
+    tuning = RuntimeTuning(tmp_path, INITIAL, supports_target=True)
+    first = tuning.snapshot()
+    assert tuning.begin_piece() == 'async'
+    wanted = {**INITIAL, 'noise_scale': .5, 'inference': 'sync', 'num_steps': 20}
+    request_settings(tmp_path, wanted, first['revision'], first['session_id'])
+    before = tuning.status()
+    assert before['active']['noise_scale'] == .8 and before['active']['inference'] == 'async'
+    computed = tuning.snapshot()
+    tuning.mark_prediction(computed, .5)
+    after = tuning.status()
+    assert after['active']['noise_scale'] == .5 and after['active']['num_steps'] == 20
+    assert after['active']['inference'] == 'async'
+    assert after['pending_piece']
+    from robot_control.auto.state import AutoState
+    state = AutoState(tmp_path)
+    state.set(settings={'model': 'current-model'})
+    state.set(runtime=after)
+    assert state.data['settings'] == {'model': 'current-model', **after['active']}
+    assert tuning.begin_piece() == 'sync'
+    assert not tuning.status()['pending_piece']
+    history = [json.loads(line) for line in (tmp_path / 'settings-history.jsonl').read_text().splitlines()]
+    assert history[-1]['settings'] == wanted
+    assert not (tmp_path / 'control.json').exists()  # Tuning must never issue Marche.
+
+
+def test_stale_tabs_invalid_requests_and_unknown_sessions_cannot_change_settings(tmp_path):
+    from robot_control.auto.runtime import RuntimeTuning, request_settings
+
+    tuning = RuntimeTuning(tmp_path, INITIAL)
+    first = tuning.snapshot()
+    request_settings(tmp_path, {**INITIAL, 'noise_scale': 1}, 0, first['session_id'])
+    for revision, session in [(0, first['session_id']), (1, 'previous-session')]:
+        with pytest.raises(ValueError):
+            request_settings(tmp_path, INITIAL, revision, session)
+    assert tuning.snapshot()['settings']['noise_scale'] == 1
+    with pytest.raises(ValueError):
+        request_settings(tmp_path, {**INITIAL, 'noise_scale': -1}, 1, first['session_id'])
+    assert tuning.snapshot()['revision'] == 1
+
+
+def test_only_a_successful_prediction_is_acknowledged_and_corrupt_file_keeps_last_good(tmp_path):
+    from robot_control.auto.runtime import RuntimeTuning
+
+    tuning = RuntimeTuning(tmp_path, INITIAL)
+    (tmp_path / 'tuning.json').write_text('{broken')
+    assert tuning.snapshot()['settings'] == INITIAL
+    assert tuning.status()['prediction_revision'] is None
+
+
+def test_session_adopts_a_new_mode_only_when_the_next_piece_starts(tmp_path):
+    from robot_control.auto.runtime import RuntimeTuning, request_settings
+    from types import SimpleNamespace
+    import numpy as np
+    from robot_control.auto.session import Bridge, SessionLoop
+    from robot_control.auto.chunker import LiveChunker
+
+    trial = SimpleNamespace(phase='modele', model_state=lambda state: state,
+                            after_model=lambda tick, state, order: order)
+    piece = SimpleNamespace(task='Pick the circle', centre_m=(.1, -.15))
+    loop = SessionLoop(Bridge(), lambda *args: (trial, None),
+                       LiveChunker(lambda frame: np.zeros((50, 6)), 'sync'), False, log=lambda line: None)
+    frame = lambda: {'observation.state': np.zeros(6)}
+    erase = lambda scene, view, image: image
+    tuning = RuntimeTuning(tmp_path, {**INITIAL, 'inference': 'sync'})
+    loop.runtime = tuning
+    loop.bridge.submit(piece, 'case_1_1')
+    loop.step(frame(), erase)
+    old = tuning.snapshot()
+    request_settings(tmp_path, INITIAL, old['revision'], old['session_id'])
+    loop.step(frame(), erase)
+    assert loop.chunker.mode == 'sync'
+    loop._start(frame(), (piece, 'case_1_1'))
+    assert loop.chunker.mode == 'async'
+
+
+def test_http_settings_are_local_validated_pending_and_never_start_the_arm(tmp_path):
+    import threading
+    import urllib.request
+    import urllib.error
+    from robot_control.auto.web import serve
+    from robot_control.auto.state import AutoState
+    from robot_control.auto.runtime import RuntimeTuning
+
+    tuning = RuntimeTuning(tmp_path, INITIAL)
+    state = AutoState(tmp_path)
+    state.set(runtime=tuning.status(), live_controls=True)
+    server = serve(tmp_path, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_address[1]}'
+    def post(body, origin=None):
+        headers = {'Content-Type': 'application/json'}
+        if origin: headers['Origin'] = origin
+        request = urllib.request.Request(url + '/settings', data=json.dumps(body).encode(), headers=headers)
+        return json.load(urllib.request.urlopen(request))
+    try:
+        snap = tuning.snapshot()
+        body = {'session_id': snap['session_id'], 'revision': 0, 'settings': {**INITIAL, 'noise_scale': .5}}
+        assert post(body)['revision'] == 1
+        saved = json.load(urllib.request.urlopen(url + '/state.json'))['runtime']
+        assert saved['requested']['noise_scale'] == .5
+        assert saved['active']['noise_scale'] == .8 and saved['pending_prediction']
+        assert not (tmp_path / 'control.json').exists()
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post({**body, 'revision': 1, 'settings': {**INITIAL, 'noise_scale': -1}})
+        assert error.value.code == 400
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post({**body, 'revision': 1}, origin='https://untrusted.example')
+        assert error.value.code == 403
+        assert tuning.snapshot()['revision'] == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_overlapping_workers_cannot_mutate_a_model_mid_prediction(tmp_path, monkeypatch):
+    import threading
+    from types import SimpleNamespace
+    import torch
+    from lerobot.policies import utils
+    from scripts.rollout_v2 import chunk_predictor
+    from robot_control.auto.runtime import RuntimeTuning, request_settings
+
+    entered, release = threading.Event(), threading.Event()
+    steps_seen = []
+    config = SimpleNamespace(chunk_size=4, max_action_dim=8, use_amp=False, num_steps=10)
+    def predict(observation, noise=None):
+        steps_seen.append(config.num_steps)
+        if len(steps_seen) == 1:
+            entered.set()
+            assert release.wait(5)
+            assert config.num_steps == 10
+        return torch.zeros((1, 4, 2))
+    policy = SimpleNamespace(config=config, model=SimpleNamespace(sample_noise=lambda shape, device: torch.ones(shape)),
+                             predict_action_chunk=predict)
+    engine = SimpleNamespace(_device=torch.device('cpu'), _policy=policy, _robot_type='so101_follower',
+        _preprocessor=lambda x: x, _postprocessor=lambda x: x, _dataset_features={}, _ordered_action_keys=['a','b'])
+    monkeypatch.setattr(utils, 'prepare_observation_for_inference', lambda observation, *args: observation)
+    monkeypatch.setattr(utils, 'make_robot_action', lambda action, features: {'a': action[0], 'b': action[1]})
+    tuning = RuntimeTuning(tmp_path, INITIAL)
+    call = chunk_predictor(engine, runtime=tuning)
+    errors = []
+    def work():
+        try: call({'__task': 'Pick the circle'})
+        except Exception as error: errors.append(error)
+    first = threading.Thread(target=work)
+    second = threading.Thread(target=work)
+    first.start()
+    assert entered.wait(5)
+    snap = tuning.snapshot()
+    request_settings(tmp_path, {**INITIAL, 'num_steps': 20}, snap['revision'], snap['session_id'])
+    second.start()
+    assert config.num_steps == 10 and steps_seen == [10]
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert not first.is_alive() and not second.is_alive() and not errors
+    assert steps_seen == [10, 20]
+    assert tuning.status()['prediction_revision'] == 1
+

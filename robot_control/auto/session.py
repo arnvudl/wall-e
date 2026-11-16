@@ -102,7 +102,7 @@ class SessionLoop:
     `chunker`: LiveChunker whose predict reads `self.task`; `erase(scene, key, image)` is the training-time masking."""
 
     def __init__(self, bridge: Bridge, builder, chunker, wants_target: bool, control_file: Path | None = None,
-                 log=print, finish_ticks: int = 15):
+                 log=print, finish_ticks: int = 15, runtime=None, publish_runtime=None):
         self.bridge, self.builder, self.chunker, self.wants_target = bridge, builder, chunker, wants_target
         self.control_file, self.log, self.finish_ticks = control_file, log, finish_ticks
         self.task = ""
@@ -112,6 +112,9 @@ class SessionLoop:
         self.phase = None
         self.done_at = None
         self.started = 0.0
+        self.runtime, self.publish_runtime = runtime, publish_runtime
+        self._last_publish = self._last_step = 0.0
+        self._intervals = deque(maxlen=30)
 
     def wanted(self) -> bool:
         if self.control_file is None:
@@ -131,9 +134,25 @@ class SessionLoop:
         self.task = piece.task
         self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, piece.centre_m)
         self.chunker.reset()
+        if self.runtime is not None:
+            self.chunker.mode = self.runtime.begin_piece()
         self.tick, self.phase, self.done_at, self.started = 0, None, None, time.time()
 
     def step(self, obs_frame, erase) -> np.ndarray:
+        started = time.perf_counter()
+        if self._last_step:
+            self._intervals.append(started - self._last_step)
+        self._last_step = started
+        order = self._step(obs_frame, erase)
+        if self.runtime is not None and self.publish_runtime is not None and started - self._last_publish >= .5:
+            self._last_publish = started
+            telemetry = self.chunker.telemetry()
+            telemetry['loop_hz'] = 1 / (sum(self._intervals) / len(self._intervals)) if self._intervals else None
+            telemetry['phase'] = self.trial.phase if self.trial is not None else 'repos'
+            self.publish_runtime(runtime=self.runtime.status(), telemetry=telemetry)
+        return order
+
+    def _step(self, obs_frame, erase) -> np.ndarray:
         """The order (6 joint values) for this tick."""
         state = np.asarray(obs_frame["observation.state"], np.float32)[:6]
         image = obs_frame.get("observation.images.dessus")
