@@ -4,6 +4,12 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-17
+
+### Ajouté
+- Rapport `docs/audit-cpu-gpu-2026-11-17.md` : mesures hors matériel sur le PC de Tim,
+  limites de comparaison et pistes CPU/GPU ; aucun changement du pilotage.
+
 ## 2026-11-16
 
 ### Ajouté
