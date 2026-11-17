@@ -112,7 +112,7 @@ def make_builder(log=print):
     from robot_control.rerun_view.cell import load_cameras
     from robot_control.rerun_view.kinematics import ArmKinematics
     from robot_control.target.collect import colour_of
-    from robot_control.target.drops import load_paths, cell_centres, center_drop
+    from robot_control.target.drops import load_paths, cell_centres, DropPlanner
     from robot_control.target.live_scene import load_empty_cells, read_scene
     from robot_control.target.translator import Translator
     from robot_control.target.trial import V2Trial, choose_drop
@@ -131,13 +131,15 @@ def make_builder(log=print):
 
     centres = cell_centres(load_scene()['zones']['exchange'], 2, 2)
     paths = load_paths()
+    planner = DropPlanner(paths, centres, kinematics)
     for name in paths.keys() & centres.keys():
-        paths[name] = center_drop(paths[name], centres[name], kinematics)
+        planner.prepare(name)
         log(f"Dépose {name} recentrée en mémoire : X={centres[name][0]*1000:.1f} mm, Y={centres[name][1]*1000:.1f} mm "
             "(cible de pince calculée, position de pièce à vérifier par caméra).")
 
-    def build(obs_frame, wants_target, task, case, target_xy=None, timeout_s=None):
-        drop = choose_drop(task, paths, case)
+    def build(obs_frame, wants_target, task, case, target_xy=None, timeout_s=None, prepared_drop=None):
+        chosen = choose_drop(task, paths, case)
+        drop = prepared_drop if prepared_drop is not None else planner.prepare(chosen.name)
         firsts ={k.removeprefix("observation.images."): np.asarray(v) for k, v in obs_frame.items()
                   if k.startswith("observation.images.")}
         state = np.asarray(obs_frame["observation.state"], float)[:6]
@@ -151,6 +153,7 @@ def make_builder(log=print):
         limit = None if timeout_s is None else int(timeout_s * 30)
         return V2Trial(drop, scene.target_posture if wants_target else None, max_model_ticks=limit), scene
 
+    build.prepare_drop = planner.prepare
     return build, empties
 
 
@@ -285,7 +288,7 @@ def run_session(args, rest: list[str]) -> int:
     cameras = load_cameras()
     source = SessionSource(bridge, empties["dessus"], cameras["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]], rest_tip,
                            side=(empties["paysage"], cameras["paysage"]) if "paysage" in cameras else None)
-    controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance, shape_cases=SHAPE_CASES,
+    controller = AutoController(source, SessionRunner(bridge, prepare_drop=build.prepare_drop), load_scene(), state, CASES, tolerance=args.tolerance, shape_cases=SHAPE_CASES,
                                  ignore_shapes=frozenset() if args.stars else None, measure_deliveries=True)
 
     def make_loop(engine):

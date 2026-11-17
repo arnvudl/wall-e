@@ -17,7 +17,7 @@ from typing import Callable
 
 from robot_control.auto.queue import Attempts, next_piece, waiting_pieces
 from robot_control.auto.state import AutoState, annotate
-from robot_control.target.conformity import analyse
+from robot_control.target.conformity import analyse, WORK_AREA_M
 from robot_control.target.crosscheck import confirm
 from robot_control.auto.delivery import delivery_measurement, pieces_in_cell
 from robot_control.target.drops import cell_centres
@@ -54,6 +54,8 @@ class AutoController:
         self.crosscheck = True           # a piece seen from above must also be seen by the side camera (when the source has one)
         self._ghost_note = None
         self.measure_deliveries = measure_deliveries
+        self.drop_offsets_mm = (0., 0.)
+        self._triangle_note = None
 
     def _report_delivery(self, target, case: str) -> bool:
         """Read a new observation after the runner returns; never replace a missing measurement by the target."""
@@ -71,12 +73,20 @@ class AutoController:
         if pending.get('status') == 'pending':
             event['id'] = pending['id']
             event['requested_at'] = pending['timestamp']
+            for key in ('drop_offset_mm', 'commanded_target_mm'):
+                if key in pending:
+                    event[key] = pending[key]
         event['status'] = 'measured' if event['measurement_valid'] else 'unconfirmed'
         self.state.record_delivery(event)
         if event["measurement_valid"]:
             xy = event["measured_mm"]
             self.state.log(f"Dépose mesurée ({case}, repère ArUco 0) : X={xy['x']:.1f} mm, Y={xy['y']:.1f} mm ; "
-                           f"écart au centre={event['error_mm']:.1f} mm. Angle non mesuré, précision non validée.")
+                           f"écart au centre={event['error_mm']:.1f} mm. Précision non validée.")
+            local = event['exchange_pose']
+            angle = 'inconnu' if local['angle_deg'] is None else f"{local['angle_deg']:.1f}°"
+            self.state.log(f"Pour Pierre (origine bas gauche de l’échange) : X={local['x_mm']:.1f} mm, "
+                           f"Y={local['y_mm']:.1f} mm, angle={angle}. "
+                           f"{event['orientation_reason']}.")
             return True
         self.state.set_run(False)
         self.state.set(status="arrêté")
@@ -118,10 +128,16 @@ class AutoController:
         kwargs = {} if self.tolerance is None else {"tolerance": self.tolerance}
         if self.ignore_shapes is not None:
             kwargs["ignore_shapes"] = self.ignore_shapes
+        exchange = self.scene['zones']['exchange']
+        exchange_bounds = (tuple(exchange['x']), tuple(exchange['y']))
+        kwargs.update(bounds=None, regions=[exchange_bounds] if delivery else [WORK_AREA_M, exchange_bounds])
         rejected: list = []
-        pieces = analyse(image, self.source.empty, self.source.top_camera, self.source.base_xy, self.source.tip_xy, rejected=rejected, **kwargs)
+        pieces = analyse(image, self.source.empty, self.source.top_camera,
+                         None if delivery else self.source.base_xy, None if delivery else self.source.tip_xy, rejected=rejected, **kwargs)
+        if delivery:
+            return image, pieces
         pieces = self._cross_checked(pieces, rejected)
-        self.rejected = rejected[:6]
+        self.rejected = rejected[:6]                    # what was seen but not taken for a piece, with the reason (page: « Écartées »)
         return image, pieces
 
     def queue_of(self, pieces: list) -> list:
@@ -164,8 +180,14 @@ class AutoController:
                     self.ignore_shapes = frozenset() if live["stars"] else frozenset({"star"})
                 self.triangle_aim = float(live.get("triangle_aim", 0.0))
                 self.triangle_roll = bool(live.get("triangle_roll", False))
+                self.drop_offsets_mm = (float(live.get('drop_dx_mm', 0.)), float(live.get('drop_dy_mm', 0.)))
             except (KeyError, TypeError, ValueError):
                 pass
+        triangle_note = (self.triangle_aim, self.triangle_roll)
+        if triangle_note != self._triangle_note:
+            self._triangle_note = triangle_note
+            self.state.log(f"Triangle : visée {'au centre' if not self.triangle_aim else 'vers la pointe (' + str(self.triangle_aim) + ')'} ; "
+                           f"correction du poignet {'activée (expérimentale)' if self.triangle_roll else 'désactivée (modèle seul)' }.")
         image, pieces = self.look()
         queue = self.queue_of(pieces)
         target = next_piece(queue, self.attempts)
@@ -216,17 +238,25 @@ class AutoController:
             self.state.log(f"{case} occupée : aucune nouvelle dépose. Retirez la pièce avant de relancer.")
             return "stopped"
         self.state.set(status="marche")
+        target.drop_offsets_mm = self.drop_offsets_mm
+        target.triangle_settings = (self.triangle_aim, self.triangle_roll)
         if self.measure_deliveries:
             pending = None
             if target.conform:
                 pending = delivery_measurement([], case, target.shape, self.scene)
                 pending.update(status='pending', reason='dépose pas encore effectuée')
+                dx, dy = self.drop_offsets_mm
+                pending.update(drop_offset_mm={'x':dx,'y':dy}, commanded_target_mm={
+                    'x':round(pending['target_mm']['x']+dx,1), 'y':round(pending['target_mm']['y']+dy,1)})
             self.state.set(last_delivery=pending)
         self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
         self.state.log(f"Prise détectée (repère ArUco 0) : X={target.centre_m[0]*1000:.1f} mm, Y={target.centre_m[1]*1000:.1f} mm.")
         if target.conform:
             centre = cell_centres(self.scene['zones']['exchange'], 2, 2)[case]
             self.state.log(f"Centre visé ({case}, théorique) : X={centre[0]*1000:.1f} mm, Y={centre[1]*1000:.1f} mm.")
+            dx, dy = self.drop_offsets_mm
+            self.state.log(f"Correction de dépose : X{dx:+g} mm / Y{dy:+g} mm ; cible de pince "
+                           f"X={centre[0]*1000+dx:.1f}, Y={centre[1]*1000+dy:.1f} mm (figée pour cette pièce).")
         target.grasp_xy = None
         target.roll_base = None
         if target.shape == "triangle" and self.triangle_roll and getattr(target, "orientation_deg", None) is not None:

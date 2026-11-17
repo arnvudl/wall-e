@@ -10,7 +10,7 @@ from pathlib import Path
 
 from robot_control.auto.cells import SHAPES
 from robot_control.auto.state import AUTO_DIR, read_json, write_json
-from robot_control.auto.runtime import request_settings, save_current_settings
+from robot_control.auto.runtime import request_settings, save_current_settings, PIECE_FIELDS
 
 PAGE = Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
 
@@ -73,7 +73,7 @@ def make_handler(folder: Path, camera=None):
                     runtime = dict(runtime)
                     runtime.update(requested=wanted['settings'], revision=wanted['revision'])
                     active = runtime.get('active', {})
-                    runtime['pending_piece'] = active.get('inference') != wanted['settings']['inference']
+                    runtime['pending_piece'] = any(active.get(k) != wanted['settings'][k] for k in PIECE_FIELDS)
                     runtime['pending_prediction'] = any(active.get(k) != wanted['settings'][k] for k in ('noise_scale', 'near_noise_scale', 'num_steps'))
                     state['runtime'] = runtime
                 self._json(200, state)

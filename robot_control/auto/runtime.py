@@ -21,7 +21,8 @@ BASE_FIELDS = {'noise_scale', 'near_noise_scale', 'num_steps', 'inference'}
 EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2,
                   'grasp_timeout': 30.0, 'tolerance': 0.2, 'cases': SHAPE_CASES,
                   'erase': True, 'gripper_speed': 1.0, 'gripper_force': 100, 'crosscheck': True,
-                  'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False}
+                  'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False,
+                  'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0}
 # triangle_roll: the wrist roll is brought to the demonstrated one (jaws along a tip and the opposite edge): see target/grasp_roll.py.
 # stars: False leaves the green stars on the mat (a quick way out when a shadow is taken for a star).
 # carry_lift: cm the drop path is carried higher between grasp and release. triangle_aim: 0 = aim at the triangle's centre, 1 = at a tip.
@@ -30,6 +31,7 @@ EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 
 # gripper_speed: 1 = the model's own gripper orders; below 1 the gripper's target moves at most this fraction of 6 units a tick.
 # gripper_force: % of the torque limit LeRobot sets (500/1000): never above 100, so never stronger than LeRobot's own limit.
 FIELDS = BASE_FIELDS | set(EXTRA_DEFAULTS)
+PIECE_FIELDS = {'inference', 'drop_dx_mm', 'drop_dy_mm', 'triangle_aim', 'triangle_roll'}
 _request_lock = threading.Lock()
 
 
@@ -75,6 +77,10 @@ def validate_settings(value, supports_target=True) -> dict:
         number = value[key]
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
             raise ValueError(f'{label} doit être comprise entre {low} et {high}.')
+    for key in ('drop_dx_mm', 'drop_dy_mm'):
+        number = value[key]
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not -10 <= number <= 10:
+            raise ValueError('Les décalages de dépose doivent être compris entre -10 et +10 mm.')
     gripper_speed, gripper_force = value['gripper_speed'], value['gripper_force']
     for number, low, high, label in ((gripper_speed, 0.2, 1.0, 'La vitesse de la pince'), (gripper_force, 20, 100, 'La force de la pince')):
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
@@ -87,7 +93,8 @@ def validate_settings(value, supports_target=True) -> dict:
             'threshold': float(threshold), 'trash_speed': float(value['trash_speed']),
             'exchange_speed': float(value['exchange_speed']), 'max_attempts': value['max_attempts'],
             'grasp_timeout': float(value['grasp_timeout']), 'tolerance': float(value['tolerance']), 'cases': dict(cases),
-            'erase': value['erase'], 'crosscheck': value['crosscheck'], 'stars': value['stars'], 'triangle_roll': value['triangle_roll'], 'carry_lift': float(value['carry_lift']), 'triangle_aim': float(value['triangle_aim']), 'gripper_speed': float(gripper_speed), 'gripper_force': float(gripper_force)}
+            'erase': value['erase'], 'crosscheck': value['crosscheck'], 'stars': value['stars'], 'triangle_roll': value['triangle_roll'], 'carry_lift': float(value['carry_lift']), 'triangle_aim': float(value['triangle_aim']), 'gripper_speed': float(gripper_speed), 'gripper_force': float(gripper_force),
+            'drop_dx_mm': float(value['drop_dx_mm']), 'drop_dy_mm': float(value['drop_dy_mm'])}
 
 
 SAVED_FILE = 'saved-settings.json'
@@ -157,9 +164,14 @@ class RuntimeTuning:
                 pass  # Keep the last valid request if a file was edited or interrupted externally.
             return copy.deepcopy(self._last)
 
-    def begin_piece(self) -> str:
+    def begin_piece(self, drop_offsets=None, triangle_settings=None) -> str:
         with self._lock:
-            self._active['inference'] = self.snapshot()['settings']['inference']
+            wanted = self.snapshot()['settings']
+            self._active.update({key:wanted[key] for key in PIECE_FIELDS})
+            if drop_offsets is not None:
+                self._active.update(drop_dx_mm=drop_offsets[0], drop_dy_mm=drop_offsets[1])
+            if triangle_settings is not None:
+                self._active.update(triangle_aim=triangle_settings[0], triangle_roll=triangle_settings[1])
             return self._active['inference']
 
     def mark_prediction(self, snapshot, effective_noise):
@@ -168,7 +180,7 @@ class RuntimeTuning:
                 return
             if self._prediction_revision is not None and snapshot['revision'] < self._prediction_revision:
                 return
-            self._active.update({k: snapshot['settings'][k] for k in FIELDS - {'inference'}})
+            self._active.update({k: snapshot['settings'][k] for k in FIELDS - PIECE_FIELDS})
             self._prediction_revision = snapshot['revision']
             self._effective_noise = float(effective_noise)
 
@@ -177,5 +189,5 @@ class RuntimeTuning:
             snapshot = self.snapshot()
             return {**snapshot, 'active': dict(self._active), 'prediction_revision': self._prediction_revision,
                     'effective_noise': self._effective_noise,
-                    'pending_piece': snapshot['settings']['inference'] != self._active['inference'],
-                    'pending_prediction': any(snapshot['settings'][k] != self._active[k] for k in FIELDS - {'inference'})}
+                    'pending_piece': any(snapshot['settings'][k] != self._active[k] for k in PIECE_FIELDS),
+                    'pending_prediction': any(snapshot['settings'][k] != self._active[k] for k in FIELDS - PIECE_FIELDS)}

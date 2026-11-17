@@ -60,6 +60,7 @@ function fill(settings) {
   $('gripperSpeed').value=settings.gripper_speed??$('gripperSpeed').value;$('gripperForce').value=settings.gripper_force??$('gripperForce').value;
   $('erase').checked=settings.erase??$('erase').checked;$('crosscheck').checked=settings.crosscheck??$('crosscheck').checked;$('stars').checked=settings.stars??$('stars').checked;$('triangleRoll').checked=settings.triangle_roll??$('triangleRoll').checked;
   $('carryLift').value=settings.carry_lift??$('carryLift').value;$('triangleAim').value=settings.triangle_aim??$('triangleAim').value;
+  $('dropDx').value=settings.drop_dx_mm??0;$('dropDy').value=settings.drop_dy_mm??0;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
   readTolerance();
@@ -74,7 +75,9 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','triangleAim',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','triangleAim','dropDx','dropDy',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+$('resetDropOffset').onclick=()=>{$('dropDx').value=$('dropDy').value=0;edit();};
+$('standardTriangle').onclick=()=>{$('triangleAim').value=0;$('triangleRoll').checked=false;edit();};
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
@@ -93,6 +96,7 @@ $('tuningForm').onsubmit=async event=>{
                   num_steps:Number($('numSteps').value),inference:$('inference').value,
                   speed:Number($('speed').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
+                  drop_dx_mm:Number($('dropDx').value),drop_dy_mm:Number($('dropDy').value),
                   grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,stars:$('stars').checked,triangle_roll:$('triangleRoll').checked,carry_lift:Number($('carryLift').value),triangle_aim:Number($('triangleAim').value),tolerance:Number($('tolerance').value)/100,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
@@ -103,7 +107,7 @@ $('tuningForm').onsubmit=async event=>{
       body:JSON.stringify({settings,revision:runtime.revision,session_id:runtime.session_id})});
     const result=await response.json();if(!response.ok)throw new Error(result.error||'Réglages refusés.');
     runtime.revision=result.revision;runtime.requested=result.settings;dirty=false;
-    feedback('Reçu. Noise et calcul au prochain calcul ; mode à la prochaine pièce.');
+    feedback('Reçu. Noise au prochain calcul ; mode et décalage de dépose à la prochaine pièce.');
   } catch(error){feedback(error.message,true);}
   finally{sending=false;$('applySettings').disabled=false;}
 };
@@ -185,10 +189,12 @@ async function tick(){
       $('activeSettings').textContent=runtime.prediction_revision===null?'Dernier calcul : aucun pour le moment.':
         'Dernier calcul : noise '+fmt(a.noise_scale)+(a.near_noise_scale!==null?' → '+fmt(a.near_noise_scale):'')+' · '+a.num_steps+' étapes · vitesse '+fmt(a.speed??1)+' · '+(a.horizon??50)+' pas'+
         (runtime.effective_noise!==null?' · facteur utilisé '+fmt(runtime.effective_noise):'');
-      $('activeMode').textContent='Mode actif : '+a.inference+(runtime.pending_piece?' · changement à la prochaine pièce.':'');
+      $('activeMode').textContent='Mode actif : '+a.inference+(runtime.requested.inference!==a.inference?' · changement à la prochaine pièce.':'');
+      const offsetPending=(runtime.requested.drop_dx_mm??0)!==(a.drop_dx_mm??0)||(runtime.requested.drop_dy_mm??0)!==(a.drop_dy_mm??0);
+      $('activeDropOffset').textContent='Décalage actif : X '+(a.drop_dx_mm??0)+' mm · Y '+(a.drop_dy_mm??0)+' mm'+(offsetPending?' · modification en attente.':'');
       if(!dirty&&!sending){
         if(runtime.pending_prediction)feedback('En attente du prochain calcul.');
-        else if(runtime.pending_piece)feedback('Le mode changera à la prochaine pièce.');
+        else if(runtime.pending_piece)feedback('Réglages de prise/dépose ou mode : changement à la prochaine pièce.');
         else if(runtime.prediction_revision!==null)feedback('À jour. Régler ne lance pas le bras.');
       }
     } else if(!sending){feedback(s.mode?.startsWith('jumeau')?'Réglages en attente du jumeau.':'Réglages disponibles quand le modèle sera chargé.');}

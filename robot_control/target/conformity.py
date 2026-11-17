@@ -193,7 +193,7 @@ def shape_filter_fails(shape: str, features: dict) -> bool:
     return False
 
 
-def refine_outline(image_rgb: np.ndarray, outline_px: np.ndarray, distance: float = COLOUR_DISTANCE) -> np.ndarray:
+def refine_outline(image_rgb: np.ndarray, outline_px: np.ndarray, distance: float = COLOUR_DISTANCE, lab=None) -> np.ndarray:
     """The piece's contour from its own colour inside the blob's neighbourhood (never larger than the blob grown by 4 px)."""
     shape = image_rgb.shape[:2]
     blob = np.zeros(shape, np.uint8)
@@ -201,10 +201,12 @@ def refine_outline(image_rgb: np.ndarray, outline_px: np.ndarray, distance: floa
     core = cv2.erode(blob, np.ones((3, 3), np.uint8), iterations=2)
     if core.sum() < 6:
         core = blob
-    lab = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    if lab is None:
+        lab = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
     colour = np.median(lab[core.astype(bool)], axis=0)
     near = cv2.dilate(blob, np.ones((9, 9), np.uint8)).astype(bool)
-    region = ((np.linalg.norm(lab - colour, axis=2) < distance) & near).astype(np.uint8)
+    region = np.zeros(shape, np.uint8)
+    region[near] = np.linalg.norm(lab[near] - colour, axis=1) < distance
     region = cv2.morphologyEx(region, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     region = cv2.morphologyEx(region, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     count, labels = cv2.connectedComponents(region)
@@ -219,17 +221,17 @@ def refine_outline(image_rgb: np.ndarray, outline_px: np.ndarray, distance: floa
     return max(contours, key=cv2.contourArea).reshape(-1, 2).astype(float)
 
 
-def hue_saturation_of(image_rgb: np.ndarray, outline_px: np.ndarray) -> tuple[float, float]:
+def hue_saturation_of(image_rgb: np.ndarray, outline_px: np.ndarray, hsv=None) -> tuple[float, float]:
     mask = np.zeros(image_rgb.shape[:2], np.uint8)
     cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
     core = cv2.erode(mask, np.ones((3, 3), np.uint8)).astype(bool)
     if core.sum() < 4:
         core = mask.astype(bool)
-    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)[core]
+    hsv = (cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV) if hsv is None else hsv)[core]
     return float(np.median(hsv[:, 0])), float(np.median(hsv[:, 1]))
 
 
-def ring_ratios(image_rgb: np.ndarray, outline_px: np.ndarray) -> tuple[float, float]:
+def ring_ratios(image_rgb: np.ndarray, outline_px: np.ndarray, hsv=None) -> tuple[float, float]:
     """(brightness, saturation) of the inside of an outline divided by those of the mat in a ring around it. Lighting cancels out."""
     mask = np.zeros(image_rgb.shape[:2], np.uint8)
     cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
@@ -239,7 +241,7 @@ def ring_ratios(image_rgb: np.ndarray, outline_px: np.ndarray) -> tuple[float, f
     ring = (cv2.dilate(mask, np.ones((29, 29), np.uint8)) > 0) & (cv2.dilate(mask, np.ones((9, 9), np.uint8)) == 0)
     if ring.sum() < 20:
         return 1.0, 1.0
-    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV).astype(float)
+    hsv = (cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV) if hsv is None else hsv).astype(float)
     inside, around = np.median(hsv[core], axis=0), np.median(hsv[ring], axis=0)
     return float(inside[2] / max(around[2], 1.0)), float(inside[1] / max(around[1], 1.0))
 
@@ -326,12 +328,12 @@ def hue_families(hsv: np.ndarray) -> np.ndarray:
     return np.where(distance.min(0) <= HUE_SPREAD, distance.argmin(0) + 1, 0).astype(np.uint8)
 
 
-def split_by_hue(image_rgb: np.ndarray, outline_px: np.ndarray) -> list[np.ndarray]:
+def split_by_hue(image_rgb: np.ndarray, outline_px: np.ndarray, hsv=None, families=None) -> list[np.ndarray]:
     """The outlines of the pieces inside a blob: the blob itself, or one outline per hue family when it holds several."""
     mask = np.zeros(image_rgb.shape[:2], np.uint8)
     cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
-    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)
-    families = hue_families(hsv)
+    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV) if hsv is None else hsv
+    families = hue_families(hsv) if families is None else families
     parts = []
     for index in range(1, len(HUES) + 1):
         part = ((families == index) & (hsv[..., 1] >= MIN_SATURATION) & mask.astype(bool)).astype(np.uint8)
@@ -345,28 +347,54 @@ def split_by_hue(image_rgb: np.ndarray, outline_px: np.ndarray) -> list[np.ndarr
 
 
 def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=None, tip_xy=None,
-            tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M, ignore_shapes=IGNORED_SHAPES, rejected: list | None = None) -> list[PieceInfo]:
+            tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M, ignore_shapes=IGNORED_SHAPES, regions=None,
+            rejected: list | None = None) -> list[PieceInfo]:
     """The pieces seen from above, numbered from left to right as the camera shows them, each with its verdict.
+    `regions`: the areas (x range, y range, in metres) where a piece counts, instead of `bounds`.
     `rejected`, when given, receives {"x_mm", "y_mm", "reason"} for what was seen but not taken for a piece (to show why a piece is missing)."""
     infos = []
+
+    def inside_work_areas(centre) -> bool:
+        if regions is not None:
+            return any(a[0][0] < centre[0] < a[0][1] and a[1][0] < centre[1] < a[1][1] for a in regions)
+        return bounds is None or (bounds[0][0] < centre[0] < bounds[0][1] and bounds[1][0] < centre[1] < bounds[1][1])
 
     def reject(centre, reason: str) -> None:
         if rejected is not None:
             rejected.append({"x_mm": round(float(centre[0]) * 1000), "y_mm": round(float(centre[1]) * 1000), "reason": reason})
 
     image_rgb = match_brightness(image_rgb, empty_rgb)      # lighting different from the empty photo's: shape, size AND colours are read after it
+    # Reject unrelated blobs before full-image colour/outline work. Keep the original image
+    # and pixel coordinates; no crop changes the illumination map or contour neighbourhood.
+    areas = regions if regions is not None else ([] if bounds is None else [bounds])
+    boxes = []
+    for area in areas:
+        xs = np.linspace(*area[0], 9)
+        ys = np.linspace(*area[1], 9)
+        world = np.array([(x,y,PIECE_TOP_Z) for x in xs for y in ys])
+        pixels = top_camera.project(world)
+        boxes.append((pixels.min(0)-24, pixels.max(0)+24))
+    hsv = lab = families = None
     # Touching pieces make one big, possibly long blob: no size or shape limit here, split_by_hue cuts it.
     for blob in pieces_in_top_view(image_rgb, empty_rgb, top_camera, area=(60, 12000), bounds=None, max_aspect=None):
-        for part in split_by_hue(image_rgb, blob.outline_px):
-            outline = refine_outline(image_rgb, part)
-            hue, saturation = hue_saturation_of(image_rgb, outline)
+        if boxes and not any(np.all(blob.outline_px.max(0) >= low) and np.all(blob.outline_px.min(0) <= high) for low,high in boxes):
+            continue
+        if hsv is None:
+            hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)
+            lab = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+            families = hue_families(hsv)
+        for part in split_by_hue(image_rgb, blob.outline_px, hsv=hsv, families=families):
+            outline = refine_outline(image_rgb, part, lab=lab)
+            hue, saturation = hue_saturation_of(image_rgb, outline, hsv=hsv)
             centre = top_camera.backproject_to_plane(outline.mean(0)[None], z=PIECE_TOP_Z)[0, :2]
             pale_yellow = saturation < MIN_SATURATION and is_pale_yellow(hue, saturation, median_value_of(image_rgb, outline))
             if saturation < MIN_SATURATION and not pale_yellow:
-                if bounds is None or (bounds[0][0] < centre[0] < bounds[0][1] and bounds[1][0] < centre[1] < bounds[1][1]):
+                if inside_work_areas(centre):
                     reject(centre, f"couleur trop pâle (saturation {saturation:.0f} sur 60 au moins)")
                 continue
             if bounds is not None and not (bounds[0][0] < centre[0] < bounds[0][1] and bounds[1][0] < centre[1] < bounds[1][1]):
+                continue
+            if regions is not None and not any(area[0][0] < centre[0] < area[0][1] and area[1][0] < centre[1] < area[1][1] for area in regions):
                 continue
             if base_xy is not None and tip_xy is not None:
                 base, tip = np.asarray(base_xy, float)[:2], np.asarray(tip_xy, float)[:2]
@@ -389,7 +417,7 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
                 continue                                    # a winding cable dragged over the mat: no piece is that hollow
             colour = "jaune" if pale_yellow else colour_family(hue, saturation)
             if colour == "vert":                            # the mat is green: only a real star that stands out from it counts
-                v_ratio, s_ratio = ring_ratios(image_rgb, outline)
+                v_ratio, s_ratio = ring_ratios(image_rgb, outline, hsv=hsv)
                 if star_harmonic(outline) < STAR_MIN_HARMONIC or v_ratio < GREEN_MIN_V_RATIO or s_ratio < GREEN_MIN_S_RATIO:
                     reject(centre, "vert sans forme d'étoile ou sans contraste avec le tapis")
                     continue                                # a shadow, a colour fringe or a cable on the mat: not a star, not even a bad one

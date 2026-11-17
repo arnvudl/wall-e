@@ -146,6 +146,28 @@ def center_drop(path: DropPath, centre_xy, kinematics, max_shift_m: float = .03)
     return DropPath(path.name, orders, release, np.asarray(kinematics.tool_point(pose)), path.source)
 
 
+class DropPlanner:
+    """Small per-session cache, called by the controller thread before a piece is submitted."""
+    def __init__(self, paths, centres, kinematics):
+        from functools import lru_cache
+        self.paths, self.centres, self.kinematics = paths, centres, kinematics
+        self._cached = lru_cache(maxsize=16)(self._prepare)
+
+    def prepare(self, case: str, dx_mm: float = 0., dy_mm: float = 0.) -> DropPath:
+        for value in (dx_mm, dy_mm):
+            if isinstance(value, bool) or not np.isfinite(value) or not -10 <= value <= 10:
+                raise ValueError("Décalage de dépose : -10 à +10 mm par axe.")
+        return self._cached(case, float(dx_mm), float(dy_mm))
+
+    def _prepare(self, case, dx_mm, dy_mm):
+        if case == 'poubelle':
+            return self.paths[case]
+        if case not in self.centres or case not in self.paths:
+            raise ValueError(f"Trajet de dépose absent : {case}")
+        target = np.asarray(self.centres[case]) + np.array([dx_mm, dy_mm])/1000
+        return center_drop(self.paths[case], target, self.kinematics)
+
+
 def raise_path(orders, release: int, height_m: float, kinematics, ramp_up: int | None = None, ramp_down: int | None = None) -> np.ndarray:
     """The same path carried `height_m` higher between the grasp and the release, so the piece passes over the others.
 

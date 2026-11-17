@@ -38,7 +38,8 @@ Le choix d'un trajet proche du centre ne garantit pas le centrage réel de la pi
 Une première réalisation du centrage de pince et de l'export X/Y après dépose est décrite
 en section 12. Restent à concevoir ou valider : compensation pièce/pince, orientation
 de la pointe à la livraison, précision réelle de la mesure finale, transformation vers
-le repère de l'autre robot et protocole TCP interrobots. L'orientation finale n'est pas mesurée.
+le repère de l'autre robot et protocole TCP interrobots. L'estimation d'orientation ajoutée
+ensuite est décrite en section 13 ; elle ne garantit pas la précision nécessaire au socle.
 
 ## 3. Comment viser le centre en une seule dépose
 
@@ -273,14 +274,117 @@ Exemple fictif d'un résultat, à ne pas prendre comme une mesure réelle :
 Le fichier ajoute aussi un identifiant, un horodatage et la raison de validité ou d'échec.
 Une décimale affichée n'est pas une précision de 0,1 mm. `measurement_valid` signifie
 qu'une pièce unique attendue a été reconnue, pas qu'une tolérance métrologique a été validée.
-Pas d'angle de pointe, de transformation Stäubli, d'autorisation READY ni d'émission TCP :
-les coordonnées sont disponibles localement pour préparer ces étapes, pas pour déclencher
-directement une prise du partenaire. Ne pas reprendre automatiquement une pièce mal centrée.
+La première réalisation ne donnait pas d'angle de pointe ; l'extension de la section 13
+l'ajoute quand il est identifiable. Pas de transformation Stäubli, d'autorisation READY
+ni d'émission TCP : ne pas déclencher directement une prise du partenaire sur ces seuls
+champs. Ne pas reprendre automatiquement une pièce mal centrée.
 
 Vérifié hors matériel : correction FK des quatre trajets existants, ordres de pince et
 extrémités préservés, limites de pas, cible inaccessible, coordonnées après une dépose
 simulée, centroïde de triangle, images renouvelées, case occupée, absence/ambiguïté et
 invalidation des mesures précédentes. Aucun essai de dépose sur le vrai bras.
+
+## 13. Réglage X/Y en direct et coordonnées pour Pierre
+
+### Réglages de dépose
+
+Dans Motion, Décalage X et Décalage Y sont communs aux quatre cases, en mm (-10 à +10,
+défaut 0). Appliquer les prend en compte à la prochaine pièce, sans redémarrage et sans
+modifier un trajet déjà engagé. Commencer avec 1 ou 2 mm sur un axe pour vérifier le sens
+réel. Une fois le décalage mesuré, compenser le biais : par exemple une pièce 4 mm trop
+loin en +X suggère d'essayer -4 mm en X, sans garantir une correction physique exacte.
+
+La valeur active et celle demandée sont distinctes. Remettre à zéro réinitialise le
+formulaire ; Appliquer reste nécessaire. Garder comme défaut conserve le réglage appliqué.
+Les copies de trajets sont préparées hors tick moteur et gardées dans un cache borné.
+Une correction non atteignable est refusée avant prise ; aucun fichier de calibration
+n'est réécrit et le centre géométrique servant à mesurer l'erreur reste inchangé.
+
+Triangle standard remet `triangle_aim=0` et `triangle_roll=false` dans le formulaire,
+puis Appliquer est nécessaire. Les valeurs enregistrées chez Arnaud ne sont pas connues
+depuis le PC de Tim : elles sont journalisées au début des décisions de la session réelle.
+Le modèle garde ses trois vues et, pour la version cible, sa posture cible habituelle.
+
+### Quel est le zéro ?
+
+![Repères du tapis et de l'échange](repere-echange.svg)
+
+**Repère global existant `mat_aruco_0`** : origine au **centre du marqueur ArUco 0**,
+pas au bord du papier ni au bord de la case. Sur `IMG_4438`, ce marqueur est en haut
+à gauche ; les IDs des quatre marqueurs ont été lus sur cette photo. +X va vers ArUco 1,
+à droite. +Y va vers le haut dans la vue de dessus, à l'opposé de la direction vers
+ArUco 2. Le tapis est Z=0. La ligne Yglobal=0 passe par le centre du marqueur 0 : la
+zone de livraison est donc en Yglobal négatif.
+
+**Repère local proposé pour Pierre `exchange_bottom_left`** : origine à l'intersection
+de la limite gauche et de la limite basse de la zone d'échange **définie par le
+quadrillage configuré**, et non au bord extérieur du ruban. +X reste vers la droite,
++Y vers le haut. La limite basse entière est Ylocal=0 ; la limite gauche est Xlocal=0.
+
+Avec `calibration/twin/scene.json` actuel, cette origine locale vaut dans le repère global
+**X=437,5 mm et Y=-188,5 mm**. Le carré est large et haut de 100 mm. Conversion :
+
+```text
+Xlocal_mm = Xglobal_mm - 437.5
+Ylocal_mm = Yglobal_mm + 188.5
+```
+
+| Case | Centre X local | Centre Y local |
+|---|---:|---:|
+| 1-1, haut gauche | 25 mm | 75 mm |
+| 1-2, haut droite | 75 mm | 75 mm |
+| 2-1, bas gauche | 25 mm | 25 mm |
+| 2-2, bas droite | 75 mm | 25 mm |
+
+Ces bornes sont celles configurées, pas une nouvelle calibration des photos du téléphone.
+Les confirmer physiquement sur les lignes du tapis avec Pierre avant d'utiliser le repère
+sur son robot. Il peut enseigner ce repère à son système ou appliquer sa transformation.
+La hauteur et l'orientation complète de son outil restent à définir côté receveur.
+
+### Angle, pointe et RX
+
+L'angle fourni est une **orientation à plat** : direction du centre géométrique vers la
+pointe principale du triangle, de +X vers +Y. 0° pointe à droite, 90° en haut, ±180°
+à gauche, -90° en bas. Il est normalisé dans [-180°,180°[. Les deux repères ayant les
+mêmes directions d'axes, cet angle est identique en global et en local.
+
+Pierre reçoit donc une consigne géométrique X/Y/angle qu'il peut faire correspondre à
+la rotation de son outil. Ne pas confondre cette convention 2D avec un triplet Euler
+RX/RY/RZ déjà exprimé dans le repère et le TCP du Stäubli : aucune commande moteur ni
+conversion d'orientation Stäubli n'est exécutée ici.
+
+Le triangle est isocèle : seule la pointe principale compte. Si son identification
+est ambiguë, les X/Y peuvent être valides mais l'angle reste null et
+`orientation_valid=false`. L'orientation modulo 120° servant à aider la prise n'est
+jamais recyclée comme orientation de la pointe à livrer. L'hexagone a des orientations
+équivalentes modulo 60°, l'étoile modulo 72° ; le cercle n'a pas d'orientation utile.
+Ces angles sont des estimations de contour, non une précision angulaire certifiée.
+
+### Ce que Pierre peut lire
+
+Le journal affiche « Pour Pierre » avec X/Y locaux et l'angle, ou « inconnu » si nécessaire.
+`state.json.last_delivery` et chaque résultat de `deliveries.jsonl` ajoutent :
+
+- `exchange_frame_id`, `exchange_origin_mat_mm`, `exchange_size_mm` : définition du repère local.
+- `exchange_pose` : `x_mm`, `y_mm`, `angle_deg` ; null si la pièce n'est pas mesurée.
+- `exchange_target_mm` : centre de la case dans le repère local.
+- `exchange_apex_mm` : X/Y locaux de la pointe principale, ou null.
+- `yaw_deg`, `orientation_valid`, `orientation_period_deg`, `orientation_feature`,
+  `orientation_reason` : angle, symétrie et validité distincte de la validité X/Y.
+- `apex_mm` : pointe en coordonnées globales ; les anciens `measured_mm` et `target_mm`
+  restent globaux, sans changement silencieux de convention.
+- `drop_offset_mm` et `commanded_target_mm` : correction demandée et cible de pince globale.
+
+Exemple fictif : triangle en haut à droite, pointe vers la droite :
+
+```json
+{"measurement_valid":true,"orientation_valid":true,"exchange_frame_id":"exchange_bottom_left","exchange_pose":{"x_mm":75.0,"y_mm":75.0,"angle_deg":0.0},"exchange_apex_mm":{"x":93.0,"y":75.0},"orientation_period_deg":360,"orientation_feature":"main_apex"}
+```
+
+Une précision d'affichage de 0,1 mm ou 0,1° n'est pas une précision mesurée. Pour utiliser
+la pointe d'un triangle, il faut vérifier les deux indicateurs de validité, l'identifiant
+de la livraison, la fraîcheur et l'autorisation d'accès à la zone. Le serveur TCP reste
+à implémenter : ces données sont actuellement locales, dans le journal et les JSON.
 
 ## Sources
 
