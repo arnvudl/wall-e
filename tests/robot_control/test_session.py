@@ -204,3 +204,16 @@ def test_off_opens_the_gripper_where_it_is_then_folds_back_to_rest_and_ends_the_
     saved = read_json(control, {})
     assert saved.get("run") is False and "release" not in saved
     assert np.allclose(loop.step(frame(state), erase), REST, atol=1.0)                           # and it stays at rest
+
+
+def test_tick_timing_counts_the_late_ticks_and_reports_the_slowest_ones(tmp_path, monkeypatch):
+    import robot_control.auto.session as session
+
+    loop, _, _ = make_loop(tmp_path)
+    times = iter([0.0, 0.001, 0.034, 0.035, 0.100, 0.101])        # a normal tick, then one that came 66 ms after the last
+    monkeypatch.setattr(session.time, "perf_counter", lambda: next(times))
+    for _ in range(3):
+        loop.step(frame(), erase)
+    timing = loop.tick_timing()
+    assert loop.late_ticks == 1 and timing["late_ticks"] == 1
+    assert 65 < timing["period_max_ms"] < 67 and timing["step_max_ms"] < 2

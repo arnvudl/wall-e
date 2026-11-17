@@ -133,3 +133,35 @@ def test_a_piece_glued_to_the_target_is_kept():
     pieces = pieces_in_top_view(first, mat, top, bounds=None)
     erased = erasable(pieces, gone_at_the_end(pieces, last, mat), last, mat)
     assert [tuple(np.round(p.outline_px.mean(0))) for p in erased] == [(450.0, 250.0)]
+
+
+def test_erasing_inside_the_bounding_box_gives_exactly_the_same_pixels():
+    from robot_control.target.masking import bounding_box, erase, erase_in_box
+
+    rng = np.random.default_rng(1)
+    first = rng.integers(0, 255, (60, 80, 3), dtype=np.uint8)
+    empty = rng.integers(0, 255, (60, 80, 3), dtype=np.uint8)
+    frame = first.copy()
+    frame[20:30, 40:50] = 7                                       # something that moved inside the region
+    for rows, columns in [((10, 25), (30, 55)), ((0, 60), (0, 80))]:          # a small region, then the whole picture
+        region = np.zeros((60, 80), bool)
+        region[rows[0]:rows[1], columns[0]:columns[1]] = True
+        region[50:55, 5:9] = True                                  # and a second, separate one
+        box = bounding_box(region)
+        assert np.array_equal(erase(frame, region, first, empty), erase_in_box(frame, region, first, empty, box))
+    assert bounding_box(np.zeros((5, 5), bool)) is None
+
+
+def test_the_live_scene_erases_with_a_box_for_small_regions_and_the_usual_way_for_large_ones():
+    from robot_control.target.live_scene import LiveScene
+    from robot_control.target.masking import erase
+
+    rng = np.random.default_rng(2)
+    first = rng.integers(0, 255, (60, 80, 3), dtype=np.uint8)
+    empty = rng.integers(0, 255, (60, 80, 3), dtype=np.uint8)
+    small, large = np.zeros((60, 80), bool), np.ones((60, 80), bool)
+    small[10:20, 10:20] = True
+    scene = LiveScene(np.zeros(2), np.zeros(4), {"dessus": small, "pc": large}, {"dessus": first, "pc": first}, {"dessus": empty, "pc": empty}, 3, 2)
+    assert "dessus" in scene.boxes and "pc" not in scene.boxes
+    for view, region in (("dessus", small), ("pc", large)):
+        assert np.array_equal(scene.erase(view, first), erase(first, region, first, empty))

@@ -257,3 +257,22 @@ def test_no_speed_above_one_is_accepted():
     for key in ('speed', 'exchange_speed', 'trash_speed'):
         with pytest.raises(ValueError):
             validate_settings({**base, key: 1.1})
+
+
+def test_saved_settings_are_what_a_new_session_starts_with(tmp_path):
+    import pytest
+
+    from robot_control.auto.runtime import RuntimeTuning, load_saved_settings, request_settings, save_current_settings
+
+    with pytest.raises(ValueError):
+        save_current_settings(tmp_path)                           # nothing to keep before a session exists
+    assert load_saved_settings(tmp_path) == {}
+    tuning = RuntimeTuning(tmp_path, INITIAL, supports_target=True)
+    first = tuning.snapshot()
+    request_settings(tmp_path, {**INITIAL, 'triangle_aim': 0.5, 'exchange_speed': 0.5, 'tolerance': 0.17}, first['revision'], first['session_id'])
+    save_current_settings(tmp_path)
+    saved = load_saved_settings(tmp_path)
+    assert saved['triangle_aim'] == 0.5 and saved['exchange_speed'] == 0.5 and saved['tolerance'] == 0.17
+    (tmp_path / 'saved-settings.json').write_text('{"speed": 9}', encoding='utf-8')            # a file no longer valid is ignored
+    assert load_saved_settings(tmp_path) == {}
+    assert RuntimeTuning(tmp_path, {**INITIAL, **saved}, supports_target=True).snapshot()['settings']['triangle_aim'] == 0.5

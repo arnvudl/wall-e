@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from robot_control.target.masked_dataset import SIDE_VIEWS, fit_side_camera, regions_for
-from robot_control.target.masking import away_from_arm, erasable, erase, pieces_in_top_view
+from robot_control.target.masking import BOX_MAX_SHARE, away_from_arm, bounding_box, erasable, erase, erase_in_box, pieces_in_top_view
 
 PROJECT = Path(__file__).resolve().parents[2]
 EMPTY_DIR = PROJECT / "robot_control_data" / "vide"
@@ -34,10 +34,21 @@ class LiveScene:
     pieces: int
     erased: int
 
+    def __post_init__(self):
+        # The box of each region is found once per scene, not at every prediction.
+        self.boxes = {}
+        for view, region in self.regions.items():
+            box = bounding_box(region) if region is not None else None
+            if box is not None and (box[1] - box[0]) * (box[3] - box[2]) <= BOX_MAX_SHARE * region.size:
+                self.boxes[view] = box
+
     def erase(self, view: str, image: np.ndarray) -> np.ndarray:
         region = self.regions.get(view)
         if region is None or not region.any():
             return image
+        box = self.boxes.get(view)
+        if box is not None and image.shape[:2] == region.shape:
+            return erase_in_box(image, region, self.firsts[view], self.empties[view], box)
         return erase(image, region, self.firsts[view], self.empties[view])
 
 

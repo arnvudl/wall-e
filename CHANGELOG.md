@@ -50,7 +50,23 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Caméras PC et Paysage sans image cassée** : tant que la caméra n'envoie rien, un message « En attente de la caméra… » remplace l'image
   brisée. **Paysage est affichée avec le dessus par défaut** (PC est le second interrupteur).
 
+### Ajouté
+- **« Garder comme défaut » sur la page** (`save_current_settings`, fichier local `robot_control_data/auto/saved-settings.json`, hors Git) :
+  les réglages affichés deviennent ceux de chaque nouvelle session. Réglages d'Arnaud du 17 novembre enregistrés : échange 0,5, essais 4,
+  tolérance 17 %, Triangle aim 0,5, Carry lift 3 cm, hasard 0,55, Cross-check et effacement actifs.
+- **Mesure des ticks dans Performance** (audit CPU/GPU de Tim, priorité 4) : période des ticks p95 / max, durée de notre pas p95 / max,
+  nombre de ticks en retard (plus de 40 ms) sur les 20 dernières secondes. À lire sur la vraie cellule : l'audit n'a pas pu les mesurer.
+
 ### Modifié
+- **Audit CPU/GPU de Tim mis en place (priorités 1 et 3, résultats identiques)** : l'effacement des autres pièces ne travaille que dans
+  la boîte englobante de la zone (`erase_in_box`, boîte calculée une fois par scène), avec repli sur le calcul d'avant quand la boîte couvre plus de 60 %
+  de l'image ; mesuré par Tim 20,8 → 4,7 ms pour deux petites zones, pixels strictement identiques (testé aussi ici sur des images aléatoires).
+  Le contrôle Paysage convertit l'image une fois pour tous les candidats d'un tour (mêmes verdicts sur les images locales).
+  **Non fait** : préparer la scène hors du tick (change le moment du recalage des caméras), réduire les fils Torch (paquets 11 % plus lents),
+  AMP / compile (non validés).
+- **ON / OFF plus clair** : le bouton dit ce qu'il fait (« Activer le robot » puis « Éteindre le robot »), à côté de « Robot éteint / actif » ;
+  tant que le robot n'est pas activé, la ligne des modes l'indique au lieu de montrer des boutons grisés sans explication.
+- **Triangle aim : 0 à 1 par pas de 0,05** (avant 0 à 0,7 par 0,1), pour régler finement autour de 0,5.
 - **Les étoiles sont maintenant traitées par défaut** : le menu 1 ne pose plus la question, `so101 auto` les traite sans option
   (`--etoiles` est devenu inutile ; `--sans-etoiles` les laisse sur le tapis comme pendant la phase de test).
 - **Page : réglages à gauche (compacts), caméra au centre (plus grande), file d'attente et journal à droite ; plus aucune barre de

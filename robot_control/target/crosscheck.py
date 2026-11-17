@@ -26,26 +26,32 @@ UNJUDGEABLE = frozenset({"vert"})
 FAMILIES = list(HUES)            # family index 1..4 = orange, jaune, vert, rouge
 
 
-def pixels_of_colour(side_rgb: np.ndarray, side_empty_rgb: np.ndarray, camera, centre_xy, colour: str,
-                     radius: int = RADIUS_PX, z: float = PIECE_CENTRE_Z) -> int:
-    """Pixels around the projected centre that have the colour's hue, are saturated and differ from the empty photo."""
-    u, v = camera.project(np.array([[centre_xy[0], centre_xy[1], z]]))[0]
+def side_view_maps(side_rgb: np.ndarray, side_empty_rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(hue family of each pixel where it is saturated, else 0 ; pixels that differ from the empty photo). Computed once per picture."""
     hsv = cv2.cvtColor(side_rgb, cv2.COLOR_RGB2HSV)
-    window = np.zeros(hsv.shape[:2], np.uint8)
-    cv2.circle(window, (int(round(u)), int(round(v))), radius, 1, -1)
     lab = cv2.cvtColor(side_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
     empty = cv2.cvtColor(side_empty_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
-    changed = np.linalg.norm(lab - empty, axis=2) > LAB_DIFFERENCE
-    wanted = (hue_families(hsv) == FAMILIES.index(colour) + 1) & (hsv[..., 1] >= MIN_SATURATION)
-    return int((wanted & changed & window.astype(bool)).sum())
+    families = np.where(hsv[..., 1] >= MIN_SATURATION, hue_families(hsv), 0)
+    return families, np.linalg.norm(lab - empty, axis=2) > LAB_DIFFERENCE
+
+
+def pixels_of_colour(side_rgb: np.ndarray, side_empty_rgb: np.ndarray, camera, centre_xy, colour: str,
+                     radius: int = RADIUS_PX, z: float = PIECE_CENTRE_Z, maps=None) -> int:
+    """Pixels around the projected centre that have the colour's hue, are saturated and differ from the empty photo."""
+    families, changed = maps if maps is not None else side_view_maps(side_rgb, side_empty_rgb)
+    u, v = camera.project(np.array([[centre_xy[0], centre_xy[1], z]]))[0]
+    window = np.zeros(families.shape, np.uint8)
+    cv2.circle(window, (int(round(u)), int(round(v))), radius, 1, -1)
+    return int(((families == FAMILIES.index(colour) + 1) & changed & window.astype(bool)).sum())
 
 
 def confirm(pieces: list, side_rgb: np.ndarray, side_empty_rgb: np.ndarray, camera, min_pixels: int = MIN_PIXELS) -> list[bool | None]:
     """For each piece: True (the side camera sees it), False (it does not), None (cannot be judged: green, or colour unknown)."""
     verdicts: list[bool | None] = []
+    maps = side_view_maps(side_rgb, side_empty_rgb)
     for piece in pieces:
         if piece.colour not in FAMILIES or piece.colour in UNJUDGEABLE:
             verdicts.append(None)
             continue
-        verdicts.append(pixels_of_colour(side_rgb, side_empty_rgb, camera, piece.centre_m, piece.colour) >= min_pixels)
+        verdicts.append(pixels_of_colour(side_rgb, side_empty_rgb, camera, piece.centre_m, piece.colour, maps=maps) >= min_pixels)
     return verdicts

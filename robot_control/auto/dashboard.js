@@ -18,7 +18,7 @@ const TIPS = {
   gripperSpeed: 'Vitesse de la pince, de 0,2 à 1 (1 = les ordres du modèle, sans limite). En dessous, la pince ferme et ouvre plus doucement : sa cible avance au plus de 6 unités × cette valeur par pas. Agit à la prise comme à la dépose. Non testé sur le bras.',
   gripperForce: 'Force de la pince, de 20 à 100 %. 100 % = la limite de couple que LeRobot règle déjà (jamais plus). Plus bas = serrage plus doux, mais la pièce peut glisser. Écrit dans le moteur de la pince, une fois à chaque changement. Non testé sur le bras.',
   carryLift: 'Hauteur de transport, en cm (0 à 6) : pendant le trajet vers la case ou la poubelle, la pièce passe plus haut que sur le trajet enregistré, puis redescend exactement au point de dépose. 0 = trajet enregistré tel quel. Utile quand la pièce frôle les autres (cases 1-2 et 2-2). Prochaine dépose.',
-  triangleAim: 'Visée du triangle (0 à 0,7) : 0 = le modèle vise le centre du triangle ; plus haut = la cible est déplacée vers la pointe la plus proche du bras (0,7 = presque la pointe). Expérimental : c\'est une aide, pas une garantie de saisir par la pointe. Prochaine pièce.',
+  triangleAim: 'Visée du triangle (0 à 1, par pas de 0,05) : 0 = le modèle vise le centre du triangle ; 1 = la pointe la plus proche du bras ; 0,5 = à mi-chemin. Expérimental : c\'est une aide, pas une garantie de saisir par la pointe. Prochaine pièce.',
   crosscheck: 'Coché : une pièce vue du dessus doit aussi être vue par la caméra Paysage (câbles et ombres écartés). L\'étoile verte ne peut pas être vérifiée ainsi : elle est gardée. Si Paysage ne confirme aucune pièce (caméra déplacée), le contrôle est ignoré. Prochaine pièce.',
   erase: 'Coché : le modèle ne voit que la pièce visée, les autres sont effacées des images (comme à l\'entraînement). Décoché : il voit toutes les pièces, ce qui permet de comparer. Prochain calcul.',
   noise: 'Part de hasard au départ du calcul du modèle (0 à 1). 1 = comportement habituel, gestes plus variés et plus de secousses. Plus bas = gestes plus réguliers, mais le modèle peut viser moins juste. 0,55 est la valeur retenue au laboratoire. Prochain calcul.',
@@ -78,6 +78,12 @@ $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;e
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
   $('noise').value=$('noiseNumber').value=button.dataset.noise;edit();
 });
+$('keepSettings').onclick=async()=>{
+  try{const response=await fetch('/save-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||'Refusé.');
+    feedback('Réglages enregistrés : chaque nouvelle session démarrera avec eux. (Appliquez d\'abord ce que vous venez de modifier.)');}
+  catch(error){feedback(error.message,true);}
+};
 $('reloadSettings').onclick=()=>{if(runtime){fill(runtime.requested);dirty=false;feedback('Valeurs relues.');}};
 $('tuningForm').onsubmit=async event=>{
   event.preventDefault();if(!runtime||sending)return;
@@ -107,7 +113,12 @@ async function post(path, body) {
 }
 // ON / OFF. OFF: the gripper lets go and the arm goes back to its start pose. ON: the modes below can be used.
 let powerOn=false;
-function setPower(on){powerOn=on;$('power').textContent=on?'ON':'OFF';$('power').setAttribute('aria-checked',String(on));$('power').classList.toggle('on',on);
+// The button names what it will do: "Activer le robot" (then the modes work) or "Éteindre le robot" (OFF: let go, back to the start pose).
+function setPower(on){powerOn=on;$('power').textContent=on?'Éteindre le robot':'Activer le robot';
+  $('power').title=on?'La pince lâche tout et le bras revient à sa position de départ (il reste sous tension).':'Débloque les modes : Auto, une forme, Poubelle.';
+  $('power').setAttribute('aria-pressed',String(on));$('power').classList.toggle('on',on);
+  $('powerState').textContent=on?'Robot actif':'Robot éteint';$('powerState').classList.toggle('on',on);
+  $('modeLabel').textContent=on?'Mode':'Activez le robot pour choisir un mode';
   document.querySelectorAll('.need-on').forEach(b=>{b.disabled=!on;});}
 $('power').onclick=()=>{if(powerOn){post('/off',{});setPower(false);}else setPower(true);};
 setPower(false);
@@ -182,6 +193,9 @@ async function tick(){
     $('prepTime').textContent=t.preparation_ms==null?'—':Math.round(t.preparation_ms)+' ms';
     $('queueTime').textContent=t.queue_seconds==null?'—':fmt(t.queue_seconds)+' s · '+t.queue_actions+' ordres';
     $('loopRate').textContent=t.loop_hz==null?'—':fmt(t.loop_hz)+' Hz / 30';
+    $('periodTime').textContent=t.period_p95_ms==null?'—':Math.round(t.period_p95_ms)+' / '+Math.round(t.period_max_ms)+' ms';
+    $('stepTime').textContent=t.step_p95_ms==null?'—':fmt(t.step_p95_ms)+' / '+fmt(t.step_max_ms)+' ms';
+    $('lateTicks').textContent=t.late_ticks??'—';
     $('chunkCount').textContent=t.chunks_calculated??'—';$('waitCount').textContent=t.wait_ticks??'—';
   }catch(error){$('status').textContent='Connexion interrompue';$('dot').className='dot erreur';$('settingsFields').disabled=true;}
   finally{setTimeout(tick,700);}

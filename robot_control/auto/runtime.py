@@ -69,7 +69,7 @@ def validate_settings(value, supports_target=True) -> dict:
             raise ValueError(f'{label} doit être compris entre {low} et {high}.')
     if type(value['erase']) is not bool or type(value['crosscheck']) is not bool:
         raise ValueError('Effacer les autres pièces et Cross-check : oui ou non.')
-    for key, low, high, label in (('carry_lift', 0.0, 6.0, 'La hauteur de transport'), ('triangle_aim', 0.0, 0.7, 'La visée du triangle')):
+    for key, low, high, label in (('carry_lift', 0.0, 6.0, 'La hauteur de transport'), ('triangle_aim', 0.0, 1.0, 'La visée du triangle')):
         number = value[key]
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
             raise ValueError(f'{label} doit être comprise entre {low} et {high}.')
@@ -86,6 +86,28 @@ def validate_settings(value, supports_target=True) -> dict:
             'exchange_speed': float(value['exchange_speed']), 'max_attempts': value['max_attempts'],
             'grasp_timeout': float(value['grasp_timeout']), 'tolerance': float(value['tolerance']), 'cases': dict(cases),
             'erase': value['erase'], 'crosscheck': value['crosscheck'], 'carry_lift': float(value['carry_lift']), 'triangle_aim': float(value['triangle_aim']), 'gripper_speed': float(gripper_speed), 'gripper_force': float(gripper_force)}
+
+
+SAVED_FILE = 'saved-settings.json'
+
+
+def save_current_settings(folder) -> dict:
+    """Keeps the settings now requested on the page as the ones every new session starts with (a local file, not in Git)."""
+    folder = Path(folder)
+    current = read_json(folder / 'tuning.json', {})
+    if 'settings' not in current:
+        raise ValueError('Pas de réglages en cours : le modèle charge encore.')
+    write_json(folder / SAVED_FILE, current['settings'])
+    return current['settings']
+
+
+def load_saved_settings(folder, supports_target=True) -> dict:
+    """The settings kept with « Garder comme défaut », or {} (no file, or one that is no longer valid)."""
+    saved = read_json(Path(folder) / SAVED_FILE, {})
+    try:
+        return validate_settings(saved, supports_target) if saved else {}
+    except (ValueError, TypeError, KeyError):
+        return {}
 
 
 def request_settings(folder, settings, revision, session_id) -> dict:

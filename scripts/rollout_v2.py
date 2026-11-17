@@ -284,8 +284,14 @@ def run_session(args, rest: list[str]) -> int:
         chunk = int(getattr(engine._policy.config, "chunk_size", 50))
         if args.near_noise_scale is not None and state_size(engine) != 10:
             raise ValueError('Le mode progressif nécessite un modèle avec posture cible (10 valeurs).')
+        from robot_control.auto.runtime import load_saved_settings
+
+        supports = state_size(engine) == 10
+        saved = load_saved_settings(state.folder, supports)            # « Garder comme défaut » on the page
         runtime = RuntimeTuning(state.folder, {'noise_scale': args.noise_scale, 'near_noise_scale': args.near_noise_scale,
-            'num_steps': engine._policy.config.num_steps, 'inference': args.inference}, supports_target=state_size(engine) == 10)
+            'num_steps': engine._policy.config.num_steps, 'inference': args.inference, **saved}, supports_target=supports)
+        if saved:
+            state.log("Réglages enregistrés relus (page : Garder comme défaut).")
         controller.live_settings = lambda: runtime.snapshot()['settings']      # tries per piece follow the page
         loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log,
                            runtime=runtime, publish_runtime=state.set, recorder=Recorder(), record_file=state.folder / 'record.json')

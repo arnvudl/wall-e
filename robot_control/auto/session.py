@@ -110,6 +110,7 @@ NAMES = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : d
          "retour": "Retour au repos.", "fini": "Terminé : le bras est au repos."}
 
 
+LATE_TICK_S = 0.040           # a tick (33.3 ms at 30 Hz) that came more than 20 % late
 OPEN_GRIPPER = 30.0           # the drop paths open the gripper to 23-36
 RELEASE_OPEN_TICKS = 20       # 0.7 s with the gripper open before the arm moves
 
@@ -134,6 +135,7 @@ class SessionLoop:
         self.runtime, self.publish_runtime = runtime, publish_runtime
         self._last_publish = self._last_step = 0.0
         self._intervals = deque(maxlen=30)
+        self._periods, self._durations, self.late_ticks = deque(maxlen=600), deque(maxlen=600), 0   # 20 s of ticks
         self.erase_on, self.gripper_speed, self.gripper_force = True, 1.0, 100.0
         self.recorder, self.record_file = recorder, record_file       # Rec / Stop / keep or delete, asked from the page
         self.pending_recording, self._finishing = None, False
@@ -173,6 +175,9 @@ class SessionLoop:
         started = time.perf_counter()
         if self._last_step:
             self._intervals.append(started - self._last_step)
+            self._periods.append(started - self._last_step)
+            if started - self._last_step > LATE_TICK_S:
+                self.late_ticks += 1
         self._last_step = started
         self._steps += 1
         if self.runtime is not None and self._steps % 10 == 1:
@@ -185,6 +190,7 @@ class SessionLoop:
         else:
             order = np.asarray(order, np.float32)
         self._last_order = np.asarray(order, np.float32).copy()
+        self._durations.append(time.perf_counter() - started)
         if self.recorder is not None:
             if self._steps % 10 == 1 and self.record_file is not None:
                 self._poll_record()
@@ -194,9 +200,18 @@ class SessionLoop:
             self._last_publish = started
             telemetry = self.chunker.telemetry()
             telemetry['loop_hz'] = 1 / (sum(self._intervals) / len(self._intervals)) if self._intervals else None
+            telemetry.update(self.tick_timing())
             telemetry['phase'] = self.trial.phase if self.trial is not None else 'repos'
             self.publish_runtime(runtime=self.runtime.status(), telemetry=telemetry)
         return order
+
+    def tick_timing(self) -> dict:
+        """The last 20 s of ticks: the period between two ticks (the hardware included) and the time our own step takes, in ms."""
+        if not self._periods or not self._durations:
+            return {}
+        periods, durations = np.array(self._periods) * 1000, np.array(self._durations) * 1000
+        return {'period_p95_ms': float(np.percentile(periods, 95)), 'period_max_ms': float(periods.max()),
+                'step_p95_ms': float(np.percentile(durations, 95)), 'step_max_ms': float(durations.max()), 'late_ticks': self.late_ticks}
 
     def _read_release(self) -> bool:
         try:

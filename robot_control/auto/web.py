@@ -9,7 +9,7 @@ from pathlib import Path
 
 from robot_control.auto.cells import SHAPES
 from robot_control.auto.state import AUTO_DIR, read_json, write_json
-from robot_control.auto.runtime import request_settings
+from robot_control.auto.runtime import request_settings, save_current_settings
 
 PAGE = Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
 
@@ -90,7 +90,7 @@ def make_handler(folder: Path, camera=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -116,6 +116,9 @@ def make_handler(folder: Path, camera=None):
                             current = {**current, 'decision': body['action']}
                         write_json(folder / 'record.json', current)
                     return self._json(200, {})
+                if self.path == '/save-settings':
+                    with control_lock:
+                        return self._json(200, {'settings': save_current_settings(folder)})
                 if self.path == '/off':
                     with control_lock:
                         write_json(folder / 'control.json', {'run': False, 'release': True})        # let go, then back to the start pose

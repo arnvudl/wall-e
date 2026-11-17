@@ -105,6 +105,30 @@ def erase(frame: np.ndarray, region: np.ndarray, piece_look: np.ndarray, empty: 
     return out
 
 
+BOX_MAX_SHARE = 0.6        # a region whose box covers more than this share of the picture is erased the usual way (no gain)
+
+
+def bounding_box(region: np.ndarray):
+    """(y0, y1, x0, x1) of the True pixels of a region (end excluded), or None when it is empty."""
+    rows, columns = np.flatnonzero(region.any(1)), np.flatnonzero(region.any(0))
+    if len(rows) == 0:
+        return None
+    return int(rows[0]), int(rows[-1]) + 1, int(columns[0]), int(columns[-1]) + 1
+
+
+def erase_in_box(frame: np.ndarray, region: np.ndarray, piece_look: np.ndarray, empty: np.ndarray, box,
+                 same: float = SAME_AS_PIECE) -> np.ndarray:
+    """Same result as `erase`, computed only inside the region's bounding box (the rest of the picture is copied as it is)."""
+    y0, y1, x0, x1 = box
+    out = frame.copy()
+    window = (slice(y0, y1), slice(x0, x1))
+    unchanged = np.abs(frame[window].astype(np.int16) - piece_look[window].astype(np.int16)).max(2) <= same
+    replace = region[window] & unchanged
+    patch = out[window]
+    patch[replace] = empty[window][replace]
+    return out
+
+
 def away_from_arm(pieces: list[Piece], base_xy, tip_xy, clearance: float = 0.04) -> list[Piece]:
     """Leave out what lies along the arm seen from above (from its foot to the gripper tip): parts of the arm that
     differ from the empty cell are not pieces."""
