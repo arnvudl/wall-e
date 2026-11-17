@@ -61,8 +61,8 @@ def validate_settings(value, supports_target=True) -> dict:
         number = value[key]
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not 0.3 <= number <= 1.0:
             raise ValueError('Les vitesses de dépose doivent être comprises entre 0,3 et 1.')
-    if type(value['max_attempts']) is not int or not 1 <= value['max_attempts'] <= 5:
-        raise ValueError('Les essais par pièce doivent être un entier entre 1 et 5.')
+    if type(value['max_attempts']) is not int or not 1 <= value['max_attempts'] <= 10:
+        raise ValueError('Les essais par pièce doivent être un entier entre 1 et 10.')
     for key, low, high, label in (('grasp_timeout', 10, 90, 'Le délai de prise'), ('tolerance', 0.05, 0.4, 'La tolérance de taille')):
         number = value[key]
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:

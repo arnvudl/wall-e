@@ -81,6 +81,27 @@ class AutoState:
     def view_file(self) -> Path:
         return self.folder / "view.jpg"
 
+    @property
+    def clear_file(self) -> Path:
+        return self.folder / "clear.json"
+
+    def request_clear(self) -> None:
+        """The page's « Effacer le journal »: the controller wipes the log and forgets the pieces it had set aside."""
+        write_json(self.clear_file, {"asked": time.time()})
+
+    def take_clear(self) -> bool:
+        """True once per request (the file is removed when read)."""
+        try:
+            self.clear_file.unlink()
+            return True
+        except FileNotFoundError:
+            return False
+
+    def clear_log(self) -> None:
+        with self._lock:
+            self.data["log"], self.data["message"] = [], ""
+            self.save()
+
     def wants_to_run(self) -> bool:
         return bool(read_json(self.control_file, {"run": False}).get("run"))
 

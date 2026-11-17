@@ -428,3 +428,35 @@ def test_the_page_sends_the_trash_request_and_off(tmp_path):
         assert read_json(tmp_path / "control.json", {}) == {"run": False, "release": True}
     finally:
         server.shutdown()
+
+
+def test_clearing_the_log_gives_the_set_aside_pieces_another_chance(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10), shape="triangle", colour="rouge")]
+    loop, runner, state = controller(tmp_path, monkeypatch, world, fail={1})
+    loop.crosscheck = False
+    state.set_run(True)
+    loop.run(stop_when_empty=True)
+    assert [n for n, _ in runner.calls] == [1, 1]                  # two failures: the triangle is set aside
+    assert loop.turn() == "idle" and "abandonnée" in read_json(state.state_file, {})["message"]
+    state.set_run(True)
+    state.request_clear()                                          # the page's « Effacer le journal »
+    runner.fail = set()                                            # and this time the grasp works
+    assert loop.turn() == "ran"
+    assert [n for n, _ in runner.calls] == [1, 1, 1] and loop.delivered == 1
+    saved = read_json(state.state_file, {})
+    assert not any("échec" in line for line in saved["log"])       # the old log lines are gone
+    assert any("Journal effacé" in line for line in saved["log"])
+    assert not state.take_clear()                                  # one request, one clearing
+
+
+def test_the_page_sends_clear_log(tmp_path):
+    import urllib.request
+
+    from robot_control.auto.web import start_in_thread
+
+    server = start_in_thread(tmp_path, 0)
+    try:
+        urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/clear-log", data=b"{}", method="POST"))
+        assert AutoState(tmp_path).take_clear()
+    finally:
+        server.shutdown()

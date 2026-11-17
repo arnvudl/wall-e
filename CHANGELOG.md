@@ -51,6 +51,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   brisée. **Paysage est affichée avec le dessus par défaut** (PC est le second interrupteur).
 
 ### Ajouté
+- **« Effacer » le journal redonne leur chance aux pièces mises de côté** (bouton à côté de « Journal ») : après trop d'échecs une pièce
+  (le triangle, le plus difficile) est abandonnée ; effacer le journal oublie ces échecs et la remet dans la file, sans relancer le programme.
+  Les compteurs (déposées, jetées, échecs) ne sont pas remis à zéro. **Essais par pièce : jusqu'à 10** (avant 5).
 - **« Garder comme défaut » sur la page** (`save_current_settings`, fichier local `robot_control_data/auto/saved-settings.json`, hors Git) :
   les réglages affichés deviennent ceux de chaque nouvelle session. Réglages d'Arnaud du 17 novembre enregistrés : échange 0,5, essais 4,
   tolérance 17 %, Triangle aim 0,5, Carry lift 3 cm, hasard 0,55, Cross-check et effacement actifs.

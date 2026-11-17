@@ -33,6 +33,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .cam{position:relative;min-height:0;min-width:0;background:#000;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cam img{width:100%;height:100%;display:block;object-fit:contain}
 .cam img.off{visibility:hidden;position:absolute}.cam .empty{display:none;color:var(--mute);padding:16px;text-align:center}.cam img.off~.empty{display:block}
+.log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.log-head h2{margin:0}
 .rec{display:flex;align-items:center;gap:8px;margin-left:auto}.recbtn{min-height:32px;padding:4px 12px}
 #recStart{color:var(--bad);border-color:var(--bad)}#recStart.on{background:var(--bad);color:var(--text)}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:24px;max-width:420px}
@@ -83,7 +84,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="field"><label for="exchangeSpeed">Exchange drop</label><div class="row"><input id="exchangeSpeed" type="number" min="0.3" max="1" step="0.1" value="0.6" required><span class="unit">×</span></div></div>
 <div class="field"><label for="trashSpeed">Trash drop</label><div class="row"><input id="trashSpeed" type="number" min="0.3" max="1" step="0.1" value="0.7" required><span class="unit">×</span></div></div></section>
 <section class="group"><h3>Grasp</h3>
-<div class="field"><label for="maxAttempts">Max attempts</label><div class="row"><input id="maxAttempts" type="number" min="1" max="5" step="1" value="2"><span class="unit">×</span></div></div>
+<div class="field"><label for="maxAttempts">Max attempts</label><div class="row"><input id="maxAttempts" type="number" min="1" max="10" step="1" value="2"><span class="unit">×</span></div></div>
 <div class="field"><label for="gripperSpeed">Gripper speed</label><div class="row"><input id="gripperSpeed" type="number" min="0.2" max="1" step="0.1" value="1"><span class="unit">×</span></div></div>
 <div class="field"><label for="gripperForce">Gripper force</label><div class="row"><input id="gripperForce" type="number" min="20" max="100" step="5" value="100"><span class="unit">%</span></div></div>
 <div class="field"><label for="carryLift">Carry lift</label><div class="row"><input id="carryLift" type="number" min="0" max="6" step="0.5" value="3"><span class="unit">cm</span></div></div>
@@ -118,7 +119,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 </section>
 <aside class="block right hide-bars"><div class="counters"><div><b id="delivered">0</b><span>déposées</span></div><div><b id="trashed">0</b><span>jetées</span></div><div><b id="failed">0</b><span>échecs</span></div></div>
 <div><h2>File d'attente</h2><table><thead><tr><th>#</th><th>Pièce</th><th>Verdict</th><th>État</th></tr></thead><tbody id="queue"></tbody></table></div>
-<div><h2>Journal</h2><pre id="log"></pre></div></aside>
+<div><div class="log-head"><h2>Journal</h2><button id="clearLog" class="recbtn" title="Efface le journal et redonne leur chance aux pièces mises de côté après trop d'échecs">Effacer</button></div><pre id="log"></pre></div></aside>
 </div>
 <dialog id="keepDialog" aria-labelledby="keepTitle"><h2 id="keepTitle">Garder cet enregistrement ?</h2><p id="keepInfo" class="mute"></p>
 <div class="actions"><button id="keepYes" class="primary">Garder</button><button id="keepNo" class="danger">Supprimer</button></div><p class="hint">Supprimer envoie l'enregistrement à la corbeille.</p></dialog>

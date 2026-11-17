@@ -210,7 +210,7 @@ def test_speed_horizon_and_threshold_are_validated_and_default_when_absent():
                   {'cases': {'star': 'case_1_1'}}, {'cases': {**INITIAL['cases'], 'star': 'case_9_9'}}):
         with pytest.raises(ValueError):
             validate_settings({**INITIAL, **patch})
-    for patch in ({'trash_speed': 0.2}, {'exchange_speed': 1.6}, {'max_attempts': 0}, {'max_attempts': 6}, {'max_attempts': 2.5}):
+    for patch in ({'trash_speed': 0.2}, {'exchange_speed': 1.6}, {'max_attempts': 0}, {'max_attempts': 11}, {'max_attempts': 2.5}):
         with pytest.raises(ValueError):
             validate_settings({**INITIAL, **patch})
     assert validate_settings(base) == INITIAL                       # an old request without them keeps the usual behaviour

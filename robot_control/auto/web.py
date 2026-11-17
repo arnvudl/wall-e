@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -90,7 +91,7 @@ def make_handler(folder: Path, camera=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -115,6 +116,10 @@ def make_handler(folder: Path, camera=None):
                         else:
                             current = {**current, 'decision': body['action']}
                         write_json(folder / 'record.json', current)
+                    return self._json(200, {})
+                if self.path == '/clear-log':
+                    with control_lock:
+                        write_json(folder / 'clear.json', {'asked': time.time()})
                     return self._json(200, {})
                 if self.path == '/save-settings':
                     with control_lock:

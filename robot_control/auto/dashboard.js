@@ -8,7 +8,7 @@ const TIPS = {
   speed: 'Vitesse du bras pendant l\'approche et la prise, en multiple de la vitesse des démonstrations (1 = identique à la démonstration, plage 0,4 à 1). Pas de valeur au-dessus de 1 : jamais essayé. Prochain calcul.',
   exchangeSpeed: 'Vitesse du trajet enregistré vers la case de la zone d\'échange, et du retour au repos. 1 = vitesse de la démonstration. Plus bas = plus lent et plus doux. Prochaine dépose.',
   trashSpeed: 'Vitesse du trajet enregistré vers la poubelle. 1 = vitesse de la démonstration. Prochaine dépose.',
-  maxAttempts: 'Essais sur une même pièce (1 à 5). Si la prise rate, le bras revient au repos, regarde de nouveau et réessaie jusqu\'à ce nombre, puis met la pièce de côté.',
+  maxAttempts: 'Essais sur une même pièce (1 à 10). Si la prise rate, le bras revient au repos, regarde de nouveau et réessaie jusqu\'à ce nombre, puis met la pièce de côté.',
   graspTimeout: 'Durée maximale, en secondes (10 à 90), laissée au modèle pour saisir. Passé ce délai le bras rentre au repos et compte un échec. Ce n\'est pas une vitesse : c\'est le temps avant d\'abandonner un essai.',
   tolerance: 'Écart de taille accepté pour une pièce conforme, en % de sa surface de référence (5 à 40). Plus petit = plus de pièces jugées non conformes. L\'équivalent en millimètres est affiché dessous. Prochaine pièce.',
   caseStar: 'Case de la zone d\'échange où va toute étoile conforme. Vue du dessus : 1-1 en haut à gauche, 1-2 en haut à droite, 2-1 en bas à gauche, 2-2 en bas à droite. Prochaine pièce.',
@@ -148,6 +148,7 @@ for (const camera of OTHERS) {
 }
 layout();
 
+$('clearLog').onclick=()=>post('/clear-log',{});
 $('recStart').onclick=()=>post('/record',{action:'start'});$('recStop').onclick=()=>post('/record',{action:'stop'});
 $('keepYes').onclick=()=>{post('/record',{action:'keep'});$('keepDialog').close();};
 $('keepNo').onclick=()=>{post('/record',{action:'delete'});$('keepDialog').close();};

@@ -106,6 +106,11 @@ class AutoController:
 
     def turn(self) -> str:
         """One decision. Returns "idle" (nothing to take), "ran" or "stopped"."""
+        if self.state.take_clear():                         # « Effacer le journal » on the page: set-aside pieces are tried again
+            self.attempts = Attempts(self.attempts.maximum)
+            self.retry_target, self.retry_count = None, 0
+            self.state.clear_log()
+            self.state.log("Journal effacé : les pièces mises de côté sont de nouveau à prendre.")
         if self.live_settings is not None:                  # tries per piece, size tolerance and cells follow the page
             try:
                 live = self.live_settings()
