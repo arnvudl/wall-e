@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from robot_control.auto.controller import RunResult
+from robot_control.target.drops import lower_posture
 from robot_control.target.grasp_roll import roll_candidates, snap_roll
 
 
@@ -184,6 +185,12 @@ class SessionLoop:
         prepared = getattr(piece, 'prepared_drop', None)
         kwargs = {} if prepared is None else {'prepared_drop': prepared}
         self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim, **kwargs)
+        lower = float(self.runtime.snapshot()['settings'].get('grasp_lower', 0.0)) if self.runtime is not None else 0.0
+        if lower > 0 and getattr(self.trial, "target", None) is not None:     # « Grasp lower »: aim lower than the translator says
+            from robot_control.target.trial import _kinematics
+
+            self.trial.target = lower_posture(self.trial.target, np.asarray(obs_frame["observation.state"], np.float32), lower / 1000.0, _kinematics())
+            self.log(f"Posture cible abaissée de {lower:g} mm.")
         base = getattr(piece, "roll_base", None)                      # a triangle's roll, if asked on the page (grasp_roll.py)
         self.roll_candidates = None if base is None else roll_candidates(base)
         self._roll_gap = 0.0

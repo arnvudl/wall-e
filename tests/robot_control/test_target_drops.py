@@ -76,3 +76,29 @@ def test_carry_lift_raises_the_piece_between_grasp_and_release_and_leaves_the_re
     assert np.allclose(lifted[path.release:], path.orders[path.release:])                 # the release and the way back are untouched
     assert np.abs(lifted - path.orders).max() < 12.01                                     # a small joint move
     assert np.array_equal(raise_path(path.orders, path.release, 0.0, kinematics), path.orders)     # 0 = recorded path
+
+
+def test_the_target_posture_can_be_lowered_without_moving_sideways():
+    from pathlib import Path
+
+    import pytest
+
+    from robot_control.rerun_view.kinematics import ArmKinematics
+    from robot_control.target.drops import lower_posture
+    from robot_control.target.translator import Translator
+
+    translator_file = Path("calibration/traducteur_v2.json")
+    if not translator_file.exists():
+        pytest.skip("translator not installed")
+    kinematics = ArmKinematics.from_file()
+    state = np.array([0.0, -50.0, 60.0, 40.0, 90.0, 0.5])
+    for xy in ((0.11, -0.17), (0.06, -0.12), (0.16, -0.21)):
+        target = Translator.load(translator_file).predict(np.array([xy]))[0]
+        lowered = lower_posture(target, state, 0.010, kinematics)
+        before = kinematics.tool_point(np.array([*target, state[4], state[5]]))
+        after = kinematics.tool_point(np.array([*lowered, state[4], state[5]]))
+        assert before[2] - after[2] == pytest.approx(0.010, abs=0.0015)                  # 10 mm lower
+        assert np.linalg.norm(after[:2] - before[:2]) < 0.002                             # and not sideways
+        assert lowered[0] == target[0] and lowered[3] == target[3]                        # only shoulder_lift and elbow_flex change
+        assert np.abs(lowered - target).max() < 12.01
+    assert np.array_equal(lower_posture(target, state, 0.0, kinematics), target)         # 0 = as the translator gives it

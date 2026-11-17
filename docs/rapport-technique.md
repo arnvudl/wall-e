@@ -325,6 +325,7 @@ le nombre de pas en retard de plus de 40 ms.
 | Max attempts | 1 à 10 | 2 | essais avant de mettre une pièce de côté | prochaine pièce |
 | Gripper speed, Gripper force | 0,2 à 1 ; 20 à 100 % | 1 ; 100 | voir section 7 | en continu |
 | Carry lift | 0 à 6 cm | 3 | hauteur de transport | prochaine dépose |
+| Grasp lower | 0 à 30 mm | 0 | posture cible donnée au modèle abaissée de cette valeur (shoulder_lift et elbow_flex, sans déplacement latéral) | prochaine pièce |
 | Grasp timeout | 10 à 90 s | 30 | délai avant d'abandonner un essai | en continu |
 | Size tolerance | 5 à 40 % | 20 | écart de taille accepté | prochaine pièce |
 | Star, Triangle, Hexagon, Circle cell | 1-1, 1-2, 2-1, 2-2 | voir section 1 | case de chaque forme | prochaine pièce |

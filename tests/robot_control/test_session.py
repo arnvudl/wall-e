@@ -233,3 +233,32 @@ def test_the_roll_is_brought_to_the_demonstrated_grasp_gradually_and_only_while_
     plain, _, _ = make_loop(tmp_path / "other")
     plain.bridge.submit(Piece(), "case_1_2")
     assert plain.step(frame(), erase)[4] == 5                      # without a roll to reach, the model's order goes through unchanged
+
+
+def test_grasp_lower_lowers_the_target_posture_given_to_the_model_when_a_piece_starts(tmp_path):
+    from robot_control.auto.runtime import RuntimeTuning, request_settings
+    from robot_control.rerun_view.kinematics import ArmKinematics
+
+    kin = ArmKinematics.from_file()
+    tuning = RuntimeTuning(tmp_path, {'noise_scale': .55, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async'}, supports_target=True)
+    target = np.array([5.0, -40.0, 55.0, 35.0])
+
+    def builder(obs, wants_target, task, case, target_xy, **kwargs):
+        return V2Trial(DropStub(), target.copy()), "scene"
+
+    control = tmp_path / "control.json"
+    control.write_text(json.dumps({"run": True}))
+    logged = []
+    loop = SessionLoop(Bridge(), builder, LiveChunker(lambda f: np.zeros((50, 6)), "sync", chunk=50), wants_target=True, control_file=control,
+                       log=logged.append, finish_ticks=2, runtime=tuning)
+    loop.bridge.submit(Piece(), "case_1_1")
+    loop.step(frame(), erase)
+    assert np.array_equal(loop.trial.target, target)                                      # 0 mm: untouched
+    snap = tuning.snapshot()
+    request_settings(tmp_path, {**snap['settings'], 'grasp_lower': 8.0}, snap['revision'], snap['session_id'])
+    loop.trial = None
+    loop.bridge.submit(Piece(), "case_1_1")
+    loop.step(frame(), erase)
+    before = kin.tool_point(np.array([*target, 20.0, 0.5]))[2]
+    after = kin.tool_point(np.array([*loop.trial.target, 20.0, 0.5]))[2]
+    assert before - after == __import__("pytest").approx(0.008, abs=0.002) and any("abaissée" in line for line in logged)

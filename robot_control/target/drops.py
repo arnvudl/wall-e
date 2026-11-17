@@ -210,3 +210,35 @@ def raise_path(orders, release: int, height_m: float, kinematics, ramp_up: int |
     orders[:count, 1] += change[:, 0]
     orders[:count, 2] += change[:, 1]
     return orders
+
+
+def lower_posture(target4, state6, height_m: float, kinematics, max_change: float = 12.0) -> np.ndarray:
+    """The target posture (shoulder_pan, shoulder_lift, elbow_flex, wrist_flex) changed so that the gripper tip it describes is `height_m` lower.
+
+    Only shoulder_lift and elbow_flex move (a 2x2 solve on a finite-difference Jacobian, tip height and distance from the base, like `raise_path`),
+    so the tip does not move sideways; pan and wrist_flex are kept, and the wrist roll comes from the arm's current state (it does not move the
+    tip much). At most `max_change` units on a joint: a nudge, never a big move. 0 or less returns the posture unchanged."""
+    target = np.asarray(target4, float).copy()
+    if height_m <= 0.0:
+        return target
+    state = np.asarray(state6, float).ravel()
+    pose = np.array([[target[0], target[1], target[2], target[3], state[4], state[5]]])
+    base_xy = np.array([kinematics.base["x_m"], kinematics.base["y_m"]], float)
+    delta = 0.5
+    tips = [kinematics.tool_points(pose)]
+    for joint in (1, 2):
+        moved = pose.copy()
+        moved[:, joint] += delta
+        tips.append(kinematics.tool_points(moved))
+    radial = tips[0][0, :2] - base_xy
+    radial = radial / max(np.linalg.norm(radial), 1e-9)
+    columns = [((tip[0, 2] - tips[0][0, 2]) / delta, float(np.dot(tip[0, :2] - tips[0][0, :2], radial)) / delta) for tip in tips[1:]]
+    jacobian = np.array([[columns[0][0], columns[1][0]], [columns[0][1], columns[1][1]]])
+    try:
+        change = np.linalg.solve(jacobian, np.array([-height_m, 0.0]))
+    except np.linalg.LinAlgError:
+        return target
+    change = np.clip(change, -max_change, max_change)
+    target[1] += change[0]
+    target[2] += change[1]
+    return target

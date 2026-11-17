@@ -126,6 +126,12 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Entrée la prend (la commande `vide` demande alors de retirer les pièces, bras au repos), `s` garde l'ancienne ; si la photo échoue, la cellule ne démarre pas.
   Poser les pièces **après** l'ouverture de la page.
 
+### Ajouté
+- **Grasp lower : descendre la cible de N mm (0 à 30, 0 par défaut)** (`drops.lower_posture`, champ dans Grasp). La posture cible donnée au modèle (les quatre angles du traducteur) est
+  abaissée de N mm au début de chaque pièce : seuls `shoulder_lift` et `elbow_flex` changent (résolution 2 × 2 sur un jacobien, comme le transport surélevé), le déplacement latéral reste sous
+  2 mm, au plus 12 unités sur une articulation ; le journal l'écrit. Vérifié par la cinématique sur trois positions (10 mm demandés, 10 ± 1,5 obtenus). **Pas essayé sur le bras.** Les mesures du
+  17 novembre ne montraient pas de prise trop haute (fermetures à -4 à -14 mm contre +1 à +6 mm dans les démonstrations) : commencer par 3 à 5 mm et comparer avec Rec.
+
 ### Observé
 - **Triangle : Triangle roll et Triangle aim dégradent la prise** (10 enregistrements Rec du 17 novembre, lus hors du bras). Avec les deux actifs : 1 prise réussie sur 12
   approches ; le roulis au plus près de la pièce valait la valeur voulue à 3° près (la case fait ce qu'elle doit), la pince arrivait à 1-11 mm du centre selon la cinématique,
