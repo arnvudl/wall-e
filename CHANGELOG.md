@@ -90,6 +90,14 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Mesure des ticks dans Performance** (audit CPU/GPU de Tim, priorité 4) : période des ticks p95 / max, durée de notre pas p95 / max,
   nombre de ticks en retard (plus de 40 ms) sur les 20 dernières secondes. À lire sur la vraie cellule : l'audit n'a pas pu les mesurer.
 
+### Modifié
+- **Rapport technique remis à jour** : nouvelle section « Mise à jour du 17 novembre 2026 : ce qui tourne vraiment » juste après le résumé, avec
+  un tableau « élément du texte du 20 octobre / état au 17 novembre / où dans le code » (YOLO, propositions multiples, vérification, boucle
+  stéréo et correction bornée ne tournent pas en séance ; masquage, traducteur, file d'attente, trajets enregistrés si), la chaîne réelle,
+  les choix et observations des 16 et 17 novembre (session unique, asynchrone, bruit 0,55, triangle) et les limites. Les sections 5 à 8 restent
+  la conception, pas la description de la séance. Ajout d'un tableau des **noms usuels des filtres** (soustraction de fond, morphologie,
+  suivi de contour, solidité, enveloppe convexe, descripteur de Fourier…) avec la fonction OpenCV de chacun.
+
 ### Ajouté
 - **Documentation de la chaîne de filtres de détection** (`docs/rapport-technique.md`, section « Détection des pièces : la chaîne de filtres ») :
   chaque filtre dans l'ordre, avec ses seuils et ce qui a été mesuré, pour que toute l'équipe puisse l'améliorer.

@@ -1,7 +1,7 @@
 # 3-Monkeys : apprendre à une politique vision-langage-action à lire la cible désignée par la perception
 
 **Arnaud, Tim**, Pôle IA, projet « Intégration Robotique & IA », HELMo (Liège). Encadrement : G. Baltus.
-Document de travail, complété le 20 octobre 2026.
+Document de travail, complété le 20 octobre 2026, mis à jour le 17 novembre 2026 (voir « Mise à jour du 17 novembre » après le résumé).
 
 ---
 
@@ -29,6 +29,47 @@ carte de 8 Go, est compatible avec une exécution en temps réel.
 
 *Le nom 3-Monkeys est provisoire : il ne sera conservé que si l'expérience E4 (section 7) montre que la
 politique se sert de la cible.*
+
+### Mise à jour du 17 novembre 2026 : ce qui tourne vraiment
+
+Ce texte a été écrit le 20 octobre autour d'une méthode cible. Le système qui fonctionne en séance est plus simple sur certains points et plus
+riche sur d'autres. Cette section dit ce qui est vrai aujourd'hui ; les sections 5 à 8 décrivent la méthode et restent valables comme
+conception, pas comme description de la séance.
+
+**La chaîne réelle (`so101 auto`, un seul processus)** : les trois caméras (dessus, PC, paysage) alimentent la boucle de contrôle de LeRobot à
+30 Hz. Pour chaque essai, la détection OpenCV de la caméra du dessus (section « Détection des pièces : la chaîne de filtres », en fin de
+document) trouve les pièces, la file d'attente choisit la cible, le **traducteur** (5.4) en fait une posture cible et le **masquage** (5.8)
+efface les autres pièces des trois vues. Le modèle **SmolVLA v2 « cible »** (`smolvla_formes_v2_cible_reg_step2000`), chargé une seule fois,
+calcule des paquets de 50 ordres dans un fil à part (inférence **asynchrone**, 10 étapes de calcul, bruit initial de **0,55**, nouveau paquet
+quand il reste 70 % des ordres). Quand la pince tient la pièce (règle de la pince, 5.11), un **trajet enregistré** la porte à la case de sa forme
+ou à la poubelle, plus haut de 3 cm que l'enregistrement (`carry lift`). La page locale affiche les trois caméras, la file d'attente et le
+journal, et règle en direct vitesses, essais, tolérance, cases, bruit, effacement, contrôle par la caméra paysage, force et vitesse de la pince.
+
+| Élément du texte du 20 octobre | État au 17 novembre | Où |
+|---|---|---|
+| Perception (5.2) | utilisée en séance, avec des filtres OpenCV classiques ; **pas de YOLO en séance** (YOLO n'a servi qu'à écrire des étiquettes dans l'outil d'annotation) | `target/conformity.py` |
+| File d'attente (5.3) | utilisée ; pièce abandonnée après N essais, remise en jeu en effaçant le journal | `auto/queue.py`, `controller.py` |
+| Traducteur (5.4) et politique conditionnée (5.5) | utilisés par le modèle « cible » | `target/translator.py`, `live_scene.py` |
+| Propositions multiples (5.6) et vérification, abstention (5.7) | **non utilisées en séance** : un seul paquet par appel ; elles existent comme scripts hors ligne | `scripts/t8_propositions.py` |
+| Masquage sélectif (5.8) | utilisé ; **désactivable depuis la page** pour comparer ; calcul limité à la boîte englobante de la zone effacée | `target/masking.py`, `live_scene.py` |
+| Sécurité et boucle fermée stéréo (5.9) | garde-fou `so101 check` avant mouvement ; la **mesure stéréo n'est pas utilisée en séance** | `modes/` |
+| Correction bornée (5.10) | **non implémentée** | |
+| Exécution et dépose (5.11) | utilisée ; trajets enregistrés par case, vitesses et hauteur réglables | `target/drops.py`, `trial.py` |
+
+**Choix et observations depuis le 16 novembre.** (1) Une session unique charge le modèle une seule fois (avant, chaque pièce relançait
+tout). (2) Mode asynchrone avec bruit 1 : l'hexagone a été livré une fois (14:40) ; l'opérateur juge bruit **0,55** « beaucoup mieux » ; il est
+maintenant la valeur par défaut, à ajuster autour de 0,50-0,60. L'ancien réglage « léger 0,8 » de la section 9.4 est remplacé. (3) Le triangle est
+la pièce la plus difficile à saisir. La pointe principale ne peut pas être reconnue de façon fiable par la caméra seule (2,4 pixels de
+différence entre la base et les côtés) ; une visée vers la pointe est réglable (`Triangle aim`) et reste expérimentale. (4) La détection a été durcie
+contre les fausses étoiles et contre les changements d'éclairage (étapes 0 et 4 de la chaîne de filtres). (5) Deux caméras pour la détection : le
+contrôle par la caméra paysage écarte les fausses pièces vues seulement du dessus ; l'étoile verte n'est pas jugeable ainsi. (6) Le jumeau
+numérique n'est pas un bon juge de la prise (images différentes, détection court-circuitée, contacts approchés) ; il sert à vérifier des
+trajets, pas à noter des saisies. (7) L'apprentissage par renforcement n'est pas prévu : la piste retenue est de garder les bonnes prises et de
+réentraîner dessus (enregistrement depuis la page, « garder / supprimer »).
+
+**Limites actuelles.** Rien de ce qui concerne le bras n'a été validé hors des essais du 16 et du 17 novembre. Les réglages de force et de vitesse de
+pince, le contrôle par la caméra paysage, le mode ON/OFF et le transport surélevé n'ont pas encore été essayés avec le bras. La livraison
+orientée et l'échange TCP avec l'autre robot sont décrits (`docs/depose-orientee-et-tcp-ip.md`) mais pas implémentés.
 
 ---
 
@@ -1366,6 +1407,28 @@ Cette section décrit, dans l'ordre, ce que le programme applique à l'image du 
 images locales (premières images des 4 jeux `MULTI_*` et des 9 photos guidées de l'étoile), lues sans modifier les enregistrements.
 Principe : **la forme décide si c'est une pièce, la couleur dit laquelle.** Cercle et hexagone se ressemblent trop (remplissage 0,87 contre
 0,83) pour se passer de la couleur.
+
+### Noms usuels des filtres (vision par ordinateur) et fonctions OpenCV
+
+| Étape du programme | Nom usuel | Fonction OpenCV ou principe |
+|---|---|---|
+| Éclairage (étape 0) | correction d'éclairage (flat-field), normalisation multiplicative, correction diagonale de von Kries pour chaque canal | rapport image / fond, `resize` (INTER_AREA), `medianBlur` (filtre médian), `GaussianBlur` (filtre gaussien) |
+| Ce qui diffère de la cellule vide (1) | soustraction de fond (background subtraction), seuillage binaire | `absdiff` / différence absolue, seuil de 25 niveaux |
+| Points isolés, trous | morphologie mathématique : ouverture puis fermeture (érosion, dilatation) | `morphologyEx` (MORPH_OPEN 3 × 3, MORPH_CLOSE 5 × 5) |
+| Contours | suivi de contour (algorithme de Suzuki et Abe) ; aire par la formule de Green | `findContours`, `contourArea` |
+| Couleur (2) | segmentation chromatique dans l'espace TSV (HSV), seuillage de teinte et de saturation | `cvtColor` (RGB vers HSV), distance de teinte circulaire |
+| Une pièce par couleur | étiquetage en composantes connexes | `connectedComponentsWithStats` |
+| Contour fin d'une pièce | croissance de région par distance couleur en CIELAB (écart Euclidien ΔE) | `cvtColor` (RGB vers Lab), `connectedComponents` |
+| Largeur et allongement (3) | rectangle englobant, rapport d'aspect (élongation) | `boundingRect` |
+| Solidité (3, 4) | solidité = aire / aire de l'enveloppe convexe (algorithme de Sklansky) | `convexHull`, `contourArea` |
+| Remplissage (4) | rapport à l'aire du cercle minimal englobant (algorithme de Welzl) | `minEnclosingCircle` |
+| Coins du triangle (4) | approximation polygonale (algorithme de Douglas et Peucker) | `approxPolyDP` |
+| Pointe du triangle | plus petit triangle englobant (algorithme de O'Rourke) | `minEnclosingTriangle` |
+| Étoile (4) | signature radiale (fonction distance au centroïde) puis descripteur de Fourier : amplitude de l'harmonique 5, qui mesure une symétrie d'ordre 5 | `moments` (centroïde), transformée de Fourier discrète (`numpy.fft.rfft`) |
+| Contraste du vert sur le tapis (4) | contraste de Weber : rapport objet / fond local, dans un anneau autour de la pièce | médiane dans un anneau (`dilate` de 29 et 9 pixels) |
+| Contrôle par la caméra paysage (5) | cohérence multi-vues : projection d'un point 3D par le modèle sténopé avec distorsion radiale (k1) dans une seconde caméra calibrée, puis comptage de pixels | `Camera.project`, masque de teinte, différence au fond |
+| Calage de la caméra | marqueurs fiduciaux ArUco, estimation de pose | `cv2.aruco` |
+| File d'attente (5) | ordre glouton du plus proche voisin | tri par distance au pied du bras |
 
 ### Étape 0. Éclairage (`match_brightness`)
 
