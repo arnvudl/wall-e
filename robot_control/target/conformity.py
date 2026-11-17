@@ -45,11 +45,15 @@ AREA_RANGE_MM2 = (120.0, 1500.0)
 MIN_SIDE_PX = 8              # a piece is at least about 15 px wide in the top view; a tape edge is 3 px thick
 MAX_ELONGATION = 3.5         # and never a long thin line
 IGNORED_SHAPES = frozenset({"star"})   # what `analyse` ignores by default; the automatic mode passes frozenset() (stars handled), --sans-etoiles keeps this
-# The mat is green too, so a green piece has to stand out from it: real stars measured on the local pictures (4 MULTI frames and the
-# 9 guided photos) have a median value of 144-160 and saturation of 99-130; the empty mat has 117 and 51. A shadow or a colour
-# fringe next to the arm is darker or paler: it is not a star.
-GREEN_MIN_VALUE = 130
-GREEN_MIN_SATURATION = 80
+# The mat is green too, so a green piece has to be a STAR and has to stand out from the mat around it. Measured on the 13 real stars of
+# the local pictures (4 MULTI frames and the 9 guided photos):
+#  - shape: the distance from the centre to the outline, as a function of the angle, has a strong 5th harmonic (0.094-0.141 of the
+#    mean radius) and exactly 5 peaks; triangle, hexagon and circle stay under 0.03. A shadow or a colour fringe has no 5 points.
+#  - colour, as a RATIO to the mat in a ring around the piece (so a change of lighting cancels out): brightness 1.21-1.36 times the
+#    mat's, saturation 1.62-2.69 times; identical at +30 % light. (Absolute thresholds fail as soon as the room gets darker.)
+STAR_MIN_HARMONIC = 0.06
+GREEN_MIN_V_RATIO = 1.10
+GREEN_MIN_S_RATIO = 1.35
 MIN_SOLIDITY = 0.5           # area / convex hull: a star is about 0.7, a winding cable under 0.4
 
 
@@ -175,14 +179,46 @@ def hue_saturation_of(image_rgb: np.ndarray, outline_px: np.ndarray) -> tuple[fl
     return float(np.median(hsv[:, 0])), float(np.median(hsv[:, 1]))
 
 
-def median_value_of(image_rgb: np.ndarray, outline_px: np.ndarray) -> float:
-    """Median brightness (HSV value, 0-255) of the inside of an outline."""
+def ring_ratios(image_rgb: np.ndarray, outline_px: np.ndarray) -> tuple[float, float]:
+    """(brightness, saturation) of the inside of an outline divided by those of the mat in a ring around it. Lighting cancels out."""
     mask = np.zeros(image_rgb.shape[:2], np.uint8)
     cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
     core = cv2.erode(mask, np.ones((3, 3), np.uint8)).astype(bool)
     if core.sum() < 4:
         core = mask.astype(bool)
-    return float(np.median(cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)[core][:, 2]))
+    ring = (cv2.dilate(mask, np.ones((29, 29), np.uint8)) > 0) & (cv2.dilate(mask, np.ones((9, 9), np.uint8)) == 0)
+    if ring.sum() < 20:
+        return 1.0, 1.0
+    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV).astype(float)
+    inside, around = np.median(hsv[core], axis=0), np.median(hsv[ring], axis=0)
+    return float(inside[2] / max(around[2], 1.0)), float(inside[1] / max(around[1], 1.0))
+
+
+def star_harmonic(outline_px: np.ndarray, bins: int = 90) -> float:
+    """Strength of the 5th harmonic of the outline's radius (relative to its mean) as the angle turns: about 0.1-0.14 for a
+    five-pointed star, 0.03 or less for a triangle, hexagon, circle or an irregular blob."""
+    points = np.asarray(outline_px, float)
+    closed = np.vstack([points, points[:1]])
+    dense = np.vstack([np.linspace(a, b, max(2, int(np.linalg.norm(b - a))), endpoint=False) for a, b in zip(closed[:-1], closed[1:])])
+    moments = cv2.moments(points.astype(np.float32).reshape(-1, 1, 2))
+    if moments["m00"] < 1e-6:
+        return 0.0
+    offset = dense - np.array([moments["m10"] / moments["m00"], moments["m01"] / moments["m00"]])
+    angle = np.arctan2(offset[:, 1], offset[:, 0])
+    radius = np.hypot(offset[:, 0], offset[:, 1])
+    bin_of = ((angle + np.pi) / (2 * np.pi) * bins).astype(int) % bins
+    signature = np.full(bins, np.nan)
+    for k in range(bins):
+        inside = radius[bin_of == k]
+        if len(inside):
+            signature[k] = inside.max()
+    index = np.arange(bins)
+    known = ~np.isnan(signature)
+    if known.sum() < bins // 2:
+        return 0.0
+    signature = np.interp(index, index[known], signature[known], period=bins)
+    signature = signature / signature.mean()
+    return float(np.abs(np.fft.rfft(signature - signature.mean()))[5] / bins)
 
 
 def colour_family(hue: float, saturation: float) -> str:
@@ -247,7 +283,7 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
     """The pieces seen from above, numbered from left to right as the camera shows them, each with its verdict."""
     infos = []
     # Touching pieces make one big, possibly long blob: no size or shape limit here, split_by_hue cuts it.
-    for blob in pieces_in_top_view(image_rgb, empty_rgb, top_camera, area=(60, 12000), bounds=None, max_aspect=None):
+    for blob in pieces_in_top_view(image_rgb, empty_rgb, top_camera, area=(60, 12000), bounds=None, max_aspect=None, match_light=True):
         for part in split_by_hue(image_rgb, blob.outline_px):
             outline = refine_outline(image_rgb, part)
             hue, saturation = hue_saturation_of(image_rgb, outline)
@@ -272,8 +308,10 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
             if features["solidity"] < MIN_SOLIDITY:
                 continue                                    # a winding cable dragged over the mat: no piece is that hollow
             colour = colour_family(hue, saturation)
-            if colour == "vert" and (saturation < GREEN_MIN_SATURATION or median_value_of(image_rgb, outline) < GREEN_MIN_VALUE):
-                continue                                    # a shadow or a colour fringe on the green mat, not a green piece
+            if colour == "vert":                            # the mat is green: only a real star that stands out from it counts
+                v_ratio, s_ratio = ring_ratios(image_rgb, outline)
+                if star_harmonic(outline) < STAR_MIN_HARMONIC or v_ratio < GREEN_MIN_V_RATIO or s_ratio < GREEN_MIN_S_RATIO:
+                    continue                                # a shadow, a colour fringe or a cable on the mat: not a star, not even a bad one
             shape, reasons = judge(colour, area, features, tolerance)
             if shape in ignore_shapes:
                 continue                                    # a shape we do not handle yet: not in the queue

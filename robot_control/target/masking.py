@@ -60,9 +60,22 @@ class Piece:
     centre_m: np.ndarray     # (2,) on the mat, world frame
 
 
+def match_brightness(frame: np.ndarray, empty: np.ndarray) -> np.ndarray:
+    """The picture scaled so that its overall brightness equals the empty cell's (the median of the whole picture: pieces and the arm
+    cover a small part of it). A room that got darker or an exposure that changed then no longer looks like a change of the mat."""
+    gain = float(np.clip(np.median(empty) / max(float(np.median(frame)), 1.0), 0.5, 1.6))
+    if abs(gain - 1.0) < 0.02:
+        return frame
+    return np.clip(frame.astype(np.float32) * gain, 0, 255).astype(np.uint8)
+
+
 def pieces_in_top_view(frame: np.ndarray, empty: np.ndarray, top_camera, area=PIECE_AREA_PX,
-                       difference: float = DIFFERENCE, bounds=MAT_BOUNDS_M, max_aspect: float | None = 2.5) -> list[Piece]:
-    """The pieces lying on the mat at that frame (what differs from the empty cell, at the size of a piece)."""
+                       difference: float = DIFFERENCE, bounds=MAT_BOUNDS_M, max_aspect: float | None = 2.5,
+                       match_light: bool = False) -> list[Piece]:
+    """The pieces lying on the mat at that frame (what differs from the empty cell, at the size of a piece).
+    `match_light`: first bring the picture to the empty cell's brightness (the live detection; the training data keep it off)."""
+    if match_light:
+        frame = match_brightness(frame, empty)
     changed = (np.abs(frame.astype(np.int16) - empty.astype(np.int16)).max(2) > difference).astype(np.uint8)
     changed = cv2.morphologyEx(changed, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     changed = cv2.morphologyEx(changed, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))

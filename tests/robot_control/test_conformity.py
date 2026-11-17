@@ -89,11 +89,21 @@ def test_a_winding_red_cable_is_not_a_piece():
     assert analyse(image, empty, TOP) == []
 
 
+def star_on_mat(colour=(30, 200, 160), scale=1.0, centre=(400, 300), outer=15, inner=7):
+    """The mat with a five-pointed green star (about 330 mm2 at 1.25 mm a pixel), the whole picture darkened or lightened by `scale`."""
+    image = mat()
+    angles = np.pi / 5 * np.arange(10) - np.pi / 2
+    radii = np.where(np.arange(10) % 2 == 0, outer, inner)
+    polygon = np.stack([centre[0] + radii * np.cos(angles), centre[1] + radii * np.sin(angles)], 1).round().astype(np.int32)
+    cv2.fillPoly(image, [polygon], colour)
+    return np.clip(image.astype(float) * scale, 0, 255).astype(np.uint8), np.clip(mat().astype(float) * scale, 0, 255).astype(np.uint8)
+
+
 def test_stars_are_left_on_the_mat_unless_asked():
-    empty = mat()
-    image = with_discs(((400, 300), 10, (30, 200, 160)))            # a green piece: the colour of the star
+    image, empty = star_on_mat()
     assert analyse(image, empty, TOP) == []
-    assert len(analyse(image, empty, TOP, ignore_shapes=frozenset())) == 1
+    found = analyse(image, empty, TOP, ignore_shapes=frozenset())
+    assert len(found) == 1 and found[0].shape == "star"
 
 
 def test_shape_filters_refuse_only_clear_wrong_outlines():
@@ -124,11 +134,42 @@ def test_the_triangle_tip_is_the_corner_nearest_to_the_arm():
     assert triangle_tip(np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float), TOP) is None      # a square is not a triangle
 
 
-def test_a_dark_or_pale_green_blob_on_the_mat_is_a_shadow_not_a_star_but_a_bright_green_piece_stays():
+def test_only_a_real_star_shape_that_stands_out_from_the_mat_counts_as_green_piece():
     empty = mat()
-    # a green star-like blob (a disc is enough: only the colour is tested here), bright then dark then pale
-    bright = analyse(with_discs(((400, 300), 10, (80, 210, 150))), empty, TOP, ignore_shapes=frozenset())
-    dark = analyse(with_discs(((400, 300), 10, (20, 80, 60))), empty, TOP, ignore_shapes=frozenset())
-    pale = analyse(with_discs(((400, 300), 10, (150, 190, 175))), empty, TOP, ignore_shapes=frozenset())
-    assert len(bright) == 1 and bright[0].colour == "vert"
-    assert dark == [] and pale == []
+    star, _ = star_on_mat()
+    assert len(analyse(star, empty, TOP, ignore_shapes=frozenset())) == 1
+    for blob in (with_discs(((400, 300), 10, (30, 200, 160))),                       # a bright round blob: a star has five points
+                 with_discs(((400, 300), 10, (30, 200, 160)), ((412, 300), 8, (30, 200, 160)))):   # two touching blobs
+        assert analyse(blob, empty, TOP, ignore_shapes=frozenset()) == []
+    dark, _ = star_on_mat(colour=(15, 70, 55))                                       # a star-shaped shadow: darker than the mat
+    pale, _ = star_on_mat(colour=(140, 185, 170))                                    # a star-shaped pale fringe: not saturated
+    assert analyse(dark, empty, TOP, ignore_shapes=frozenset()) == []
+    assert analyse(pale, empty, TOP, ignore_shapes=frozenset()) == []
+
+
+def test_the_green_star_is_still_found_when_the_room_gets_darker_or_lighter():
+    for scale in (0.8, 1.0, 1.25):
+        image, empty = star_on_mat(scale=scale)
+        found = analyse(image, empty, TOP, ignore_shapes=frozenset())
+        assert len(found) == 1 and found[0].shape == "star", scale
+
+
+def test_the_star_harmonic_tells_a_star_from_the_other_shapes():
+    from robot_control.target.conformity import star_harmonic
+
+    angles = np.linspace(0, 2 * np.pi, 120, endpoint=False)
+    star = np.stack([30 * np.cos(angles) * (1 + 0.6 * np.cos(5 * angles) / 1.6), 30 * np.sin(angles) * (1 + 0.6 * np.cos(5 * angles) / 1.6)], 1)
+    circle = np.stack([20 * np.cos(angles), 20 * np.sin(angles)], 1)
+    triangle = np.array([[0, -20], [18, 12], [-18, 12]], float)
+    assert star_harmonic(star) > 0.06 and star_harmonic(circle) < 0.02 and star_harmonic(triangle) < 0.06
+
+
+def test_a_darker_or_lighter_live_picture_is_still_read_against_the_empty_photo():
+    image, empty = star_on_mat()
+    empty = mat()                                                    # the empty photo was taken in the usual light
+    for scale in (0.75, 1.3):
+        live = np.clip(image.astype(float) * scale, 0, 255).astype(np.uint8)
+        found = analyse(live, empty, TOP, ignore_shapes=frozenset())
+        assert len(found) == 1 and found[0].shape == "star", scale
+    orange = np.clip(with_discs(((400, 300), 10, (255, 140, 20))).astype(float) * 0.75, 0, 255).astype(np.uint8)
+    assert len(analyse(orange, empty, TOP)) == 1                     # and the other colours too

@@ -52,10 +52,17 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ### Corrigé
 - **Fausse étoile près de la pince** (ombre ou frange de couleur vue comme une étoile verte, signalée le 17 novembre à l'école) : une pièce
-  verte doit maintenant se détacher du tapis, qui est vert aussi. Mesuré sur les 13 vraies étoiles locales (4 jeux MULTI et les 9 photos
-  guidées) : luminosité médiane 144 à 160 et saturation 99 à 130 ; tapis vide : 117 et 51. Seuils : luminosité 130, saturation 80. Les 13
-  vraies étoiles sont toujours reconnues. **Non vérifié sur la fausse étoile elle-même** : l'image brute n'était pas gardée. Elle l'est
-  maintenant (`robot_control_data/auto/raw.jpg`, mise à jour à chaque tour) pour étudier le prochain cas.
+  verte doit maintenant **avoir une forme d'étoile** (`star_harmonic`) **et** se détacher du tapis alentour (`ring_ratios`). Forme : la distance
+  du centre au contour en fonction de l'angle a une 5e harmonique de 0,094 à 0,141 pour les 13 vraies étoiles locales (4 jeux MULTI et
+  les 9 photos guidées) et exactement 5 pointes ; triangle, hexagone et cercle restent sous 0,03 ; seuil 0,06. Couleur : en **rapport** avec le
+  tapis autour (luminosité 1,21 à 1,36 fois, saturation 1,62 à 2,69 fois ; seuils 1,10 et 1,35), donc indépendante de la lumière. Un blob
+  vert qui n'est pas une étoile est écarté sans passer par la poubelle. Les 13 vraies étoiles sont toujours reconnues. **Non vérifié sur la
+  fausse étoile elle-même** : l'image brute n'était pas gardée. Elle l'est maintenant (`robot_control_data/auto/raw.jpg`, à chaque tour).
+- **Lumière qui change** : la détection comparait l'image au fond avec un seuil absolu de 25 niveaux, alors que l'étoile verte ne diffère du
+  tapis que d'environ 30 : avec la pièce 20 % plus sombre ou plus claire que la photo de la cellule vide, **elle n'était plus vue du tout**
+  (mesuré sur les 13 étoiles locales, image du jour modifiée, photo vide gardée : ×0,8 et ×1,3 → 0/13 ; ×1,2 → 4/13). L'image est maintenant
+  ramenée à la luminosité de la photo vide avant la comparaison (`match_brightness`, médiane de toute l'image) : ×0,8 → 13/13, ×1,3 → 13/13,
+  ×0,7 → 12/13, ×1,5 → 12/13, ×0,6 → 8/13. Au-delà de ±30 %, refaire la photo de la cellule vide (menu 2 → 2).
 - **Case « Handle stars » (Recognition)** : décochée, les étoiles restent sur le tapis, sans redémarrer. À utiliser en attendant si une
   fausse étoile revient. `--sans-etoiles` en ligne de commande l'emporte sur les réglages enregistrés.
 
