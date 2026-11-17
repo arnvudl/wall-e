@@ -35,8 +35,8 @@ def test_help_and_unknown_choices_run_nothing():
     assert _run(["h", "zzz", "q"]) == []
 
 
-def test_launch_checks_the_arm_aligns_the_cameras_then_starts_without_asking_for_the_leader():
-    assert _run(["1", "", "q"]) == [
+def test_launch_checks_the_arm_aligns_the_cameras_then_starts_without_asking_for_the_leader_or_the_stars():
+    assert _run(["1", "q"]) == [
         ["motors", "--id", "mon_bras_follower"],
         ["check", "--id", "mon_bras_follower"],
         ["cameras", "--align"],
@@ -44,12 +44,8 @@ def test_launch_checks_the_arm_aligns_the_cameras_then_starts_without_asking_for
     ]
 
 
-def test_launch_can_also_take_the_stars():
-    assert _run(["1", "o", "q"])[-1] == ["auto", *FOLLOWER, "--etoiles"]
-
-
 def test_launch_stops_at_the_first_failure_and_does_not_start():
-    assert _run(["1", "", "q"], codes={"check": 1}) == [
+    assert _run(["1", "q"], codes={"check": 1}) == [
         ["motors", "--id", "mon_bras_follower"],
         ["check", "--id", "mon_bras_follower"],
     ]
@@ -84,7 +80,7 @@ def test_advanced_settings():
 
 
 def test_the_menu_is_short_shows_no_command_line_and_has_no_training_entry(capsys):
-    _run(["1", "", "q"])
+    _run(["1", "q"])
     out = capsys.readouterr().out
     assert "$ so101" not in out and "so101 " not in out.replace("`so101", "")
     entries = [line for line in out.splitlines() if line.strip()[:2] in {f"{i}." for i in range(1, 10)}]

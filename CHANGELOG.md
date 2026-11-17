@@ -51,6 +51,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   brisée. **Paysage est affichée avec le dessus par défaut** (PC est le second interrupteur).
 
 ### Modifié
+- **Les étoiles sont maintenant traitées par défaut** : le menu 1 ne pose plus la question, `so101 auto` les traite sans option
+  (`--etoiles` est devenu inutile ; `--sans-etoiles` les laisse sur le tapis comme pendant la phase de test).
 - **Page : réglages à gauche (compacts), caméra au centre (plus grande), file d'attente et journal à droite ; plus aucune barre de
   défilement visible** (les panneaux défilent toujours à la molette). Regardée dans le navigateur avec de vraies images des jeux
   de données locaux (dessus, PC, paysage) : pas de défilement de la page à 1366 × 768, 17 infobulles présentes et affichées au survol.

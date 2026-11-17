@@ -44,7 +44,7 @@ COLOUR_DISTANCE = 22.0       # Lab distance to the piece's median colour, to tak
 AREA_RANGE_MM2 = (120.0, 1500.0)
 MIN_SIDE_PX = 8              # a piece is at least about 15 px wide in the top view; a tape edge is 3 px thick
 MAX_ELONGATION = 3.5         # and never a long thin line
-IGNORED_SHAPES = frozenset({"star"})   # test phase: stars are left on the mat (--etoiles puts them back)
+IGNORED_SHAPES = frozenset({"star"})   # what `analyse` ignores by default; the automatic mode passes frozenset() (stars handled), --sans-etoiles keeps this
 MIN_SOLIDITY = 0.5           # area / convex hull: a star is about 0.7, a winding cable under 0.4
 
 

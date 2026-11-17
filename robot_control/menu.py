@@ -73,14 +73,13 @@ PREPARE_STEPS = [
 
 def _launch(input_fn, run_command) -> None:
     """Check the arm, align the cameras, then start the automatic mode. The leader arm is never needed here."""
-    stars = input_fn("Traiter aussi les étoiles ? (o/N) : ").strip().lower() == "o"
     for label, argv in PREPARE_STEPS:
         print(paint("step", f"\n{label}…"))
         if _run(run_command, argv):
             print(paint("bad", "\nArrêté : corrigez ce point puis relancez 1."))
             return
     print(paint("ok", "\nPrêt. Démarrage de la cellule."))
-    _run(run_command, ["auto", *ARMS, *(["--etoiles"] if stars else [])])
+    _run(run_command, ["auto", *ARMS])             # stars are handled like the other pieces
 
 
 def _cameras_menu(input_fn, run_command) -> None:

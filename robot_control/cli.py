@@ -278,7 +278,8 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument("--sans-page", action="store_true", help="pas de page, seulement le terminal")
     auto_parser.add_argument("--demarrer", action="store_true", help="démarrer tout de suite (sinon : bouton Marche)")
     auto_parser.add_argument("--une-fois", action="store_true", help="s'arrêter quand il n'y a plus de pièce à prendre")
-    auto_parser.add_argument("--etoiles", action="store_true", help="traiter aussi les étoiles (ignorées pendant la phase de test)")
+    auto_parser.add_argument("--etoiles", action="store_true", help="(inutile : les étoiles sont traitées par défaut)")
+    auto_parser.add_argument("--sans-etoiles", action="store_true", help="laisser les étoiles sur le tapis (ancienne phase de test)")
     auto_parser.add_argument("--tolerance", type=float, default=None, help="tolérance de taille d'une pièce conforme (défaut 0,20)")
     auto_parser.add_argument("--skip-check", action="store_true")
     auto_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
@@ -526,7 +527,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return auto_mode.run_auto_real(follower_port, args.follower_id, cameras, lerobot_backend_name(), args.model or DEFAULT_MODEL,
                                        args.port, not args.sans_page, args.demarrer, args.une_fois, args.tolerance, args.inference,
                                        noise_scale=args.noise_scale, near_noise_scale=args.near_noise_scale,
-                                       with_stars=args.etoiles)
+                                       with_stars=not args.sans_etoiles)
 
     if args.mode == "vide":
         from robot_control.hardware.camera_store import load_cameras as configured_cameras
