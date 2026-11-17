@@ -5,7 +5,8 @@ import pytest
 
 INITIAL = {'noise_scale': .8, 'erase': True, 'crosscheck': True, 'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False, 'gripper_speed': 1.0, 'gripper_force': 100.0, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7,
            'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2, 'grasp_timeout': 30.0, 'tolerance': 0.2,
-           'cases': {'star': 'case_1_1', 'triangle': 'case_1_2', 'hexagon': 'case_2_1', 'circle': 'case_2_2'}}
+           'cases': {'star': 'case_1_1', 'triangle': 'case_1_2', 'hexagon': 'case_2_1', 'circle': 'case_2_2'},
+           'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0}
 
 
 def test_windows_reader_lock_is_retried_without_losing_the_state(tmp_path, monkeypatch):

@@ -93,10 +93,18 @@ class SessionSource:
 class SessionRunner:
     """For AutoController: hand a piece to the control loop and wait until its trial is over."""
 
-    def __init__(self, bridge: Bridge):
+    def __init__(self, bridge: Bridge, prepare_drop=None):
         self.bridge = bridge
+        self.prepare_drop = prepare_drop
 
     def run(self, piece, case: str) -> RunResult:
+        if self.prepare_drop is not None:
+            dx, dy = getattr(piece, 'drop_offsets_mm', (0., 0.))
+            destination = 'poubelle' if not piece.conform else case
+            try:
+                piece.prepared_drop = self.prepare_drop(destination, dx, dy)
+            except (ValueError, KeyError) as error:
+                return RunResult(False, f"Dépose refusée avant prise : {error}", stopped=True)
         self.bridge.submit(piece, case)
         while not self.bridge.done.wait(0.2):
             if self.bridge.quit.is_set():
@@ -171,14 +179,23 @@ class SessionLoop:
         piece, case = request
         self.task = piece.task
         aim = getattr(piece, "grasp_xy", None) or piece.centre_m          # a triangle can be aimed towards its tip
-        self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim)
+        prepared = getattr(piece, 'prepared_drop', None)
+        kwargs = {} if prepared is None else {'prepared_drop': prepared}
+        self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim, **kwargs)
         base = getattr(piece, "roll_base", None)                      # a triangle's roll, if asked on the page (grasp_roll.py)
         self.roll_candidates = None if base is None else roll_candidates(base)
         if getattr(self.trial, "max_model_ticks", None) is None:
             self.trial.max_model_ticks = 30 * 30
         self.chunker.reset()
         if self.runtime is not None:
-            self.chunker.mode = self.runtime.begin_piece()
+            offsets = getattr(piece, 'drop_offsets_mm', None)
+            triangle = getattr(piece, 'triangle_settings', None)
+            piece_settings = {}
+            if offsets is not None:
+                piece_settings['drop_offsets'] = offsets
+            if triangle is not None:
+                piece_settings['triangle_settings'] = triangle
+            self.chunker.mode = self.runtime.begin_piece(**piece_settings)
         self.tick, self.phase, self.done_at, self.started = 0, None, None, time.time()
         self.rest_ticks = 0
 

@@ -91,6 +91,12 @@ Polices du système uniquement (la page est servie sans accès extérieur).
 - Cinq groupes : **Motion** (vitesses), **Grasp** (essais, délai), **Recognition** (tolérance, cases), **Model** (noise, mode, calcul), **Performance** (mesures, repliées).
 - Une unité toujours visible à côté du champ (`s`, `%`, `×`, `mm`).
 - Un bouton « Appliquer » collant en bas du panneau. Il est jaune seulement quand quelque chose a changé.
+- Dans Motion : « Décalage X » / « Décalage Y », en mm de -10 à +10, avec remise à zéro.
+  L'aide indique le repère ArUco 0 et l'application à la prochaine pièce seulement. La valeur
+  active est affichée à part de la valeur demandée ; un clic de réglage ne lance pas le bras.
+- Dans Recognition : « Triangle standard » remet la visée au centre et la correction de roulis
+  hors service dans le formulaire ; « Appliquer » reste nécessaire. Les défauts enregistrés
+  de l'équipe ne sont jamais écrasés silencieusement.
 
 ## 8. Caméras
 

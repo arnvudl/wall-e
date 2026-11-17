@@ -7,6 +7,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-17
 
 ### Ajouté
+- Réglages de dépose X/Y en mm dans la page (-10 à +10, défaut 0), remise à zéro et
+  bouton « Triangle standard ». Application à la prochaine pièce, valeurs actives distinctes,
+  correction préparée hors tick moteur et cache borné ; offsets tracés avec les coordonnées.
+- Repère pour Pierre : zéro local au coin inférieur gauche de l'échange, centre X/Y,
+  angle à plat et coordonnées de pointe principale si identifiable ; rotations équivalentes
+  pour hexagone/étoile, angle inconnu sinon. Schéma `docs/repere-echange.svg` et contrat
+  de coordonnées documentés, repère global ArUco 0 conservé, aucune commande Stäubli ajoutée.
 - Centrage en mémoire des quatre déposes vers le centre des cases : hauteur de lâcher
   conservée, posture maintenue pendant l'ouverture, retour progressif au trajet enregistré.
   Coordonnées de prise/cible et estimation caméra après dépose dans les logs, `last_delivery`
@@ -23,6 +30,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   `a758567c3978dfeefe282ede0500085a48fe8f78` pour vérifier séparément les six tests de dépose,
   puis conservé dans `outputs/so101-urdf-validation-20261117.urdf`. Aucun changement de calibration
   ni installation du visualiseur optionnel ; les autres tests utilisent l'environnement initial.
+
+### Corrigé
+- Détection de livraison et occupation des cases : recherche explicite dans l'échange,
+  auparavant exclu par le nouveau filtre de zone de prise ; contrôle Paysage non rejoué
+  pour la mesure après dépose. Visée et roulis du triangle journalisés et figés par pièce.
+- Détection CPU : HSV/Lab/familles partagés, distances de couleur limitées au voisinage
+  utile, rejet préalable des blobs hors zones. Sur scène synthétique (8 répétitions),
+  analyse entière 110,0 → 52,8 ms et échange 97,9 → 33,1 ms ; résultats identiques sur
+  cette scène et 17 vues enregistrées. Ce n'est pas une mesure de la boucle réelle.
 
 ## 2026-11-16
 

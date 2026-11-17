@@ -82,6 +82,11 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <section class="group"><h3>Motion</h3>
 <div class="field"><label for="speed">Approach speed</label><div class="row"><input id="speed" type="number" min="0.4" max="1" step="0.1" value="1" required><span class="unit">×</span></div></div>
 <div class="field"><label for="exchangeSpeed">Exchange drop</label><div class="row"><input id="exchangeSpeed" type="number" min="0.3" max="1" step="0.1" value="0.6" required><span class="unit">×</span></div></div>
+<div class="field"><label for="dropDx">Décalage X</label><div class="row"><input id="dropDx" type="number" min="-10" max="10" step="1" value="0" required aria-describedby="dropOffsetHelp"><span class="unit">mm</span></div></div>
+<div class="field"><label for="dropDy">Décalage Y</label><div class="row"><input id="dropDy" type="number" min="-10" max="10" step="1" value="0" required aria-describedby="dropOffsetHelp"><span class="unit">mm</span></div></div>
+<div class="presets"><button id="resetDropOffset" type="button">Dépose : remettre à zéro</button></div>
+<p id="dropOffsetHelp" class="hint">Repère ArUco 0 : +X et +Y du tapis. Correction commune aux quatre cases, à la prochaine pièce après Appliquer.</p>
+<p id="activeDropOffset" class="hint" role="status">Décalage actif : en attente.</p>
 <div class="field"><label for="trashSpeed">Trash drop</label><div class="row"><input id="trashSpeed" type="number" min="0.3" max="1" step="0.1" value="0.7" required><span class="unit">×</span></div></div></section>
 <section class="group"><h3>Grasp</h3>
 <div class="field"><label for="maxAttempts">Max attempts</label><div class="row"><input id="maxAttempts" type="number" min="1" max="10" step="1" value="2"><span class="unit">×</span></div></div>
@@ -95,6 +100,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="field"><label class="check" for="stars"><input id="stars" type="checkbox" checked>Handle stars</label></div>
 <div class="field"><label class="check" for="crosscheck"><input id="crosscheck" type="checkbox" checked>Cross-check (Paysage)</label></div>
 <div class="field"><label for="triangleAim">Triangle aim</label><div class="row"><input id="triangleAim" type="number" min="0" max="1" step="0.05" value="0"><span class="unit">0-1</span></div></div>
+<div class="presets"><button id="standardTriangle" type="button">Triangle standard</button></div>
+<p class="hint">Visée au centre, correction du poignet désactivée. Cliquez ensuite sur Appliquer.</p>
 <div class="field"><label for="caseStar">Star cell</label><select id="caseStar"></select></div><div class="field"><label for="caseTriangle">Triangle cell</label><select id="caseTriangle"></select></div>
 <div class="field"><label for="caseHexagon">Hexagon cell</label><select id="caseHexagon"></select></div><div class="field"><label for="caseCircle">Circle cell</label><select id="caseCircle"></select></div></section>
 <section class="group"><h3>Model</h3>

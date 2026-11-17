@@ -405,3 +405,22 @@ repère ArUco 0. `robot_control_data/auto/state.json` contient `last_delivery` e
 sans seconde dépose. Les anciennes coordonnées sont invalidées à la nouvelle tentative.
 L'angle reste inconnu et aucun message TCP n'est envoyé. Validation physique à faire.
 Détails : [dépose et TCP/IP](depose-orientee-et-tcp-ip.md).
+
+## Ajuster la dépose et transmettre le repère à Pierre
+
+Dans Motion : régler Décalage X/Y en mm puis Appliquer. Les quatre déposes prennent
+la même correction à la prochaine pièce, entre -10 et +10 mm. Commencer par 1 ou 2 mm,
+observer le sens et la position finale, puis ajuster ; 0 reste le défaut faute de mesure.
+Remettre à zéro annule la correction dans le formulaire, et Garder comme défaut la conserve
+après application. Les trajectoires préparées sont mises en cache hors du tick moteur.
+
+Triangle standard remet la visée au centre et retire la correction du poignet dans le
+formulaire, à appliquer. Les réglages réellement utilisés apparaissent dans le journal.
+Les images et la posture cible continuent d'alimenter le modèle comme auparavant.
+
+Pour Pierre : origine locale au coin inférieur gauche de l'échange, X à droite, Y en haut.
+La ligne du bas vaut Y=0, le bord gauche X=0. Centre + angle dans `exchange_pose`, pointe
+principale dans `exchange_apex_mm`. 0° vers la droite, 90° vers le haut. Angle inconnu si
+la pointe n'est pas distinguable ; ne pas réutiliser l'angle modulo 120° de la prise.
+L'origine globale reste le centre ArUco 0. Voir le [schéma](repere-echange.svg) et le
+[contrat de coordonnées](depose-orientee-et-tcp-ip.md). Pas de commande du Stäubli ajoutée.

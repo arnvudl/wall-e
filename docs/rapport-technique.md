@@ -288,7 +288,8 @@ posture est tenue jusqu'à l'ordre d'ouverture (20 % de la pince) plus six pas, 
 de `calibration/depose` ne changent pas. En séance, le contrôleur **vérifie que la case est libre** avant de prendre ; si elle est occupée, il s'arrête (deux pièces
 de la même forme ne se déposent donc pas dans la même case sans qu'on retire la première). Après le trajet, il attend des images neuves (sept appels de caméra,
 2 s au plus), cherche **exactement une pièce conforme de la bonne forme dans la case**, et note la position mesurée, l'écart au centre, un identifiant et un horodatage
-dans `deliveries.jsonl` (repère `mat_aruco_0` ; l'angle et l'incertitude restent vides). Une mesure impossible arrête les essais sans compter la livraison. Aucun
+dans `deliveries.jsonl` (repère `mat_aruco_0`, et repère local `exchange_bottom_left`). L'angle de pointe est estimé si identifiable ; l'incertitude reste vide.
+Une mesure X/Y impossible arrête les essais sans compter la livraison. L'angle peut rester inconnu avec X/Y valides (section 10.1). Aucun
 message vers l'autre robot n'est envoyé ; ce n'est pas encore une précision validée.
 
 **Pince.** La **vitesse** (0,2 à 1 ; 1 laisse les ordres du modèle) limite la progression de la cible de la pince à 6 unités par pas multiplié par la vitesse
@@ -383,6 +384,55 @@ contraste sur la pointe du triangle ; mesure des taux de réussite par forme ; r
 (`docs/audit-cpu-gpu-2026-11-17.md`, `docs/prompt-codex-optimisation.md`).
 
 ---
+
+### 10.1 Détection allégée, décalage de livraison et repère receveur
+
+La session recherche explicitement l'union prise/échange avant prise, puis l'échange seul
+après livraison. Elle ne réutilise plus la restriction `WORK_AREA_M` pour vérifier une
+pièce déposée. La vérification finale ne rejoue pas le contrôle Paysage. Les blobs hors
+des zones projetées sont écartés avant raffinement (marge conservatrice 24 pixels).
+Les pixels ne sont pas recadrés : même compensation d'éclairage et mêmes voisinages.
+HSV, Lab et familles de teintes sont calculés une fois par analyse ; la distance couleur
+du raffinement n'est évaluée que dans son voisinage utile. Ce travail reste hors du tick
+pour la mesure de livraison ; aucune image fournie à SmolVLA n'est modifiée ici.
+
+Comparaison hors matériel avec `c728529`, PC de Tim, scène synthétique de quatre disques,
+640 × 360, 8 répétitions après échauffement :
+
+| Analyse | Avant médiane / p95 | Après médiane / p95 |
+|---|---:|---:|
+| Image entière | 110,0 / 114,9 ms | 52,8 / 58,4 ms |
+| Zone d'échange seule | 97,9 / 115,1 ms | 33,1 / 37,3 ms |
+
+Tous les champs et contours sont identiques sur la scène de comparaison et 17 images
+réelles du diagnostic local. Pour ces dernières, la référence disponible n'est pas la
+photo vide appariée : cela vérifie l'absence de changement des sorties, pas leur justesse.
+Ce benchmark ne mesure pas la fréquence réelle du bras. Résultats bruts locaux :
+`outputs/delivery-adjustment-benchmark.json`, script `outputs/bench-delivery-adjustments.py`.
+
+Les paramètres `drop_dx_mm` / `drop_dy_mm` (-10 à +10 mm, défaut 0) décalent les quatre
+destinations de pince, pas les centres géométriques des cases ni la cible de prise.
+`DropPlanner` prépare les copies dans le fil contrôleur avant `Bridge.submit` et garde
+16 variantes en cache. `SessionLoop` reçoit le trajet déjà préparé. Cible non atteignable :
+refus avant prise. Les paramètres et réglages triangle sont figés/accusés à la prochaine
+pièce, même si une nouvelle demande arrive pendant la préparation. Aucune calibration écrite.
+Le JSON distingue `target_mm`, `commanded_target_mm`, `drop_offset_mm` et `measured_mm`.
+
+Pour Pierre, l'export ajoute `exchange_pose` dans `exchange_bottom_left` : origine au
+coin inférieur gauche du rectangle d'échange configuré ; +X et +Y identiques au tapis.
+Origine actuelle dans `mat_aruco_0` : (437,5 ; -188,5) mm. Donc Xlocal = Xglobal - 437,5
+et Ylocal = Yglobal + 188,5. Le schéma [du repère](repere-echange.svg) montre les deux origines.
+L'angle à plat est compté de +X vers +Y : 0° à droite, 90° en haut. Il ne constitue pas
+à lui seul une orientation Euler RX/RY/RZ du contrôleur Stäubli.
+
+Le triangle utilise uniquement sa pointe principale estimée (`tip_xy`), jamais l'orientation
+modulo 120° utilisée pour aider la prise. Direction centre→pointe, angle normalisé dans
+[-180°,180°[, coordonnées de pointe globales/locales. Si la pointe est ambiguë, angle null
+et `orientation_valid: false`, même avec X/Y valides. Hexagone et étoile utilisent les
+sommets/pointes équivalents avec périodes 60° et 72°, avec contrôle de régularité ; cercle
+sans angle utile. Le calcul réutilise le contour reprojeté, sans nouvelle analyse d'image.
+Les indicateurs de validité sont des critères de vision, pas des incertitudes métrologiques.
+Les bras n'ont pas été actionnés et aucun protocole TCP n'a été exécuté pour ces changements.
 
 ## 11. Reproduire
 
