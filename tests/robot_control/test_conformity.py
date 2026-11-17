@@ -108,3 +108,17 @@ def test_shape_filters_refuse_only_clear_wrong_outlines():
     triangle = {"solidity": .95, "fill": .51, "corners": 3}
     assert judge("rouge", 322, triangle)[1] == []
     assert "forme" in judge("rouge", 322, {**triangle, "corners": 6})[1]
+
+
+def test_the_triangle_tip_is_the_corner_nearest_to_the_arm():
+    import cv2
+
+    from robot_control.target.conformity import triangle_tip
+
+    points = np.array([[300, 100], [360, 100], [330, 150]], np.float32)           # a triangle drawn in the picture
+    outline = np.array([p + (t * (q - p)) for p, q in zip(points, np.roll(points, -1, axis=0)) for t in np.linspace(0, 1, 20, endpoint=False)])
+    tip = triangle_tip(outline, TOP, base_xy=(0.0, 0.0))
+    corners = TOP.backproject_to_plane(points, z=0.0135)[:, :2]
+    nearest = corners[np.argmin(np.linalg.norm(corners, axis=1))]
+    assert np.allclose(tip, nearest, atol=0.004)
+    assert triangle_tip(np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float), TOP) is None      # a square is not a triangle

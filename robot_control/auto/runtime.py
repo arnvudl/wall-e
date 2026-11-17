@@ -20,7 +20,9 @@ BASE_FIELDS = {'noise_scale', 'near_noise_scale', 'num_steps', 'inference'}
 # max_attempts: tries on a piece before it is set aside.
 EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2,
                   'grasp_timeout': 30.0, 'tolerance': 0.2, 'cases': SHAPE_CASES,
-                  'erase': True, 'gripper_speed': 1.0, 'gripper_force': 100, 'crosscheck': True}
+                  'erase': True, 'gripper_speed': 1.0, 'gripper_force': 100, 'crosscheck': True,
+                  'carry_lift': 3.0, 'triangle_aim': 0.0}
+# carry_lift: cm the drop path is carried higher between grasp and release. triangle_aim: 0 = aim at the triangle's centre, 1 = at a tip.
 # crosscheck: a piece found from above must also be seen by the side camera (paysage); green cannot be checked and is kept.
 # erase: hide the other pieces from the model, as in training (False: it sees every piece, to compare).
 # gripper_speed: 1 = the model's own gripper orders; below 1 the gripper's target moves at most this fraction of 6 units a tick.
@@ -67,6 +69,10 @@ def validate_settings(value, supports_target=True) -> dict:
             raise ValueError(f'{label} doit être compris entre {low} et {high}.')
     if type(value['erase']) is not bool or type(value['crosscheck']) is not bool:
         raise ValueError('Effacer les autres pièces et Cross-check : oui ou non.')
+    for key, low, high, label in (('carry_lift', 0.0, 6.0, 'La hauteur de transport'), ('triangle_aim', 0.0, 0.7, 'La visée du triangle')):
+        number = value[key]
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
+            raise ValueError(f'{label} doit être comprise entre {low} et {high}.')
     gripper_speed, gripper_force = value['gripper_speed'], value['gripper_force']
     for number, low, high, label in ((gripper_speed, 0.2, 1.0, 'La vitesse de la pince'), (gripper_force, 20, 100, 'La force de la pince')):
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
@@ -79,7 +85,7 @@ def validate_settings(value, supports_target=True) -> dict:
             'threshold': float(threshold), 'trash_speed': float(value['trash_speed']),
             'exchange_speed': float(value['exchange_speed']), 'max_attempts': value['max_attempts'],
             'grasp_timeout': float(value['grasp_timeout']), 'tolerance': float(value['tolerance']), 'cases': dict(cases),
-            'erase': value['erase'], 'crosscheck': value['crosscheck'], 'gripper_speed': float(gripper_speed), 'gripper_force': float(gripper_force)}
+            'erase': value['erase'], 'crosscheck': value['crosscheck'], 'carry_lift': float(value['carry_lift']), 'triangle_aim': float(value['triangle_aim']), 'gripper_speed': float(gripper_speed), 'gripper_force': float(gripper_force)}
 
 
 def request_settings(folder, settings, revision, session_id) -> dict:

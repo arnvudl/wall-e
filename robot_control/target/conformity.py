@@ -61,6 +61,8 @@ class PieceInfo:
     saturation: float = 0.0
     solidity: float = 0.0
     fill: float = 0.0
+    tip_xy: tuple[float, float] | None = None      # triangle only: the tip nearest to the arm, metres
+    grasp_xy: tuple[float, float] | None = None    # where the model is told to go (None: the centre); set by the controller
 
     @property
     def size_ratio(self) -> float | None:
@@ -90,6 +92,18 @@ def contour_features(outline_px: np.ndarray) -> dict:
     perimeter = cv2.arcLength(points, True)
     corners = len(cv2.approxPolyDP(points, 0.04 * perimeter, True))
     return {"solidity": float(area / hull), "fill": float(area / (np.pi * max(radius, 1e-6) ** 2)), "corners": corners}
+
+
+def triangle_tip(outline_px: np.ndarray, top_camera, base_xy=None) -> tuple[float, float] | None:
+    """The corner of a triangle's outline nearest to the arm's foot, in metres on the mat; None unless the outline has 3 corners."""
+    points = np.asarray(outline_px, np.float32).reshape(-1, 1, 2)
+    corners = cv2.approxPolyDP(points, 0.04 * cv2.arcLength(points, True), True).reshape(-1, 2).astype(float)
+    if len(corners) != 3:
+        return None
+    tips = top_camera.backproject_to_plane(corners, z=PIECE_TOP_Z)[:, :2]
+    reference = np.asarray(base_xy, float)[:2] if base_xy is not None else tips.mean(0)
+    tip = tips[int(np.argmin(np.linalg.norm(tips - reference, axis=1)))]
+    return float(tip[0]), float(tip[1])
 
 
 def geometry_class(features: dict) -> str:
@@ -246,8 +260,9 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
             shape, reasons = judge(colour, area, features, tolerance)
             if shape in ignore_shapes:
                 continue                                    # a shape we do not handle yet: not in the queue
+            tip = triangle_tip(outline, top_camera, base_xy) if shape == "triangle" else None
             infos.append(PieceInfo(0, (float(centre[0]), float(centre[1])), outline, area, shape, colour, not reasons, reasons,
-                                   saturation, features["solidity"], features["fill"]))
+                                   saturation, features["solidity"], features["fill"], tip))
     infos.sort(key=lambda info: float(info.outline_px[:, 0].mean()))
     for number, info in enumerate(infos, start=1):
         info.number = number

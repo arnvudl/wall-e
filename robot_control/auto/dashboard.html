@@ -24,6 +24,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}.primary:hover{filter:brightness(1.08);border-color:var(--accent)}
 .danger{border-color:var(--bad);color:var(--bad)}
 .actions{display:flex;gap:8px}
+.power{min-width:88px;font-weight:700;letter-spacing:.08em;border-color:var(--mute);color:var(--mute)}
+.power.on{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
 .take{display:flex;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}.take .lbl{color:var(--mute);margin-right:4px}
 .cams{display:grid;gap:8px;padding:8px;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .cams.multi{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
@@ -83,10 +85,12 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="field"><label for="maxAttempts">Max attempts</label><div class="row"><input id="maxAttempts" type="number" min="1" max="5" step="1" value="2"><span class="unit">×</span></div></div>
 <div class="field"><label for="gripperSpeed">Gripper speed</label><div class="row"><input id="gripperSpeed" type="number" min="0.2" max="1" step="0.1" value="1"><span class="unit">×</span></div></div>
 <div class="field"><label for="gripperForce">Gripper force</label><div class="row"><input id="gripperForce" type="number" min="20" max="100" step="5" value="100"><span class="unit">%</span></div></div>
+<div class="field"><label for="carryLift">Carry lift</label><div class="row"><input id="carryLift" type="number" min="0" max="6" step="0.5" value="3"><span class="unit">cm</span></div></div>
 <div class="field"><label for="graspTimeout">Grasp timeout</label><div class="row"><input id="graspTimeout" type="number" min="10" max="90" step="5" value="30"><span class="unit">s</span></div></div></section>
 <section class="group"><h3>Recognition</h3>
 <div class="field"><label for="tolerance">Size tolerance</label><div class="row"><input id="tolerance" type="number" min="5" max="40" step="1" value="20"><span class="unit">%</span></div><div id="tolReadout" class="readout wide"></div></div>
 <div class="field"><label class="check" for="crosscheck"><input id="crosscheck" type="checkbox" checked>Cross-check (Paysage)</label></div>
+<div class="field"><label for="triangleAim">Triangle aim</label><div class="row"><input id="triangleAim" type="number" min="0" max="0.7" step="0.1" value="0"><span class="unit">0-0.7</span></div></div>
 <div class="field"><label for="caseStar">Star cell</label><select id="caseStar"></select></div><div class="field"><label for="caseTriangle">Triangle cell</label><select id="caseTriangle"></select></div>
 <div class="field"><label for="caseHexagon">Hexagon cell</label><select id="caseHexagon"></select></div><div class="field"><label for="caseCircle">Circle cell</label><select id="caseCircle"></select></div></section>
 <section class="group"><h3>Model</h3>
@@ -104,8 +108,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <section class="centre">
 <header class="block bar"><div class="state"><span id="dot" class="dot"></span><span id="status">…</span></div><span id="msg" class="msg"></span>
 <div class="switches" role="group" aria-label="Caméras affichées"><label class="switch"><input type="checkbox" checked disabled>Dessus</label><label class="switch"><input id="showLandscape" type="checkbox">Paysage</label><label class="switch"><input id="showPc" type="checkbox">PC</label></div>
-<div class="actions"><button id="go" class="primary">Marche</button><button id="stop" class="danger">Arrêter</button></div></header>
-<div class="block take"><span class="lbl">Prendre une pièce conforme</span><button class="want" data-shape="star">Étoile</button><button class="want" data-shape="triangle">Triangle</button><button class="want" data-shape="hexagon">Hexagone</button><button class="want" data-shape="circle">Cercle</button>
+<div class="actions"><button id="power" class="power" role="switch" aria-checked="false" title="OFF : la pince lâche tout et le bras revient à sa position de départ">OFF</button></div></header>
+<div class="block take"><span class="lbl">Mode</span><button id="go" class="need-on" title="Tout traiter : conformes à l'échange, non conformes à la poubelle">Auto</button><button class="want need-on" data-shape="star">Étoile</button><button class="want need-on" data-shape="triangle">Triangle</button><button class="want need-on" data-shape="hexagon">Hexagone</button><button class="want need-on" data-shape="circle">Cercle</button><button class="want need-on" data-shape="trash" title="Jeter les pièces non conformes, une après l'autre">Poubelle</button><button id="stop" class="need-on" title="Termine et revient au repos, le bras reste sous tension">Pause</button>
 <div class="rec"><button id="recStart" class="recbtn" title="Enregistrer ce que le bras voit et fait">● Rec</button><button id="recStop" class="recbtn" disabled>■ Stop</button><span id="recInfo" class="mute"></span></div>
 </div>
 <div class="block cams" id="cams"><div class="cam" id="camTop"><span class="tag">Dessus</span></div>

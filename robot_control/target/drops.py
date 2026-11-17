@@ -98,3 +98,47 @@ def save_paths(paths: dict[str, DropPath], folder: Path = DROPS_DIR, extra: dict
 
 def load_paths(folder: Path = DROPS_DIR) -> dict[str, DropPath]:
     return {p.stem: DropPath.from_dict(json.loads(p.read_text(encoding="utf-8"))) for p in sorted(Path(folder).glob("*.json"))}
+
+
+def raise_path(orders, release: int, height_m: float, kinematics, ramp_up: int | None = None, ramp_down: int | None = None) -> np.ndarray:
+    """The same path carried `height_m` higher between the grasp and the release, so the piece passes over the others.
+
+    For each order before the release, shoulder_lift and elbow_flex are changed together so that the gripper tip rises by the
+    wanted height without moving sideways (a 2x2 solve on a finite-difference Jacobian, tip height and distance from the base).
+    The lift fades in over `ramp_up` orders and out over the `ramp_down` orders before the release (by default 30 % and 35 % of the
+    way to the release: the recorded paths are short, 40 to 60 orders): the release itself, and everything after it, stay exactly
+    as recorded (the cell must be exact)."""
+    orders = np.asarray(orders, float).copy()
+    if height_m <= 0.0 or release < 2:
+        return orders
+    count = min(release + 1, len(orders))
+    ramp_up = ramp_up if ramp_up is not None else max(5, int(release * 0.30))
+    ramp_down = ramp_down if ramp_down is not None else max(8, int(release * 0.35))
+    index = np.arange(count)
+    weight = np.minimum(1.0, index / max(1, ramp_up)) * np.minimum(1.0, (release - index) / max(1, ramp_down))
+    weight = np.clip(weight, 0.0, 1.0)
+    weight = weight * weight * (3 - 2 * weight)                          # smoothstep: no kink at either end
+    base_xy = np.asarray([kinematics.base["x_m"], kinematics.base["y_m"]], float)
+    states = orders[:count]
+    delta = 0.5
+    tips = [kinematics.tool_points(states)]
+    for joint in (1, 2):
+        moved = states.copy()
+        moved[:, joint] += delta
+        tips.append(kinematics.tool_points(moved))
+    radial = tips[0][:, :2] - base_xy
+    radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-9)
+    columns = [((tip[:, 2] - tips[0][:, 2]) / delta, np.einsum("ij,ij->i", tip[:, :2] - tips[0][:, :2], radial) / delta) for tip in tips[1:]]
+    jacobian = np.stack([np.stack([columns[0][0], columns[1][0]], 1), np.stack([columns[0][1], columns[1][1]], 1)], 1)   # (N, 2, 2)
+    wanted = np.stack([height_m * weight, np.zeros(count)], 1)[:, :, None]
+    change = np.zeros((count, 2))
+    for i in range(count):
+        if weight[i] > 0:
+            try:
+                change[i] = np.linalg.solve(jacobian[i], wanted[i])[:, 0]
+            except np.linalg.LinAlgError:
+                change[i] = 0.0
+    change = np.clip(change, -12.0, 12.0)                                # never a big joint move for a small lift
+    orders[:count, 1] += change[:, 0]
+    orders[:count, 2] += change[:, 1]
+    return orders

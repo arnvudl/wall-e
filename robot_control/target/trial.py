@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from robot_control.target.drops import DropPath, blend_from
+from robot_control.target.drops import DropPath, blend_from, raise_path
 from robot_control.twin.grasps import GRIPPER_COLUMN, HOLD_BLOCKED, HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG
 
 HOLD_TICKS = 6     # consecutive steps with the piece held before the drop starts (0.2 s)
@@ -53,6 +53,17 @@ def resample_path(path, speed: float) -> np.ndarray:
     return np.stack([np.interp(times, np.arange(len(path)), path[:, j]) for j in range(path.shape[1])], axis=1)
 
 
+_KINEMATICS = []
+
+
+def _kinematics():
+    if not _KINEMATICS:
+        from robot_control.rerun_view.kinematics import ArmKinematics
+
+        _KINEMATICS.append(ArmKinematics.from_file())
+    return _KINEMATICS[0]
+
+
 @dataclass
 class V2Trial:
     drop: DropPath
@@ -61,6 +72,7 @@ class V2Trial:
     max_model_ticks: int | None = None   # give up on the grasp after this many steps (30 per second)
     outcome: str = ""                    # "depose" (piece taken and dropped) or "echec" (no grasp in time)
     speed: float = 1.0                   # drop and return paths are played at this speed (live setting)
+    lift_m: float = 0.0                  # the drop path is carried this much higher between grasp and release (live setting)
 
     def __post_init__(self):
         self.watch = GraspWatch()
@@ -79,7 +91,10 @@ class V2Trial:
         order = np.asarray(order, float)
         if self.watch.update(state, order):
             self.phase, self.grasp_tick, self.outcome = "depose", tick, "depose"
-            self.path = resample_path(blend_from(state, self.drop.orders), self.speed)
+            orders = blend_from(state, self.drop.orders)
+            if self.lift_m > 0:
+                orders = raise_path(orders, self.drop.release, self.lift_m, _kinematics())
+            self.path = resample_path(orders, self.speed)
             self.step = 0
             return self.next_order()
         opening = float(np.asarray(state)[GRIPPER_COLUMN])

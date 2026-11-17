@@ -53,3 +53,24 @@ def test_paths_are_kept_in_small_files(tmp_path):
     save_paths({"case_1_1": path}, tmp_path, extra={"note": "x"})
     again = load_paths(tmp_path)["case_1_1"]
     assert again.orders.shape == (5, 6) and again.release == 2 and again.source == "HEX_V2 3"
+
+
+def test_carry_lift_raises_the_piece_between_grasp_and_release_and_leaves_the_release_alone():
+    import pytest
+
+    from robot_control.rerun_view.kinematics import ArmKinematics
+    from robot_control.target.drops import load_paths, raise_path
+
+    paths = load_paths()
+    if "case_2_2" not in paths:
+        pytest.skip("drop paths not installed")
+    kinematics = ArmKinematics.from_file()
+    path = paths["case_2_2"]
+    lifted = raise_path(path.orders, path.release, 0.03, kinematics)
+    before, after = kinematics.tool_points(path.orders[: path.release + 1]), kinematics.tool_points(lifted[: path.release + 1])
+    middle = path.release // 2
+    assert after[middle, 2] - before[middle, 2] == pytest.approx(0.03, abs=0.004)       # 3 cm higher while carrying
+    assert np.linalg.norm(after[middle, :2] - before[middle, :2]) < 0.006                 # and not sideways
+    assert np.allclose(lifted[path.release:], path.orders[path.release:])                 # the release and the way back are untouched
+    assert np.abs(lifted - path.orders).max() < 12.01                                     # a small joint move
+    assert np.array_equal(raise_path(path.orders, path.release, 0.0, kinematics), path.orders)     # 0 = recorded path

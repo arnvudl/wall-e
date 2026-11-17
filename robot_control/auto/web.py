@@ -90,13 +90,13 @@ def make_handler(folder: Path, camera=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
                 if not 0 < length <= 4096:
                     raise ValueError('Commande vide ou trop longue.')
-                body = json.loads(self.rfile.read(length))
+                body = json.loads(self.rfile.read(length))               # /off sends {}
                 if not isinstance(body, dict):
                     raise ValueError('Une commande JSON est attendue.')
                 if self.path == '/control':
@@ -116,9 +116,13 @@ def make_handler(folder: Path, camera=None):
                             current = {**current, 'decision': body['action']}
                         write_json(folder / 'record.json', current)
                     return self._json(200, {})
+                if self.path == '/off':
+                    with control_lock:
+                        write_json(folder / 'control.json', {'run': False, 'release': True})        # let go, then back to the start pose
+                    return self._json(200, {})
                 if self.path == '/request':
-                    if set(body) != {'shape'} or body['shape'] not in SHAPES:
-                        raise ValueError('Choisissez une forme : étoile, triangle, hexagone ou cercle.')
+                    if set(body) != {'shape'} or body['shape'] not in (*SHAPES, 'trash'):
+                        raise ValueError('Choisissez une forme (étoile, triangle, hexagone, cercle) ou la poubelle.')
                     with control_lock:
                         write_json(folder / 'control.json', {'run': True, 'want': body['shape']})
                     return self._json(200, {})

@@ -176,3 +176,31 @@ def test_rec_stop_and_the_human_decision_drive_the_recorder(tmp_path):
     for _ in range(11):
         loop.step(frame(), erase)
     assert recycled == [tmp_path / "rec" / "_pending" / identifier] and loop.pending_recording is None
+
+
+def test_off_opens_the_gripper_where_it_is_then_folds_back_to_rest_and_ends_the_trial(tmp_path):
+    from robot_control.auto.session import OPEN_GRIPPER, RELEASE_OPEN_TICKS
+    from robot_control.auto.state import read_json, write_json
+    from robot_control.target.trial import REST, RETURN_TICKS
+
+    loop, _, control = make_loop(tmp_path)
+    runner = SessionRunner(loop.bridge)
+    results = []
+    thread = threading.Thread(target=lambda: results.append(runner.run(Piece(), "case_1_1")))
+    thread.start()
+    state = (5.0, -50, 60, 40, 20, 12.0)                         # the arm holds a piece away from rest
+    for _ in range(3):
+        loop.step(frame(state), erase)
+    write_json(control, {"run": False, "release": True})
+    orders = [loop.step(frame(state), erase) for _ in range(RELEASE_OPEN_TICKS + 3)]
+    assert orders[-1][5] == OPEN_GRIPPER and np.allclose(orders[-1][:5], orders[0][:5], atol=3)     # open, the joints barely moved
+    for _ in range(int(RETURN_TICKS / loop.exchange_speed) + 5):
+        last = loop.step(frame(state), erase)
+        if loop._release is None:
+            break
+    thread.join(timeout=5)
+    assert np.allclose(last[:5], REST[:5], atol=1.0) and loop._release is None
+    assert results and results[0].stopped
+    saved = read_json(control, {})
+    assert saved.get("run") is False and "release" not in saved
+    assert np.allclose(loop.step(frame(state), erase), REST, atol=1.0)                           # and it stays at rest

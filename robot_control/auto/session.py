@@ -110,6 +110,10 @@ NAMES = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : d
          "retour": "Retour au repos.", "fini": "Terminé : le bras est au repos."}
 
 
+OPEN_GRIPPER = 30.0           # the drop paths open the gripper to 23-36
+RELEASE_OPEN_TICKS = 20       # 0.7 s with the gripper open before the arm moves
+
+
 class SessionLoop:
     """The control loop's side. `builder(obs_frame, wants_target, task, case, target_xy)` -> (V2Trial, scene);
     `chunker`: LiveChunker whose predict reads `self.task`; `erase(scene, key, image)` is the training-time masking."""
@@ -133,6 +137,7 @@ class SessionLoop:
         self.erase_on, self.gripper_speed, self.gripper_force = True, 1.0, 100.0
         self.recorder, self.record_file = recorder, record_file       # Rec / Stop / keep or delete, asked from the page
         self.pending_recording, self._finishing = None, False
+        self._release_asked, self._release, self._last_order = False, None, None
         self.set_force = None                 # callable(percent): the arm's process sets the gripper torque limit
         self._force_sent, self._last_gripper, self._steps = 100.0, None, 0
 
@@ -154,7 +159,8 @@ class SessionLoop:
     def _start(self, obs_frame, request) -> None:
         piece, case = request
         self.task = piece.task
-        self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, piece.centre_m)
+        aim = getattr(piece, "grasp_xy", None) or piece.centre_m          # a triangle can be aimed towards its tip
+        self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim)
         if getattr(self.trial, "max_model_ticks", None) is None:
             self.trial.max_model_ticks = 30 * 30
         self.chunker.reset()
@@ -171,7 +177,14 @@ class SessionLoop:
         self._steps += 1
         if self.runtime is not None and self._steps % 10 == 1:
             self._live_gripper_and_erase()
-        order = self._limit_gripper(self._step(obs_frame, erase), obs_frame)
+        if self.control_file is not None and self._steps % 3 == 1:        # OFF from the page, read 10 times a second
+            self._release_asked = self._read_release()
+        order = self._step(obs_frame, erase)
+        if self._release is None:
+            order = self._limit_gripper(order, obs_frame)
+        else:
+            order = np.asarray(order, np.float32)
+        self._last_order = np.asarray(order, np.float32).copy()
         if self.recorder is not None:
             if self._steps % 10 == 1 and self.record_file is not None:
                 self._poll_record()
@@ -184,6 +197,56 @@ class SessionLoop:
             telemetry['phase'] = self.trial.phase if self.trial is not None else 'repos'
             self.publish_runtime(runtime=self.runtime.status(), telemetry=telemetry)
         return order
+
+    def _read_release(self) -> bool:
+        try:
+            return bool(json.loads(Path(self.control_file).read_text(encoding="utf-8")).get("release"))
+        except (OSError, ValueError):
+            return False
+
+    def _release_step(self, state) -> np.ndarray:
+        """OFF: open the gripper where it is (a held piece falls), hold 0.7 s, then fold back to the start pose with the gripper open
+        until the end. The arm stays powered. The trial in progress, if any, ends as stopped."""
+        from robot_control.target.trial import REST, RETURN_TICKS, resample_path
+
+        if self._release is None:
+            joints = (self._last_order if self._last_order is not None else state)[:5]
+            self._release = {"tick": 0, "joints": np.asarray(joints, np.float32).copy(), "path": None}
+            self.chunker.reset()
+            self.log("OFF : la pince lâche, puis retour à la position de départ.")
+        release = self._release
+        if release["tick"] < RELEASE_OPEN_TICKS:
+            release["tick"] += 1
+            return np.concatenate([release["joints"], [OPEN_GRIPPER]]).astype(np.float32)
+        if release["path"] is None:
+            weights = np.linspace(0.0, 1.0, RETURN_TICKS)[:, None]
+            path = (1 - weights) * np.concatenate([release["joints"], [OPEN_GRIPPER]]) + weights * REST
+            path[:, 5] = np.where(weights[:, 0] < 0.8, OPEN_GRIPPER, REST[5])
+            release["path"], release["step"] = resample_path(path, self.exchange_speed), 0
+        path = release["path"]
+        order = path[min(release["step"], len(path) - 1)]
+        release["step"] += 1
+        if release["step"] >= len(path):
+            self._finish_release()
+        return np.asarray(order, np.float32)
+
+    def _finish_release(self) -> None:
+        from robot_control.auto.state import read_json, write_json
+        from robot_control.target.trial import REST
+
+        self._release, self._release_asked = None, False
+        self.hold = np.asarray(REST, np.float32).copy()
+        self.chunker.reset()
+        if self.trial is not None:
+            self.trial = None
+            self.bridge.take_request()
+            self.bridge.finish(RunResult(False, "OFF : pièce lâchée, retour à la position de départ", 0.0, stopped=True))
+        else:
+            self.bridge.take_request()
+        control = read_json(self.control_file, {})
+        control.pop("release", None)
+        write_json(self.control_file, {**control, "run": False})
+        self.log("OFF : le bras est à la position de départ.")
 
     def _publish_recording(self) -> None:
         if self.publish_runtime is not None:
@@ -261,6 +324,8 @@ class SessionLoop:
                 self.bridge.views[name] = other
         if self.hold is None:
             self.hold = state.copy()
+        if self._release is not None or self._release_asked:
+            return self._release_step(state)
         if self.trial is None:
             request = self.bridge.take_request()
             if request is None:
@@ -273,6 +338,7 @@ class SessionLoop:
             self.chunker.threshold = live['threshold']
             self.trash_speed, self.exchange_speed = live['trash_speed'], live['exchange_speed']
             trial.max_model_ticks = int(live['grasp_timeout'] * 30)      # give up on the grasp after this long (30 ticks a second)
+            trial.lift_m = float(live['carry_lift']) / 100.0             # the drop is carried this much higher (cm on the page)
         trial.speed = self.trash_speed if getattr(getattr(trial, 'drop', None), 'name', '') == 'poubelle' else self.exchange_speed
         self._note_phase()
         if trial.phase == "fini":

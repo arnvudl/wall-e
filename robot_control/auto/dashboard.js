@@ -17,6 +17,8 @@ const TIPS = {
   caseCircle: 'Case de la zone d\'échange où va tout cercle conforme.',
   gripperSpeed: 'Vitesse de la pince, de 0,2 à 1 (1 = les ordres du modèle, sans limite). En dessous, la pince ferme et ouvre plus doucement : sa cible avance au plus de 6 unités × cette valeur par pas. Agit à la prise comme à la dépose. Non testé sur le bras.',
   gripperForce: 'Force de la pince, de 20 à 100 %. 100 % = la limite de couple que LeRobot règle déjà (jamais plus). Plus bas = serrage plus doux, mais la pièce peut glisser. Écrit dans le moteur de la pince, une fois à chaque changement. Non testé sur le bras.',
+  carryLift: 'Hauteur de transport, en cm (0 à 6) : pendant le trajet vers la case ou la poubelle, la pièce passe plus haut que sur le trajet enregistré, puis redescend exactement au point de dépose. 0 = trajet enregistré tel quel. Utile quand la pièce frôle les autres (cases 1-2 et 2-2). Prochaine dépose.',
+  triangleAim: 'Visée du triangle (0 à 0,7) : 0 = le modèle vise le centre du triangle ; plus haut = la cible est déplacée vers la pointe la plus proche du bras (0,7 = presque la pointe). Expérimental : c\'est une aide, pas une garantie de saisir par la pointe. Prochaine pièce.',
   crosscheck: 'Coché : une pièce vue du dessus doit aussi être vue par la caméra Paysage (câbles et ombres écartés). L\'étoile verte ne peut pas être vérifiée ainsi : elle est gardée. Si Paysage ne confirme aucune pièce (caméra déplacée), le contrôle est ignoré. Prochaine pièce.',
   erase: 'Coché : le modèle ne voit que la pièce visée, les autres sont effacées des images (comme à l\'entraînement). Décoché : il voit toutes les pièces, ce qui permet de comparer. Prochain calcul.',
   noise: 'Part de hasard au départ du calcul du modèle (0 à 1). 1 = comportement habituel, gestes plus variés et plus de secousses. Plus bas = gestes plus réguliers, mais le modèle peut viser moins juste. 0,55 est la valeur retenue au laboratoire. Prochain calcul.',
@@ -55,6 +57,7 @@ function fill(settings) {
   $('maxAttempts').value=settings.max_attempts??$('maxAttempts').value;
   $('gripperSpeed').value=settings.gripper_speed??$('gripperSpeed').value;$('gripperForce').value=settings.gripper_force??$('gripperForce').value;
   $('erase').checked=settings.erase??$('erase').checked;$('crosscheck').checked=settings.crosscheck??$('crosscheck').checked;
+  $('carryLift').value=settings.carry_lift??$('carryLift').value;$('triangleAim').value=settings.triangle_aim??$('triangleAim').value;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
   readTolerance();
@@ -69,7 +72,7 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','carryLift','triangleAim',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
 $('progressive').onchange=()=>{$('nearField').hidden=!$('progressive').checked;edit();};
 document.querySelectorAll('[data-noise]').forEach(button=>button.onclick=()=>{
@@ -82,7 +85,7 @@ $('tuningForm').onsubmit=async event=>{
                   num_steps:Number($('numSteps').value),inference:$('inference').value,
                   speed:Number($('speed').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
-                  grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,tolerance:Number($('tolerance').value)/100,
+                  grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,carry_lift:Number($('carryLift').value),triangle_aim:Number($('triangleAim').value),tolerance:Number($('tolerance').value)/100,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Near-target noise doit être inférieur ou égal à Noise.',true);return;}
@@ -102,6 +105,12 @@ async function post(path, body) {
     if(!response.ok)throw new Error('Commande refusée.');}
   catch(error){$('msg').textContent=error.message;}
 }
+// ON / OFF. OFF: the gripper lets go and the arm goes back to its start pose. ON: the modes below can be used.
+let powerOn=false;
+function setPower(on){powerOn=on;$('power').textContent=on?'ON':'OFF';$('power').setAttribute('aria-checked',String(on));$('power').classList.toggle('on',on);
+  document.querySelectorAll('.need-on').forEach(b=>{b.disabled=!on;});}
+$('power').onclick=()=>{if(powerOn){post('/off',{});setPower(false);}else setPower(true);};
+setPower(false);
 $('go').onclick=()=>post('/control',{run:true});$('stop').onclick=()=>post('/control',{run:false});
 document.querySelectorAll('.want').forEach(b=>{b.onclick=()=>post('/request',{shape:b.dataset.shape});});
 
@@ -143,6 +152,7 @@ async function tick(){
     const response=await fetch('/state.json',{cache:'no-store'});if(!response.ok)throw new Error();const s=await response.json();
     $('status').textContent=s.status;$('dot').className='dot '+(s.status==='marche'?'marche':'');
     showRecording(s.recording);
+    if(s.status==='marche'&&!powerOn)setPower(true);          // the arm is working: the page must not say OFF
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
     $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');

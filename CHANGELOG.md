@@ -7,6 +7,20 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-16
 
 ### Ajouté
+- **Interrupteur ON / OFF et mode Poubelle sur la page.** **OFF** : la pince s'ouvre là où elle est (une pièce tenue tombe), reste ouverte
+  0,7 s, puis le bras revient à sa position de départ (pince ouverte jusqu'à la fin du trajet) et reste sous tension ; l'essai en cours
+  se termine comme arrêté. **ON** : les modes sont utilisables : **Auto** (tout traiter), **Étoile / Triangle / Hexagone / Cercle** (une
+  pièce conforme de la forme demandée), **Poubelle** (jette les pièces non conformes l'une après l'autre jusqu'à ce qu'il n'y en ait plus),
+  **Pause** (termine et revient au repos, sans lâcher). La page affiche OFF au chargement, sauf si le bras travaille déjà. Testé hors
+  matériel (tests de la séquence OFF avec un essai en cours ; page avec de vraies images) ; **pas essayé avec le bras**.
+- **Hauteur de transport (Carry lift, 0 à 6 cm, 3 par défaut)** (`raise_path` dans `drops.py`) : pendant le trajet vers la case ou la
+  poubelle, la pièce passe plus haut, puis redescend exactement au point de dépose (tout ce qui suit le lâcher reste tel qu'enregistré).
+  Cause du problème : sur le trajet enregistré vers la case 2-2 la pince passe à 2,5 cm du tapis au milieu (pièces de 1,35 cm), vers la 1-2 à 7 cm
+  mais à 3,5 cm au départ. Mesuré avec la cinématique : le milieu du trajet monte de 2,9 à 3,0 cm, déplacement latéral inférieur à
+  2,5 mm, changement d'articulation au plus 11,4 unités, lâcher inchangé. Réglable en direct ; 0 = trajet enregistré.
+- **Visée du triangle (Triangle aim, 0 à 0,7, 0 par défaut)** : déplace la cible donnée au modèle du centre du triangle vers sa pointe la
+  plus proche du bras. **Expérimental** : c'est une aide, pas la garantie de saisir « bord long contre pointe » ; la façon de saisir vient de
+  l'entraînement. La vraie correction demande des démonstrations de cette prise (avec Rec) puis un réentraînement.
 - **Détection avec une deuxième caméra (Paysage) : « Cross-check »** (`robot_control/target/crosscheck.py`, case à cocher dans Recognition,
   cochée par défaut). Une pièce vue du dessus doit aussi apparaître dans la vue Paysage : le centre de la pièce est projeté dans cette
   caméra et on compte, autour, les pixels de la bonne couleur qui diffèrent de la photo de la cellule vide. Mesuré sur la première image

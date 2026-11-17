@@ -45,6 +45,7 @@ class AutoController:
         self.case_index = 0
         self.retry_target = None
         self.retry_count = 0
+        self.triangle_aim = 0.0          # 0: the model aims at a triangle's centre; up to 0.7: towards its tip nearest the arm
         self.crosscheck = True           # a piece seen from above must also be seen by the side camera (when the source has one)
         self._ghost_note = None
 
@@ -85,7 +86,9 @@ class AutoController:
         """The pieces still to move, numbered 1, 2, 3 in the order they will be taken (what the page draws)."""
         queue = waiting_pieces(pieces, self.scene, self.source.base_xy)
         want = self.state.wanted()
-        if want:                                        # the piece the human asked for goes first (sort is stable: nearest first)
+        if want == "trash":                             # trash mode: the defective pieces first
+            queue.sort(key=lambda p: p.conform)
+        elif want:                                      # the piece the human asked for goes first (sort is stable: nearest first)
             queue.sort(key=lambda p: not (p.shape == want and p.conform))
         for rank, piece in enumerate(queue, start=1):
             piece.number = rank
@@ -110,6 +113,7 @@ class AutoController:
                 self.tolerance = float(live["tolerance"])
                 self.shape_cases = dict(live["cases"])
                 self.crosscheck = bool(live.get("crosscheck", True))
+                self.triangle_aim = float(live.get("triangle_aim", 0.0))
             except (KeyError, TypeError, ValueError):
                 pass
         image, pieces = self.look()
@@ -117,7 +121,14 @@ class AutoController:
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
         want = self.state.wanted()
-        if want:                                            # the human chose a shape: only a conform piece of it
+        if want == "trash":                                 # trash mode: the defective pieces, one after the other
+            target = next((p for p in queue if not p.conform and not self.attempts.abandoned(p.centre_m)), None)
+            if target is None:
+                self.publish(image, queue, queue)
+                self.state.set_run(False)
+                self.state.set(status="en attente", message="Plus de pièce non conforme à jeter.")
+                return "idle"
+        elif want:                                          # the human chose a shape: only a conform piece of it
             target = next((p for p in queue if p.shape == want and p.conform and not self.attempts.abandoned(p.centre_m)), None)
             if target is None:
                 self.publish(image, queue, queue)
@@ -151,6 +162,11 @@ class AutoController:
         where = "poubelle" if not target.conform else case
         self.state.set(status="marche")
         self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
+        target.grasp_xy = None
+        if target.shape == "triangle" and self.triangle_aim > 0 and getattr(target, "tip_xy", None) is not None:
+            centre, tip = np.asarray(target.centre_m, float), np.asarray(target.tip_xy, float)
+            target.grasp_xy = tuple(float(v) for v in centre + self.triangle_aim * (tip - centre))
+            self.state.log(f"Visée du triangle : {self.triangle_aim:g} du centre vers la pointe.")
         result = self.runner.run(target, case)
         if result.success:
             self.retry_target, self.retry_count = None, 0
@@ -178,7 +194,7 @@ class AutoController:
                 else:
                     self.retry_target = target
                     self.state.log("Bras au repos : nouvelle observation avant la seconde tentative.")
-        if want and self.retry_target is None:              # one piece per request
+        if want and want != "trash" and self.retry_target is None:      # one piece per request (the trash mode goes on until none is left)
             self.state.set_run(False)
             self.state.set(status="arrêté")
         return "ran"

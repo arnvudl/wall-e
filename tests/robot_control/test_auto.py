@@ -377,3 +377,54 @@ def test_a_piece_the_side_camera_does_not_see_is_dropped_unless_it_sees_none(tmp
     loop.crosscheck = False
     monkeypatch.setattr(module, "confirm", lambda *a: (_ for _ in ()).throw(AssertionError("must not be called")))
     assert len(loop.look()[1]) == 3
+
+
+def test_a_triangle_can_be_aimed_towards_its_tip_and_other_shapes_never(tmp_path, monkeypatch):
+    triangle = piece(1, (0.10, -0.15), shape="triangle", colour="rouge")
+    triangle.tip_xy = (0.14, -0.15)
+    hexagon = piece(2, (0.20, -0.15), shape="hexagon")
+    hexagon.tip_xy = (0.30, -0.15)
+    world = [triangle, hexagon]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    loop.crosscheck = False
+    seen = []
+    runner.run = lambda target, case: (seen.append((target.shape, target.grasp_xy)), world.remove(target), RunResult(True))[2]
+    state.set_run(True)
+    loop.triangle_aim = 0.5
+    loop.turn(); loop.turn()
+    assert dict(seen)["triangle"] == (0.12, -0.15) or np.allclose(dict(seen)["triangle"], (0.12, -0.15))     # halfway to the tip
+    assert dict(seen)["hexagon"] is None
+    seen.clear()
+    loop.triangle_aim = 0.0
+    world.append(triangle)
+    loop.turn()
+    assert seen[0][1] is None                                      # 0 = the model aims at the centre, as before
+
+
+def test_trash_mode_takes_only_the_defective_pieces_one_after_the_other_then_stops(tmp_path, monkeypatch):
+    world = [piece(1, (0.10, -0.10)), piece(2, (0.20, -0.10), conform=False), piece(3, (0.15, -0.20), conform=False)]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    loop.crosscheck = False
+    state.request("trash")
+    assert [p.conform for p in loop.queue_of(world)][:2] == [False, False]          # the defective ones come first in the queue
+    assert loop.turn() == "ran" and state.wants_to_run()                              # a first one, and the mode goes on
+    assert loop.turn() == "ran"
+    assert loop.turn() == "idle" and not state.wants_to_run()                         # none left: stops
+    assert sorted(n for n, _ in runner.calls) == [2, 3]                               # the conform piece was never touched
+    assert "non conforme" in read_json(state.state_file, {})["message"]
+
+
+def test_the_page_sends_the_trash_request_and_off(tmp_path):
+    import urllib.request
+
+    from robot_control.auto.web import start_in_thread
+
+    server = start_in_thread(tmp_path, 0)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        urllib.request.urlopen(urllib.request.Request(base + "/request", data=b'{"shape": "trash"}', method="POST"))
+        assert AutoState(tmp_path).wanted() == "trash"
+        urllib.request.urlopen(urllib.request.Request(base + "/off", data=b"{}", method="POST"))
+        assert read_json(tmp_path / "control.json", {}) == {"run": False, "release": True}
+    finally:
+        server.shutdown()
