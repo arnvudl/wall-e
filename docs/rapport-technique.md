@@ -1346,3 +1346,15 @@ La position fraîche est transmise au constructeur de scène qui recalcule cible
 Le compteur de la reprise suit la pièce même déplacée : deux échecs au total arrêtent
 le mode automatique. Les seuils de fermeture, de repos et de rapprochement sont à valider
 sur la cellule ; aucun mouvement réel n'a été effectué pour cette correction.
+
+## Conception de la livraison et du protocole TCP — 17 novembre 2026
+
+Le [document de conception](depose-orientee-et-tcp-ip.md) définit le centre de la pièce,
+le repère commun, l'orientation dirigée de la pointe, la compensation pièce/pince et
+les limites cinématiques du SO-101. Il sépare trajectoire théorique, mesure après
+retrait et tolérance de livraison. Le protocole proposé associe réservation de zone,
+états de transaction et identifiants contre les doubles commandes ; réception TCP
+hors du tick moteur, délimitation du flux, invalidation des poses et récupération
+après panne. Les exemples sont fictifs et doivent être acceptés avec les roboticiens.
+Sources et vérifications à faire sont regroupées dans ce document. Cette rédaction
+n'implémente ni mouvement orienté ni serveur TCP et ne valide aucune précision matérielle.

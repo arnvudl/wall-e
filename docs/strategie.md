@@ -380,3 +380,13 @@ la cible et les masques pour une seconde tentative. Les anciennes commandes sont
 Deux prises manquées, une pièce introuvable ou plusieurs candidates arrêtent le mode automatique.
 Cette reprise est testée par logiciel, pas encore sur le bras : elle ne garantit ni une prise réussie
 ni l'absence de collision sur le retour. Le dégagement réel doit être vérifié en séance.
+
+## Dépose centrée et orientée, échange avec l'autre robot
+
+Décision du 17 novembre : une prise puis une seule dépose chez nous, sans reprise
+pour recentrer la pièce. Viser le centre et, si la cinématique le permet, orienter
+la pointe pendant le transport ; après retrait, mesurer la position et l'orientation
+réelles avant d'annoncer la pièce prête. Millimètres transmis et précision réelle
+sont distincts. L'échange Ethernet/TCP réservera la zone à un seul robot à la fois.
+Cette conception reste à implémenter et valider :
+[dépose orientée et TCP/IP](depose-orientee-et-tcp-ip.md).
