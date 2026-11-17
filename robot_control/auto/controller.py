@@ -170,10 +170,13 @@ class AutoController:
         self.state.set(status="marche")
         self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
         target.grasp_xy = None
-        if target.shape == "triangle" and self.triangle_aim > 0 and getattr(target, "tip_xy", None) is not None:
-            centre, tip = np.asarray(target.centre_m, float), np.asarray(target.tip_xy, float)
-            target.grasp_xy = tuple(float(v) for v in centre + self.triangle_aim * (tip - centre))
-            self.state.log(f"Visée du triangle : {self.triangle_aim:g} du centre vers la pointe.")
+        if target.shape == "triangle" and self.triangle_aim > 0:
+            if getattr(target, "tip_xy", None) is None:
+                self.state.log("Pointe principale du triangle pas assez nette : visée au centre.")
+            else:
+                centre, tip = np.asarray(target.centre_m, float), np.asarray(target.tip_xy, float)
+                target.grasp_xy = tuple(float(v) for v in centre + self.triangle_aim * (tip - centre))
+                self.state.log(f"Visée du triangle : {self.triangle_aim:g} du centre vers la pointe principale.")
         result = self.runner.run(target, case)
         if result.success:
             self.retry_target, self.retry_count = None, 0

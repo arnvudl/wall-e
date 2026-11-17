@@ -91,6 +91,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   nombre de ticks en retard (plus de 40 ms) sur les 20 dernières secondes. À lire sur la vraie cellule : l'audit n'a pas pu les mesurer.
 
 ### Modifié
+- **Triangle aim vise la pointe PRINCIPALE** (le sommet entre les deux côtés égaux, comme dans `docs/depose-orientee-et-tcp-ip.md`), plus la
+  pointe la plus proche du bras. `triangle_apex` : les trois coins viennent du plus petit triangle qui enveloppe le contour (stable même si le
+  contour a 4 coins bruités) ; à chaque coin on compare les deux côtés qui s'y rejoignent. Si le meilleur coin n'est pas meilleur que le suivant
+  d'au moins 2 mm (précision de la caméra sur une pièce de 25 pixels), **pas de choix au hasard** : la visée reste au centre et le journal le dit.
+  Sur les 4 triangles locaux : pointe trouvée 3 fois sur 4 (écarts de 3,0, 2,3, 2,1 mm), incertaine 1 fois (0,8 mm). **Les côtés mesurés
+  par la caméra (28 à 33 mm) sont presque égaux** : mesurer les trois côtés du vrai triangle à la règle permettra de faire reconnaître la pointe
+  par gabarit, plus sûr que la comparaison des côtés.
 - **Audit CPU/GPU de Tim mis en place (priorités 1 et 3, résultats identiques)** : l'effacement des autres pièces ne travaille que dans
   la boîte englobante de la zone (`erase_in_box`, boîte calculée une fois par scène), avec repli sur le calcul d'avant quand la boîte couvre plus de 60 %
   de l'image ; mesuré par Tim 20,8 → 4,7 ms pour deux petites zones, pixels strictement identiques (testé aussi ici sur des images aléatoires).

@@ -120,18 +120,30 @@ def test_shape_filters_refuse_only_clear_wrong_outlines():
     assert "forme" in judge("rouge", 322, {**triangle, "corners": 6})[1]
 
 
-def test_the_triangle_tip_is_the_corner_nearest_to_the_arm():
-    import cv2
+def _outline(points, per_side=30):
+    points = np.asarray(points, np.float32)
+    return np.array([p + t * (q - p) for p, q in zip(points, np.roll(points, -1, axis=0)) for t in np.linspace(0, 1, per_side, endpoint=False)])
 
-    from robot_control.target.conformity import triangle_tip
 
-    points = np.array([[300, 100], [360, 100], [330, 150]], np.float32)           # a triangle drawn in the picture
-    outline = np.array([p + (t * (q - p)) for p, q in zip(points, np.roll(points, -1, axis=0)) for t in np.linspace(0, 1, 20, endpoint=False)])
-    tip = triangle_tip(outline, TOP, base_xy=(0.0, 0.0))
-    corners = TOP.backproject_to_plane(points, z=0.0135)[:, :2]
-    nearest = corners[np.argmin(np.linalg.norm(corners, axis=1))]
-    assert np.allclose(tip, nearest, atol=0.004)
-    assert triangle_tip(np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float), TOP) is None      # a square is not a triangle
+def test_the_main_tip_is_the_corner_between_the_two_equal_sides_whatever_the_orientation():
+    from robot_control.target.conformity import triangle_apex
+
+    # an isosceles triangle: base 36 px, equal sides about 49 px, apex at [0, -40] before turning
+    for angle in (0, 90, 180, 250):
+        turn = np.array([[np.cos(np.radians(angle)), -np.sin(np.radians(angle))], [np.sin(np.radians(angle)), np.cos(np.radians(angle))]])
+        corners = np.array([[0, -40], [18, 12], [-18, 12]], float) @ turn.T + (330, 200)         # the apex is [0, -40] before turning
+        expected = TOP.backproject_to_plane(corners[:1], z=0.0135)[0, :2]
+        apex = triangle_apex(_outline(corners), TOP)
+        assert apex is not None and np.allclose(apex, expected, atol=0.004), angle
+
+
+def test_the_main_tip_is_not_guessed_when_the_triangle_is_too_close_to_equilateral_or_is_no_triangle():
+    from robot_control.target.conformity import triangle_apex
+
+    equilateral = np.array([[0, -23], [20, 11.5], [-20, 11.5]], float) + (330, 200)
+    assert triangle_apex(_outline(equilateral), TOP) is None                           # nothing tells the corners apart: no guess
+    flat = np.array([[0, 0], [30, 0], [60, 1]], float) + (300, 200)                    # an almost flat sliver must not crash the function
+    triangle_apex(_outline(flat), TOP)
 
 
 def test_only_a_real_star_shape_that_stands_out_from_the_mat_counts_as_green_piece():

@@ -70,7 +70,7 @@ class PieceInfo:
     saturation: float = 0.0
     solidity: float = 0.0
     fill: float = 0.0
-    tip_xy: tuple[float, float] | None = None      # triangle only: the tip nearest to the arm, metres
+    tip_xy: tuple[float, float] | None = None      # triangle only: the main tip (apex of the isosceles triangle), metres; None if not certain
     grasp_xy: tuple[float, float] | None = None    # where the model is told to go (None: the centre); set by the controller
 
     @property
@@ -103,16 +103,30 @@ def contour_features(outline_px: np.ndarray) -> dict:
     return {"solidity": float(area / hull), "fill": float(area / (np.pi * max(radius, 1e-6) ** 2)), "corners": corners}
 
 
-def triangle_tip(outline_px: np.ndarray, top_camera, base_xy=None) -> tuple[float, float] | None:
-    """The corner of a triangle's outline nearest to the arm's foot, in metres on the mat; None unless the outline has 3 corners."""
+APEX_MIN_GAP_M = 0.002      # the apex's two sides must be this much more alike than at any other corner, else the apex is not certain
+
+
+def triangle_apex(outline_px: np.ndarray, top_camera) -> tuple[float, float] | None:
+    """The MAIN tip of an isosceles triangle, in metres on the mat: the corner between the two equal sides (opposite the base).
+
+    The three corners come from the smallest triangle enclosing the outline (steady even when the outline has 4 noisy corners). At each
+    corner the two sides that meet there are compared: at the apex they are equal, at a base corner they are not. When the best corner is
+    not clearly better than the next one (less than 2 mm, about the camera's accuracy on a piece 25 px wide), the apex is not certain and
+    None is returned: no guess. Measured on the 4 local triangles: gaps of 3.0, 2.3, 2.1 and 0.8 mm."""
     points = np.asarray(outline_px, np.float32).reshape(-1, 1, 2)
-    corners = cv2.approxPolyDP(points, 0.04 * cv2.arcLength(points, True), True).reshape(-1, 2).astype(float)
+    if len(points) < 3:
+        return None
+    _, triangle = cv2.minEnclosingTriangle(points)
+    corners = triangle.reshape(-1, 2).astype(float)
     if len(corners) != 3:
         return None
-    tips = top_camera.backproject_to_plane(corners, z=PIECE_TOP_Z)[:, :2]
-    reference = np.asarray(base_xy, float)[:2] if base_xy is not None else tips.mean(0)
-    tip = tips[int(np.argmin(np.linalg.norm(tips - reference, axis=1)))]
-    return float(tip[0]), float(tip[1])
+    mat = top_camera.backproject_to_plane(corners, z=PIECE_TOP_Z)[:, :2]
+    sides = [float(np.linalg.norm(mat[i] - mat[(i + 1) % 3])) for i in range(3)]       # side i joins corner i and corner i + 1
+    unlike = [abs(sides[(i - 1) % 3] - sides[i]) for i in range(3)]                      # corner i is between sides i - 1 and i
+    best, second = np.argsort(unlike)[:2]
+    if unlike[second] - unlike[best] < APEX_MIN_GAP_M:
+        return None
+    return float(mat[best][0]), float(mat[best][1])
 
 
 def geometry_class(features: dict) -> str:
@@ -316,7 +330,7 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
             shape, reasons = judge(colour, area, features, tolerance)
             if shape in ignore_shapes:
                 continue                                    # a shape we do not handle yet: not in the queue
-            tip = triangle_tip(outline, top_camera, base_xy) if shape == "triangle" else None
+            tip = triangle_apex(outline, top_camera) if shape == "triangle" else None
             infos.append(PieceInfo(0, (float(centre[0]), float(centre[1])), outline, area, shape, colour, not reasons, reasons,
                                    saturation, features["solidity"], features["fill"], tip))
     infos.sort(key=lambda info: float(info.outline_px[:, 0].mean()))
