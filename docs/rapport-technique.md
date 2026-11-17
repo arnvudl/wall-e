@@ -366,6 +366,11 @@ Les demandes passent par `POST /settings` avec un numéro de révision et un ide
 | Calcul du modèle | 442 ms (médiane), 496 ms (p95) pour 50 ordres | RTX 4070 portable, hors matériel [9] |
 | Effacement | 22,4 ms (médiane) ; 4,7 ms dans la boîte pour deux petites zones | images réelles, masques synthétiques |
 
+**Triangle, série du 17 novembre (10 enregistrements, lus hors du bras).** Avec Triangle roll et Triangle aim actifs : 1 prise réussie sur 12 approches ; sans eux : 3 sur 6, toutes à l'essai
+ou au second essai après un retour au repos. Avec ces réglages, le roulis valait la valeur voulue à 3° près et la pince arrivait à 1-11 mm du centre (cinématique), mais les mâchoires se
+fermaient à 1-2 cm de côté (images). La hauteur de fermeture est de -4 à -14 mm dans la série sans réglages, contre +1 à +6 mm en médiane dans les démonstrations, et la posture demandée par le
+traducteur (+5 mm) correspond à celle des démonstrations (écart médian +0,3 mm) : pas de prise trop haute dans ces chiffres. Les deux réglages restent désactivés.
+
 **Observations sur le bras (qualitatives).** L'hexagone a été livré une fois (14:40, 16 novembre, asynchrone, bruit 1, sauvegarde `step2000`). Le bruit 0,55
 est jugé nettement meilleur que 1. Le triangle est la pièce la plus difficile à saisir. Des fausses détections d'étoile ont été vues et corrigées (3.2) ; l'une
 d'elles n'a pas pu être reproduite hors du bras. **Aucun taux de réussite n'est mesuré.**

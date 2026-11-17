@@ -126,6 +126,16 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Entrée la prend (la commande `vide` demande alors de retirer les pièces, bras au repos), `s` garde l'ancienne ; si la photo échoue, la cellule ne démarre pas.
   Poser les pièces **après** l'ouverture de la page.
 
+### Observé
+- **Triangle : Triangle roll et Triangle aim dégradent la prise** (10 enregistrements Rec du 17 novembre, lus hors du bras). Avec les deux actifs : 1 prise réussie sur 12
+  approches ; le roulis au plus près de la pièce valait la valeur voulue à 3° près (la case fait ce qu'elle doit), la pince arrivait à 1-11 mm du centre selon la cinématique,
+  mais se refermait à côté (images : mâchoires 1 à 2 cm de côté, ouverture mesurée 0,5 à 0,9 = fermée sur rien). **Avec les deux décochés : 3 réussites sur 6 approches**, les trois
+  à l'essai ou au second essai après un retour au repos. Les deux réglages restent désactivés ; forcer le roulis déplace sans doute les mâchoires de côté (elles sont à environ 1,5 cm de
+  l'axe du poignet) alors que le modèle place la pince pour son propre roulis.
+- **Hauteur de prise** : les fermetures de la pince sont à -4 à -14 mm (cinématique) dans la série sans réglages, contre +1 à +6 mm en médiane dans les démonstrations ; la posture demandée
+  par le traducteur est à +5 mm et ne diffère de la hauteur réellement atteinte dans les démonstrations que de +0,3 mm en médiane (-6 à +6 mm au 10e-90e centile). Les chiffres ne montrent donc **pas**
+  de prise trop haute ; dans les ratés, le point le plus bas atteint -14 à -17 mm. Aucun de ces enregistrements ne contient d'approche d'une autre forme que le triangle.
+
 ### Corrigé
 - **Hexagone jaune non détecté près du bord gauche de la zone d'alimentation** (signalé le 17 novembre). Mesure sur la capture : le coeur de la pièce
   était teinte 36, saturation 27, valeur 255 (bord : 29, 56, 251 ; tapis : saturation 61, valeur 123) : la pièce jaune est **brûlée par la lumière** et le filtre
