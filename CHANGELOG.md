@@ -7,8 +7,17 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-17
 
 ### Ajouté
+- Conception `docs/depose-orientee-et-tcp-ip.md` : prise et dépose uniques, centrage de la
+  pièce, orientation de pointe, mesure finale et proposition d'échange Ethernet/TCP avec
+  réservation de zone, identifiants et reprise sur panne ; aucune modification du pilotage.
 - Rapport `docs/audit-cpu-gpu-2026-11-17.md` : mesures hors matériel sur le PC de Tim,
   limites de comparaison et pistes CPU/GPU ; aucun changement du pilotage.
+
+### Hors dépôt
+- Fichier URDF public manquant récupéré depuis SO-ARM100 au commit
+  `a758567c3978dfeefe282ede0500085a48fe8f78` pour vérifier séparément les six tests de dépose,
+  puis conservé dans `outputs/so101-urdf-validation-20261117.urdf`. Aucun changement de calibration
+  ni installation du visualiseur optionnel ; les autres tests utilisent l'environnement initial.
 
 ## 2026-11-16
 
