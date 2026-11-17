@@ -25,6 +25,7 @@ class Bridge:
 
     def __init__(self, frames: int = 7):
         self.frames: deque = deque(maxlen=frames)
+        self.frame_count = 0
         self.views: dict = {}                 # the last picture of the other cameras (a reference: no copy, no encoding here)
         self.lock = threading.Lock()
         self.request = None                   # (piece, case)
@@ -34,16 +35,18 @@ class Bridge:
 
     def push(self, image) -> None:
         self.frames.append(np.asarray(image))
+        self.frame_count += 1
 
     def latest(self, name: str):
         """For the page: the last picture of a camera ('pc', 'paysage'), or None. Encoded only when the page asks."""
         return self.views.get(name)
 
-    def snapshot(self, wait_s: float = 900.0) -> np.ndarray:
+    def snapshot(self, wait_s: float = 900.0, fresh: bool = False) -> np.ndarray:
         """Median of the last pictures (noise and flicker go), RGB. The first call waits for the model and the arm to load."""
-        end = time.time() + wait_s
-        while len(self.frames) < 3:
-            if time.time() > end or self.quit.is_set():
+        end = time.monotonic() + wait_s
+        initial = self.frame_count
+        while len(self.frames) < 3 or (fresh and self.frame_count-initial < self.frames.maxlen):
+            if time.monotonic() > end or self.quit.is_set():
                 raise RuntimeError("Caméra du dessus : pas d'image (le bras est-il connecté ?)")
             time.sleep(0.05)
         return np.median(np.stack(list(self.frames)), axis=0).astype(np.uint8)
@@ -80,6 +83,10 @@ class SessionSource:
 
     def snapshot(self) -> np.ndarray:
         return self.bridge.snapshot()
+
+    def delivery_snapshot(self) -> np.ndarray:
+        """Wait for a full buffer acquired after the completed drop, outside the control tick."""
+        return self.bridge.snapshot(wait_s=2.0, fresh=True)
 
 
 class SessionRunner:

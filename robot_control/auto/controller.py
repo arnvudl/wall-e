@@ -19,6 +19,8 @@ from robot_control.auto.queue import Attempts, next_piece, waiting_pieces
 from robot_control.auto.state import AutoState, annotate
 from robot_control.target.conformity import analyse
 from robot_control.target.crosscheck import confirm
+from robot_control.auto.delivery import delivery_measurement, pieces_in_cell
+from robot_control.target.drops import cell_centres
 
 
 @dataclass
@@ -35,7 +37,8 @@ class AutoController:
     `runner`: run(piece, case) -> RunResult. `cases`: the exchange cells to fill, in turn."""
 
     def __init__(self, source, runner, scene: dict, state: AutoState, cases: list[str], tolerance: float | None = None, ignore_shapes=None,
-                 shape_cases: dict | None = None, sleep: Callable[[float], None] = time.sleep, idle_s: float = 2.0):
+                 shape_cases: dict | None = None, sleep: Callable[[float], None] = time.sleep, idle_s: float = 2.0,
+                 measure_deliveries: bool = False):
         self.source, self.runner, self.scene, self.state, self.cases = source, runner, scene, state, cases
         self.tolerance, self.sleep, self.idle_s = tolerance, sleep, idle_s
         self.ignore_shapes, self.shape_cases = ignore_shapes, shape_cases
@@ -48,6 +51,35 @@ class AutoController:
         self.triangle_aim = 0.0          # 0: the model aims at a triangle's centre; up to 0.7: towards its tip nearest the arm
         self.crosscheck = True           # a piece seen from above must also be seen by the side camera (when the source has one)
         self._ghost_note = None
+        self.measure_deliveries = measure_deliveries
+
+    def _report_delivery(self, target, case: str) -> bool:
+        """Read a new observation after the runner returns; never replace a missing measurement by the target."""
+        if not self.measure_deliveries:
+            return True
+        try:
+            _, pieces = self.look(delivery=True)
+            event = delivery_measurement(pieces, case, target.shape, self.scene, camera=self.source.top_camera)
+        except Exception as error:
+            event = delivery_measurement([], case, target.shape, self.scene)
+            event["reason"] = f"mesure indisponible : {error}"
+        if hasattr(self.source, "detect"):
+            event["measurement_source"] = "simulation"
+        pending = self.state.data.get('last_delivery') or {}
+        if pending.get('status') == 'pending':
+            event['id'] = pending['id']
+            event['requested_at'] = pending['timestamp']
+        event['status'] = 'measured' if event['measurement_valid'] else 'unconfirmed'
+        self.state.record_delivery(event)
+        if event["measurement_valid"]:
+            xy = event["measured_mm"]
+            self.state.log(f"Dépose mesurée ({case}, repère ArUco 0) : X={xy['x']:.1f} mm, Y={xy['y']:.1f} mm ; "
+                           f"écart au centre={event['error_mm']:.1f} mm. Angle non mesuré, précision non validée.")
+            return True
+        self.state.set_run(False)
+        self.state.set(status="arrêté")
+        self.state.log(f"Dépose non confirmée ({case}) : {event['reason']}. Aucune reprise automatique ; vérifier la case.")
+        return False
 
     def _cross_checked(self, pieces: list) -> list:
         """Drops what the side camera does not see (cables, shadows). Fails open: if it sees none of the pieces it can judge, the
@@ -72,8 +104,9 @@ class AutoController:
                 self.state.log(note)
         return kept
 
-    def look(self):
-        image = self.source.snapshot()
+    def look(self, delivery: bool = False):
+        snapshot = getattr(self.source, 'delivery_snapshot', self.source.snapshot) if delivery else self.source.snapshot
+        image = snapshot()
         if hasattr(self.source, "detect"):              # the twin knows its pieces: no picture analysis
             return image, self.source.detect()
         kwargs = {} if self.tolerance is None else {"tolerance": self.tolerance}
@@ -167,8 +200,23 @@ class AutoController:
             return "stopped"
         case = (self.shape_cases or {}).get(target.shape) or self.cases[self.case_index % len(self.cases)]
         where = "poubelle" if not target.conform else case
+        if target.conform and self.measure_deliveries and pieces_in_cell(pieces, self.scene, case):
+            self.state.set_run(False)
+            self.state.set(status="arrêté")
+            self.state.log(f"{case} occupée : aucune nouvelle dépose. Retirez la pièce avant de relancer.")
+            return "stopped"
         self.state.set(status="marche")
+        if self.measure_deliveries:
+            pending = None
+            if target.conform:
+                pending = delivery_measurement([], case, target.shape, self.scene)
+                pending.update(status='pending', reason='dépose pas encore effectuée')
+            self.state.set(last_delivery=pending)
         self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
+        self.state.log(f"Prise détectée (repère ArUco 0) : X={target.centre_m[0]*1000:.1f} mm, Y={target.centre_m[1]*1000:.1f} mm.")
+        if target.conform:
+            centre = cell_centres(self.scene['zones']['exchange'], 2, 2)[case]
+            self.state.log(f"Centre visé ({case}, théorique) : X={centre[0]*1000:.1f} mm, Y={centre[1]*1000:.1f} mm.")
         target.grasp_xy = None
         if target.shape == "triangle" and self.triangle_aim > 0:
             if getattr(target, "tip_xy", None) is None:
@@ -180,6 +228,9 @@ class AutoController:
         result = self.runner.run(target, case)
         if result.success:
             self.retry_target, self.retry_count = None, 0
+            if target.conform and not self._report_delivery(target, case):
+                self.failed += 1
+                return "ran"
             if target.conform:
                 self.delivered += 1
                 self.case_index += 1
@@ -187,11 +238,17 @@ class AutoController:
                 self.trashed += 1
             self.state.log(f"Pièce {target.number} : fait en {result.seconds:.0f} s. {result.note}".strip())
         elif result.stopped:
+            if self.measure_deliveries and self.state.data.get('last_delivery'):
+                event = {**self.state.data['last_delivery'], 'status': 'stopped', 'reason': result.note}
+                self.state.record_delivery(event)
             self.retry_target, self.retry_count = None, 0
             self.state.set_run(False)
             self.state.set(status="arrêté")
             self.state.log(f"Pièce {target.number} : {result.note}.")
         else:
+            if self.measure_deliveries and self.state.data.get('last_delivery'):
+                event = {**self.state.data['last_delivery'], 'status': 'failed', 'reason': result.note}
+                self.state.record_delivery(event)
             self.failed += 1
             self.attempts.failed(target.centre_m)
             self.state.log(f"Pièce {target.number} : échec ({result.note}).")

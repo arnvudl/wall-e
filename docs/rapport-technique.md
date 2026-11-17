@@ -69,7 +69,8 @@ chargé **une seule fois** pour toute la séance. Quatre fils d'exécution se pa
 image des deux autres caméras (encodée seulement quand la page la demande), la demande en cours (pièce et case) et le résultat. La page et le
 programme dialoguent par des fichiers JSON dans `robot_control_data/auto/` : `state.json` (état, file, compteurs, journal), `control.json`
 (marche, arrêt, forme demandée, relâcher), `tuning.json` (réglages demandés), `record.json` et `clear.json`, `settings-history.jsonl`
-(historique des réglages), `saved-settings.json` (réglages gardés par défaut), `view.jpg` et `raw.jpg` (image annotée et image brute du dessus).
+(historique des réglages), `saved-settings.json` (réglages gardés par défaut), `deliveries.jsonl` (une ligne par livraison mesurée), `view.jpg` et `raw.jpg`
+(image annotée et image brute du dessus).
 
 | Module | Contenu |
 |---|---|
@@ -78,6 +79,7 @@ programme dialoguent par des fichiers JSON dans `robot_control_data/auto/` : `st
 | `target/trial.py`, `target/drops.py`, `twin/grasps.py` | phases d'un essai, règle de prise, trajets de dépose |
 | `auto/queue.py`, `auto/cells.py`, `auto/runtime.py` | file d'attente, cases par forme, réglages validés |
 | `auto/recorder.py`, `auto/state.py` | enregistrement, fichiers d'état |
+| `auto/delivery.py`, `target/drops.py` (`center_drop`) | centrage du lâcher dans la case, mesure après livraison |
 | `twin/camera.py`, `twin/store.py` | modèle de caméra et calibrations |
 
 ---
@@ -269,6 +271,16 @@ trajet et une descente sur 35 % avant le lâcher ; le lâcher et tout ce qui sui
 tapis au milieu (pièces de 13,5 mm) ; avec 3 cm, le milieu monte de 29 à 30 mm, le déplacement latéral reste sous 2,5 mm, le changement d'articulation sous 11,4
 unités. Les limites des articulations ne sont pas vérifiées. Position de repos : (0 ; -106 ; 96 ; 65 ; 25 ; 0,5).
 
+**Centrage du lâcher et mesure après livraison (Tim, `docs/depose-orientee-et-tcp-ip.md`).** `drops.center_drop` copie les trajets des quatre cases et corrige,
+à la pose de lâcher, les trois premiers axes pour amener la pince au centre de la case (cinématique directe, hauteur et angles de poignet conservés) : au
+plus 8° par axe et 30 mm de translation, résidu calculé sous 0,5 mm (une borne de calcul, pas une précision réelle). La correction croît avant l'ouverture, la
+posture est tenue jusqu'à l'ordre d'ouverture (20 % de la pince) plus six pas, et le retour rejoint l'enregistrement en vingt pas au plus. La poubelle et les fichiers
+de `calibration/depose` ne changent pas. En séance, le contrôleur **vérifie que la case est libre** avant de prendre ; si elle est occupée, il s'arrête (deux pièces
+de la même forme ne se déposent donc pas dans la même case sans qu'on retire la première). Après le trajet, il attend des images neuves (sept appels de caméra,
+2 s au plus), cherche **exactement une pièce conforme de la bonne forme dans la case**, et note la position mesurée, l'écart au centre, un identifiant et un horodatage
+dans `deliveries.jsonl` (repère `mat_aruco_0` ; l'angle et l'incertitude restent vides). Une mesure impossible arrête les essais sans compter la livraison. Aucun
+message vers l'autre robot n'est envoyé ; ce n'est pas encore une précision validée.
+
 **Pince.** La **vitesse** (0,2 à 1 ; 1 laisse les ordres du modèle) limite la progression de la cible de la pince à 6 unités par pas multiplié par la vitesse
 (99e centile des démonstrations : 4 unités par pas). La **force** (20 à 100 %) écrit le registre `Torque_Limit` de la pince [6] : 100 % vaut 500, la limite que LeRobot
 règle déjà, jamais au-dessus ; rien n'est écrit tant qu'on reste à 100 %. Ces deux réglages ne sont pas encore essayés sur le bras.
@@ -352,7 +364,7 @@ réentraînement.
 **Limites connues.** Le modèle voit l'image brute : la correction d'éclairage ne protège que la détection, pas la prise ; il est sensible à la position des caméras
 et à l'éclairage éloigné de celui des démonstrations. Deux pièces de même forme vont dans la même case (empilement possible). L'étoile verte n'est pas
 vérifiée par la caméra paysage. La pointe du triangle n'est pas fiable par la caméra seule. La force et la vitesse de pince, la hauteur de transport et le
-contrôle par la caméra paysage n'ont pas été essayés sur le bras. Le jumeau numérique ne juge pas une prise (images différentes, détection court-circuitée,
+contrôle par la caméra paysage n'ont pas été essayés sur le bras. La précision de la dépose centrée n'est pas mesurée sur le bras (seule la vérification par cinématique l'est). Le jumeau numérique ne juge pas une prise (images différentes, détection court-circuitée,
 contacts approchés) : il sert à vérifier des trajets. L'apprentissage par renforcement n'est pas prévu.
 
 **Travaux prévus.** Dépose unique centrée et orientée, mesure après retrait et échange TCP avec l'autre robot (`docs/depose-orientee-et-tcp-ip.md`) ; repère de

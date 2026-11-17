@@ -390,3 +390,18 @@ réelles avant d'annoncer la pièce prête. Millimètres transmis et précision 
 sont distincts. L'échange Ethernet/TCP réservera la zone à un seul robot à la fois.
 Cette conception reste à implémenter et valider :
 [dépose orientée et TCP/IP](depose-orientee-et-tcp-ip.md).
+
+## Dépose centrée et coordonnées disponibles — 17 novembre 2026
+
+La session automatique prépare désormais les quatre trajets pour viser le centre de
+chaque case avec la pince. Le calcul est borné et fait au démarrage ; les calibrations
+restent intactes. La pince ouvre sur place, puis le bras rejoint son retour enregistré.
+Cela reste une approximation du centre de la pièce, car sa position dans la pince varie.
+
+Après retrait, des images renouvelées servent à estimer le centre réel de la pièce.
+Le journal distingue prise détectée, centre théorique et dépose mesurée en mm dans le
+repère ArUco 0. `robot_control_data/auto/state.json` contient `last_delivery` et
+`deliveries.jsonl` conserve les résultats. Case occupée ou mesure non confirmée : arrêt,
+sans seconde dépose. Les anciennes coordonnées sont invalidées à la nouvelle tentative.
+L'angle reste inconnu et aucun message TCP n'est envoyé. Validation physique à faire.
+Détails : [dépose et TCP/IP](depose-orientee-et-tcp-ip.md).

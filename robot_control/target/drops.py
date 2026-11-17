@@ -100,6 +100,52 @@ def load_paths(folder: Path = DROPS_DIR) -> dict[str, DropPath]:
     return {p.stem: DropPath.from_dict(json.loads(p.read_text(encoding="utf-8"))) for p in sorted(Path(folder).glob("*.json"))}
 
 
+def center_drop(path: DropPath, centre_xy, kinematics, max_shift_m: float = .03) -> DropPath:
+    """Correct a copy towards the cell centre; this is the tool tip, not a measured piece centre.
+
+    Keep release height, wrist joint angles, gripper orders and endpoint. Hold the corrected
+    release posture while opening, then smoothly rejoin the recorded retreat. No calibration writes.
+    """
+    from scipy.optimize import least_squares
+
+    orders = np.asarray(path.orders, float).copy()
+    release = int(path.release)
+    centre = np.asarray(centre_xy, float)
+    if orders.ndim != 2 or orders.shape[1] != 6 or not np.isfinite(orders).all() or not 2 <= release < len(orders)-2:
+        raise ValueError("Trajet de dépose invalide pour le centrage.")
+    pose = orders[release].copy()
+    point = np.asarray(kinematics.tool_point(pose), float)
+    if centre.shape != (2,) or not np.isfinite(centre).all() or np.linalg.norm(centre-point[:2]) > max_shift_m:
+        raise ValueError(f"{path.name} : correction de centrage supérieure à 30 mm ou cible invalide.")
+    wanted = np.r_[centre, point[2]]
+    def residual(delta):
+        state = pose.copy()
+        state[:3] += delta
+        return (np.asarray(kinematics.tool_point(state))-wanted)*1000
+    solution = least_squares(residual, np.zeros(3), bounds=(-8.0, 8.0), max_nfev=80,
+                             ftol=1e-10, xtol=1e-10, gtol=1e-10)
+    if not solution.success or np.linalg.norm(residual(solution.x)) > .5:
+        raise ValueError(f"{path.name} : centre non atteignable dans les limites de correction (8° / 0,5 mm calculé).")
+    pose[:3] += solution.x
+    opening = np.flatnonzero(orders[release:, GRIPPER] >= 20.0)
+    if not len(opening):
+        raise ValueError(f"{path.name} : ouverture de pince insuffisante pour la dépose centrée.")
+    clear = min(release+int(opening[0])+6, len(orders)-2)
+    end = min(clear+20, len(orders)-1)
+    if end-clear < 5:
+        raise ValueError(f"{path.name} : retour enregistré trop court après ouverture.")
+    up = np.linspace(0, 1, release+1)
+    up = up*up*(3-2*up)
+    orders[:release+1, :3] += up[:, None]*solution.x
+    orders[release:clear+1, :5] = pose[:5]
+    down = np.linspace(1, 0, end-clear+1)
+    down = down*down*(3-2*down)
+    orders[clear:end+1, :5] = path.orders[clear:end+1, :5] + down[:, None]*(pose[:5]-path.orders[clear, :5])
+    if largest_step(orders) > max(MAX_STEP_DEG, largest_step(path.orders)) + 1e-6:
+        raise ValueError(f"{path.name} : le centrage augmenterait trop un pas articulaire.")
+    return DropPath(path.name, orders, release, np.asarray(kinematics.tool_point(pose)), path.source)
+
+
 def raise_path(orders, release: int, height_m: float, kinematics, ramp_up: int | None = None, ramp_down: int | None = None) -> np.ndarray:
     """The same path carried `height_m` higher between the grasp and the release, so the piece passes over the others.
 

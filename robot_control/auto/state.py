@@ -135,6 +135,15 @@ class AutoState:
             self.data["updated"] = time.time()
             write_json(self.state_file, self.data)
 
+    def record_delivery(self, event: dict) -> None:
+        """Keep an append-only coordinate history outside the 12-line UI journal."""
+        with self._lock:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            with (self.folder / "deliveries.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n")
+            self.data["last_delivery"] = event
+            self.save()
+
     def save_view(self, image_rgb: np.ndarray, raw_rgb: np.ndarray | None = None) -> None:
         """The annotated picture for the page and, when given, the raw one (raw.jpg) to study a wrong detection afterwards."""
         self.folder.mkdir(parents=True, exist_ok=True)
