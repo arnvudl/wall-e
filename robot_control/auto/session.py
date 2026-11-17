@@ -148,7 +148,7 @@ class SessionLoop:
         self.recorder, self.record_file = recorder, record_file       # Rec / Stop / keep or delete, asked from the page
         self.pending_recording, self._finishing = None, False
         self._release_asked, self._release, self._last_order = False, None, None
-        self.roll_candidates = None
+        self.roll_candidates, self._roll_gap = None, 0.0
         self.set_force = None                 # callable(percent): the arm's process sets the gripper torque limit
         self._force_sent, self._last_gripper, self._steps = 100.0, None, 0
 
@@ -162,6 +162,8 @@ class SessionLoop:
 
     def _note_phase(self) -> None:
         if self.trial.phase != self.phase:
+            if self.phase == "modele" and self.roll_candidates:
+                self.log(f"Triangle roll : écart maximal entre le roulis demandé par le modèle et celui envoyé : {self._roll_gap:.0f} degrés.")
             if self.trial.phase in ("depose", "retour"):
                 self.chunker.reset()
             self.phase = self.trial.phase
@@ -174,6 +176,7 @@ class SessionLoop:
         self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim)
         base = getattr(piece, "roll_base", None)                      # a triangle's roll, if asked on the page (grasp_roll.py)
         self.roll_candidates = None if base is None else roll_candidates(base)
+        self._roll_gap = 0.0
         if getattr(self.trial, "max_model_ticks", None) is None:
             self.trial.max_model_ticks = 30 * 30
         self.chunker.reset()
@@ -414,5 +417,7 @@ class SessionLoop:
         if self.roll_candidates and trial.phase == "modele":          # only the roll, only while the model is still approaching
             previous = float(self._last_order[4]) if self._last_order is not None else float(state[4])
             order = order.copy()
-            order[4] = snap_roll(float(order[4]), previous, self.roll_candidates)
+            asked = float(order[4])
+            order[4] = snap_roll(asked, previous, self.roll_candidates)
+            self._roll_gap = max(self._roll_gap, abs(float(order[4]) - asked))
         return order

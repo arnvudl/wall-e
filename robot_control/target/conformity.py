@@ -52,6 +52,12 @@ IGNORED_SHAPES = frozenset({"star"})   # what `analyse` ignores by default; the 
 #  - colour, as a RATIO to the mat in a ring around the piece (so a change of lighting cancels out): brightness 1.21-1.36 times the
 #    mat's, saturation 1.62-2.69 times; identical at +30 % light. (Absolute thresholds fail as soon as the room gets darker.)
 STAR_MIN_HARMONIC = 0.06
+# A yellow piece in a strong light or a reflection is blown out: measured on a screenshot of the 17 Nov (hexagon at the edge of the feed zone) the
+# core was hue 36, saturation 27, value 255 and its edge hue 29, saturation 56 (the mat: saturation 61, value 123). Saturation alone then rejects
+# it. Nothing else on the mat is that bright and yellow-green (the white tape and the arm have a saturation of about 11).
+PALE_YELLOW_HUE = (22.0, 42.0)
+PALE_YELLOW_SATURATION = (20.0, MIN_SATURATION)
+PALE_YELLOW_MIN_VALUE = 220.0
 GREEN_MIN_V_RATIO = 1.10
 GREEN_MIN_S_RATIO = 1.35
 MIN_SOLIDITY = 0.5           # area / convex hull: a star is about 0.7, a winding cable under 0.4
@@ -265,6 +271,22 @@ def star_harmonic(outline_px: np.ndarray, bins: int = 90) -> float:
     return float(np.abs(np.fft.rfft(signature - signature.mean()))[5] / bins)
 
 
+def median_value_of(image_rgb: np.ndarray, outline_px: np.ndarray) -> float:
+    """Median brightness (HSV value, 0-255) of the inside of an outline."""
+    mask = np.zeros(image_rgb.shape[:2], np.uint8)
+    cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
+    core = cv2.erode(mask, np.ones((3, 3), np.uint8)).astype(bool)
+    if core.sum() < 4:
+        core = mask.astype(bool)
+    return float(np.median(cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)[core][:, 2]))
+
+
+def is_pale_yellow(hue: float, saturation: float, value: float) -> bool:
+    """A yellow piece washed out by light: pale (saturation 20 to 60) but very bright (value 220 or more), hue between 22 and 42."""
+    return (PALE_YELLOW_HUE[0] <= hue <= PALE_YELLOW_HUE[1] and PALE_YELLOW_SATURATION[0] <= saturation < PALE_YELLOW_SATURATION[1]
+            and value >= PALE_YELLOW_MIN_VALUE)
+
+
 def colour_family(hue: float, saturation: float) -> str:
     """"orange", "jaune", "vert", "rouge", or "inconnue" for a pale colour or a hue that is none of the four."""
     if saturation < MIN_SATURATION:
@@ -323,18 +345,27 @@ def split_by_hue(image_rgb: np.ndarray, outline_px: np.ndarray) -> list[np.ndarr
 
 
 def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=None, tip_xy=None,
-            tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M, ignore_shapes=IGNORED_SHAPES) -> list[PieceInfo]:
-    """The pieces seen from above, numbered from left to right as the camera shows them, each with its verdict."""
+            tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M, ignore_shapes=IGNORED_SHAPES, rejected: list | None = None) -> list[PieceInfo]:
+    """The pieces seen from above, numbered from left to right as the camera shows them, each with its verdict.
+    `rejected`, when given, receives {"x_mm", "y_mm", "reason"} for what was seen but not taken for a piece (to show why a piece is missing)."""
     infos = []
+
+    def reject(centre, reason: str) -> None:
+        if rejected is not None:
+            rejected.append({"x_mm": round(float(centre[0]) * 1000), "y_mm": round(float(centre[1]) * 1000), "reason": reason})
+
     image_rgb = match_brightness(image_rgb, empty_rgb)      # lighting different from the empty photo's: shape, size AND colours are read after it
     # Touching pieces make one big, possibly long blob: no size or shape limit here, split_by_hue cuts it.
     for blob in pieces_in_top_view(image_rgb, empty_rgb, top_camera, area=(60, 12000), bounds=None, max_aspect=None):
         for part in split_by_hue(image_rgb, blob.outline_px):
             outline = refine_outline(image_rgb, part)
             hue, saturation = hue_saturation_of(image_rgb, outline)
-            if saturation < MIN_SATURATION:
-                continue
             centre = top_camera.backproject_to_plane(outline.mean(0)[None], z=PIECE_TOP_Z)[0, :2]
+            pale_yellow = saturation < MIN_SATURATION and is_pale_yellow(hue, saturation, median_value_of(image_rgb, outline))
+            if saturation < MIN_SATURATION and not pale_yellow:
+                if bounds is None or (bounds[0][0] < centre[0] < bounds[0][1] and bounds[1][0] < centre[1] < bounds[1][1]):
+                    reject(centre, f"couleur trop pâle (saturation {saturation:.0f} sur 60 au moins)")
+                continue
             if bounds is not None and not (bounds[0][0] < centre[0] < bounds[0][1] and bounds[1][0] < centre[1] < bounds[1][1]):
                 continue
             if base_xy is not None and tip_xy is not None:
@@ -342,20 +373,25 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
                 axis = tip - base
                 t = np.clip(np.dot(centre - base, axis) / max(np.dot(axis, axis), 1e-9), 0.0, 1.0)
                 if np.linalg.norm(centre - (base + t * axis)) <= ARM_CLEARANCE_M:
+                    reject(centre, "trop près du bras")
                     continue                                # along the arm: its cables are saturated too
             area = _polygon_area(top_camera.backproject_to_plane(outline, z=PIECE_TOP_Z)[:, :2]) * 1e6
             if not AREA_RANGE_MM2[0] <= area <= AREA_RANGE_MM2[1]:
+                reject(centre, f"surface {area:.0f} mm² hors de 120 à 1500")
                 continue
             _, _, width, height = cv2.boundingRect(np.round(outline).astype(np.int32))
             if min(width, height) < MIN_SIDE_PX or max(width, height) > MAX_ELONGATION * min(width, height):
+                reject(centre, "trop fin ou trop allongé (ruban, fil)")
                 continue                                    # a tape edge or a cable, not a piece
             features = contour_features(outline)
             if features["solidity"] < MIN_SOLIDITY:
+                reject(centre, f"trop creux (solidité {features['solidity']:.2f})")
                 continue                                    # a winding cable dragged over the mat: no piece is that hollow
-            colour = colour_family(hue, saturation)
+            colour = "jaune" if pale_yellow else colour_family(hue, saturation)
             if colour == "vert":                            # the mat is green: only a real star that stands out from it counts
                 v_ratio, s_ratio = ring_ratios(image_rgb, outline)
                 if star_harmonic(outline) < STAR_MIN_HARMONIC or v_ratio < GREEN_MIN_V_RATIO or s_ratio < GREEN_MIN_S_RATIO:
+                    reject(centre, "vert sans forme d'étoile ou sans contraste avec le tapis")
                     continue                                # a shadow, a colour fringe or a cable on the mat: not a star, not even a bad one
             shape, reasons = judge(colour, area, features, tolerance)
             if shape in ignore_shapes:

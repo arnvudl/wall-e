@@ -170,6 +170,7 @@ async function tick(){
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
     $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');
+    const out=s.rejected||[];$('rejectedBox').hidden=!out.length;$('rejected').textContent=out.map(r=>`(${r.x_mm}, ${r.y_mm}) mm : ${r.reason}`).join('\n');
     if(s.updated!==lastImage){lastImage=s.updated;topView.src='/view.jpg?'+Math.floor(s.updated*10);}
     $('model').textContent=s.settings?.model||'Modèle en cours de chargement';
     $('device').textContent='Calculateur : '+(s.gpu_name||s.device||'en attente');

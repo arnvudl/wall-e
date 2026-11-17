@@ -223,3 +223,26 @@ def test_the_triangle_orientation_follows_its_rotation_modulo_120_degrees():
     base = angle(0.0)
     assert abs(((angle(30.0) - base + 30.0 + 60.0) % 120.0) - 60.0) < 3.0           # turned by 30 degrees in the picture (y down): -30 in the mat's frame
     assert abs(((angle(120.0) - base + 60.0) % 120.0) - 60.0) < 3.0                 # 120 degrees: the same triangle
+
+
+def test_a_yellow_piece_washed_out_by_light_is_still_a_yellow_piece_but_a_white_one_is_not():
+    empty = mat()
+    washed = analyse(with_discs(((400, 300), 10, (250, 255, 228))), empty, TOP)           # hue 36, saturation 27, value 255 (17 Nov screenshot)
+    assert len(washed) == 1 and washed[0].colour == "jaune" and washed[0].shape == "hexagon"
+    rejected: list = []
+    white = analyse(with_discs(((400, 300), 10, (245, 245, 250))), empty, TOP, rejected=rejected)       # white tape, the arm: saturation about 11
+    assert white == [] and rejected and "pâle" in rejected[0]["reason"]
+    assert {"x_mm", "y_mm", "reason"} <= set(rejected[0])
+
+
+def test_the_reasons_for_rejecting_what_was_seen_are_reported():
+    empty = mat()
+    rejected: list = []
+    image = with_discs(((400, 300), 10, (255, 140, 20)), ((560, 300), 10, (255, 140, 20)))      # the second disc is outside the feed zone
+    found = analyse(image, empty, TOP, rejected=rejected)
+    assert len(found) == 1                                                                      # outside the zone: ignored without a word (not on the mat's work area)
+    assert rejected == []
+    thin = mat()
+    cv2.rectangle(thin, (380, 290), (440, 296), (255, 140, 20), -1)                             # a tape-like strip: much too long and thin
+    analyse(thin, empty, TOP, rejected=rejected)
+    assert any("allongé" in r["reason"] or "fin" in r["reason"] for r in rejected)

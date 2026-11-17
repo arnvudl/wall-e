@@ -48,6 +48,7 @@ class AutoController:
         self.case_index = 0
         self.retry_target = None
         self.retry_count = 0
+        self.rejected = []               # what was seen but not taken for a piece, with the reason (shown on the page)
         self.triangle_roll = False       # bring the wrist roll to the demonstrated triangle grasp (target/grasp_roll.py)
         self.triangle_aim = 0.0          # 0: the model aims at a triangle's centre; up to 0.7: towards its tip nearest the arm
         self.crosscheck = True           # a piece seen from above must also be seen by the side camera (when the source has one)
@@ -82,7 +83,7 @@ class AutoController:
         self.state.log(f"Dépose non confirmée ({case}) : {event['reason']}. Aucune reprise automatique ; vérifier la case.")
         return False
 
-    def _cross_checked(self, pieces: list) -> list:
+    def _cross_checked(self, pieces: list, rejected: list | None = None) -> list:
         """Drops what the side camera does not see (cables, shadows). Fails open: if it sees none of the pieces it can judge, the
         camera has probably moved or is hidden, so the check is ignored this turn and the page says so."""
         side = getattr(self.source, "side", None)
@@ -97,6 +98,10 @@ class AutoController:
             kept = pieces
         else:
             kept = [p for p, v in zip(pieces, verdicts) if v is not False]
+            for p, v in zip(pieces, verdicts):
+                if v is False and rejected is not None:
+                    rejected.append({"x_mm": round(p.centre_m[0] * 1000), "y_mm": round(p.centre_m[1] * 1000),
+                                     "reason": f"{p.label} vu du dessus mais pas par la caméra paysage"})
             dropped = len(pieces) - len(kept)
             note = f"{dropped} pièce(s) vue(s) du dessus mais pas de côté : écartée(s) (câble, ombre ?)." if dropped else None
         if note != self._ghost_note:
@@ -113,8 +118,11 @@ class AutoController:
         kwargs = {} if self.tolerance is None else {"tolerance": self.tolerance}
         if self.ignore_shapes is not None:
             kwargs["ignore_shapes"] = self.ignore_shapes
-        pieces = analyse(image, self.source.empty, self.source.top_camera, self.source.base_xy, self.source.tip_xy, **kwargs)
-        return image, self._cross_checked(pieces)
+        rejected: list = []
+        pieces = analyse(image, self.source.empty, self.source.top_camera, self.source.base_xy, self.source.tip_xy, rejected=rejected, **kwargs)
+        pieces = self._cross_checked(pieces, rejected)
+        self.rejected = rejected[:6]
+        return image, pieces
 
     def queue_of(self, pieces: list) -> list:
         """The pieces still to move, numbered 1, 2, 3 in the order they will be taken (what the page draws)."""
@@ -135,7 +143,7 @@ class AutoController:
                                "x_mm": round(p.centre_m[0] * 1000), "y_mm": round(p.centre_m[1] * 1000),
                                "etat": "abandonnée" if p.number in abandoned else ("en cours" if current and p.number == current.number else "attend")}
                               for p in queue],
-                       current=None if current is None else current.number,
+                       current=None if current is None else current.number, rejected=getattr(self, "rejected", []),
                        delivered=self.delivered, trashed=self.trashed, failed=self.failed)
 
     def turn(self) -> str:

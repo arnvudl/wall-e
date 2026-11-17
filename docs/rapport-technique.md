@@ -137,7 +137,7 @@ la couleur propre de la pièce (distance Lab de 22, jamais plus de 4 pixels au-d
 
 | Filtre | Seuil | Écarte |
 |---|---|---|
-| Saturation de la pièce | au moins 60 | le bras blanc, le câble noir, la boîte |
+| Saturation de la pièce | au moins 60, sauf une pièce jaune brûlée par la lumière (saturation 20 à 60, valeur au moins 220, teinte 22 à 42) | le bras blanc, le câble noir, la boîte |
 | Zone de prise | x de 0 à 0,26 m, y de -0,26 à -0,06 m | tout ce qui est hors de la zone d'alimentation |
 | Dégagement du bras | plus de 5 cm de l'axe pied du bras / pince au repos | morceaux de pince, câbles du bras |
 | Surface | de 120 à 1500 mm² | poussière, grandes taches |
@@ -156,7 +156,9 @@ la couleur propre de la pièce (distance Lab de 22, jamais plus de 4 pixels au-d
 
 Entre 0,83 et 0,86 de remplissage, une pièce ronde est acceptée comme cercle ou comme hexagone : seuls les cas nets sont refusés. La **taille** compare la
 surface à la référence de la forme avec la tolérance réglée sur la page (défaut 20 %, 17 % en séance le 17 novembre ; +2 mm sur chaque dimension
-donnent environ +16 % de surface). Les raisons d'une non-conformité sont `couleur`, `forme`, `taille`.
+donnent environ +16 % de surface). Les raisons d'une non-conformité sont `couleur`, `forme`, `taille`. Ce qui est vu mais pas pris pour une pièce est listé sur la page, dans « Écartées », avec sa position et sa raison.
+Un jaune brûlé par la lumière (mesuré : teinte 36, saturation 27, valeur 255, contre saturation 61 et valeur 123 pour le tapis) ne se distingue plus que par sa luminosité : il faut
+éviter la surexposition, qui dégrade aussi l'image reçue par le modèle.
 
 **L'étoile verte** est le cas difficile : le tapis est vert aussi, une ombre ou une frange de couleur peut y ressembler. Une pièce verte doit donc
 (1) avoir une forme d'étoile : la distance du centre au contour en fonction de l'angle (90 secteurs) a une harmonique 5 d'au moins 0,06 du rayon moyen

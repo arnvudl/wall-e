@@ -104,6 +104,17 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   limites, la reproduction, et **21 références** citées dans le texte. L'ancienne version reste dans l'historique Git. Les renvois « section 9.3 » de
   `README.md`, `docs/strategie.md` et `docs/seance-2026-11-16.md` pointent maintenant vers la section 10.
 
+### Corrigé
+- **Hexagone jaune non détecté près du bord gauche de la zone d'alimentation** (signalé le 17 novembre). Mesure sur la capture : le coeur de la pièce
+  était teinte 36, saturation 27, valeur 255 (bord : 29, 56, 251 ; tapis : saturation 61, valeur 123) : la pièce jaune est **brûlée par la lumière** et le filtre
+  « saturation d'au moins 60 » la rejetait. Une pièce pâle (saturation de 20 à 60) mais très claire (valeur d'au moins 220) et de teinte 22 à 42 est maintenant lue comme
+  jaune (`is_pale_yellow`) ; le ruban blanc et le bras (saturation d'environ 11) restent écartés. Sur les 25 pièces locales avec 8 éclairages simulés : aucun
+  résultat ne change. **La vraie solution est de ne plus brûler l'image** (baisser l'exposition ou le reflet de la lampe à cet endroit) : le modèle voit la même image brûlée.
+- **Page : « Écartées »** (colonne de droite) liste ce que le programme a vu sans le prendre pour une pièce, avec la position et la raison (couleur trop pâle, trop près du bras,
+  surface, trop fin, trop creux, vert sans forme d'étoile ou sans contraste, vue du dessus mais pas par la caméra paysage). `analyse(..., rejected=liste)`.
+- **Triangle roll : l'écart maximal** entre le roulis demandé par le modèle et celui envoyé est écrit dans le journal à la fin de l'approche, pour savoir si la case a
+  changé quelque chose.
+
 ### Ajouté
 - **Triangle roll : prise du triangle par une pointe et le bord opposé, comme les démonstrations** (`target/grasp_roll.py`, case « Triangle roll »,
   désactivée par défaut). Analyse des 63 démonstrations `so101_TRIANGLE_V2` (lecture seule) : les mâchoires suivent systématiquement l'orientation du triangle
