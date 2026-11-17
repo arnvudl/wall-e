@@ -50,6 +50,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Caméras PC et Paysage sans image cassée** : tant que la caméra n'envoie rien, un message « En attente de la caméra… » remplace l'image
   brisée. **Paysage est affichée avec le dessus par défaut** (PC est le second interrupteur).
 
+### Corrigé
+- **Fausse étoile près de la pince** (ombre ou frange de couleur vue comme une étoile verte, signalée le 17 novembre à l'école) : une pièce
+  verte doit maintenant se détacher du tapis, qui est vert aussi. Mesuré sur les 13 vraies étoiles locales (4 jeux MULTI et les 9 photos
+  guidées) : luminosité médiane 144 à 160 et saturation 99 à 130 ; tapis vide : 117 et 51. Seuils : luminosité 130, saturation 80. Les 13
+  vraies étoiles sont toujours reconnues. **Non vérifié sur la fausse étoile elle-même** : l'image brute n'était pas gardée. Elle l'est
+  maintenant (`robot_control_data/auto/raw.jpg`, mise à jour à chaque tour) pour étudier le prochain cas.
+- **Case « Handle stars » (Recognition)** : décochée, les étoiles restent sur le tapis, sans redémarrer. À utiliser en attendant si une
+  fausse étoile revient. `--sans-etoiles` en ligne de commande l'emporte sur les réglages enregistrés.
+
 ### Ajouté
 - **« Effacer » le journal redonne leur chance aux pièces mises de côté** (bouton à côté de « Journal ») : après trop d'échecs une pièce
   (le triangle, le plus difficile) est abandonnée ; effacer le journal oublie ces échecs et la remet dans la file, sans relancer le programme.

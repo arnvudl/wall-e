@@ -288,8 +288,11 @@ def run_session(args, rest: list[str]) -> int:
 
         supports = state_size(engine) == 10
         saved = load_saved_settings(state.folder, supports)            # « Garder comme défaut » on the page
-        runtime = RuntimeTuning(state.folder, {'noise_scale': args.noise_scale, 'near_noise_scale': args.near_noise_scale,
-            'num_steps': engine._policy.config.num_steps, 'inference': args.inference, **saved}, supports_target=supports)
+        initial = {'noise_scale': args.noise_scale, 'near_noise_scale': args.near_noise_scale,
+                   'num_steps': engine._policy.config.num_steps, 'inference': args.inference, **saved}
+        if not args.stars:
+            initial['stars'] = False                                   # --sans-etoiles on the command line wins over the saved settings
+        runtime = RuntimeTuning(state.folder, initial, supports_target=supports)
         if saved:
             state.log("Réglages enregistrés relus (page : Garder comme défaut).")
         controller.live_settings = lambda: runtime.snapshot()['settings']      # tries per piece follow the page

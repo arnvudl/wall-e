@@ -135,6 +135,9 @@ class AutoState:
             self.data["updated"] = time.time()
             write_json(self.state_file, self.data)
 
-    def save_view(self, image_rgb: np.ndarray) -> None:
+    def save_view(self, image_rgb: np.ndarray, raw_rgb: np.ndarray | None = None) -> None:
+        """The annotated picture for the page and, when given, the raw one (raw.jpg) to study a wrong detection afterwards."""
         self.folder.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(self.view_file), cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        if raw_rgb is not None:
+            cv2.imwrite(str(self.folder / "raw.jpg"), cv2.cvtColor(raw_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])

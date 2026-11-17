@@ -96,7 +96,7 @@ class AutoController:
 
     def publish(self, image, pieces, queue, current=None) -> None:
         abandoned = {p.number for p in pieces if self.attempts.abandoned(p.centre_m)}
-        self.state.save_view(annotate(image, pieces, current.number if current else None, abandoned))
+        self.state.save_view(annotate(image, pieces, current.number if current else None, abandoned), image)
         self.state.set(queue=[{"n": p.number, "label": p.label, "conform": p.conform, "raisons": p.reasons,
                                "x_mm": round(p.centre_m[0] * 1000), "y_mm": round(p.centre_m[1] * 1000),
                                "etat": "abandonnée" if p.number in abandoned else ("en cours" if current and p.number == current.number else "attend")}
@@ -118,6 +118,8 @@ class AutoController:
                 self.tolerance = float(live["tolerance"])
                 self.shape_cases = dict(live["cases"])
                 self.crosscheck = bool(live.get("crosscheck", True))
+                if "stars" in live:                         # Handle stars on the page
+                    self.ignore_shapes = frozenset() if live["stars"] else frozenset({"star"})
                 self.triangle_aim = float(live.get("triangle_aim", 0.0))
             except (KeyError, TypeError, ValueError):
                 pass

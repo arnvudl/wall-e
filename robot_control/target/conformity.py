@@ -45,6 +45,11 @@ AREA_RANGE_MM2 = (120.0, 1500.0)
 MIN_SIDE_PX = 8              # a piece is at least about 15 px wide in the top view; a tape edge is 3 px thick
 MAX_ELONGATION = 3.5         # and never a long thin line
 IGNORED_SHAPES = frozenset({"star"})   # what `analyse` ignores by default; the automatic mode passes frozenset() (stars handled), --sans-etoiles keeps this
+# The mat is green too, so a green piece has to stand out from it: real stars measured on the local pictures (4 MULTI frames and the
+# 9 guided photos) have a median value of 144-160 and saturation of 99-130; the empty mat has 117 and 51. A shadow or a colour
+# fringe next to the arm is darker or paler: it is not a star.
+GREEN_MIN_VALUE = 130
+GREEN_MIN_SATURATION = 80
 MIN_SOLIDITY = 0.5           # area / convex hull: a star is about 0.7, a winding cable under 0.4
 
 
@@ -170,6 +175,16 @@ def hue_saturation_of(image_rgb: np.ndarray, outline_px: np.ndarray) -> tuple[fl
     return float(np.median(hsv[:, 0])), float(np.median(hsv[:, 1]))
 
 
+def median_value_of(image_rgb: np.ndarray, outline_px: np.ndarray) -> float:
+    """Median brightness (HSV value, 0-255) of the inside of an outline."""
+    mask = np.zeros(image_rgb.shape[:2], np.uint8)
+    cv2.fillPoly(mask, [np.round(outline_px).astype(np.int32)], 1)
+    core = cv2.erode(mask, np.ones((3, 3), np.uint8)).astype(bool)
+    if core.sum() < 4:
+        core = mask.astype(bool)
+    return float(np.median(cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)[core][:, 2]))
+
+
 def colour_family(hue: float, saturation: float) -> str:
     """"orange", "jaune", "vert", "rouge", or "inconnue" for a pale colour or a hue that is none of the four."""
     if saturation < MIN_SATURATION:
@@ -257,6 +272,8 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
             if features["solidity"] < MIN_SOLIDITY:
                 continue                                    # a winding cable dragged over the mat: no piece is that hollow
             colour = colour_family(hue, saturation)
+            if colour == "vert" and (saturation < GREEN_MIN_SATURATION or median_value_of(image_rgb, outline) < GREEN_MIN_VALUE):
+                continue                                    # a shadow or a colour fringe on the green mat, not a green piece
             shape, reasons = judge(colour, area, features, tolerance)
             if shape in ignore_shapes:
                 continue                                    # a shape we do not handle yet: not in the queue

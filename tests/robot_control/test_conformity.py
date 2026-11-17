@@ -122,3 +122,13 @@ def test_the_triangle_tip_is_the_corner_nearest_to_the_arm():
     nearest = corners[np.argmin(np.linalg.norm(corners, axis=1))]
     assert np.allclose(tip, nearest, atol=0.004)
     assert triangle_tip(np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float), TOP) is None      # a square is not a triangle
+
+
+def test_a_dark_or_pale_green_blob_on_the_mat_is_a_shadow_not_a_star_but_a_bright_green_piece_stays():
+    empty = mat()
+    # a green star-like blob (a disc is enough: only the colour is tested here), bright then dark then pale
+    bright = analyse(with_discs(((400, 300), 10, (80, 210, 150))), empty, TOP, ignore_shapes=frozenset())
+    dark = analyse(with_discs(((400, 300), 10, (20, 80, 60))), empty, TOP, ignore_shapes=frozenset())
+    pale = analyse(with_discs(((400, 300), 10, (150, 190, 175))), empty, TOP, ignore_shapes=frozenset())
+    assert len(bright) == 1 and bright[0].colour == "vert"
+    assert dark == [] and pale == []

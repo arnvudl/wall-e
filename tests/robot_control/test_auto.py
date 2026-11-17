@@ -460,3 +460,18 @@ def test_the_page_sends_clear_log(tmp_path):
         assert AutoState(tmp_path).take_clear()
     finally:
         server.shutdown()
+
+
+def test_handle_stars_on_the_page_decides_whether_green_stars_are_looked_for(tmp_path, monkeypatch):
+    import robot_control.auto.controller as module
+
+    seen = []
+    monkeypatch.setattr(module, "analyse", lambda *a, **k: seen.append(k.get("ignore_shapes")) or [])
+    state = AutoState(tmp_path)
+    loop = AutoController(FakeSource([]), FakeRunner([]), SCENE, state, ["case_1_1"], sleep=lambda s: None)
+    live = {"max_attempts": 2, "tolerance": 0.2, "cases": {}, "stars": False}
+    loop.live_settings = lambda: live
+    loop.turn()
+    live["stars"] = True
+    loop.turn()
+    assert seen == [frozenset({"star"}), frozenset()]
