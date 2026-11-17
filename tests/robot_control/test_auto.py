@@ -475,3 +475,25 @@ def test_handle_stars_on_the_page_decides_whether_green_stars_are_looked_for(tmp
     live["stars"] = True
     loop.turn()
     assert seen == [frozenset({"star"}), frozenset()]
+
+
+def test_a_triangle_gets_a_roll_to_reach_only_when_asked_on_the_page(tmp_path, monkeypatch):
+    triangle = piece(1, (0.10, -0.15), shape="triangle", colour="rouge")
+    triangle.orientation_deg = 40.0
+    hexagon = piece(2, (0.20, -0.15), shape="hexagon")
+    hexagon.orientation_deg = 40.0
+    world = [triangle, hexagon]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    loop.crosscheck = False
+    seen = []
+    runner.run = lambda target, case: (seen.append((target.shape, target.roll_base)), world.remove(target), RunResult(True))[2]
+    state.set_run(True)
+    loop.triangle_roll = True
+    loop.turn(); loop.turn()
+    roll = dict(seen)
+    assert roll["hexagon"] is None and roll["triangle"] is not None
+    seen.clear()
+    loop.triangle_roll = False
+    world.append(triangle)
+    loop.turn()
+    assert seen[0][1] is None

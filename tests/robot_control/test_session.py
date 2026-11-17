@@ -217,3 +217,19 @@ def test_tick_timing_counts_the_late_ticks_and_reports_the_slowest_ones(tmp_path
     timing = loop.tick_timing()
     assert loop.late_ticks == 1 and timing["late_ticks"] == 1
     assert 65 < timing["period_max_ms"] < 67 and timing["step_max_ms"] < 2
+
+
+def test_the_roll_is_brought_to_the_demonstrated_grasp_gradually_and_only_while_the_model_approaches(tmp_path):
+    class Triangle(Piece):
+        roll_base = 100.0                                          # one demonstrated roll inside the allowed range
+
+    loop, _, _ = make_loop(tmp_path)
+    loop.bridge.submit(Triangle(), "case_1_2")
+    first = loop.step(frame(), erase)                              # the arm's roll is 20, the model asks for 5, the demonstrated one is 100
+    second = loop.step(frame(), erase)
+    assert list(first[:4]) == [1, 2, 3, 4] and first[5] == 6       # nothing but the roll is touched
+    assert first[4] == 22.5 and second[4] == 25.0                  # 2.5 degrees a step, towards 100
+    (tmp_path / "other").mkdir()
+    plain, _, _ = make_loop(tmp_path / "other")
+    plain.bridge.submit(Piece(), "case_1_2")
+    assert plain.step(frame(), erase)[4] == 5                      # without a roll to reach, the model's order goes through unchanged

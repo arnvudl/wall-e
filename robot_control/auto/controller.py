@@ -48,6 +48,7 @@ class AutoController:
         self.case_index = 0
         self.retry_target = None
         self.retry_count = 0
+        self.triangle_roll = False       # bring the wrist roll to the demonstrated triangle grasp (target/grasp_roll.py)
         self.triangle_aim = 0.0          # 0: the model aims at a triangle's centre; up to 0.7: towards its tip nearest the arm
         self.crosscheck = True           # a piece seen from above must also be seen by the side camera (when the source has one)
         self._ghost_note = None
@@ -154,6 +155,7 @@ class AutoController:
                 if "stars" in live:                         # Handle stars on the page
                     self.ignore_shapes = frozenset() if live["stars"] else frozenset({"star"})
                 self.triangle_aim = float(live.get("triangle_aim", 0.0))
+                self.triangle_roll = bool(live.get("triangle_roll", False))
             except (KeyError, TypeError, ValueError):
                 pass
         image, pieces = self.look()
@@ -218,6 +220,12 @@ class AutoController:
             centre = cell_centres(self.scene['zones']['exchange'], 2, 2)[case]
             self.state.log(f"Centre visé ({case}, théorique) : X={centre[0]*1000:.1f} mm, Y={centre[1]*1000:.1f} mm.")
         target.grasp_xy = None
+        target.roll_base = None
+        if target.shape == "triangle" and self.triangle_roll and getattr(target, "orientation_deg", None) is not None:
+            from robot_control.target.grasp_roll import azimuth_deg, roll_base
+
+            target.roll_base = roll_base(target.orientation_deg, azimuth_deg(target.centre_m, self.source.base_xy))
+            self.state.log(f"Roulis du poignet ramené à la prise démontrée (triangle à {target.orientation_deg:.0f} degrés).")
         if target.shape == "triangle" and self.triangle_aim > 0:
             if getattr(target, "tip_xy", None) is None:
                 self.state.log("Pointe principale du triangle pas assez nette : visée au centre.")

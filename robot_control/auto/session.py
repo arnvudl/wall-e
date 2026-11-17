@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from robot_control.auto.controller import RunResult
+from robot_control.target.grasp_roll import roll_candidates, snap_roll
 
 
 class Bridge:
@@ -147,6 +148,7 @@ class SessionLoop:
         self.recorder, self.record_file = recorder, record_file       # Rec / Stop / keep or delete, asked from the page
         self.pending_recording, self._finishing = None, False
         self._release_asked, self._release, self._last_order = False, None, None
+        self.roll_candidates = None
         self.set_force = None                 # callable(percent): the arm's process sets the gripper torque limit
         self._force_sent, self._last_gripper, self._steps = 100.0, None, 0
 
@@ -170,6 +172,8 @@ class SessionLoop:
         self.task = piece.task
         aim = getattr(piece, "grasp_xy", None) or piece.centre_m          # a triangle can be aimed towards its tip
         self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim)
+        base = getattr(piece, "roll_base", None)                      # a triangle's roll, if asked on the page (grasp_roll.py)
+        self.roll_candidates = None if base is None else roll_candidates(base)
         if getattr(self.trial, "max_model_ticks", None) is None:
             self.trial.max_model_ticks = 30 * 30
         self.chunker.reset()
@@ -405,6 +409,10 @@ class SessionLoop:
                 self._note_phase()
                 return np.asarray(order, np.float32)
             return state
-        order = trial.after_model(tick, state, np.asarray(action, np.float32))
+        order = np.asarray(trial.after_model(tick, state, np.asarray(action, np.float32)), np.float32)
         self._note_phase()
-        return np.asarray(order, np.float32)
+        if self.roll_candidates and trial.phase == "modele":          # only the roll, only while the model is still approaching
+            previous = float(self._last_order[4]) if self._last_order is not None else float(state[4])
+            order = order.copy()
+            order[4] = snap_roll(float(order[4]), previous, self.roll_candidates)
+        return order

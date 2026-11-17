@@ -105,6 +105,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   `README.md`, `docs/strategie.md` et `docs/seance-2026-11-16.md` pointent maintenant vers la section 10.
 
 ### Ajouté
+- **Triangle roll : prise du triangle par une pointe et le bord opposé, comme les démonstrations** (`target/grasp_roll.py`, case « Triangle roll »,
+  désactivée par défaut). Analyse des 63 démonstrations `so101_TRIANGLE_V2` (lecture seule) : les mâchoires suivent systématiquement l'orientation du triangle
+  (cohérence 0,79 contre 0,13 au hasard) à 1,0° d'une droite « pointe et milieu du bord opposé » ; le roulis du poignet à la prise vaut
+  `orientation - azimut - α0` modulo 120° (cohérence 0,88 ; α0 = -8,3° ; épisodes mis de côté prédits à 3° d'erreur médiane, 13,5° au 90e centile, 56° au pire).
+  `triangle_orientation` lit l'orientation modulo 120° sans avoir à reconnaître la pointe. Quand la case est cochée, le roulis demandé par le modèle est ramené à
+  la valeur équivalente la plus proche (espacées de 120°, dans 20-180°), de 2,5° par pas, pendant l'approche, sans toucher aux autres moteurs. **Pas essayé sur le
+  bras.** Pistes si ça marche : donner ce roulis au modèle comme cinquième angle cible et réentraîner.
 - **Documentation de la chaîne de filtres de détection** (`docs/rapport-technique.md`, section « Détection des pièces : la chaîne de filtres ») :
   chaque filtre dans l'ordre, avec ses seuils et ce qui a été mesuré, pour que toute l'équipe puisse l'améliorer.
 

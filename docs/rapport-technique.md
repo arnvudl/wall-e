@@ -173,6 +173,16 @@ Simulation avec un bruit de contour de 0 / 0,5 / 1 / 1,5 pixel : pointe trouvée
 Sur les quatre triangles locaux, elle est trouvée deux fois sur quatre. **La caméra seule ne suffit donc pas** à reconnaître la pointe ; quand elle
 hésite, la visée reste au centre. Une marque de contraste sur la pointe (point blanc) rendrait la détection fiable.
 
+**Orientation du triangle et roulis du poignet (`target/grasp_roll.py`).** L'orientation du triangle **modulo 120°** se lit sans reconnaître la pointe : c'est
+l'angle de ses trois coins vus du centroïde (plus petit triangle englobant), et les trois coins sont semblables. Sur les 63 démonstrations de `so101_TRIANGLE_V2`
+(lecture seule), la direction horizontale des mâchoires à la prise (de la charnière à la pointe de la pince) suit le triangle avec une cohérence de 0,79 (0,13 au hasard)
+et un écart de 1,0° à une droite « pointe et milieu du bord opposé » (30° serait parallèle à un bord) : **l'opérateur a systématiquement pris le triangle par
+une pointe et le bord opposé**. Le roulis du poignet à la prise vaut `roulis = orientation - azimut - α0` (modulo 120°), l'azimut étant la direction de la pièce vue du
+pied du bras et α0 = -8,3° ; ajusté sur la moitié des épisodes, l'autre moitié est prédite avec une erreur médiane de 3° (90e centile 13,5°, pire cas 56°). Le réglage
+« Triangle roll » ramène le roulis demandé par le modèle à la valeur équivalente la plus proche (elles sont espacées de 120°, dans l'intervalle 20 à 180° des démonstrations),
+de 2,5° au plus par pas, pendant l'approche seulement et sans toucher aux autres moteurs. Désactivé par défaut ; **pas essayé sur le bras**. La voie qui n'oblige pas à
+forcer un moteur est de donner ce roulis au modèle comme cinquième angle cible et de réentraîner (état de 11 valeurs).
+
 ### 3.4 Contrôle par la caméra paysage
 
 Une pièce vue du dessus doit aussi apparaître dans la vue de côté (`crosscheck.py`). Le centre de la pièce, à mi-hauteur (7 mm), est projeté dans
@@ -316,6 +326,7 @@ le nombre de pas en retard de plus de 40 ms.
 | Size tolerance | 5 à 40 % | 20 | écart de taille accepté | prochaine pièce |
 | Star, Triangle, Hexagon, Circle cell | 1-1, 1-2, 2-1, 2-2 | voir section 1 | case de chaque forme | prochaine pièce |
 | Triangle aim | 0 à 1 | 0 | cible déplacée du centre vers la pointe principale ; expérimental | prochaine pièce |
+| Triangle roll | oui / non | non | roulis du poignet ramené à la prise démontrée (pointe et bord opposé) | prochaine pièce |
 | Erase other pieces | oui / non | oui | effacement des autres pièces | prochain calcul |
 | Cross-check (Paysage) | oui / non | oui | contrôle par la caméra paysage | prochaine pièce |
 | Handle stars | oui / non | oui | traiter les étoiles ou les laisser sur le tapis | prochaine pièce |

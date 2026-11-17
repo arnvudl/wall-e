@@ -212,3 +212,14 @@ def test_lighting_that_differs_from_the_empty_photo_does_not_change_what_is_foun
         found = analyse(live, empty, TOP, ignore_shapes=frozenset())
         assert sorted(p.colour for p in found) == ["orange", "vert"], name
         assert all(p.conform for p in found), name
+
+
+def test_the_triangle_orientation_follows_its_rotation_modulo_120_degrees():
+    from robot_control.target.conformity import triangle_orientation
+
+    def angle(turn):
+        return triangle_orientation(_outline(_real_triangle(turn)), TOP)
+
+    base = angle(0.0)
+    assert abs(((angle(30.0) - base + 30.0 + 60.0) % 120.0) - 60.0) < 3.0           # turned by 30 degrees in the picture (y down): -30 in the mat's frame
+    assert abs(((angle(120.0) - base + 60.0) % 120.0) - 60.0) < 3.0                 # 120 degrees: the same triangle
