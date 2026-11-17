@@ -112,7 +112,7 @@ def make_builder(log=print):
     from robot_control.rerun_view.cell import load_cameras
     from robot_control.rerun_view.kinematics import ArmKinematics
     from robot_control.target.collect import colour_of
-    from robot_control.target.drops import load_paths
+    from robot_control.target.drops import load_paths, cell_centres, center_drop
     from robot_control.target.live_scene import load_empty_cells, read_scene
     from robot_control.target.translator import Translator
     from robot_control.target.trial import V2Trial, choose_drop
@@ -127,9 +127,17 @@ def make_builder(log=print):
     stored = load_twin_cameras(ROOT / "calibration" / "twin" / "cameras.json")
     top_view = cv2.imread(str(ROOT / "calibration" / "twin" / "mat_top_view.png"))
     kinematics = ArmKinematics.from_file()
+    from robot_control.twin.scene import load_scene
+
+    centres = cell_centres(load_scene()['zones']['exchange'], 2, 2)
+    paths = load_paths()
+    for name in paths.keys() & centres.keys():
+        paths[name] = center_drop(paths[name], centres[name], kinematics)
+        log(f"Dépose {name} recentrée en mémoire : X={centres[name][0]*1000:.1f} mm, Y={centres[name][1]*1000:.1f} mm "
+            "(cible de pince calculée, position de pièce à vérifier par caméra).")
 
     def build(obs_frame, wants_target, task, case, target_xy=None, timeout_s=None):
-        drop = choose_drop(task, load_paths(), case)
+        drop = choose_drop(task, paths, case)
         firsts ={k.removeprefix("observation.images."): np.asarray(v) for k, v in obs_frame.items()
                   if k.startswith("observation.images.")}
         state = np.asarray(obs_frame["observation.state"], float)[:6]
@@ -278,7 +286,7 @@ def run_session(args, rest: list[str]) -> int:
     source = SessionSource(bridge, empties["dessus"], cameras["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]], rest_tip,
                            side=(empties["paysage"], cameras["paysage"]) if "paysage" in cameras else None)
     controller = AutoController(source, SessionRunner(bridge), load_scene(), state, CASES, tolerance=args.tolerance, shape_cases=SHAPE_CASES,
-                                 ignore_shapes=frozenset() if args.stars else None)
+                                 ignore_shapes=frozenset() if args.stars else None, measure_deliveries=True)
 
     def make_loop(engine):
         chunk = int(getattr(engine._policy.config, "chunk_size", 50))

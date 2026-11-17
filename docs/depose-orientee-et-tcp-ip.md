@@ -35,10 +35,10 @@ L'association peut être réglée depuis la page. La dépose s'appuie sur des tr
 enregistrés (`target/drops.py`, `target/trial.py`) et des réglages de vitesse/transport.
 Le choix d'un trajet proche du centre ne garantit pas le centrage réel de la pièce.
 
-Restent à concevoir et valider : compensation pièce/pince pour la dépose, orientation
-de la pointe à la livraison, mesure finale dans la zone d'échange, transformation vers
-le repère de l'autre robot et protocole TCP interrobots. Le contrôle visuel actuel des
-pièces sur le tapis n'est pas à présenter comme une mesure finale d'orientation déjà disponible.
+Une première réalisation du centrage de pince et de l'export X/Y après dépose est décrite
+en section 12. Restent à concevoir ou valider : compensation pièce/pince, orientation
+de la pointe à la livraison, précision réelle de la mesure finale, transformation vers
+le repère de l'autre robot et protocole TCP interrobots. L'orientation finale n'est pas mesurée.
 
 ## 3. Comment viser le centre en une seule dépose
 
@@ -212,8 +212,75 @@ une exécution physique « exactement une fois » après une panne.
 - [ ] Mesurer l'effet TCP/enregistrement sur les ticks > 33,3 ms, p95/p99/max et attentes du modèle.
 - [ ] Valider un échange réel complet : une prise, une dépose, retrait, mesure, transfert et case libre.
 
-Le présent commit documente la conception seulement. Ni le centrage, ni la rotation
-de pointe, ni le serveur TCP ne sont implémentés ou validés par cette rédaction.
+La première version de ce document (`d0f448c`) décrivait la conception seulement.
+L'avancement logiciel ultérieur est décrit ci-dessous ; les essais matériels restent à faire.
+
+## 12. Centrage et coordonnées implémentés
+
+La session réelle prépare maintenant des copies des trajets de dépose vers les centres
+suivants, en mm dans le repère du tapis ArUco 0 :
+
+| Case | X visé | Y visé |
+|---|---:|---:|
+| `case_1_1` | 462,5 | -113,5 |
+| `case_1_2` | 512,5 | -113,5 |
+| `case_2_1` | 462,5 | -163,5 |
+| `case_2_2` | 512,5 | -163,5 |
+
+Ces valeurs viennent des limites actuelles de la zone d'échange, pas d'une nouvelle mesure
+du tapis. Elles sont calculées au démarrage depuis `calibration/twin/scene.json`. Le
+calcul de centrage conserve la hauteur prévue par chaque enregistrement et les angles
+de poignet au lâcher, maintient la posture pendant l'ouverture puis rejoint le retour.
+Il ne change pas les fichiers de calibration. Une cible non atteignable dans les bornes
+de correction est refusée au démarrage, plutôt que de prétendre avoir centré la dépose.
+
+**Référence de centrage : le point entre les mors de la pince.** Le décalage variable
+entre pièce et pince n'est pas compensé. Le calcul FK peut être précis dans son modèle
+sans que le bras ou la pièce réelle le soient. Les hauteurs physiques et le dégagement
+doivent être validés sur la cellule. À vitesse de pince réduite, vérifier particulièrement
+qu'elle a effectivement libéré la pièce avant le retour : le maintien repose sur la
+séquence commandée, pas sur une mesure de fin d'ouverture ajoutée ici.
+
+Avant prise, une pièce déjà détectée dans la case bloque la dépose. Après fin du trajet,
+le contrôleur attend un tampon caméra renouvelé, puis cherche une seule pièce conforme
+de la forme attendue dans la case. Le centroïde du contour reprojeté donne l'estimation X/Y.
+Absence, ambiguïté ou erreur caméra : arrêt sans reprise automatique et résultat non confirmé.
+Ce contrôle est limité par la détection : une pièce non détectée ne devient pas une
+preuve que la case est physiquement vide.
+
+Les logs affichent séparément :
+
+```text
+Prise détectée (repère ArUco 0) : X=… mm, Y=… mm.
+Centre visé (case_1_2, théorique) : X=512.5 mm, Y=-113.5 mm.
+Dépose mesurée (case_1_2, repère ArUco 0) : X=… mm, Y=… mm ; écart au centre=… mm.
+```
+
+Résultats locaux de la session réelle :
+
+- `robot_control_data/auto/state.json`, champ `last_delivery`, également lu par la page.
+- `robot_control_data/auto/deliveries.jsonl`, une ligne JSON par résultat de tentative,
+  conservée au-delà des dernières lignes visibles du journal.
+- `last_delivery` est invalidé au début d'une nouvelle tentative : coordonnées nulles,
+  `measurement_valid: false`, `status: pending`. Une tentative échouée ou arrêtée reste invalide.
+
+Exemple fictif d'un résultat, à ne pas prendre comme une mesure réelle :
+
+```json
+{"cell":"case_1_2","shape":"triangle","frame_id":"mat_aruco_0","units":"mm","target_mm":{"x":512.5,"y":-113.5},"measured_mm":{"x":514.0,"y":-112.0},"error_mm":2.1,"measurement_valid":true,"status":"measured","measurement_source":"top_camera_estimate","yaw_deg":null,"uncertainty_mm":null}
+```
+
+Le fichier ajoute aussi un identifiant, un horodatage et la raison de validité ou d'échec.
+Une décimale affichée n'est pas une précision de 0,1 mm. `measurement_valid` signifie
+qu'une pièce unique attendue a été reconnue, pas qu'une tolérance métrologique a été validée.
+Pas d'angle de pointe, de transformation Stäubli, d'autorisation READY ni d'émission TCP :
+les coordonnées sont disponibles localement pour préparer ces étapes, pas pour déclencher
+directement une prise du partenaire. Ne pas reprendre automatiquement une pièce mal centrée.
+
+Vérifié hors matériel : correction FK des quatre trajets existants, ordres de pince et
+extrémités préservés, limites de pas, cible inaccessible, coordonnées après une dépose
+simulée, centroïde de triangle, images renouvelées, case occupée, absence/ambiguïté et
+invalidation des mesures précédentes. Aucun essai de dépose sur le vrai bras.
 
 ## Sources
 

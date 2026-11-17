@@ -7,6 +7,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-11-17
 
 ### Ajouté
+- Centrage en mémoire des quatre déposes vers le centre des cases : hauteur de lâcher
+  conservée, posture maintenue pendant l'ouverture, retour progressif au trajet enregistré.
+  Coordonnées de prise/cible et estimation caméra après dépose dans les logs, `last_delivery`
+  de `state.json` et historique `deliveries.jsonl` ; arrêt si case occupée ou dépose non confirmée.
+  Tests sans matériel ; ni orientation de pointe ni émission TCP implémentées.
 - Conception `docs/depose-orientee-et-tcp-ip.md` : prise et dépose uniques, centrage de la
   pièce, orientation de pointe, mesure finale et proposition d'échange Ethernet/TCP avec
   réservation de zone, identifiants et reprise sur panne ; aucune modification du pilotage.

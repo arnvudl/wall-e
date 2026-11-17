@@ -58,12 +58,14 @@ def test_paths_are_kept_in_small_files(tmp_path):
 def test_carry_lift_raises_the_piece_between_grasp_and_release_and_leaves_the_release_alone():
     import pytest
 
-    from robot_control.rerun_view.kinematics import ArmKinematics
+    from robot_control.rerun_view.kinematics import ArmKinematics, URDF_FILE
     from robot_control.target.drops import load_paths, raise_path
 
     paths = load_paths()
     if "case_2_2" not in paths:
         pytest.skip("drop paths not installed")
+    if not URDF_FILE.is_file():
+        pytest.skip("SO-101 URDF not installed")
     kinematics = ArmKinematics.from_file()
     path = paths["case_2_2"]
     lifted = raise_path(path.orders, path.release, 0.03, kinematics)

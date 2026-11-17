@@ -1358,3 +1358,33 @@ hors du tick moteur, délimitation du flux, invalidation des poses et récupéra
 après panne. Les exemples sont fictifs et doivent être acceptés avec les roboticiens.
 Sources et vérifications à faire sont regroupées dans ce document. Cette rédaction
 n'implémente ni mouvement orienté ni serveur TCP et ne valide aucune précision matérielle.
+
+## Centrage des déposes et export des coordonnées — 17 novembre 2026
+
+`target/drops.center_drop` copie les trajets, résout X/Y au centre de la grille 2 × 2
+avec la hauteur FK initiale et les angles de poignet conservés. Seuls les trois premiers
+axes sont corrigés à la pose de lâcher : maximum 8° par axe et 30 mm de translation,
+résidu de position calculé inférieur à 0,5 mm. Ces bornes ne sont pas une précision réelle.
+La correction croît progressivement avant ouverture ; la posture de lâcher est maintenue
+jusqu'à la commande d'ouverture ≥ 20 % plus six pas. Le retour rejoint l'enregistrement
+sur vingt pas au maximum. Ordres de pince, premier et dernier ordres sont conservés ;
+les pas articulaires ne peuvent pas dépasser le maximum enregistré ou 8°. Ce n'est pas
+un planificateur anticollision ni une compensation du décalage pièce/pince.
+
+Préparation au démarrage de `scripts/rollout_v2.make_builder`, avant le pilotage ; poubelle
+inchangée, fichiers `calibration/depose` inchangés. Vérification FK hors matériel des quatre
+trajets existants : centres calculés atteints, hauteur conservée et aucun nouveau pas
+articulaire supérieur à 8°. Tests unitaires couvrent aussi cible inaccessible et ouverture.
+
+En session réelle, `AutoController` vérifie la case avant prise. Après fin du trajet,
+`SessionSource.delivery_snapshot` attend sept nouveaux appels caméra (tampon renouvelé,
+délai maximum 2 s), hors tick moteur. La détection doit trouver exactement une pièce
+conforme de la bonne forme dans la case. Les contours sont reprojetés à la hauteur de
+pièce et le centroïde polygonal est calculé ; la précision dépend des caméras/calibrations.
+Un échec de mesure arrête les essais et n'incrémente pas le compteur de livraisons.
+
+`auto/delivery.py` produit coordonnées visées et estimées, écart, identifiant, horodatage,
+repère `mat_aruco_0`, état et validité ; angle et incertitude restent null. `AutoState`
+expose le dernier résultat dans `state.json` et écrit `deliveries.jsonl`. Nouvelle tentative :
+mesures précédentes invalidées. Aucun READY ni envoi TCP, ni repère Stäubli calculé.
+Schéma, limites et protocole proposé : [document de livraison](depose-orientee-et-tcp-ip.md).
