@@ -340,7 +340,7 @@ pince/dépose ajouté. Une cible inventée ou mal localisée reste un problème 
 Comparer avec le même modèle nommé explicitement, les mêmes pièces et positions. D'abord retrouver
 une prise fiable à bruit 1, puis changer **une seule chose à la fois** (synchrone/asynchrone, facteur
 constant, enfin profil progressif). Noter les prises réelles avant les tremblements. Le protocole
-et les commandes sont dans `docs/rapport-technique.md`, section 9.3. Aucun essai matériel n'a été lancé.
+et les commandes sont dans `docs/rapport-technique.md`, section 10. Aucun essai matériel n'a été lancé.
 
 
 ### Réglage retenu pour le prochain essai : bruit 0,8

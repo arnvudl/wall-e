@@ -91,12 +91,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   nombre de ticks en retard (plus de 40 ms) sur les 20 dernières secondes. À lire sur la vraie cellule : l'audit n'a pas pu les mesurer.
 
 ### Modifié
-- **Rapport technique remis à jour** : nouvelle section « Mise à jour du 17 novembre 2026 : ce qui tourne vraiment » juste après le résumé, avec
-  un tableau « élément du texte du 20 octobre / état au 17 novembre / où dans le code » (YOLO, propositions multiples, vérification, boucle
-  stéréo et correction bornée ne tournent pas en séance ; masquage, traducteur, file d'attente, trajets enregistrés si), la chaîne réelle,
-  les choix et observations des 16 et 17 novembre (session unique, asynchrone, bruit 0,55, triangle) et les limites. Les sections 5 à 8 restent
-  la conception, pas la description de la séance. Ajout d'un tableau des **noms usuels des filtres** (soustraction de fond, morphologie,
-  suivi de contour, solidité, enveloppe convexe, descripteur de Fourier…) avec la fonction OpenCV de chacun.
+- **Rapport technique réécrit : uniquement le système actuel**, plus rien sur l'ancienne méthode (YOLO, propositions multiples, vérification, mesure
+  stéréo, correction bornée, que ne fait pas la séance). Plan : la cellule (matériel, repère, zones, pièces), l'architecture (processus, fils,
+  fichiers, modules), la perception (calibration, chaîne de filtres avec leurs noms usuels et fonctions OpenCV, étoile, triangle, contrôle par la caméra
+  paysage), le choix de la pièce et les modes (ON/OFF, formes, Poubelle), le modèle (SmolVLA, posture cible, traducteur, effacement, données), l'inférence
+  en temps réel, l'exécution (règle de prise, dépose, hauteur de transport, pince, enregistrement), la page et ses réglages, la sécurité, les mesures et
+  limites, la reproduction, et **21 références** citées dans le texte. L'ancienne version reste dans l'historique Git. Les renvois « section 9.3 » de
+  `README.md`, `docs/strategie.md` et `docs/seance-2026-11-16.md` pointent maintenant vers la section 10.
 
 ### Ajouté
 - **Documentation de la chaîne de filtres de détection** (`docs/rapport-technique.md`, section « Détection des pièces : la chaîne de filtres ») :
