@@ -60,13 +60,29 @@ class Piece:
     centre_m: np.ndarray     # (2,) on the mat, world frame
 
 
+LIGHT_SCALE = 8            # the lighting map is estimated on a picture 8 times smaller
+LIGHT_MEDIAN = 9           # ... with a median over 9 of those pixels (72 px): wider than a piece, so a piece is not taken for lighting
+LIGHT_SMOOTH = 2.0         # ... then smoothed (sigma, in small pixels)
+
+
 def match_brightness(frame: np.ndarray, empty: np.ndarray) -> np.ndarray:
-    """The picture scaled so that its overall brightness equals the empty cell's (the median of the whole picture: pieces and the arm
-    cover a small part of it). A room that got darker or an exposure that changed then no longer looks like a change of the mat."""
-    gain = float(np.clip(np.median(empty) / max(float(np.median(frame)), 1.0), 0.5, 1.6))
-    if abs(gain - 1.0) < 0.02:
-        return frame
-    return np.clip(frame.astype(np.float32) * gain, 0, 255).astype(np.uint8)
+    """The picture with the lighting of the empty cell's photo, channel by channel and place by place.
+
+    The ratio picture / empty photo is, away from the pieces, the lighting: darker or lighter room, a window on one side, a spot, a warm
+    or cool lamp, an exposure change. It is estimated on a small picture with a median wider than a piece (so a piece or a shadow of
+    the arm is not mistaken for lighting) and smoothed; dividing the picture by it brings the mat back to what the empty photo shows.
+    Measured on the 25 local pictures with six lighting changes: 22-25 pieces found of 25, against 0-24 with a single global gain."""
+    height, width = frame.shape[:2]
+    f, e = frame.astype(np.float32) + 1.0, empty.astype(np.float32) + 1.0
+    small = cv2.resize(f / e, (max(1, width // LIGHT_SCALE), max(1, height // LIGHT_SCALE)), interpolation=cv2.INTER_AREA)
+    channels = []
+    for c in range(3):
+        level = cv2.medianBlur((np.clip(small[..., c], 0.2, 3.0) * 80).astype(np.uint8), LIGHT_MEDIAN).astype(np.float32) / 80.0
+        channels.append(cv2.GaussianBlur(level, (0, 0), LIGHT_SMOOTH))
+    lighting = cv2.resize(np.stack(channels, 2), (width, height), interpolation=cv2.INTER_LINEAR)
+    if np.abs(lighting - 1.0).max() < 0.03:
+        return frame                                          # same light as the empty photo: nothing to correct
+    return np.clip(f / np.clip(lighting, 0.4, 2.5) - 1.0, 0, 255).astype(np.uint8)
 
 
 def pieces_in_top_view(frame: np.ndarray, empty: np.ndarray, top_camera, area=PIECE_AREA_PX,

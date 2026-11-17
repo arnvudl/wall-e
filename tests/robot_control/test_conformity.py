@@ -89,7 +89,7 @@ def test_a_winding_red_cable_is_not_a_piece():
     assert analyse(image, empty, TOP) == []
 
 
-def star_on_mat(colour=(30, 200, 160), scale=1.0, centre=(400, 300), outer=15, inner=7):
+def star_on_mat(colour=(30, 200, 160), scale=1.0, centre=(400, 300), outer=12, inner=5.6):
     """The mat with a five-pointed green star (about 330 mm2 at 1.25 mm a pixel), the whole picture darkened or lightened by `scale`."""
     image = mat()
     angles = np.pi / 5 * np.arange(10) - np.pi / 2
@@ -173,3 +173,17 @@ def test_a_darker_or_lighter_live_picture_is_still_read_against_the_empty_photo(
         assert len(found) == 1 and found[0].shape == "star", scale
     orange = np.clip(with_discs(((400, 300), 10, (255, 140, 20))).astype(float) * 0.75, 0, 255).astype(np.uint8)
     assert len(analyse(orange, empty, TOP)) == 1                     # and the other colours too
+
+
+def test_lighting_that_differs_from_the_empty_photo_does_not_change_what_is_found_nor_its_colour():
+    empty = mat()
+    height, width = empty.shape[:2]
+    gradient = (0.6 + 0.5 * np.linspace(0, 1, width))[None, :, None] * np.ones((height, 1, 1))     # a window on one side
+    warm = np.array([1.12, 1.0, 0.85])
+    base = star_on_mat()[0].copy()
+    cv2.circle(base, (330, 300), 10, (255, 140, 20), -1)               # an orange disc beside the star
+    for name, light in (("window", gradient), ("warm lamp", warm), ("dim", 0.65)):
+        live = np.clip(base.astype(float) * light, 0, 255).astype(np.uint8)
+        found = analyse(live, empty, TOP, ignore_shapes=frozenset())
+        assert sorted(p.colour for p in found) == ["orange", "vert"], name
+        assert all(p.conform for p in found), name

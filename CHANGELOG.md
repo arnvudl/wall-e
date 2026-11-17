@@ -70,8 +70,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Lumière qui change** : la détection comparait l'image au fond avec un seuil absolu de 25 niveaux, alors que l'étoile verte ne diffère du
   tapis que d'environ 30 : avec la pièce 20 % plus sombre ou plus claire que la photo de la cellule vide, **elle n'était plus vue du tout**
   (mesuré sur les 13 étoiles locales, image du jour modifiée, photo vide gardée : ×0,8 et ×1,3 → 0/13 ; ×1,2 → 4/13). L'image est maintenant
-  ramenée à la luminosité de la photo vide avant la comparaison (`match_brightness`, médiane de toute l'image) : ×0,8 → 13/13, ×1,3 → 13/13,
-  ×0,7 → 12/13, ×1,5 → 12/13, ×0,6 → 8/13. Au-delà de ±30 %, refaire la photo de la cellule vide (menu 2 → 2).
+  ramenée à l'éclairage de la photo vide **canal par canal et endroit par endroit** (`match_brightness` : rapport image / photo vide, estimé
+  sur une image 8 fois plus petite avec une médiane plus large qu'une pièce, lissé, puis l'image est divisée par cette carte) ; forme, taille
+  et couleurs sont lues après. Mesuré sur les 25 pièces conformes locales (4 jeux MULTI + 9 photos guidées) et 8 éclairages simulés : même
+  lumière, ×0,6, ×0,75, dégradé 0,6 → 1,1 (fenêtre d'un côté), éclairage froid et faible : **25/25 reconnues** ; lampe chaude : 24/25 ; plus clair
+  ×1,3 : 19/25 et spot lumineux : 20/25 (pixels saturés à 255 : l'information est perdue, la simulation y est plus dure qu'une vraie pièce
+  sous-exposée). Avec un seul gain global (essai précédent) : fenêtre 15/25, spot 0/25, lampe chaude 2/25. Sans rien : presque 0/25 dès
+  que la lumière change. La caméra n'est pas touchée : seule la lecture de l'image par la détection change, pas ce que reçoit le modèle.
 - **Case « Handle stars » (Recognition)** : décochée, les étoiles restent sur le tapis, sans redémarrer. À utiliser en attendant si une
   fausse étoile revient. `--sans-etoiles` en ligne de commande l'emporte sur les réglages enregistrés.
 

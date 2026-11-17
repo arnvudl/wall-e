@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-from robot_control.target.masking import pieces_in_top_view
+from robot_control.target.masking import match_brightness, pieces_in_top_view
 
 PIECE_TOP_Z = 0.0135
 SHAPE_OF_COLOUR = {"orange": "circle", "jaune": "hexagon", "vert": "star", "rouge": "triangle"}
@@ -282,8 +282,9 @@ def analyse(image_rgb: np.ndarray, empty_rgb: np.ndarray, top_camera, base_xy=No
             tolerance: float = SIZE_TOLERANCE, bounds=MAT_BOUNDS_M, ignore_shapes=IGNORED_SHAPES) -> list[PieceInfo]:
     """The pieces seen from above, numbered from left to right as the camera shows them, each with its verdict."""
     infos = []
+    image_rgb = match_brightness(image_rgb, empty_rgb)      # lighting different from the empty photo's: shape, size AND colours are read after it
     # Touching pieces make one big, possibly long blob: no size or shape limit here, split_by_hue cuts it.
-    for blob in pieces_in_top_view(image_rgb, empty_rgb, top_camera, area=(60, 12000), bounds=None, max_aspect=None, match_light=True):
+    for blob in pieces_in_top_view(image_rgb, empty_rgb, top_camera, area=(60, 12000), bounds=None, max_aspect=None):
         for part in split_by_hue(image_rgb, blob.outline_px):
             outline = refine_outline(image_rgb, part)
             hue, saturation = hue_saturation_of(image_rgb, outline)
