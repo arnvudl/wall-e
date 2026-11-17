@@ -103,16 +103,20 @@ def contour_features(outline_px: np.ndarray) -> dict:
     return {"solidity": float(area / hull), "fill": float(area / (np.pi * max(radius, 1e-6) ** 2)), "corners": corners}
 
 
-APEX_MIN_GAP_M = 0.002      # the apex's two sides must be this much more alike than at any other corner, else the apex is not certain
+# The real triangle (measured with a ruler by Arnaud, 17 Nov 2026): isosceles, two sides of 31 mm and a base of 28 mm; the main tip (apex)
+# is the corner opposite the base. The base and the sides differ by 3 mm, which is 2.4 pixels in the top view (7.9 px per cm).
+TRIANGLE_SIDE_MM, TRIANGLE_BASE_MM = 31.0, 28.0
+APEX_MIN_GAP = 0.10         # the best corner must beat the next one by this much (distance between normalised side lengths)
 
 
 def triangle_apex(outline_px: np.ndarray, top_camera) -> tuple[float, float] | None:
-    """The MAIN tip of an isosceles triangle, in metres on the mat: the corner between the two equal sides (opposite the base).
+    """The MAIN tip of the triangle, in metres on the mat, or None when the camera cannot tell.
 
-    The three corners come from the smallest triangle enclosing the outline (steady even when the outline has 4 noisy corners). At each
-    corner the two sides that meet there are compared: at the apex they are equal, at a base corner they are not. When the best corner is
-    not clearly better than the next one (less than 2 mm, about the camera's accuracy on a piece 25 px wide), the apex is not certain and
-    None is returned: no guess. Measured on the 4 local triangles: gaps of 3.0, 2.3, 2.1 and 0.8 mm."""
+    The three corners come from the smallest triangle enclosing the outline (steady even when the outline has 4 noisy corners). The three
+    side lengths, divided by their mean (so the enclosing triangle being a little too big does not matter), are compared with the real
+    triangle's (31, 31, 28 mm) for each of the three corners taken as the apex; the best fit wins. It is only believed when it beats the
+    second best by APEX_MIN_GAP: 3 mm is 2.4 pixels, the measurement noise is of the same order, so on a blurred piece the answer is often
+    "not sure" and the aim stays on the centre (measured on the 4 local triangles: sure 2 times out of 4)."""
     points = np.asarray(outline_px, np.float32).reshape(-1, 1, 2)
     if len(points) < 3:
         return None
@@ -121,10 +125,18 @@ def triangle_apex(outline_px: np.ndarray, top_camera) -> tuple[float, float] | N
     if len(corners) != 3:
         return None
     mat = top_camera.backproject_to_plane(corners, z=PIECE_TOP_Z)[:, :2]
-    sides = [float(np.linalg.norm(mat[i] - mat[(i + 1) % 3])) for i in range(3)]       # side i joins corner i and corner i + 1
-    unlike = [abs(sides[(i - 1) % 3] - sides[i]) for i in range(3)]                      # corner i is between sides i - 1 and i
-    best, second = np.argsort(unlike)[:2]
-    if unlike[second] - unlike[best] < APEX_MIN_GAP_M:
+    sides = np.array([np.linalg.norm(mat[i] - mat[(i + 1) % 3]) for i in range(3)])      # side i joins corner i and corner i + 1
+    if sides.min() < 1e-6:
+        return None
+    measured = sides / sides.mean()
+    wanted = np.array([TRIANGLE_SIDE_MM, TRIANGLE_SIDE_MM, TRIANGLE_BASE_MM]) / ((2 * TRIANGLE_SIDE_MM + TRIANGLE_BASE_MM) / 3)
+    errors = []
+    for apex in range(3):                       # corner `apex` sits between sides apex - 1 and apex; the base is the side opposite
+        layout = np.empty(3)
+        layout[(apex - 1) % 3], layout[apex], layout[(apex + 1) % 3] = wanted
+        errors.append(float(np.linalg.norm(measured - layout)))
+    best, second = np.argsort(errors)[:2]
+    if errors[second] - errors[best] < APEX_MIN_GAP:
         return None
     return float(mat[best][0]), float(mat[best][1])
 

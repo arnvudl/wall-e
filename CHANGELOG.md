@@ -90,7 +90,16 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Mesure des ticks dans Performance** (audit CPU/GPU de Tim, priorité 4) : période des ticks p95 / max, durée de notre pas p95 / max,
   nombre de ticks en retard (plus de 40 ms) sur les 20 dernières secondes. À lire sur la vraie cellule : l'audit n'a pas pu les mesurer.
 
+### Ajouté
+- **Documentation de la chaîne de filtres de détection** (`docs/rapport-technique.md`, section « Détection des pièces : la chaîne de filtres ») :
+  chaque filtre dans l'ordre, avec ses seuils et ce qui a été mesuré, pour que toute l'équipe puisse l'améliorer.
+
 ### Modifié
+- **Pointe principale du triangle reconnue avec les vraies dimensions** (deux côtés de 31 mm, base de 28 mm, mesurés à la règle) : les trois
+  côtés (divisés par leur moyenne) sont comparés au gabarit pour chacun des trois coins pris comme sommet. La base et les côtés ne diffèrent
+  que de 3 mm = 2,4 pixels. Simulation à 0 / 0,5 / 1 / 1,5 pixel de bruit de contour : pointe trouvée 100 / 56 / 40 / 34 % du temps, juste
+  quand trouvée 100 / 100 / 65 / 13 %. Sur les 4 triangles locaux : trouvée 2 fois sur 4. **La caméra seule ne suffit pas** : un repère de
+  contraste sur la pointe (point blanc) la rendrait fiable.
 - **Triangle aim vise la pointe PRINCIPALE** (le sommet entre les deux côtés égaux, comme dans `docs/depose-orientee-et-tcp-ip.md`), plus la
   pointe la plus proche du bras. `triangle_apex` : les trois coins viennent du plus petit triangle qui enveloppe le contour (stable même si le
   contour a 4 coins bruités) ; à chaque coin on compare les deux côtés qui s'y rejoignent. Si le meilleur coin n'est pas meilleur que le suivant

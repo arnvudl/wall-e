@@ -1358,3 +1358,84 @@ hors du tick moteur, délimitation du flux, invalidation des poses et récupéra
 après panne. Les exemples sont fictifs et doivent être acceptés avec les roboticiens.
 Sources et vérifications à faire sont regroupées dans ce document. Cette rédaction
 n'implémente ni mouvement orienté ni serveur TCP et ne valide aucune précision matérielle.
+
+## Détection des pièces : la chaîne de filtres — 17 novembre 2026
+
+Cette section décrit, dans l'ordre, ce que le programme applique à l'image du dessus (`robot_control/target/conformity.py`, fonction
+`analyse`, et `masking.py`) puis ce qu'il ajoute avant de prendre une pièce. Les valeurs sont celles du code ; les mesures viennent des
+images locales (premières images des 4 jeux `MULTI_*` et des 9 photos guidées de l'étoile), lues sans modifier les enregistrements.
+Principe : **la forme décide si c'est une pièce, la couleur dit laquelle.** Cercle et hexagone se ressemblent trop (remplissage 0,87 contre
+0,83) pour se passer de la couleur.
+
+### Étape 0. Éclairage (`match_brightness`)
+
+Avant toute comparaison, l'image est ramenée à l'éclairage de la photo de la cellule vide, canal par canal et endroit par endroit : le
+rapport image / photo vide est estimé sur une image 8 fois plus petite, avec une médiane de 9 pixels (plus large qu'une pièce, donc une
+pièce n'est pas prise pour de la lumière), lissé (sigma 2), puis l'image est divisée par cette carte. Mesuré sur les 25 pièces conformes
+locales avec 8 éclairages simulés : 25/25 reconnues pour la même lumière, ×0,6, ×0,75, un dégradé 0,6 → 1,1 et un éclairage froid et faible ;
+24/25 avec une lampe chaude ; 19/25 à ×1,3 et 20/25 avec un spot (pixels saturés). Un gain global unique (médiane de l'image) donnait 15/25
+avec une fenêtre d'un côté et 0/25 avec un spot. Sans correction, presque aucune pièce n'était vue dès que la lumière changeait : le seuil
+absolu de 25 niveaux est proche de l'écart de l'étoile verte avec le tapis (environ 30).
+
+### Étape 1. Ce qui diffère de la cellule vide (`pieces_in_top_view`)
+
+Un pixel est « changé » si l'un de ses canaux diffère de la photo vide de plus de **25 niveaux**. Ouverture 3 × 3 (retire les points isolés),
+fermeture 5 × 5 (comble les trous), contours extérieurs, surface de 60 à 12 000 pixels. Les pièces qui se touchent forment une seule tache.
+
+### Étape 2. Couper une tache en pièces (`split_by_hue`)
+
+Dans une tache, on isole les pixels de chaque famille de teinte (orange 14, jaune 28, vert 82, rouge 0 en teinte OpenCV 0-179, écart
+admis ±9) saturés à au moins **60** ; une famille doit couvrir au moins **70 pixels** pour compter comme une pièce. Puis `refine_outline`
+reprend le contour d'après la couleur propre de la pièce (distance Lab de 22 à la couleur médiane, jamais plus de 4 pixels au-delà de la tache).
+
+### Étape 3. Filtres communs à toute pièce, dans cet ordre
+
+| Filtre | Seuil | Ce qu'il écarte |
+|---|---|---|
+| Saturation de la pièce | au moins 60 | le bras blanc, le câble noir, la boîte |
+| Zone de prise | x 0 à 0,26 m, y -0,26 à -0,06 m | tout ce qui est hors de la zone d'alimentation |
+| Dégagement du bras | plus de 5 cm de l'axe pied du bras - pince au repos | morceaux de pince, câbles du bras |
+| Surface | 120 à 1500 mm² | poussière, grandes taches |
+| Largeur et allongement | côté court au moins 8 pixels, long au plus 3,5 fois le court | un ruban adhésif, un fil |
+| Solidité (surface / enveloppe convexe) | au moins 0,5 | un câble qui serpente (moins de 0,4) |
+
+### Étape 4. Identité et verdict de la pièce
+
+La couleur donne la forme annoncée (orange : cercle, jaune : hexagone, vert : étoile, rouge : triangle). Le contour doit ensuite la confirmer :
+
+| Forme | Contrôle de forme | Valeurs mesurées sur les pièces locales |
+|---|---|---|
+| Cercle et hexagone | « ronds » : solidité au moins 0,88 et remplissage au moins 0,65 (surface / cercle englobant) | solidité 0,94-0,98 |
+| Cercle | remplissage au moins 0,83 (sinon refusé : « forme ») | 0,87-0,91 |
+| Hexagone | remplissage au plus 0,86 (sinon refusé) | 0,82-0,84 |
+| Triangle | pas rond (remplissage sous 0,65) et solidité au moins 0,80, au plus 4 coins à 4 % du périmètre | solidité 0,90-0,96, remplissage 0,49-0,53, 3 coins |
+| Étoile | **5e harmonique du rayon** au moins 0,06 (voir ci-dessous) | 0,094-0,141 ; triangle, hexagone, cercle au plus 0,03 |
+
+Entre 0,83 et 0,86 de remplissage, un rond est accepté comme cercle ou comme hexagone : on ne refuse que les cas nets. La **taille** compare la
+surface à la référence de la forme (cercle 527, hexagone 458, étoile 332, triangle 322 mm²) avec la tolérance réglée sur la page (17 % en
+séance le 17 novembre ; 2 mm de plus sur chaque dimension font environ +16 % de surface).
+
+**L'étoile verte** est le cas difficile : le tapis est vert aussi, une ombre ou une frange de couleur peut ressembler à une étoile. Une pièce
+verte doit donc (1) avoir une forme d'étoile : la distance du centre au contour en fonction de l'angle (90 secteurs) a une 5e harmonique
+d'au moins 0,06 de son rayon moyen, et (2) se détacher du tapis alentour, en **rapport** et non en valeur absolue : luminosité au moins
+1,10 fois et saturation au moins 1,35 fois celles d'un anneau de tapis autour de la pièce (réel : 1,21 à 1,36 et 1,62 à 2,69). Sinon la tache
+est écartée sans passer par la poubelle. Les 13 vraies étoiles locales passent ; la fausse étoile signalée à l'école n'a pas pu être
+reproduite (image brute non gardée à l'époque ; elle l'est maintenant dans `robot_control_data/auto/raw.jpg`).
+
+### Étape 5. Après `analyse`
+
+1. **Contrôle par la caméra Paysage** (`crosscheck.py`) : le centre de la pièce est projeté dans la vue de côté ; autour (rayon 22 pixels), on
+   compte les pixels de la bonne couleur qui diffèrent de la photo vide. Réelles : 154 à 654 ; endroits sans pièce : 0 à 40 ; seuil 90. Le vert
+   n'est pas jugé (tapis vert). Si Paysage ne confirme aucune pièce, le contrôle est ignoré.
+2. **File d'attente** (`queue.py`) : une pièce déjà dans la zone d'échange ou la poubelle sort de la file ; les autres sont triées de la plus
+   proche du pied du bras à la plus éloignée ; une pièce échouée plus de fois que le nombre d'essais est mise de côté.
+3. **Pointe du triangle** (`triangle_apex`) : le triangle réel a deux côtés de 31 mm et une base de 28 mm (mesurés à la règle). La base et les
+   côtés ne diffèrent que de 3 mm, soit 2,4 pixels (7,9 pixels par cm sur le tapis). Simulation, bruit de contour de 0 / 0,5 / 1 / 1,5 pixel :
+   pointe trouvée 100 / 56 / 40 / 34 % du temps, juste quand trouvée 100 / 100 / 65 / 13 %. Au bruit réel d'une image floue, **la caméra ne
+   suffit pas à reconnaître la pointe principale** ; la visée reste alors au centre. Piste : un repère de contraste sur la pointe (point blanc).
+
+### Ce que ces filtres ne couvrent pas
+
+Un câble vert qui aurait par hasard 5 pointes ; une pièce à moitié cachée par le bras ; un changement d'éclairage au-delà de ±30 % (refaire la
+photo de la cellule vide) ; des pièces qui se touchent et ont la même couleur. L'effet de tout cela sur la prise elle-même n'est pas mesuré :
+le modèle reçoit l'image brute, seule la détection est corrigée.

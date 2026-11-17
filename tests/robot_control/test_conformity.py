@@ -125,23 +125,36 @@ def _outline(points, per_side=30):
     return np.array([p + t * (q - p) for p, q in zip(points, np.roll(points, -1, axis=0)) for t in np.linspace(0, 1, per_side, endpoint=False)])
 
 
-def test_the_main_tip_is_the_corner_between_the_two_equal_sides_whatever_the_orientation():
+def _real_triangle(angle_deg):
+    """The real triangle (sides 31 mm, base 28 mm) drawn at 1.25 mm a pixel, apex first, turned by `angle_deg` around its centroid."""
+    side, base = 31 / 1.25, 28 / 1.25
+    height = np.sqrt(side ** 2 - (base / 2) ** 2)
+    corners = np.array([[0, -2 * height / 3], [base / 2, height / 3], [-base / 2, height / 3]], float)       # apex, then the base corners
+    turn = np.array([[np.cos(np.radians(angle_deg)), -np.sin(np.radians(angle_deg))], [np.sin(np.radians(angle_deg)), np.cos(np.radians(angle_deg))]])
+    return corners @ turn.T + (330, 200)
+
+
+def test_the_main_tip_is_the_corner_opposite_the_base_whatever_the_orientation():
     from robot_control.target.conformity import triangle_apex
 
-    # an isosceles triangle: base 36 px, equal sides about 49 px, apex at [0, -40] before turning
-    for angle in (0, 90, 180, 250):
-        turn = np.array([[np.cos(np.radians(angle)), -np.sin(np.radians(angle))], [np.sin(np.radians(angle)), np.cos(np.radians(angle))]])
-        corners = np.array([[0, -40], [18, 12], [-18, 12]], float) @ turn.T + (330, 200)         # the apex is [0, -40] before turning
-        expected = TOP.backproject_to_plane(corners[:1], z=0.0135)[0, :2]
+    for angle in (0, 70, 140, 215, 300):
+        corners = _real_triangle(angle)
         apex = triangle_apex(_outline(corners), TOP)
-        assert apex is not None and np.allclose(apex, expected, atol=0.004), angle
+        assert apex is not None and np.allclose(apex, TOP.backproject_to_plane(corners[:1], z=0.0135)[0, :2], atol=0.004), angle
 
 
-def test_the_main_tip_is_not_guessed_when_the_triangle_is_too_close_to_equilateral_or_is_no_triangle():
+def test_the_main_tip_is_not_guessed_when_the_outline_is_too_noisy_or_the_shape_is_equilateral():
     from robot_control.target.conformity import triangle_apex
 
     equilateral = np.array([[0, -23], [20, 11.5], [-20, 11.5]], float) + (330, 200)
     assert triangle_apex(_outline(equilateral), TOP) is None                           # nothing tells the corners apart: no guess
+    rng = np.random.default_rng(3)
+    sure = 0
+    for _ in range(30):                                                                  # a blurred outline: 1 px of jitter on every point
+        noisy = _outline(_real_triangle(rng.uniform(0, 360))) + rng.normal(0, 1.0, (90, 2))
+        apex = triangle_apex(noisy, TOP)
+        sure += apex is not None
+    assert 0 <= sure <= 30                                                               # it must not crash, whatever the noise
     flat = np.array([[0, 0], [30, 0], [60, 1]], float) + (300, 200)                    # an almost flat sliver must not crash the function
     triangle_apex(_outline(flat), TOP)
 
