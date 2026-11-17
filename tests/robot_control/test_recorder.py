@@ -49,3 +49,16 @@ def test_keep_moves_the_recording_and_delete_goes_to_the_recycle_bin(tmp_path):
     recorder.stop()
     recorder.delete(second)
     assert recycled == [tmp_path / "_pending" / second]            # never an outright deletion
+
+
+def test_events_are_kept_with_their_tick_and_nothing_is_noted_when_not_recording(tmp_path):
+    recorder = Recorder(tmp_path, every=1)
+    recorder.note({"event": "piece"})                               # not started: nothing
+    identifier = recorder.start()
+    recorder.add(obs(1), np.zeros(6))
+    recorder.add(obs(2), np.zeros(6))
+    recorder.note({"event": "piece", "shape": "hexagon", "centre_mm": [110.0, -170.0]})
+    recorder.add(obs(3), np.zeros(6))
+    recorder.stop()
+    episode = json.loads((tmp_path / "_pending" / identifier / "episode.json").read_text(encoding="utf-8"))
+    assert episode["events"] == [{"tick": 2, "event": "piece", "shape": "hexagon", "centre_mm": [110.0, -170.0]}]

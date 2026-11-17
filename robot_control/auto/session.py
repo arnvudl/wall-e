@@ -186,11 +186,17 @@ class SessionLoop:
         kwargs = {} if prepared is None else {'prepared_drop': prepared}
         self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim, **kwargs)
         lower = float(self.runtime.snapshot()['settings'].get('grasp_lower', 0.0)) if self.runtime is not None else 0.0
+        started_target = None if getattr(self.trial, "target", None) is None else [round(float(v), 2) for v in np.asarray(self.trial.target).ravel()]
         if lower > 0 and getattr(self.trial, "target", None) is not None:     # « Grasp lower »: aim lower than the translator says
             from robot_control.target.trial import _kinematics
 
             self.trial.target = lower_posture(self.trial.target, np.asarray(obs_frame["observation.state"], np.float32), lower / 1000.0, _kinematics())
             self.log(f"Posture cible abaissée de {lower:g} mm.")
+        if self.recorder is not None and self.recorder.active:        # what this approach was about, for reading the recording afterwards
+            self.recorder.note({"event": "piece", "shape": getattr(piece, "shape", None), "conform": getattr(piece, "conform", None), "case": case,
+                                "centre_mm": [round(float(v) * 1000, 1) for v in piece.centre_m], "aim_mm": [round(float(v) * 1000, 1) for v in aim],
+                                "target_posture": started_target, "target_posture_used": None if getattr(self.trial, "target", None) is None else
+                                [round(float(v), 2) for v in np.asarray(self.trial.target).ravel()], "grasp_lower_mm": lower})
         base = getattr(piece, "roll_base", None)                      # a triangle's roll, if asked on the page (grasp_roll.py)
         self.roll_candidates = None if base is None else roll_candidates(base)
         self._roll_gap = 0.0

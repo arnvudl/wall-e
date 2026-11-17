@@ -7,7 +7,7 @@ Light on the processor: the control loop only copies the pictures every `every` 
 (JPEG, outside the Python lock) and writes them. States and orders are tiny and stay in memory until Stop. If the thread falls
 behind, pictures are dropped (counted), never the control loop slowed.
 
-Layout of one recording:  <id>/episode.json  (meta, one row per tick: tick, phase, task, state, action, image index or null)
+Layout of one recording:  <id>/episode.json  (meta, events: one per piece started (where it was, what was aimed at), one row per tick: tick, phase, task, state, action, image index or null)
                           <id>/images/<camera>/000000.jpg ...  (the cameras' own pictures, not erased)
 """
 
@@ -41,6 +41,7 @@ class Recorder:
         self.active = False
         self.dropped = 0
         self._rows: list[dict] = []
+        self._events: list[dict] = []
         self._ticks = 0
         self._images = 0
         self._folder: Path | None = None
@@ -57,7 +58,7 @@ class Recorder:
         identifier = time.strftime("%Y%m%d-%H%M%S")
         self._folder = self.pending_dir / identifier
         (self._folder / "images").mkdir(parents=True, exist_ok=True)
-        self._rows, self._ticks, self._images, self.dropped = [], 0, 0, 0
+        self._rows, self._events, self._ticks, self._images, self.dropped = [], [], 0, 0, 0
         self._started, self._meta = time.time(), dict(meta or {})
         self._queue = queue.Queue(maxsize=60)
         self._thread = threading.Thread(target=self._write_images, daemon=True)
@@ -84,6 +85,11 @@ class Recorder:
                            "action": [round(float(v), 3) for v in np.asarray(action).ravel()[:6]]})
         self._ticks += 1
 
+    def note(self, event: dict) -> None:
+        """A fact about the moment (which piece, where, what was aimed at), kept with the tick it happened at. Cheap: a dict in a list."""
+        if self.active:
+            self._events.append({"tick": self._ticks, **event})
+
     def _write_images(self) -> None:
         while True:
             item = self._queue.get()
@@ -108,7 +114,7 @@ class Recorder:
         seconds = round(time.time() - self._started, 1)
         info = {"id": self._folder.name, "seconds": seconds, "images": self._images, "ticks": self._ticks, "dropped": self.dropped}
         (self._folder / "episode.json").write_text(
-            json.dumps({"meta": {**self._meta, **info, "every": self.every}, "rows": self._rows}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"meta": {**self._meta, **info, "every": self.every}, "events": self._events, "rows": self._rows}, ensure_ascii=False), encoding="utf-8")
         self._rows = []
         return info
 

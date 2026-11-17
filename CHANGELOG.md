@@ -126,7 +126,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Entrée la prend (la commande `vide` demande alors de retirer les pièces, bras au repos), `s` garde l'ancienne ; si la photo échoue, la cellule ne démarre pas.
   Poser les pièces **après** l'ouverture de la page.
 
+### Observé
+- **Toutes les pièces, un enregistrement de 223 s (9 approches, 2 réussies)** : réussites selon la distance de la pièce au pied du bras : moins de 200 mm 1/1, de 200 à 250 mm 1/3, plus de
+  250 mm **0/5**. Au plus près, la pince est à 0-5 mm du centre selon la cinématique partout, et ferme à -6 à +3 mm de hauteur : l'écart n'est pas visible dans les chiffres de position. L'asservissement
+  des moteurs prend du retard quand le bras est tendu : commande moins mesure de -1,3 à -2,0° à l'épaule et -1,2 à -1,8° au coude au-delà de 240 mm, contre -0,1° à 193 mm. Dans les démonstrations, l'écart
+  entre la cinématique et la position vue par la caméra grandit un peu avec la distance (médiane +2,6 mm et -8 à +12 mm au-delà de 250 mm, +0,4 mm et -5 à +5 mm entre 170 et 210 mm). Cause pas établie.
+
 ### Ajouté
+- **Les enregistrements notent la pièce de chaque approche** (`Recorder.note`, champ `events` de `episode.json`) : forme, conformité, case, position de la pièce et visée en mm, posture cible donnée au modèle
+  et posture réellement utilisée (après « Grasp lower »). Pour analyser la profondeur selon la distance sans refaire la détection sur les images.
 - **Grasp lower : descendre la cible de N mm (0 à 30, 0 par défaut)** (`drops.lower_posture`, champ dans Grasp). La posture cible donnée au modèle (les quatre angles du traducteur) est
   abaissée de N mm au début de chaque pièce : seuls `shoulder_lift` et `elbow_flex` changent (résolution 2 × 2 sur un jacobien, comme le transport surélevé), le déplacement latéral reste sous
   2 mm, au plus 12 unités sur une articulation ; le journal l'écrit. Vérifié par la cinématique sur trois positions (10 mm demandés, 10 ± 1,5 obtenus). **Pas essayé sur le bras.** Les mesures du

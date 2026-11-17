@@ -262,3 +262,23 @@ def test_grasp_lower_lowers_the_target_posture_given_to_the_model_when_a_piece_s
     before = kin.tool_point(np.array([*target, 20.0, 0.5]))[2]
     after = kin.tool_point(np.array([*loop.trial.target, 20.0, 0.5]))[2]
     assert before - after == __import__("pytest").approx(0.008, abs=0.002) and any("abaissée" in line for line in logged)
+
+
+def test_the_recording_notes_which_piece_each_approach_is_about(tmp_path):
+    from robot_control.auto.recorder import Recorder
+    from robot_control.auto.state import write_json
+
+    class Hexagon(Piece):
+        shape, conform = "hexagon", True
+
+    loop, _, _ = make_loop(tmp_path)
+    loop.recorder = Recorder(tmp_path / "rec", every=1)
+    loop.record_file = tmp_path / "record.json"
+    write_json(loop.record_file, {"want": True, "decision": None})
+    loop.step(frame(), erase)                                         # the poll starts the recording
+    loop.bridge.submit(Hexagon(), "case_2_1")
+    loop.step(frame(), erase)
+    events = loop.recorder._events
+    assert len(events) == 1 and events[0]["shape"] == "hexagon" and events[0]["case"] == "case_2_1"
+    assert events[0]["centre_mm"] == [100.0, -150.0] and events[0]["aim_mm"] == [100.0, -150.0]
+    loop.recorder.stop()
