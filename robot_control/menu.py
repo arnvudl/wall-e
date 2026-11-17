@@ -72,13 +72,20 @@ PREPARE_STEPS = [
 
 
 def _launch(input_fn, run_command) -> None:
-    """Check the arm, align the cameras, then start the automatic mode. The leader arm is never needed here."""
+    """Check the arm, align the cameras, photograph the empty cell, then start the automatic mode. The leader arm is never needed here.
+    The empty-cell photo is the background of the detection and of the lighting correction: a fresh one at every start keeps both right."""
     for label, argv in PREPARE_STEPS:
         print(paint("step", f"\n{label}…"))
         if _run(run_command, argv):
             print(paint("bad", "\nArrêté : corrigez ce point puis relancez 1."))
             return
-    print(paint("ok", "\nPrêt. Démarrage de la cellule."))
+    print(paint("step", "\nPhoto de la cellule vide…"))
+    answer = input_fn("Photo de la cellule vide au démarrage : Entrée = oui, s = garder l'ancienne : ").strip().lower()
+    if answer != "s":
+        if _run(run_command, ["vide"]):
+            print(paint("bad", "\nArrêté : la photo de la cellule vide a échoué. Corrigez ce point puis relancez 1."))
+            return
+    print(paint("ok", "\nPrêt. Démarrage de la cellule. Posez les pièces quand la page est ouverte."))
     _run(run_command, ["auto", *ARMS])             # stars are handled like the other pieces
 
 

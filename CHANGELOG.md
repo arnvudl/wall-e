@@ -104,6 +104,12 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   limites, la reproduction, et **21 références** citées dans le texte. L'ancienne version reste dans l'historique Git. Les renvois « section 9.3 » de
   `README.md`, `docs/strategie.md` et `docs/seance-2026-11-16.md` pointent maintenant vers la section 10.
 
+### Modifié
+- **Le menu 1 prend la photo de la cellule vide à chaque démarrage** (après les moteurs, le garde-fou et le recalage des caméras, avant la cellule) :
+  elle sert de fond à la détection et de référence à la correction d'éclairage, donc une photo du jour garde les deux justes (lumière du jour, exposition, caméra bougée).
+  Entrée la prend (la commande `vide` demande alors de retirer les pièces, bras au repos), `s` garde l'ancienne ; si la photo échoue, la cellule ne démarre pas.
+  Poser les pièces **après** l'ouverture de la page.
+
 ### Corrigé
 - **Hexagone jaune non détecté près du bord gauche de la zone d'alimentation** (signalé le 17 novembre). Mesure sur la capture : le coeur de la pièce
   était teinte 36, saturation 27, valeur 255 (bord : 29, 56, 251 ; tapis : saturation 61, valeur 123) : la pièce jaune est **brûlée par la lumière** et le filtre
