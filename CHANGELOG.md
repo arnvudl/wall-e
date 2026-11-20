@@ -4,6 +4,20 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-20
+
+### Ajouté
+- **ADR-001, étapes 1 et 2 (branche `andrej/twin-reach`, hors bras, rien d'envoyé)** : `scripts/fit_arm_pose.py --sag --no-write` (affaissement Δq = c·couple de gravité, en plus du recalage du pied),
+  `scripts/translator_v3.py` (traducteur par cinématique inverse sur le jumeau recalé, validé en cachant des zones du tapis), `scripts/servo_load_analysis.py`. Tests : `test_twin_sag_fit.py`.
+
+### Observé
+- **L'affaissement structurel ne se confirme pas** : avec `--sag`, l'erreur passe de 5,0 à 4,5 mm (par axe) mais les coefficients (14 et -37 deg/N·m) et les décalages des zéros (19° et -15°) sont absurdes
+  (ils se compensent). L'erreur au bout de la pince ne grandit pas avec la portée (8,1 mm au-delà de 250 mm, 9,6 mm entre 200 et 250 mm). Cause de l'écart commande/mesure : plutôt l'asservissement (P=16, I=0),
+  pas la géométrie. À noter : le recalage actuel donne 5,2 mm par axe (≈ 9 mm en 3D) ; le 9,9 mm de `arm_base.json` date du 23 octobre et n'est pas la même mesure.
+- **Traducteur v3 (IK)** sur 364 points de prise et de dépose, zones cachées : erreur au bout de la pince médiane 6,5 à 8,4 mm (90e centile 9,7 à 12,5 mm), contre 37 à 52 mm pour un polynôme degré 2 ajusté
+  sur les mêmes points. **Limites** : ce polynôme est réajusté sur toute la plage (x de 0,05 à 0,52 m), pas le v2 de production (zone x 0,04-0,18) ; ce n'est pas encore comparé au v2 sur sa zone ;
+  l'objectif < 5 mm n'est pas atteint (limite du recalage) ; erreurs en degrés non comparables (plusieurs postures atteignent le même point). Jamais essayé sur le bras.
+
 ## 2026-11-17
 
 ### Ajouté

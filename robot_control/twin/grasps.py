@@ -62,16 +62,17 @@ def fit_arm_pose(
     offset_sigma_deg: float = 8.0,
     tool_sigma_m: float = 0.03,
     point_sigma_m: float = 0.005,
+    sag_sigma: float = 3.0,
 ) -> PoseFit:
     """Least squares on theta so that `forward(theta, state)` meets each target. Joint offsets and tool point are
-    pulled gently towards zero (they are corrections, not free parameters)."""
+    pulled gently towards zero (they are corrections, not free parameters). Optional theta[11:14]: sag, degrees per N.m of gravity torque."""
     start = np.asarray(start, float)
 
     def residuals(theta, with_prior=True):
         out = [(forward(theta, p.state) - p.target) / point_sigma_m for p in points]
         out = np.concatenate(out) if out else np.zeros(0)
         if with_prior:
-            out = np.concatenate([out, theta[3:8] / offset_sigma_deg, theta[8:11] / tool_sigma_m])
+            out = np.concatenate([out, theta[3:8] / offset_sigma_deg, theta[8:11] / tool_sigma_m, theta[11:] / sag_sigma])
         return out
 
     def rms_mm(theta):
