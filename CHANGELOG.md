@@ -10,6 +10,14 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **ADR-001, étapes 1 et 2 (branche `andrej/twin-reach`, hors bras, rien d'envoyé)** : `scripts/fit_arm_pose.py --sag --no-write` (affaissement Δq = c·couple de gravité, en plus du recalage du pied),
   `scripts/translator_v3.py` (traducteur par cinématique inverse sur le jumeau recalé, validé en cachant des zones du tapis), `scripts/servo_load_analysis.py`. Tests : `test_twin_sag_fit.py`.
 
+### Ajouté (suite)
+- **Traducteur v3 branché, désactivé par défaut** (`robot_control/target/ik_translator.py`, `calibration/traducteur_v3.json`) : même interface que le v2. Activer avec la variable d'environnement
+  `SO101_TRANSLATOR=v3` avant `so101 auto` ou le jumeau ; la session écrit « Traducteur : v3 » dans son journal. Sans la variable, rien ne change. Jamais essayé sur le bras.
+- **Comparaison v2 / v3** (`scripts/translator_v3.py`, erreur au bout de la pince, zones entières cachées) : **dans la zone du v2** (219 points) : v2 livré médiane 5,0 mm / 90e centile 8,7 (favorable : ajusté sur
+  ces démonstrations) ; v2 réajusté sur sa zone avec zones cachées 18,4 / 35,9 ; v3 8,4 / 12,5. **Sur tout le tapis** (364 points) : v2 livré 90e centile 434 mm (il extrapole n'importe où) ; v3 6,8 / 12,0 mm.
+  **Conclusion** : le v3 ne bat pas le v2 livré dans sa zone ; il généralise mieux sur des zones jamais vues et couvre tout le tapis. Les postures v2 et v3 y diffèrent de 1 à 9° : ne pas attendre d'elles seules la
+  correction du « 0/5 au-delà de 250 mm », dont la cause probable reste l'asservissement (P=16, I=0).
+
 ### Observé
 - **L'affaissement structurel ne se confirme pas** : avec `--sag`, l'erreur passe de 5,0 à 4,5 mm (par axe) mais les coefficients (14 et -37 deg/N·m) et les décalages des zéros (19° et -15°) sont absurdes
   (ils se compensent). L'erreur au bout de la pince ne grandit pas avec la portée (8,1 mm au-delà de 250 mm, 9,6 mm entre 200 et 250 mm). Cause de l'écart commande/mesure : plutôt l'asservissement (P=16, I=0),

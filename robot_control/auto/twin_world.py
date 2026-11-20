@@ -59,7 +59,8 @@ class TwinWorld:
 
         self.sim, self.scene = TwinSim(), load_scene()
         self.chunks = SmolVLAChunks(model, device=device, noise_scale=noise, near_noise_scale=near_noise)
-        self.translator, self.paths = Translator.load(TRANSLATOR_FILE), load_paths()
+        from robot_control.target.ik_translator import load_translator
+        self.translator, self.paths = load_translator(), load_paths()
         self.mode, self.latency, self.timeout = mode, max(1, round(latency_s * 30)), grasp_timeout_s
         self.pieces = {shape: tuple(xy) for shape, xy in pieces.items()}
         self.layout = load_twin_cameras(ROOT / "calibration" / "twin" / "cameras.json").layout

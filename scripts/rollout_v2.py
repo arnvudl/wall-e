@@ -120,7 +120,10 @@ def make_builder(log=print):
     from robot_control.twin.store import load_twin_cameras
     from robot_control.modes.target_prep import TRANSLATOR_FILE
 
-    translator = Translator.load(TRANSLATOR_FILE)
+    from robot_control.target.ik_translator import load_translator
+
+    translator = load_translator()      # v2 polynomial unless SO101_TRANSLATOR=v3
+    log('Traducteur : ' + ('v3 (cinématique inverse)' if hasattr(translator, 'theta') else 'v2 (polynôme)') + '.')
     empties = load_empty_cells()
     if not empties:
         log("Pas de photo de la cellule vide (so101 vide) : rien ne sera effacé.")
