@@ -277,3 +277,33 @@ def test_saved_settings_are_what_a_new_session_starts_with(tmp_path):
     (tmp_path / 'saved-settings.json').write_text('{"speed": 9}', encoding='utf-8')            # a file no longer valid is ignored
     assert load_saved_settings(tmp_path) == {}
     assert RuntimeTuning(tmp_path, {**INITIAL, **saved}, supports_target=True).snapshot()['settings']['triangle_aim'] == 0.5
+
+
+def test_write_json_waits_long_enough_for_a_slow_reader_and_cleans_up_when_it_gives_up(tmp_path, monkeypatch):
+    from robot_control.auto import state
+    real, failures = state.os.replace, {'left': 12}
+
+    def busy(source, target):
+        if failures['left']:
+            failures['left'] -= 1
+            raise PermissionError('antivirus or page still holds the destination')
+        return real(source, target)
+
+    monkeypatch.setattr(state.os, 'replace', busy)
+    monkeypatch.setattr(state.time, 'sleep', lambda _s: None)
+    state.write_json(tmp_path / 'state.json', {'value': 1})          # 12 refusals in a row are survived
+    assert json.loads((tmp_path / 'state.json').read_text(encoding='utf-8')) == {'value': 1}
+
+    monkeypatch.setattr(state.os, 'replace', lambda *_: (_ for _ in ()).throw(PermissionError('held')))
+    with pytest.raises(PermissionError):
+        state.write_json(tmp_path / 'other.json', {'value': 2})
+    assert not list(tmp_path.glob('.*.tmp'))                          # no temporary file left behind
+
+
+def test_a_display_state_that_cannot_be_written_never_stops_the_arm(tmp_path, monkeypatch):
+    from robot_control.auto import state
+    auto = state.AutoState(tmp_path)
+    monkeypatch.setattr(state, 'write_json', lambda *_: (_ for _ in ()).throw(PermissionError('held')))
+    auto.set(status='marche')                                         # must not raise inside the motor loop
+    auto.log('une ligne')
+    assert auto.data['status'] == 'marche' and auto.save_errors == 2

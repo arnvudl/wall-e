@@ -22,20 +22,28 @@ AUTO_DIR = Path(__file__).resolve().parents[2] / "robot_control_data" / "auto"
 GREEN, RED, YELLOW, GREY = (60, 200, 90), (230, 60, 60), (255, 220, 40), (150, 150, 150)
 
 
+WRITE_ATTEMPTS = 16
+
+
 def write_json(path: Path, data: dict) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
     temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    # Windows can briefly deny replacement while the page reads the destination.
-    for attempt in range(6):
+    # Windows can deny replacement while the page, the antivirus or the indexer reads the destination:
+    # retry for about half a second (backoff 2 ms, 4 ms ... capped at 50 ms), then give up cleanly.
+    for attempt in range(WRITE_ATTEMPTS):
         try:
             os.replace(temporary, path)
-            break
+            return
         except PermissionError:
-            if attempt == 5:
+            if attempt == WRITE_ATTEMPTS - 1:
+                try:
+                    temporary.unlink()
+                except OSError:
+                    pass
                 raise
-            time.sleep(.001 * (attempt + 1))
+            time.sleep(min(.05, .002 * 2 ** attempt))
 
 
 def read_json(path: Path, default: dict) -> dict:
@@ -65,6 +73,7 @@ class AutoState:
 
     def __init__(self, folder: Path = AUTO_DIR, keep_lines: int = 12):
         self._lock = threading.RLock()
+        self.save_errors = 0                 # state.json writes refused by Windows (skipped, never fatal)
         self._comparison = None
         self.folder = Path(folder)
         self.keep_lines = keep_lines
@@ -133,9 +142,14 @@ class AutoState:
             self.save()
 
     def save(self) -> None:
+        """state.json is only what the page shows: a write refused by Windows is skipped (the next save retries),
+        it must never stop the motor loop."""
         with self._lock:
             self.data["updated"] = time.time()
-            write_json(self.state_file, self.data)
+            try:
+                write_json(self.state_file, self.data)
+            except OSError:
+                self.save_errors += 1
 
     def record_delivery(self, event: dict) -> None:
         """Keep an append-only coordinate history outside the 12-line UI journal."""

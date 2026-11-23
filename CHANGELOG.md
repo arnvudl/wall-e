@@ -22,6 +22,14 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   et le budget de la première version sont recopiés une fois, jamais remis à zéro ; les anciens fichiers restent.
   Tests avec fournisseur simulé ; pas d'appel Gemini réel ni d'essai avec le bras.
 
+### Corrigé
+- **Session arrêtée par « PermissionError [WinError 5] … state.json »** (signalé le 23 novembre, 16 h 47, 1re pièce) :
+  Windows refusait de remplacer `state.json` pendant qu'un autre programme le lisait (la page, l'antivirus ou
+  l'indexation). Le remplacement est maintenant réessayé pendant environ 0,5 s au lieu de 15 ms ; s'il échoue
+  encore, l'affichage de la page n'est pas mis à jour cette fois-là (compteur `save_errors`) et la session continue :
+  un fichier d'affichage ne peut plus arrêter la boucle du bras. Les autres fichiers (réglages, budget…) signalent
+  toujours l'erreur. Le fichier temporaire n'est plus laissé derrière. Tests hors matériel uniquement.
+
 ### Modifié
 - **« Lancer la cellule » (menu 1) ne teste plus le bras** : plus de test des moteurs ni de garde-fou (petit mouvement
   de chaque articulation et de la pince) à chaque démarrage, et le mode automatique ne demande plus un garde-fou de
