@@ -34,9 +34,10 @@ hf auth login
 so101
 ```
 
-Dans le menu, la première fois : **5. Plus → 4. Installer ce PC** (calibrations des bras du dépôt,
-ports, caméras reconnues automatiquement). Ensuite, à chaque séance : **1. Préparer la séance**
-(moteurs, garde-fou, recalage des caméras), puis **2. Enregistrer** (le plan v2 avec les compteurs).
+Dans le menu, la première fois : **4. Plus → 2. Installer ce PC** (calibrations des bras du dépôt,
+ports, caméras reconnues automatiquement). Ensuite, à chaque séance : **1. Lancer la cellule** (recalage des
+caméras, photo de la cellule vide, mode automatique). Pour tester le bras (moteurs, puis petit mouvement de chaque
+articulation et de la pince) : **4. Plus → 4. Tester le bras**, à faire après un choc, un câble rebranché ou un doute.
 
 Ne **jamais recalibrer** les bras sur un nouveau PC : les modèles ont appris avec les
 calibrations versionnées dans [`calibration/`](calibration/).

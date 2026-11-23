@@ -35,10 +35,9 @@ def test_help_and_unknown_choices_run_nothing():
     assert _run(["h", "zzz", "q"]) == []
 
 
-def test_launch_checks_the_arm_aligns_the_cameras_photographs_the_empty_cell_then_starts():
+def test_launch_aligns_the_cameras_photographs_the_empty_cell_then_starts_without_moving_the_arm_first():
+    # Motor and gripper tests moved to Plus: the cell starts straight away (decided by Arnaud, 23 Nov).
     assert _run(["1", "", "q"]) == [
-        ["motors", "--id", "mon_bras_follower"],
-        ["check", "--id", "mon_bras_follower"],
         ["cameras", "--align"],
         ["vide"],
         ["auto", *FOLLOWER],
@@ -46,16 +45,21 @@ def test_launch_checks_the_arm_aligns_the_cameras_photographs_the_empty_cell_the
 
 
 def test_launch_can_keep_the_old_empty_cell_photo_and_stops_if_the_new_one_fails():
-    assert _run(["1", "s", "q"])[-2:] == [["cameras", "--align"], ["auto", *FOLLOWER]]
+    assert _run(["1", "s", "q"]) == [["cameras", "--align"], ["auto", *FOLLOWER]]
     calls = _run(["1", "", "q"], codes={"vide": 1})
     assert calls[-1] == ["vide"]                                   # a failed photo: the cell does not start on a stale background without being told
 
 
 def test_launch_stops_at_the_first_failure_and_does_not_start():
-    assert _run(["1", "", "q"], codes={"check": 1}) == [
+    assert _run(["1", "", "q"], codes={"cameras": 1}) == [["cameras", "--align"]]
+
+
+def test_arm_tests_are_one_entry_in_plus():
+    assert _run(["4", "4", "q"]) == [
         ["motors", "--id", "mon_bras_follower"],
         ["check", "--id", "mon_bras_follower"],
     ]
+    assert _run(["4", "4", "q"], codes={"motors": 1}) == [["motors", "--id", "mon_bras_follower"]]
 
 
 def test_camera_calibration_menu():
@@ -94,3 +98,26 @@ def test_the_menu_is_short_shows_no_command_line_and_has_no_training_entry(capsy
     main = entries[:4]
     assert [line.split(".", 1)[1].strip() for line in main] == ["Lancer la cellule", "Calibrer les caméras", "Annoter", "Plus"]
     assert not any(word in out for word in ("Enregistrer", "Entraîn", "Hugging Face"))
+
+
+def test_the_cell_no_longer_needs_a_check_from_the_last_30_minutes(monkeypatch):
+    from robot_control import cli
+
+    def gate(_skip):
+        raise AssertionError("the 30-minute gate must not block the automatic mode")
+
+    monkeypatch.setattr(cli, "_require_recent_check", gate)
+    monkeypatch.setattr(cli, "_resolve_port", lambda *_: "COM9")
+    monkeypatch.setattr(cli, "_cameras_from_args", lambda _items: {"dessus": 0})
+    monkeypatch.setattr(cli, "_confirm_movement", lambda _yes: False)   # stop before any hardware
+    assert cli.main(["auto"]) == 1
+
+
+def test_other_arm_modes_keep_the_30_minute_gate(monkeypatch):
+    from robot_control import cli
+
+    calls = []
+    monkeypatch.setattr(cli, "_require_recent_check", lambda skip: calls.append(skip) or False)
+    monkeypatch.setattr(cli, "_resolve_port", lambda *_: "COM9")
+    monkeypatch.setattr(cli, "_cameras_from_args", lambda _items: {"dessus": 0})
+    assert cli.main(["manual", *FOLLOWER]) == 1 and calls == [False]

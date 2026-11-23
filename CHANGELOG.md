@@ -22,6 +22,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   et le budget de la première version sont recopiés une fois, jamais remis à zéro ; les anciens fichiers restent.
   Tests avec fournisseur simulé ; pas d'appel Gemini réel ni d'essai avec le bras.
 
+### Modifié
+- **« Lancer la cellule » (menu 1) ne teste plus le bras** : plus de test des moteurs ni de garde-fou (petit mouvement
+  de chaque articulation et de la pince) à chaque démarrage, et le mode automatique ne demande plus un garde-fou de
+  moins de 30 minutes. Ces tests sont regroupés dans **menu 4 Plus → 4 « Tester le bras »** (moteurs puis garde-fou).
+  La confirmation de mouvement au démarrage du mode automatique reste ; les autres modes qui bougent le bras
+  (téléopération, enregistrement, essai d'un modèle…) gardent la règle des 30 minutes. Décision d'Arnaud.
+
 ### Hors dépôt
 - Réglages de la page remis à ceux de la dernière session du 16 novembre (17 h 22) : tentatives 5,
   délai de prise 30 s, tolérance 0,2 ; le reste était déjà identique (même modèle step2000, bruit 0,55, asynchrone).

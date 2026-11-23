@@ -68,7 +68,7 @@ def _require_recent_check(skip_check: bool) -> bool:
     print(
         "Lancement bloqué : aucun 'check' réussi récent "
         f"(valide {check_config.max_age} après exécution). "
-        "Lancez d'abord le garde-fou : menu « Test moteurs » puis 3, ou : so101 check --id <id>"
+        "Lancez d'abord le garde-fou : menu 4 Plus → 4 « Tester le bras », ou : so101 check --id <id>"
     )
     return False
 
@@ -520,8 +520,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         cameras = _cameras_from_args([])
         if not cameras:
             return 1
-        if not _require_recent_check(args.skip_check):
-            return 1
+        # No 30-minute check gate for the cell (decided 23 Nov): motor and gripper tests are in menu Plus → 4.
+        # The movement confirmation below stays.
         if not _confirm_movement(args.yes):
             return 1
         return auto_mode.run_auto_real(follower_port, args.follower_id, cameras, lerobot_backend_name(), args.model or DEFAULT_MODEL,

@@ -27,10 +27,10 @@ def paint(kind: str, text: str) -> str:
 HELP_TEXT = """
 Tapez le numéro puis Entrée. Entrée vide ou q : retour.
 
-1 Lancer la cellule     Vérifie le bras (moteurs, garde-fou), recale les caméras, puis démarre le mode automatique et sa page.
+1 Lancer la cellule     Recale les caméras, photo de la cellule vide, puis démarre le mode automatique et sa page.
 2 Calibrer les caméras  Recaler sur la référence, photo de la cellule vide (tapis sans pièce), voir les 3 caméras.
 3 Annoter               Photos guidées de l'étoile verte, scènes à plusieurs pièces, annotation.
-4 Plus                  Téléopération, installer ce PC, réglages avancés.
+4 Plus                  Téléopération, installer ce PC, réglages avancés, tester le bras (moteurs et pince).
 
 Enregistrer, entraîner et envoyer des données se font par les commandes `so101 rec`, `so101 push`… (docs/outils.md).
 """
@@ -65,20 +65,30 @@ def _pick(input_fn, run_command, title: str, entries: list[tuple[str, list[str]]
 
 
 PREPARE_STEPS = [
-    ("Moteurs du bras", ["motors", "--id", DEFAULT_FOLLOWER_ID]),
-    ("Garde-fou du bras", ["check", "--id", DEFAULT_FOLLOWER_ID]),
     ("Caméras", ["cameras", "--align"]),
+]
+# Motor and gripper tests, no longer run at every start (decided 23 Nov): menu Plus → 4.
+ARM_TEST_STEPS = [
+    ("Moteurs du bras", ["motors", "--id", DEFAULT_FOLLOWER_ID]),
+    ("Garde-fou du bras (petit mouvement de chaque articulation et de la pince)", ["check", "--id", DEFAULT_FOLLOWER_ID]),
 ]
 
 
-def _launch(input_fn, run_command) -> None:
-    """Check the arm, align the cameras, photograph the empty cell, then start the automatic mode. The leader arm is never needed here.
-    The empty-cell photo is the background of the detection and of the lighting correction: a fresh one at every start keeps both right."""
-    for label, argv in PREPARE_STEPS:
+def _steps(run_command, steps, again: str) -> bool:
+    for label, argv in steps:
         print(paint("step", f"\n{label}…"))
         if _run(run_command, argv):
-            print(paint("bad", "\nArrêté : corrigez ce point puis relancez 1."))
-            return
+            print(paint("bad", f"\nArrêté : corrigez ce point puis relancez {again}."))
+            return False
+    return True
+
+
+def _launch(input_fn, run_command) -> None:
+    """Align the cameras, photograph the empty cell, then start the automatic mode. The leader arm is never needed here.
+    The empty-cell photo is the background of the detection and of the lighting correction: a fresh one at every start keeps both right.
+    The arm tests are in Plus → 4."""
+    if not _steps(run_command, PREPARE_STEPS, "1"):
+        return
     print(paint("step", "\nPhoto de la cellule vide…"))
     answer = input_fn("Photo de la cellule vide au démarrage : Entrée = oui, s = garder l'ancienne : ").strip().lower()
     if answer != "s":
@@ -128,6 +138,7 @@ def _more_menu(input_fn, run_command) -> None:
         "Téléopération (le bras copie le leader)",
         "Installer ce PC (première fois)",
         "Réglages avancés",
+        "Tester le bras (moteurs, puis garde-fou : chaque articulation et la pince bougent un peu)",
     ])
     if choice == "1":
         _run(run_command, ["manual", *ARMS])
@@ -135,6 +146,9 @@ def _more_menu(input_fn, run_command) -> None:
         _run(run_command, ["install"])
     elif choice == "3":
         _advanced_menu(input_fn, run_command)
+    elif choice == "4":
+        if _steps(run_command, ARM_TEST_STEPS, "Plus → 4"):
+            print(paint("ok", "\nBras testé : moteurs et pince répondent."))
 
 
 def run_in_subprocess(argv: list[str], call: Callable[[list[str]], int] | None = None) -> int:
