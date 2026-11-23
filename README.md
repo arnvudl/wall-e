@@ -159,4 +159,8 @@ Configurer soi-même `GEMINI_API_KEY` dans l'environnement du PC qui lance `so10
 processus. Aucun champ de clé dans la page, aucun secret à mettre dans le dépôt. Le compte facturé est
 celui du projet Google de la clé. Le plafond **local persistant de 0,50 $ de réserve majorée** n'est pas
 un plafond Google ni une facture : il inclut les réponses potentiellement facturées même si elles échouent.
+Pendant une analyse, **Annuler** libère la page (la demande déjà partie peut être facturée). Tout est gardé dans
+`robot_control_data\auto\gemini\` : `analyses.jsonl`, `budget.json` et les images envoyées et annotées (`images\`).
+Ce dossier peut être copié tel quel pour être relu ailleurs.
+
 Les détails et les limites sont en [section 8.1 du rapport](docs/rapport-technique.md#81-comparateur-gemini-hors-pilotage).

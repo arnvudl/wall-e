@@ -14,8 +14,18 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   issu de Gemini. Historique dans `robot_control_data/auto/vision-comparisons.jsonl`.
   Tests avec fournisseur simulé, aperçu navigateur et un appel réel sur image archivée sans matériel ; modèle en preview,
   orientation non utilisée et robustesse aux vrais déplacements de caméra non démontrée.
+- **Comparateur Gemini : bouton « Annuler » et tout dans un seul dossier** (`robot_control_data/auto/gemini/`).
+  « Annuler » libère la page tout de suite ; la demande déjà partie ne peut pas être rappelée (Google peut la
+  facturer), sa réponse tardive est seulement écrite dans l'historique (`ignored_after_cancel`, avec son coût estimé).
+  Le dossier contient `analyses.jsonl`, `budget.json` et, pour chaque analyse, l'image envoyée et l'image annotée
+  (`images/<job>_brute.jpg`, `images/<job>_annotee.jpg`), pour relire ou transmettre les résultats. L'historique
+  et le budget de la première version sont recopiés une fois, jamais remis à zéro ; les anciens fichiers restent.
+  Tests avec fournisseur simulé ; pas d'appel Gemini réel ni d'essai avec le bras.
 
 ### Hors dépôt
+- Réglages de la page remis à ceux de la dernière session du 16 novembre (17 h 22) : tentatives 5,
+  délai de prise 30 s, tolérance 0,2 ; le reste était déjà identique (même modèle step2000, bruit 0,55, asynchrone).
+  Ancien fichier gardé : `robot_control_data/auto/saved-settings.avant-16nov-retour-20261123.json`.
 - Prérequis locaux de tests complétés : URDF et 13 maillages du SO-101 (révision publique fixée
   par le projet), DataFusion 52.3.0 correspondant au supplément Rerun déjà déclaré.
   Aucun fichier de calibration ni enregistrement modifié.

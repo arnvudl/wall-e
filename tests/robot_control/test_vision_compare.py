@@ -99,7 +99,7 @@ def test_analysis_is_async_frozen_and_never_writes_robot_controls(tmp_path, monk
     assert observer.image(started['job_id']).startswith(b'\xff\xd8')
     assert state.state_file.read_bytes() == before
     assert not state.control_file.exists() and not (tmp_path/'tuning.json').exists()
-    logged = [json.loads(line) for line in (tmp_path/'vision-comparisons.jsonl').read_text(encoding='utf-8').splitlines()]
+    logged = [json.loads(line) for line in (tmp_path/'gemini'/'analyses.jsonl').read_text(encoding='utf-8').splitlines()]
     assert logged[0]['job_id'] == result['job_id'] and 'test-key' not in str(logged)
 
 
@@ -137,7 +137,7 @@ def test_budget_survives_restart_and_errors_do_not_refund_a_possible_bill(tmp_pa
 
 def test_corrupt_budget_never_silently_resets_the_allowance(tmp_path, monkeypatch):
     observer, _, _ = service(tmp_path, monkeypatch)
-    (tmp_path/'vision-compare-budget.json').write_text('broken', encoding='utf-8')
+    (tmp_path/'gemini').mkdir(); (tmp_path/'gemini'/'budget.json').write_text('broken', encoding='utf-8')
     observer.start()
     result = finished(observer)
     assert result['status'] == 'error' and 'budget' in result['error'].lower()
@@ -186,6 +186,93 @@ def test_comparison_routes_preserve_robot_files_and_reject_cross_origin(tmp_path
         status = json.load(urllib.request.urlopen(base+'/vision-compare', timeout=3))
         assert status['job_id'] == result['job_id']
         assert urllib.request.urlopen(base+'/vision-compare/image.jpg?job='+result['job_id'], timeout=3).read()[:2] == b'\xff\xd8'
+        assert not (tmp_path/'control.json').exists()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_everything_lands_in_one_gemini_folder_with_the_images(tmp_path, monkeypatch):
+    observer, _, _ = service(tmp_path, monkeypatch)
+    observer.start()
+    result = finished(observer)
+    folder = tmp_path/'gemini'
+    logged = [json.loads(line) for line in (folder/'analyses.jsonl').read_text(encoding='utf-8').splitlines()]
+    assert logged[-1]['job_id'] == result['job_id']
+    # The annotated picture and the raw frame sent to Google are kept with the job id, for later review.
+    assert (folder/'images'/f"{result['job_id']}_annotee.jpg").read_bytes()[:2] == b'\xff\xd8'
+    assert (folder/'images'/f"{result['job_id']}_brute.jpg").read_bytes()[:2] == b'\xff\xd8'
+    assert logged[-1]['image_annotee'] == f"images/{result['job_id']}_annotee.jpg"
+    assert json.loads((folder/'budget.json').read_text(encoding='utf-8'))['reserved_usd'] > 0
+    assert not (tmp_path/'vision-comparisons.jsonl').exists() and not (tmp_path/'vision-compare-budget.json').exists()
+
+
+def test_old_history_and_budget_are_carried_over_not_reset(tmp_path, monkeypatch):
+    (tmp_path/'vision-compare-budget.json').write_text('{"reserved_usd": 0.4}', encoding='utf-8')
+    (tmp_path/'vision-comparisons.jsonl').write_text('{"status": "done", "job_id": "old"}\n', encoding='utf-8')
+    observer, _, _ = service(tmp_path, monkeypatch, budget_usd=.42)
+    assert observer.status()['budget_reserved_usd'] == pytest.approx(.4)
+    observer.start()
+    assert 'budget' in finished(observer)['error'].lower()
+    lines = (tmp_path/'gemini'/'analyses.jsonl').read_text(encoding='utf-8').splitlines()
+    assert json.loads(lines[0])['job_id'] == 'old'
+    assert (tmp_path/'vision-compare-budget.json').exists()   # originals are left in place
+
+
+def test_a_running_analysis_can_be_cancelled_and_its_late_answer_is_ignored(tmp_path, monkeypatch):
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(method, payload, key):
+        if method == 'generateContent':
+            entered.set()
+            assert release.wait(2)
+        return provider(method, payload, key)
+
+    observer, _, _ = service(tmp_path, monkeypatch, slow)
+    started = observer.start()
+    assert entered.wait(1)
+    cancelled = observer.cancel()
+    assert cancelled['status'] == 'cancelled' and observer.status()['status'] == 'cancelled'
+    with pytest.raises(ComparisonError):
+        observer.cancel()                       # nothing left to cancel
+    release.set()
+    deadline = time.monotonic() + 3
+    log = tmp_path/'gemini'/'analyses.jsonl'
+    while time.monotonic() < deadline and len(log.read_text(encoding='utf-8').splitlines()) < 2:
+        time.sleep(.005)
+    lines = [json.loads(line) for line in log.read_text(encoding='utf-8').splitlines()]
+    assert [line['status'] for line in lines] == ['cancelled', 'ignored_after_cancel']
+    assert all(line['job_id'] == started['job_id'] for line in lines)
+    assert lines[1]['estimated_cost_usd'] > 0     # the call may still be billed: keep the trace
+    assert observer.status()['status'] == 'cancelled'   # the late answer never replaces the page state
+    assert observer.start()['status'] == 'running'      # a new analysis is possible right away
+    finished(observer)
+
+
+def test_cancel_route_is_local_and_needs_an_empty_json_object(tmp_path, monkeypatch):
+    import urllib.error
+    import urllib.request
+    from robot_control.auto.web import start_in_thread
+
+    observer, _, _ = service(tmp_path, monkeypatch)
+    server = start_in_thread(tmp_path, 0, comparison=observer)
+    base = f'http://127.0.0.1:{server.server_address[1]}'
+
+    def post(body, origin=None):
+        headers = {'Content-Type': 'application/json'}
+        if origin:
+            headers['Origin'] = origin
+        return urllib.request.urlopen(urllib.request.Request(base+'/vision-compare/cancel', data=json.dumps(body).encode(), headers=headers), timeout=3)
+
+    try:
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post({}, 'https://elsewhere.invalid')
+        assert error.value.code == 403
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post({})                             # nothing running
+        assert error.value.code == 409
+        with pytest.raises(urllib.error.HTTPError):
+            post({'run': False})
         assert not (tmp_path/'control.json').exists()
     finally:
         server.shutdown()

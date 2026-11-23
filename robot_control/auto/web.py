@@ -104,7 +104,7 @@ def make_handler(folder: Path, camera=None, comparison=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/vision-compare'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/vision-compare', '/vision-compare/cancel'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -113,12 +113,14 @@ def make_handler(folder: Path, camera=None, comparison=None):
                 body = json.loads(self.rfile.read(length))               # /off sends {}
                 if not isinstance(body, dict):
                     raise ValueError('Une commande JSON est attendue.')
-                if self.path == '/vision-compare':
+                if self.path in ('/vision-compare', '/vision-compare/cancel'):
                     from robot_control.auto.vision_compare import ComparisonError
 
                     if body or self.headers.get('Content-Type') != 'application/json':
                         raise ValueError('La comparaison attend un objet JSON vide.')
                     try:
+                        if self.path == '/vision-compare/cancel':
+                            return self._json(200, comparison.cancel())
                         return self._json(202, comparison.start())
                     except ComparisonError as error:
                         return self._json(error.code, {'error': str(error)})

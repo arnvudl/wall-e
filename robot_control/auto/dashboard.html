@@ -135,6 +135,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <details id="visionPanel"><summary>Comparaison Gemini</summary>
 <p class="hint">Un clic envoie la dernière image de détection à Google. Observation uniquement : aucune commande du bras.</p>
 <button id="visionAnalyze" type="button" disabled>Analyser avec Gemini</button>
+<button id="visionCancel" type="button" hidden>Annuler</button>
 <p id="visionStatus" class="hint" role="status" aria-live="polite">Vérification de la disponibilité…</p>
 <div class="vision-legend"><span class="vision-local">Croix L : détection locale</span><span class="vision-cloud">Cercle G : Gemini</span></div>
 <img id="visionImage" class="vision-image" alt="Image figée : croix de la détection locale et cercles proposés par Gemini" hidden>
@@ -142,6 +143,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div id="visionResults" class="vision-result"></div>
 <p id="visionCost" class="hint"></p>
 <p class="hint">Comparaison en pixels, sans correction automatique. L’orientation du triangle n’est pas utilisée. Budget local persistant : 0,50 $ de réserve majorée, distinct de la facture Google.</p>
+<p class="hint">Tout est gardé dans <code>robot_control_data\auto\gemini\</code> : <code>analyses.jsonl</code>, <code>budget.json</code> et les images (<code>images\</code>).</p>
 </details>
 <div id="rejectedBox" hidden><h2>Écartées</h2><pre id="rejected"></pre></div>
 <div><div class="log-head"><h2>Journal</h2><button id="clearLog" class="recbtn" title="Efface le journal et redonne leur chance aux pièces mises de côté après trop d'échecs">Effacer</button></div><pre id="log"></pre></div></aside>

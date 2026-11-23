@@ -120,17 +120,59 @@ def comparison_image(jpeg, local, proposed):
     return data.tobytes()
 
 
+GEMINI_DIR = 'gemini'                      # everything of the comparator, in one folder easy to hand over
+OLD_BUDGET, OLD_HISTORY = 'vision-compare-budget.json', 'vision-comparisons.jsonl'
+
+
 class VisionComparison:
-    """One manual analysis at a time, separate worker and durable conservative budget."""
+    """One manual analysis at a time, separate worker and durable conservative budget.
+
+    Files (all in <folder>/gemini/): analyses.jsonl (one line per analysis, cancellation or late answer),
+    budget.json (cumulative reservation), images/<job>_brute.jpg (the frame sent) and <job>_annotee.jpg (L and G marks).
+    """
     def __init__(self, folder, snapshot, transport=gemini_request, budget_usd=DEFAULT_BUDGET_USD):
         self.folder, self.snapshot, self.transport = Path(folder), snapshot, transport
+        self.dir = self.folder / GEMINI_DIR
         self.budget_usd = float(budget_usd)
         self._lock = threading.RLock()
         self._result = {'status': 'idle'}
         self._image = None
+        self._carry_over()
+
+    def _carry_over(self):
+        """Files of the first version (next to the session files) are copied once, never reset; originals stay."""
+        for old, new in ((OLD_BUDGET, 'budget.json'), (OLD_HISTORY, 'analyses.jsonl')):
+            source, target = self.folder / old, self.dir / new
+            if source.exists() and not target.exists():
+                try:
+                    self.dir.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(source.read_bytes())
+                except OSError:
+                    pass                       # an unreadable budget is then reported by _budget, never reset
+
+    def _log(self, entry):
+        try:
+            self.dir.mkdir(parents=True, exist_ok=True)
+            with (self.dir/'analyses.jsonl').open('a', encoding='utf-8') as journal:
+                journal.write(json.dumps(entry, ensure_ascii=False, allow_nan=False)+'\n')
+            return True
+        except OSError:
+            return False
+
+    def _save_images(self, job_id, raw, annotated):
+        try:
+            images = self.dir / 'images'
+            images.mkdir(parents=True, exist_ok=True)
+            (images/f'{job_id}_brute.jpg').write_bytes(raw)
+            (images/f'{job_id}_annotee.jpg').write_bytes(annotated)
+            return {'image_brute': f'images/{job_id}_brute.jpg', 'image_annotee': f'images/{job_id}_annotee.jpg'}
+        except OSError:
+            return {}
 
     def _budget(self):
-        path = self.folder / 'vision-compare-budget.json'
+        path = self.dir / 'budget.json'
+        if not path.exists() and (self.folder / OLD_BUDGET).exists():
+            path = self.folder / OLD_BUDGET    # copy failed: keep counting on the original
         if not path.exists():
             return 0.0
         try:
@@ -181,11 +223,24 @@ class VisionComparison:
                             'captured_at': frame['captured_at'], 'local_count': len(frame['local'])}
             self._image = frame['jpeg']
             started = copy.deepcopy(self._result)
-            threading.Thread(target=self._work, args=(frame, key), daemon=True).start()
+            threading.Thread(target=self._work, args=(frame, key, started['job_id']), daemon=True).start()
             return started
 
-    def _work(self, frame, key):
+    def cancel(self):
+        """Free the page at once. The request already sent cannot be recalled (Google may bill it); its answer,
+        if it comes, is only written to the history as ignored_after_cancel."""
+        with self._lock:
+            if self._result['status'] != 'running':
+                raise ComparisonError('Aucune analyse Gemini en cours.', 409)
+            self._result.update(status='cancelled')
+            entry = copy.deepcopy(self._result)
+            entry['cancelled_at'] = time.time()
+            self._log(entry)
+            return copy.deepcopy(self._result)
+
+    def _work(self, frame, key, job_id):
         started = time.perf_counter()
+        frame_sent = frame['jpeg']
         try:
             image = cv2.imdecode(np.frombuffer(frame['jpeg'], np.uint8), cv2.IMREAD_COLOR)
             if image is None:
@@ -207,6 +262,7 @@ class VisionComparison:
             else:
                 jpeg = frame['jpeg']
             height, width = image.shape[:2]
+            frame_sent = jpeg
             contents = [{'role': 'user', 'parts': [{'text': PROMPT}, {'inlineData': {
                 'mimeType': 'image/jpeg', 'data': base64.b64encode(jpeg).decode('ascii')}}]}]
             count = self.transport('countTokens', {'contents': contents}, key).get('totalTokens')
@@ -217,7 +273,8 @@ class VisionComparison:
                 spent = self._budget()
                 if spent + reserve > self.budget_usd:
                     raise ComparisonError('Budget local Gemini épuisé. Aucun nouveau calcul lancé.')
-                write_json(self.folder/'vision-compare-budget.json', {'reserved_usd': spent+reserve})
+                self.dir.mkdir(parents=True, exist_ok=True)
+                write_json(self.dir/'budget.json', {'reserved_usd': spent+reserve})
             response = self.transport('generateContent', {'contents': contents, 'generationConfig': {
                 'maxOutputTokens': MAX_OUTPUT_TOKENS, 'responseMimeType': 'application/json',
                 'thinkingConfig': {'thinkingLevel': 'medium'}}}, key)
@@ -244,13 +301,16 @@ class VisionComparison:
             rendered = None
         # Key is never stored in state, a history, an exception or a response.
         with self._lock:
+            if self._result.get('job_id') != job_id or self._result['status'] != 'running':
+                # Cancelled (or replaced): the page keeps its state; only the trace of a possibly billed call is kept.
+                late = {'job_id': job_id, 'image_id': frame['image_id'], 'captured_at': frame['captured_at'],
+                        **fields, 'outcome': fields['status'], 'status': 'ignored_after_cancel'}
+                self._log(late)
+                return
             self._result.update(fields)
-            result = copy.deepcopy(self._result)
             if rendered is not None:
                 self._image = rendered
-            try:
-                self.folder.mkdir(parents=True, exist_ok=True)
-                with (self.folder/'vision-comparisons.jsonl').open('a', encoding='utf-8') as journal:
-                    journal.write(json.dumps(result, ensure_ascii=False, allow_nan=False)+'\n')
-            except OSError:
+                self._result.update(self._save_images(job_id, frame_sent, rendered))
+            result = copy.deepcopy(self._result)
+            if not self._log(result):
                 self._result['history_error'] = 'Historique Gemini non enregistré : vérifiez le dossier de données.'

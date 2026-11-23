@@ -164,6 +164,7 @@ function showVision(v){
   const running=v.status==='running';
   $('visionAnalyze').disabled=visionPosting||running||!v.configured||!v.source_available||!!v.budget_error||v.budget_remaining_usd<=0;
   $('visionAnalyze').textContent=running?'Analyse en cours…':'Analyser avec Gemini';
+  $('visionCancel').hidden=!running;$('visionCancel').disabled=!running;
   let message='Prêt. Comparer la dernière détection sur une image figée.';
   if(!v.source_available)message='Comparaison indisponible dans cette page.';
   if(!v.configured)message='Configurez GEMINI_API_KEY sur le PC du robot, puis relancez so101.';
@@ -172,6 +173,7 @@ function showVision(v){
   if(running)message='Analyse de l’image figée… Le flux en direct reste indépendant.';
   if(v.status==='done')message=`Terminé en ${fmt(v.latency_seconds)} s · image de détection datant de ${fmt(v.image_age_seconds)} s.`;
   if(v.status==='error')message=v.error;
+  if(v.status==='cancelled')message='Analyse annulée. La demande déjà partie peut être facturée par Google ; sa réponse sera ignorée.';
   $('visionStatus').textContent=message;
   $('visionStatus').classList.toggle('error',v.status==='error'||!!v.budget_error);
   if(v.job_id){
@@ -211,6 +213,15 @@ $('visionAnalyze').onclick=async()=>{
     await readVision();
   }catch(error){$('visionStatus').textContent=error.message;$('visionStatus').classList.add('error');}
   finally{visionPosting=false;}
+};
+$('visionCancel').onclick=async()=>{
+  $('visionCancel').disabled=true;
+  try{
+    const response=await fetch('/vision-compare/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const value=await response.json();
+    if(!response.ok)throw new Error(value.error||'Annulation refusée.');
+    await readVision();
+  }catch(error){$('visionStatus').textContent=error.message;$('visionStatus').classList.add('error');}
 };
 async function visionTick(){
   try{await readVision();}

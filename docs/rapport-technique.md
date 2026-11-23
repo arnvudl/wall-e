@@ -372,7 +372,7 @@ conservés ; une orientation, un champ supplémentaire ou une commande n'ont auc
 
 **Coût et confidentialité.** La clé vient uniquement de `GEMINI_API_KEY` dans le processus serveur,
 est passée à Google dans un en-tête et n'est jamais renvoyée à la page ou au journal. Les erreurs HTTP
-ne recopient ni corps amont ni URL sensible. `vision-compare-budget.json` conserve une réserve cumulée
+ne recopient ni corps amont ni URL sensible. `gemini/budget.json` conserve une réserve cumulée
 bornée à 0,50 $ : `(tokens_entree*2 + 2048*10)/1e6` dollars, sur une base volontairement majorée
 de 2 $/million en entrée et 10 $/million en sortie. Le montant est réservé avant la génération, y
 compris en cas de délai ou d'erreur de réponse ; aucun remboursement local automatique ne suppose
@@ -380,9 +380,17 @@ que Google n'a pas facturé. Un fichier de budget illisible bloque les générat
 locale à ce dossier et à l'instance normale du serveur, pas un plafond du projet Google ; autres
 programmes, autres PC ou autres dossiers ne sont pas couverts. Ne pas supprimer le fichier pour
 contourner la limite : vérifier d'abord la consommation Google et décider explicitement d'un nouveau
-budget. La formule devra être revue si les tarifs augmentent. Le JSONL `vision-comparisons.jsonl`
+budget. La formule devra être revue si les tarifs augmentent. Le JSONL `gemini/analyses.jsonl`
 conserve l'identifiant et l'âge de l'observation, les points, les rapprochements et l'usage retourné,
 sans la clé ni les images en base64. L'aperçu de la dernière image reste en mémoire seulement.
+
+**Annulation et dossier unique.** Tous les fichiers du comparateur sont dans `robot_control_data/auto/gemini/` :
+`analyses.jsonl`, `budget.json` et `images/<job>_brute.jpg` (image envoyée) et `<job>_annotee.jpg` (croix L, cercles G),
+référencées par leur chemin relatif dans la ligne du JSONL. `POST /vision-compare/cancel` (objet JSON vide, mêmes
+restrictions locales) passe l'analyse en `cancelled` et l'écrit au JSONL. La requête HTTP déjà partie n'est pas
+interrompue : la réserve reste comptée, et la réponse tardive n'est ni affichée ni dessinée, seulement journalisée en
+`ignored_after_cancel` avec son usage. Une nouvelle analyse peut partir aussitôt. Les fichiers de la première
+version (`vision-compare-budget.json`, `vision-comparisons.jsonl`) sont recopiés une fois sans remise à zéro.
 
 **Premiers essais, limites.** Cinq séquences (trois prises réussies et deux ratées) ont été correctement
 classées dans un essai exploratoire ; l'ajout de coordonnées à cette demande générale avait surtout
