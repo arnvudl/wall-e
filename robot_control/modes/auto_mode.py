@@ -14,6 +14,7 @@ from robot_control.auto.controller import AutoController
 from robot_control.auto.real import CASES, SHAPE_CASES
 from robot_control.auto.state import AutoState
 from robot_control.auto.web import start_in_thread
+from robot_control.auto.vision_compare import VisionComparison
 from robot_control.modes.async_inference import validate_noise_scale
 from robot_control.auto.noise import DEFAULT_AUTO_NOISE, NoiseProfile
 
@@ -44,7 +45,7 @@ def _launch(controller: AutoController, state: AutoState, port: int, with_page: 
     server = None
     if with_page:
         try:
-            server = start_in_thread(state.folder, port)
+            server = start_in_thread(state.folder, port, comparison=VisionComparison(state.folder, state.comparison_snapshot))
             url = f"http://127.0.0.1:{port}"
             print(f"Page : {url}  ({'en marche' if start else 'cliquer sur Marche pour démarrer'})")
             webbrowser.open(url)
@@ -107,7 +108,8 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
     server = None
     if with_page:
         try:
-            server = start_in_thread(state.folder, port, camera=getattr(bridge, "latest", None))
+            server = start_in_thread(state.folder, port, camera=getattr(bridge, "latest", None),
+                                     comparison=VisionComparison(state.folder, state.comparison_snapshot))
             url = f"http://127.0.0.1:{port}"
             print(f"Page : {url}  ({'en marche' if start else 'cliquer sur Marche pour démarrer'})")
             webbrowser.open(url)

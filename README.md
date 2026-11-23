@@ -147,3 +147,16 @@ et le rythme de la boucle. Ces mesures aident à identifier les retards ; elles 
 cause mécanique. Les changements restent dans `robot_control_data/auto/settings-history.jsonl`.
 Modifier les réglages ne lance pas le bras ; **Marche / Arrêter** restent séparés et les garde-fous
 initiaux sont conservés. Un changement de modèle exige toujours une nouvelle session.
+
+### Comparaison visuelle Gemini (facultative)
+
+Dans la page du mode automatique, ouvrir **Comparaison Gemini**, puis cliquer **Analyser avec Gemini**.
+Le programme envoie à Google la dernière image de détection, affiche les centres locaux et ceux proposés
+par Gemini sur une image figée et mesure leur écart en pixels. Ce bouton ne lance ni ne corrige le bras.
+Le traitement cloud tourne séparément ; une requête à la fois, jamais de déclenchement automatique.
+
+Configurer soi-même `GEMINI_API_KEY` dans l'environnement du PC qui lance `so101`, puis relancer ce
+processus. Aucun champ de clé dans la page, aucun secret à mettre dans le dépôt. Le compte facturé est
+celui du projet Google de la clé. Le plafond **local persistant de 0,50 $ de réserve majorée** n'est pas
+un plafond Google ni une facture : il inclut les réponses potentiellement facturées même si elles échouent.
+Les détails et les limites sont en [section 8.1 du rapport](docs/rapport-technique.md#81-comparateur-gemini-hors-pilotage).

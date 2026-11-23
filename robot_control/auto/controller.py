@@ -154,7 +154,7 @@ class AutoController:
 
     def publish(self, image, pieces, queue, current=None) -> None:
         abandoned = {p.number for p in pieces if self.attempts.abandoned(p.centre_m)}
-        self.state.save_view(annotate(image, pieces, current.number if current else None, abandoned), image)
+        self.state.save_view(annotate(image, pieces, current.number if current else None, abandoned), image, pieces=pieces)
         self.state.set(queue=[{"n": p.number, "label": p.label, "conform": p.conform, "raisons": p.reasons,
                                "x_mm": round(p.centre_m[0] * 1000), "y_mm": round(p.centre_m[1] * 1000),
                                "etat": "abandonnée" if p.number in abandoned else ("en cours" if current and p.number == current.number else "attend")}

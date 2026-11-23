@@ -4,6 +4,22 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-23
+
+### Ajouté
+- Comparateur manuel Gemini Robotics ER 2 dans la page : image figée et détections locales
+  synchronisées, centres proposés et écarts en pixels, durée et estimation de coût majorée.
+  Traitement réseau hors pilotage, une requête à la fois, clé uniquement dans l'environnement,
+  budget local persistant de 0,50 $ réservé avant génération ; aucun ordre ou réglage du bras
+  issu de Gemini. Historique dans `robot_control_data/auto/vision-comparisons.jsonl`.
+  Tests avec fournisseur simulé, aperçu navigateur et un appel réel sur image archivée sans matériel ; modèle en preview,
+  orientation non utilisée et robustesse aux vrais déplacements de caméra non démontrée.
+
+### Hors dépôt
+- Prérequis locaux de tests complétés : URDF et 13 maillages du SO-101 (révision publique fixée
+  par le projet), DataFusion 52.3.0 correspondant au supplément Rerun déjà déclaré.
+  Aucun fichier de calibration ni enregistrement modifié.
+
 ## 2026-11-17
 
 ### Ajouté
