@@ -50,6 +50,19 @@ Tests sans le bras (cinématique réelle du bras pour le retrait, caméra et pin
   (11,4 contre 9,4 mm). Prises dans le jumeau : modèle seul 14/23, serrage 11/23, géométrie 15/23, contre 3/23 sur le bras :
   le jumeau ne simule ni contact ni glissement et ne peut pas juger l'effet du serrage. **Rien n'a été essayé sur le bras.**
 
+### Corrigé (relecture d'Arnaud du commit f76704c)
+- **L'affichage ne fait plus attendre le bras.** Pendant une session sur le bras, `state.json` est écrit par un fil
+  d'exécution à part : la boucle de commande ne l'attend plus. Avant, un verrou de Windows sur ce fichier la bloquait
+  jusqu'à 562 ms. Seul le contenu le plus récent est écrit, et il est écrit sur le disque en fin de session.
+- **v4 ne prend la main que près de la cible** : il faut que les 4 articulations soient à moins de 20° de la posture cible.
+  Sans posture connue, le modèle continue seul. Avant, le simple début de fermeture suffisait, même à 60° de la cible.
+- **v4 « geometry » ne serre plus sur une posture non atteinte** : si le temps de stabilisation est écoulé, l'essai est
+  raté, la pince reste ouverte et le bras fait le retrait vertical.
+- **Le réglage « Finish grasp » de la page ne revient plus seul à off** : son changement compte maintenant comme une
+  modification, et le rafraîchissement suivant ne l'écrase plus.
+
+Tests ajoutés pour les quatre cas. Rien n'a été essayé sur le bras.
+
 ## 2026-11-23
 
 ### Ajouté
