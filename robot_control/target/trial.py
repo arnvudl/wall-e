@@ -14,6 +14,9 @@ a recorded drop path takes the piece away.
   then folds back to rest from above (`retreat_path`), so it does not sweep the mat. The gripper thresholds follow the
   closed gripper's own reading (`gripper_zero`), measured at rest by the session.
 
+- v4 (finish.py, off by default): once the model starts to close near the piece, it is no longer asked; the end of the
+  grasp is computed (phase "fin"): a firm grip where the model brought the arm, or first the posture of translator v3.
+
 `V2Trial` only decides; scripts/rollout_v2.py hooks it into LeRobot's synchronous inference, which drives the arm.
 """
 
@@ -24,6 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from robot_control.target.drops import DropPath, blend_from, raise_path
+from robot_control.target.finish import CLOSE_TICKS, FINISH_TRIGGER_ORDER, GraspFinish
 from robot_control.twin.grasps import GRIPPER_COLUMN, HOLD_BLOCKED, HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG
 
 HOLD_TICKS = 6     # consecutive steps with the piece held before the drop starts (0.2 s)
@@ -163,6 +167,9 @@ class V2Trial:
     max_grips: int | None = 1            # closings of the gripper per try (None: as before, the model may close again)
     retreat_lift_m: float = RETREAT_LIFT_M   # rise before folding back after a miss or a stop (0: straight to rest)
     reason: str = ""                     # why the try ended without a grasp, for the journal of the tries
+    finish_mode: str = "off"             # v4: "off" (the model to the end), "serrage" or "geometrie" (finish.py)
+    finish_target: np.ndarray | None = None   # v4 geometrie: the 4-joint posture computed for the piece (None: serrage)
+    finish_note: str = ""                # v4: what the end of the grasp did, for the journal of the tries
 
     def __post_init__(self):
         self.watch = GraspWatch(zero=self.gripper_zero)
@@ -173,6 +180,9 @@ class V2Trial:
         self.path: np.ndarray | None = None
         self.step = 0
         self.grasp_tick: int | None = None
+        self.finisher = None             # v4: GraspFinish once it took over
+        self.finish_tick: int | None = None
+        self.empty_finish = 0
 
     def model_state(self, state) -> np.ndarray:
         state = np.asarray(state, np.float32).ravel()[:6]
@@ -182,16 +192,12 @@ class V2Trial:
         """The order to send after the model gave `order`; switches to the drop once the piece is held."""
         order = np.asarray(order, float)
         if self.watch.update(state, order):
-            self.phase, self.grasp_tick, self.outcome = "depose", tick, "depose"
-            orders = blend_from(state, self.drop.orders)
-            if self.lift_m > 0:
-                orders = raise_path(orders, self.drop.release, self.lift_m, _kinematics())
-            self.path = resample_path(orders, self.speed)
-            self.step = 0
-            return self.next_order()
+            return self._start_drop(tick, state)
         opening = float(np.asarray(state)[GRIPPER_COLUMN])
         ordered = float(order[GRIPPER_COLUMN])
         self.opened = self.opened or opening > HOLD_OPENING_RANGE[1]
+        if self.finish_mode in ("serrage", "geometrie") and self.opened and ordered < FINISH_TRIGGER_ORDER:
+            return self._start_finish(tick, state, order)
         # Require an open/close cycle, then 0.4 s fully closed on nothing.
         empty = self.opened and opening < 3.0 + gripper_shift(self.gripper_zero) and ordered < 3.0
         self.empty_ticks = self.empty_ticks + 1 if empty else 0
@@ -208,6 +214,45 @@ class V2Trial:
             self.closing_ticks = 0
         if self.max_model_ticks is not None and tick >= self.max_model_ticks:
             return self.abort(state, reason="délai de prise dépassé")
+        return order
+
+    def _start_drop(self, tick: int, state) -> np.ndarray:
+        self.phase, self.grasp_tick, self.outcome = "depose", tick, "depose"
+        orders = blend_from(state, self.drop.orders)
+        if self.lift_m > 0:
+            orders = raise_path(orders, self.drop.release, self.lift_m, _kinematics())
+        self.path = resample_path(orders, self.speed)
+        self.step = 0
+        return self.next_order()
+
+    def _start_finish(self, tick: int, state, order) -> np.ndarray:
+        """v4: the model starts to close; from now on the end of the grasp is computed (finish.py)."""
+        kinematics = None
+        if self.finish_mode == "geometrie" and self.finish_target is not None:
+            try:
+                kinematics = _kinematics()
+            except (OSError, ValueError, KeyError):
+                kinematics = None
+        target = self.finish_target if self.finish_mode == "geometrie" else None
+        self.finisher = GraspFinish(state, order, target, kinematics, self.speed)
+        self.finish_note = (self.finish_note + " ; " if self.finish_note else "") + self.finisher.note
+        self.phase, self.finish_tick, self.empty_finish = "fin", tick, 0
+        return self.finish_step(tick, state)
+
+    def finish_step(self, tick: int, state) -> np.ndarray:
+        """v4, phase "fin": the computed order of this tick; the grasp watch decides as with the model's orders."""
+        order = self.finisher.order(state)
+        if self.watch.update(state, order):
+            return self._start_drop(tick, state)
+        opening = float(np.asarray(state)[GRIPPER_COLUMN])
+        if self.finisher.closing and opening < 3.0 + gripper_shift(self.gripper_zero):
+            self.empty_finish += 1
+        else:
+            self.empty_finish = 0
+        if self.empty_finish >= 6:
+            return self.abort(state, reason="fin de prise calculée : pince fermée sur rien")
+        if self.finisher.close_ticks >= CLOSE_TICKS:
+            return self.abort(state, reason="fin de prise calculée : pièce non tenue")
         return order
 
     def abort(self, state, outcome: str = "echec", reason: str = "") -> np.ndarray:

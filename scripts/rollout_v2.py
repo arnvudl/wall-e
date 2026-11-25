@@ -46,7 +46,7 @@ def install_v2(trial_factory, log=print, result_file: Path | None = None, finish
 
     original = SyncInferenceEngine.get_action
     shared = {"tick": 0, "trial": None, "scene": None, "phase": None, "done_at": None}
-    names = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : dépose rejouée.",
+    names = {"modele": "Le modèle approche et saisit.", "fin": "Fin de prise calculée (v4).", "depose": "Pièce tenue : dépose rejouée.",
              "retour": "Pas de prise : la pince monte, puis retour au repos.", "fini": "Terminé : le bras est au repos."}
 
     def write_result() -> None:
@@ -76,7 +76,7 @@ def install_v2(trial_factory, log=print, result_file: Path | None = None, finish
                 write_result()
                 signal.raise_signal(signal.SIGINT)      # stops lerobot-rollout the way Ctrl+C does
             return torch.tensor(trial.path[-1], dtype=torch.float32)
-        if control_file is not None and tick % 10 == 0 and trial.phase in ("modele", "depose"):
+        if control_file is not None and tick % 10 == 0 and trial.phase in ("modele", "fin", "depose"):
             try:
                 wanted = bool(json.loads(Path(control_file).read_text(encoding="utf-8")).get("run"))
             except (OSError, ValueError):
@@ -85,6 +85,12 @@ def install_v2(trial_factory, log=print, result_file: Path | None = None, finish
                 shared["phase"] = "retour"
                 log(f"Arrêt demandé (pas {tick}) : retour au repos.")
                 return torch.tensor(trial.abort(state, "arret"), dtype=torch.float32)
+        if trial.phase == "fin":
+            order = trial.finish_step(tick, state)
+            if trial.phase != shared["phase"]:
+                shared["phase"] = trial.phase
+                log(f"{names[trial.phase]} (pas {tick})")
+            return torch.tensor(order, dtype=torch.float32)
         if trial.phase != "modele":
             return torch.tensor(trial.next_order(), dtype=torch.float32)
         frame = dict(obs_frame)

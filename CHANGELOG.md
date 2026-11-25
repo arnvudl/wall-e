@@ -27,6 +27,29 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 Tests sans le bras (cinématique réelle du bras pour le retrait, caméra et pince simulées). **Rien n'a été essayé sur le bras.**
 
+### Ajouté (v4, branche `andrej/twin-reach`)
+- **Fin de prise calculée (v4)**, réglage de la page « Finish grasp (v4) », **off par défaut** (`robot_control/target/finish.py`).
+  Quand le modèle commence à fermer la pince près de la pièce, il n'est plus consulté (phase « fin ») :
+  *firm grip* : le bras reste où le modèle l'a amené et la pince se ferme franchement jusqu'à 0 en 0,2 s ;
+  *geometry* : la pince monte de 2 cm, va au-dessus de la posture calculée par le traducteur v3, redescend, une petite
+  correction intégrale amène les articulations mesurées sur la posture (les servos sont à I = 0), puis le même serrage.
+  La géométrie ne sert qu'au-delà de 200 mm de la base et si le modèle est à moins de 20° de la posture ; sinon, serrage seul.
+  La prise est jugée par la même règle de pince (GraspWatch) ; un serrage sur rien ou une pièce non tenue en 0,8 s finit
+  l'essai par le retrait de l'ADR-002. Le journal des essais note le mode et ce qu'il a fait (`finish`, `finish_note`).
+- `scripts/v4_twin.py` : rejoue dans le jumeau les 23 approches réelles du 23/11 (ordres du modèle, même logique d'essai),
+  sans fin calculée, avec serrage, avec géométrie, et compare par distance à la base. `scripts/translator_v3.py --dump`
+  écrit l'erreur hors échantillon du v3 point par point.
+
+### Observé
+- **Au moment où le modèle commence à fermer, la pince est déjà près de la pièce** : écart horizontal médian 7,7 mm,
+  moins de 10 mm dans 16 approches sur 23 (23/11), pour 3 prises. Le modèle ferme mollement (ordres de 9 à 16 %) et à
+  plusieurs reprises. L'écart de posture à ce moment est de 0 à 8° (une approche à 14°), pas « plus de 15° » : ce chiffre
+  du 23/11 avait été mesuré plus tard dans l'approche.
+- **v4 dans le jumeau** : l'erreur du v3 (médiane 6,3 mm au-delà de 200 mm, hors échantillon) n'est pas trop grande pour la
+  pince (jeu estimé ± 10 mm), mais à peine meilleure que celle du modèle (7,5 à 7,7 mm) ; sous 200 mm elle est pire
+  (11,4 contre 9,4 mm). Prises dans le jumeau : modèle seul 14/23, serrage 11/23, géométrie 15/23, contre 3/23 sur le bras :
+  le jumeau ne simule ni contact ni glissement et ne peut pas juger l'effet du serrage. **Rien n'a été essayé sur le bras.**
+
 ## 2026-11-23
 
 ### Ajouté

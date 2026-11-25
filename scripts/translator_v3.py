@@ -44,6 +44,7 @@ def main():
     parser.add_argument("--areas", type=int, default=9)
     parser.add_argument("--refit", action="store_true", help="decode the images again instead of the cache")
     parser.add_argument("--export", action="store_true")
+    parser.add_argument("--dump", type=Path, help="write the held-out v3 error of every point (json: xy, reach, error xyz in mm)")
     args = parser.parse_args()
     arm = ArmModel()
     if CACHE.exists() and not args.refit:
@@ -68,6 +69,7 @@ def main():
     shipped = np.array([tip_error(full, i, v2_shipped.predict(xy[i])[0]) for i in range(len(points))])
     groups = spatial_groups(xy, args.areas)
     v2r, v3r = np.zeros(len(points)), np.zeros(len(points))
+    v3_vectors = np.zeros((len(points), 3))
     for g in np.unique(groups):
         hide = groups == g
         train = [p for p, h in zip(points, hide) if not h]
@@ -78,6 +80,8 @@ def main():
         for i in np.where(hide)[0]:
             v2r[i] = tip_error(theta, i, v2.predict(xy[i])[0])
             v3r[i] = tip_error(theta, i, v3.predict(xy[i])[0])
+            tip, _ = arm.forward(theta, np.array([*v3.predict(xy[i])[0], points[i].state[4], points[i].state[5]]))
+            v3_vectors[i] = (tip - points[i].target) * 1000
     ry = np.array([reach(full, p) for p in xy])
     print("tip error through the calibrated arm (whole areas hidden for the refits):")
     for title, mask in (("zone of v2", zone), ("whole mat", np.ones(len(points), bool)),
@@ -87,6 +91,13 @@ def main():
             summary("v2 as shipped (favourable)", shipped[mask])
             summary("v2 refit on its zone", v2r[mask])
             summary("v3 (IK)", v3r[mask])
+    if args.dump:
+        import json
+        args.dump.parent.mkdir(parents=True, exist_ok=True)
+        args.dump.write_text(json.dumps({"theta": full.tolist(), "points": [
+            {"xy_m": xy[i].tolist(), "reach_m": float(ry[i]), "v3_error_mm": v3_vectors[i].round(2).tolist()}
+            for i in range(len(points))]}), encoding="utf-8")
+        print("written:", args.dump)
     if args.export:
         area = tuple(float(v) for v in (xy[:, 0].min(), xy[:, 0].max(), xy[:, 1].min(), xy[:, 1].max()))
         v3 = fit_ik_translator(points, full, Translator.fit(xy, states, 2), arm, area=area)

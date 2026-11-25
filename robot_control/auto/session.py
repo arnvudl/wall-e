@@ -125,7 +125,8 @@ def result_of(outcome: str, seconds: float, details: dict | None = None) -> RunR
     return RunResult(False, f"fin inattendue ({outcome or 'inconnue'}) : vérifiez le bras avant de relancer", seconds, details=details)
 
 
-NAMES = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : dépose rejouée.",
+NAMES = {"modele": "Le modèle approche et saisit.", "fin": "Fin de prise calculée (v4) : le modèle n'est plus consulté.",
+         "depose": "Pièce tenue : dépose rejouée.",
          "retour": "Retrait : la pince monte, puis retour au repos.", "fini": "Terminé : le bras est au repos."}
 CHECK_DISTANCE_M = 0.08       # the camera check of the grasp waits until the gripper is this far from where the piece was
 
@@ -171,6 +172,8 @@ class SessionLoop:
         self._check = None                    # None, "running", or the checker's answer
         self._check_note = None
         self.one_grip, self.retreat_lift_m, self.grasp_check = True, 0.06, True
+        self.finish_mode = "off"              # v4 (target/finish.py): "off", "serrage" or "geometrie", from the page
+        self._finish_translator = None        # translator v3, loaded the first time the geometric finish is asked
 
     def wanted(self) -> bool:
         if self.control_file is None:
@@ -184,7 +187,7 @@ class SessionLoop:
         if self.trial.phase != self.phase:
             if self.phase == "modele" and self.roll_candidates:
                 self.log(f"Triangle roll : écart maximal entre le roulis demandé par le modèle et celui envoyé : {self._roll_gap:.0f} degrés.")
-            if self.trial.phase in ("depose", "retour"):
+            if self.trial.phase in ("fin", "depose", "retour"):
                 self.chunker.reset()
             self.phase = self.trial.phase
             self.log(f"{NAMES[self.phase]} (pas {self.tick})")
@@ -244,6 +247,7 @@ class SessionLoop:
         self.trial.gripper_zero = self.gripper_zero
         self.trial.watch = GraspWatch(zero=self.gripper_zero)
         self._apply_try_settings(self.trial)
+        self._prepare_finish(self.trial, aim)
         self._pick = (tuple(float(v) for v in piece.centre_m), getattr(piece, "shape", None))
         self._check, self._check_note = None, None
         self._idle_gripper.clear()
@@ -257,12 +261,32 @@ class SessionLoop:
             self.one_grip = bool(live.get('one_grip', True))
             self.retreat_lift_m = float(live.get('retreat_lift', 6.0)) / 100.0
             self.grasp_check = bool(live.get('grasp_check', True))
+            self.finish_mode = str(live.get('finish', 'off'))
         trial.max_grips = 1 if self.one_grip else None
         trial.retreat_lift_m = self.retreat_lift_m
 
+    def _prepare_finish(self, trial, aim) -> None:
+        """v4: the mode of the end of the grasp for this try, and for "geometrie" the posture computed by translator v3."""
+        from robot_control.target.finish import finish_target_for
+
+        trial.finish_mode, trial.finish_target, trial.finish_note = self.finish_mode, None, ""
+        if self.finish_mode != "geometrie":
+            return
+        try:
+            if self._finish_translator is None:
+                from robot_control.target.ik_translator import load_translator
+
+                self._finish_translator = load_translator("v3")
+            translator = self._finish_translator
+            trial.finish_target, trial.finish_note = finish_target_for(np.asarray(aim, float)[:2], translator, translator.theta[:2])
+        except Exception as error:                            # no v3 file, no MuJoCo: the firm grip alone, never a stop
+            trial.finish_note = f"géométrie indisponible ({error}) : serrage seul"
+        self.log(f"Fin de prise v4 : {trial.finish_note}.")
+
     def _details(self, trial) -> dict:
         return {"reason": getattr(trial, "reason", "") or None, "gripper_zero": None if self.gripper_zero is None else round(self.gripper_zero, 1),
-                "grips": getattr(trial, "grips", None), "grasp_tick": getattr(trial, "grasp_tick", None), "camera": self._check_note}
+                "grips": getattr(trial, "grips", None), "grasp_tick": getattr(trial, "grasp_tick", None), "camera": self._check_note,
+                "finish": getattr(trial, "finish_mode", "off"), "finish_note": getattr(trial, "finish_note", "") or None}
 
     def _camera_check(self, trial, state):
         """During the drop (ADR-002, D4): once the gripper is CHECK_DISTANCE_M away from where the piece stood, the top camera
@@ -516,7 +540,7 @@ class SessionLoop:
                 self.trial = None
                 self.bridge.finish(result_of(trial.outcome, time.time() - self.started, self._details(trial)))
             return np.asarray(trial.path[-1], np.float32)
-        if tick % 10 == 0 and trial.phase in ("modele", "depose") and not self.wanted():
+        if tick % 10 == 0 and trial.phase in ("modele", "fin", "depose") and not self.wanted():
             self.chunker.reset()
             self.phase = "retour"
             self.log(f"Arrêt demandé (pas {tick}) : retour au repos.")
@@ -527,6 +551,10 @@ class SessionLoop:
                 self.chunker.reset()
                 self._note_phase()
                 return np.asarray(aborted, np.float32)
+        if trial.phase == "fin":
+            order = np.asarray(trial.finish_step(tick, state), np.float32)
+            self._note_phase()
+            return order
         if trial.phase != "modele":
             return np.asarray(trial.next_order(), np.float32)
 

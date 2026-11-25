@@ -40,6 +40,8 @@ class V2Policy:
         if trial.phase == "modele":
             order = self.scheduler.act(observation)
             return None if order is None else trial.after_model(self.tick, observation.state, order)
+        if trial.phase == "fin":                     # v4: the end of the grasp is computed, the model is not asked
+            return trial.finish_step(self.tick, observation.state)
         if trial.phase in ("depose", "retour"):
             return trial.next_order()
         return trial.path[-1]
@@ -75,6 +77,7 @@ class TwinWorld:
         self.log = print
         self.on_picture = None      # called with the simulated top view (RGB) each time the model looks
         self.runtime = self.on_runtime = None
+        self.finish = "off"          # v4 without the page (runtime None): "off", "serrage" or "geometrie"
 
     @staticmethod
     def _rgb(image: np.ndarray) -> np.ndarray:
@@ -128,6 +131,15 @@ class TwinWorld:
                            target_xy=piece.centre_m, refit_side=False)
         self.chunks.target = scene.target_posture if self.chunks.state_size() > 6 else None
         trial = V2Trial(choose_drop(task, self.paths, case), self.chunks.target, max_model_ticks=int(self.timeout * 30))
+        finish = self.runtime.snapshot()['settings'].get('finish', 'off') if self.runtime is not None else self.finish
+        if finish != "off":
+            from robot_control.target.finish import finish_target_for
+            from robot_control.target.ik_translator import load_translator
+
+            v3 = load_translator("v3")
+            trial.finish_mode = finish
+            if finish == "geometrie":
+                trial.finish_target, trial.finish_note = finish_target_for(piece.centre_m, v3, v3.theta[:2])
 
         computed = 0
         def predict(observation):

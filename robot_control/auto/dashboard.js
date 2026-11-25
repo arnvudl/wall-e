@@ -12,6 +12,7 @@ const TIPS = {
   retreatLift: 'Montée de retrait, en cm (0 à 8) : après une prise ratée ou un arrêt, la pince monte d\'abord tout droit de cette hauteur, puis le bras rentre au repos par le haut (il ne balaie plus le tapis). 0 = retour direct, comme avant. Prochain essai.',
   oneGrip: 'Coché : une seule fermeture de pince par essai. Si le modèle ferme puis rouvre sans tenir la pièce, l\'essai est raté : le bras monte, rentre au repos, reprend une photo et réessaie au lieu de chercher sur place (ce qui poussait les pièces). Décoché : comportement d\'avant.',
   graspCheck: 'Coché : pendant la dépose, quand la pince s\'est éloignée de 8 cm, la caméra du dessus vérifie que la pièce a quitté sa place. Si elle y est encore, la dépose est abandonnée et l\'essai compte comme raté. Gratuit, sans Gemini.',
+  finishGrasp: 'v4, non testé sur le bras. off : le modèle fait toute la prise (comme avant). firm grip : quand le modèle commence à fermer, il n\'est plus consulté ; le bras reste où il est et la pince se ferme franchement en 0,2 s. geometry : d\'abord la pince monte de 2 cm, va au-dessus de la posture calculée (traducteur v3) et redescend, puis le même serrage ; seulement au-delà de 200 mm de la base. Prochain essai.',
   stiffArm: 'Coché : gain P 48 au lieu de 16 sur l\'épaule et le coude, pour un bras qui suit mieux sa cible au loin (idée du dépôt so101-leap-teleop). Le modèle a appris avec 16 : à comparer sur 20 pièces. Pris en compte au PROCHAIN lancement : cochez, Appliquer, Garder comme défaut, puis relancez la cellule. Non testé sur le bras.',
   graspTimeout: 'Durée maximale, en secondes (10 à 90), laissée au modèle pour saisir. Passé ce délai le bras rentre au repos et compte un échec. Ce n\'est pas une vitesse : c\'est le temps avant d\'abandonner un essai.',
   tolerance: 'Écart de taille accepté pour une pièce conforme, en % de sa surface de référence (5 à 40). Plus petit = plus de pièces jugées non conformes. L\'équivalent en millimètres est affiché dessous. Prochaine pièce.',
@@ -68,7 +69,7 @@ function fill(settings) {
   $('dropDx').value=settings.drop_dx_mm??0;$('dropDy').value=settings.drop_dy_mm??0;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
   $('retreatLift').value=settings.retreat_lift??$('retreatLift').value;$('oneGrip').checked=settings.one_grip??$('oneGrip').checked;
-  $('graspCheck').checked=settings.grasp_check??$('graspCheck').checked;$('stiffArm').checked=settings.stiff_arm??$('stiffArm').checked;
+  $('graspCheck').checked=settings.grasp_check??$('graspCheck').checked;$('stiffArm').checked=settings.stiff_arm??$('stiffArm').checked;$('finishGrasp').value=settings.finish??$('finishGrasp').value;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
   readTolerance();
   for (const [shape, id] of Object.entries(CASE_IDS)) $(id).value=settings.cases?.[shape]??$(id).value;
@@ -105,7 +106,7 @@ $('tuningForm').onsubmit=async event=>{
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
                   drop_dx_mm:Number($('dropDx').value),drop_dy_mm:Number($('dropDy').value),
                   grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,stars:$('stars').checked,triangle_roll:$('triangleRoll').checked,carry_lift:Number($('carryLift').value),grasp_lower:Number($('graspLower').value),triangle_aim:Number($('triangleAim').value),tolerance:Number($('tolerance').value)/100,
-                  retreat_lift:Number($('retreatLift').value),one_grip:$('oneGrip').checked,grasp_check:$('graspCheck').checked,stiff_arm:$('stiffArm').checked,
+                  retreat_lift:Number($('retreatLift').value),one_grip:$('oneGrip').checked,grasp_check:$('graspCheck').checked,stiff_arm:$('stiffArm').checked,finish:$('finishGrasp').value,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Near-target noise doit être inférieur ou égal à Noise.',true);return;}
