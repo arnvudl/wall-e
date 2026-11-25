@@ -14,7 +14,7 @@ a recorded drop path takes the piece away.
   then folds back to rest from above (`retreat_path`), so it does not sweep the mat. The gripper thresholds follow the
   closed gripper's own reading (`gripper_zero`), measured at rest by the session.
 
-- v4 (finish.py, off by default): once the model starts to close near the piece, it is no longer asked; the end of the
+- v4 (finish.py, firm grip by default): once the model starts to close near the piece, it is no longer asked; the end of the
   grasp is computed (phase "fin"): a firm grip where the model brought the arm, or first the posture of translator v3.
 
 `V2Trial` only decides; scripts/rollout_v2.py hooks it into LeRobot's synchronous inference, which drives the arm.
@@ -27,7 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from robot_control.target.drops import DropPath, blend_from, raise_path
-from robot_control.target.finish import CLOSE_TICKS, FINISH_NEAR_DEG, FINISH_TRIGGER_ORDER, GraspFinish
+from robot_control.target.finish import CLOSE_TICKS, DEFAULT_FINISH_MODE, FINISH_NEAR_DEG, FINISH_TRIGGER_ORDER, GraspFinish
 from robot_control.twin.grasps import GRIPPER_COLUMN, HOLD_BLOCKED, HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG
 
 HOLD_TICKS = 6     # consecutive steps with the piece held before the drop starts (0.2 s)
@@ -167,7 +167,7 @@ class V2Trial:
     max_grips: int | None = 1            # closings of the gripper per try (None: as before, the model may close again)
     retreat_lift_m: float = RETREAT_LIFT_M   # rise before folding back after a miss or a stop (0: straight to rest)
     reason: str = ""                     # why the try ended without a grasp, for the journal of the tries
-    finish_mode: str = "off"             # v4: "off" (the model to the end), "serrage" or "geometrie" (finish.py)
+    finish_mode: str = DEFAULT_FINISH_MODE             # v4: "off" (the model to the end), "serrage" or "geometrie" (finish.py)
     finish_target: np.ndarray | None = None   # v4 geometrie: the 4-joint posture computed for the piece (None: serrage)
     finish_note: str = ""                # v4: what the end of the grasp did, for the journal of the tries
 

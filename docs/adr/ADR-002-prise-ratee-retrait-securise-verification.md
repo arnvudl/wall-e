@@ -1,5 +1,7 @@
 # ADR-002 : prise ratée, retrait sécurisé et vérification de la prise
 
+Décision du 25/11/2026. Le mode v4 « firm grip » devient le réglage par défaut. Un choix enregistré reste prioritaire. Le serrage intervient à proximité de la posture cible, sans correction géométrique. Son effet sur les prises réelles reste à mesurer.
+
 - Statut : accepté par Arnaud le 25/11 (« Vas-y code »), codé sur la branche `werner/adr-002-prise-securisee`, pas encore essayé sur le bras
 - Date : 25/11/2026
 - Auteur : Werner Vogels

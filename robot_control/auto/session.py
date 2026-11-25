@@ -19,6 +19,7 @@ import numpy as np
 
 from robot_control.auto.controller import RunResult
 from robot_control.target.drops import lower_posture
+from robot_control.target.finish import DEFAULT_FINISH_MODE
 from robot_control.target.grasp_roll import roll_candidates, snap_roll
 
 
@@ -172,7 +173,7 @@ class SessionLoop:
         self._check = None                    # None, "running", or the checker's answer
         self._check_note = None
         self.one_grip, self.retreat_lift_m, self.grasp_check = True, 0.06, True
-        self.finish_mode = "off"              # v4 (target/finish.py): "off", "serrage" or "geometrie", from the page
+        self.finish_mode = DEFAULT_FINISH_MODE              # v4 (target/finish.py): "off", "serrage" or "geometrie", from the page
         self._finish_translator = None        # translator v3, loaded the first time the geometric finish is asked
 
     def wanted(self) -> bool:
@@ -261,7 +262,7 @@ class SessionLoop:
             self.one_grip = bool(live.get('one_grip', True))
             self.retreat_lift_m = float(live.get('retreat_lift', 6.0)) / 100.0
             self.grasp_check = bool(live.get('grasp_check', True))
-            self.finish_mode = str(live.get('finish', 'off'))
+            self.finish_mode = str(live.get('finish', DEFAULT_FINISH_MODE))
         trial.max_grips = 1 if self.one_grip else None
         trial.retreat_lift_m = self.retreat_lift_m
 

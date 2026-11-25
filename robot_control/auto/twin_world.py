@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 
 from robot_control.auto.controller import RunResult
+from robot_control.target.finish import DEFAULT_FINISH_MODE
 from robot_control.target.trial import REST, V2Trial, choose_drop
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,7 +78,7 @@ class TwinWorld:
         self.log = print
         self.on_picture = None      # called with the simulated top view (RGB) each time the model looks
         self.runtime = self.on_runtime = None
-        self.finish = "off"          # v4 without the page (runtime None): "off", "serrage" or "geometrie"
+        self.finish = DEFAULT_FINISH_MODE          # v4 without the page (runtime None): "off", "serrage" or "geometrie"
 
     @staticmethod
     def _rgb(image: np.ndarray) -> np.ndarray:
@@ -131,15 +132,14 @@ class TwinWorld:
                            target_xy=piece.centre_m, refit_side=False)
         self.chunks.target = scene.target_posture if self.chunks.state_size() > 6 else None
         trial = V2Trial(choose_drop(task, self.paths, case), self.chunks.target, max_model_ticks=int(self.timeout * 30))
-        finish = self.runtime.snapshot()['settings'].get('finish', 'off') if self.runtime is not None else self.finish
-        if finish != "off":
+        finish = self.runtime.snapshot()['settings'].get('finish', DEFAULT_FINISH_MODE) if self.runtime is not None else self.finish
+        trial.finish_mode = finish
+        if finish == "geometrie":
             from robot_control.target.finish import finish_target_for
             from robot_control.target.ik_translator import load_translator
 
             v3 = load_translator("v3")
-            trial.finish_mode = finish
-            if finish == "geometrie":
-                trial.finish_target, trial.finish_note = finish_target_for(piece.centre_m, v3, v3.theta[:2])
+            trial.finish_target, trial.finish_note = finish_target_for(piece.centre_m, v3, v3.theta[:2])
 
         computed = 0
         def predict(observation):

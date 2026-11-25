@@ -12,6 +12,7 @@ from pathlib import Path
 
 from robot_control.auto.cells import CASES, SHAPE_CASES, SHAPES
 from robot_control.auto.noise import NoiseProfile
+from robot_control.target.finish import DEFAULT_FINISH_MODE
 from robot_control.auto.state import read_json, write_json
 
 BASE_FIELDS = {'noise_scale', 'near_noise_scale', 'num_steps', 'inference'}
@@ -23,7 +24,7 @@ EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 
                   'erase': True, 'gripper_speed': 1.0, 'gripper_force': 100, 'crosscheck': True,
                   'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False,
                   'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0,
-                  'one_grip': True, 'retreat_lift': 6.0, 'grasp_check': True, 'stiff_arm': False, 'finish': 'off'}
+                  'one_grip': True, 'retreat_lift': 6.0, 'grasp_check': True, 'stiff_arm': False, 'finish': DEFAULT_FINISH_MODE}
 # finish (v4, target/finish.py): "off" = the model to the end of the grasp; "serrage" = when the model starts to close, the arm
 # is held and the gripper closed firmly; "geometrie" = first the posture of translator v3 (beyond 200 mm), then the firm grip.
 # ADR-002. one_grip: one closing of the gripper per try (a reopening with nothing held ends the try: no second grasp on the spot).

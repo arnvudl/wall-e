@@ -1,5 +1,7 @@
 # WALL-E : cellule de tri automatique avec un bras SO-101 et SmolVLA. Architecture et fonctions actuelles
 
+Le mode v4 « firm grip » devient le réglage par défaut. Un choix enregistré reste prioritaire. Le serrage intervient à proximité de la posture cible, sans correction géométrique. Son effet sur les prises réelles reste à mesurer.
+
 **Arnaud, Tim**, Pôle IA, projet « Intégration Robotique & IA », HELMo (Liège). Encadrement : G. Baltus.
 État du système au 17 novembre 2026. Ce document décrit **ce qui fonctionne aujourd'hui** ; l'historique est dans `CHANGELOG.md`
 et dans Git (l'ancienne version de ce rapport, qui décrivait la méthode prévue le 20 octobre, y est conservée).

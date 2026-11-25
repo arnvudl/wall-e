@@ -1,4 +1,4 @@
-"""v4: the model approaches, the end of the grasp is computed (off by default; page setting « Finish grasp »).
+"""v4: the model approaches, the end of the grasp is computed (firm grip by default; page setting « Finish grasp »).
 
 When the model starts to close the gripper near the piece, it is no longer asked. Two ways to end the grasp:
   - "serrage" (firm grip): the arm is held where the model brought it (its last order), and the gripper is closed firmly
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import numpy as np
 
+DEFAULT_FINISH_MODE = "serrage"
 FINISH_MODES = ("off", "serrage", "geometrie")
 FINISH_TRIGGER_ORDER = 15.0   # the model orders the gripper below this after it was open: it starts its grasp, v4 takes over
 FINISH_MAX_GAP_DEG = 20.0     # geometrie only if each of the 4 joints is this close to the computed posture

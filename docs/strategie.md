@@ -1,5 +1,7 @@
 # Stratégie : la version simple
 
+Le mode v4 « firm grip » devient le réglage par défaut. Un choix enregistré reste prioritaire. Le serrage intervient à proximité de la posture cible, sans correction géométrique. Son effet sur les prises réelles reste à mesurer.
+
 Pôle IA · état au 20 octobre 2026. Ce qu'on veut construire et comment, sans jargon. Le détail, les
 formules et les sources sont dans [rapport-technique.md](rapport-technique.md) ; ce qui est déjà fait,
 dans [v1.md](v1.md) ; une explication animée, dans [tableau/tableau-3-singes.html](tableau/tableau-3-singes.html).

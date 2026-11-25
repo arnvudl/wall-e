@@ -6,6 +6,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-11-25
 
+### Modifié
+- Le mode v4 « firm grip » devient le réglage par défaut. Un choix enregistré reste prioritaire. Le serrage intervient à proximité de la posture cible, sans correction géométrique. Son effet sur les prises réelles reste à mesurer.
+
 ### Ajouté
 - **Prise ratée : le bras ne cherche plus sur place** ([ADR-002](docs/adr/ADR-002-prise-ratee-retrait-securise-verification.md)).
   Une seule fermeture de pince par essai : si le modèle ferme puis rouvre la pince sans tenir la pièce, l'essai est raté.

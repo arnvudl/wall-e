@@ -31,15 +31,14 @@ def _model_until_closing(trial, closing_order=12.0):
     return trial.after_model(1, _state(28.0), _state(closing_order))
 
 
-def test_off_by_default_the_model_closes_the_gripper_itself():
-    trial = V2Trial(DROP)
-    assert trial.finish_mode == "off"
+def test_explicit_off_the_model_closes_the_gripper_itself():
+    trial = V2Trial(DROP, target=ARM[:4], finish_mode="off")
     order = _model_until_closing(trial)
     assert trial.phase == "modele" and order[5] == 12.0
 
 
 def test_firm_grip_holds_the_arm_where_the_model_brought_it_and_closes_fully():
-    trial = V2Trial(DROP, target=ARM[:4], finish_mode="serrage")
+    trial = V2Trial(DROP, target=ARM[:4])
     order = _model_until_closing(trial)
     assert trial.phase == "fin" and trial.finisher.mode == "serrage"
     orders = [order] + [trial.finish_step(2 + k, _state(28.0)) for k in range(CLOSE_RAMP_TICKS + 1)]
@@ -142,12 +141,13 @@ def test_the_computed_posture_is_used_only_beyond_200_mm_and_inside_the_translat
     assert far.tolist() == [1.0, 2.0, 3.0, 4.0]
 
 
-def test_the_page_setting_is_off_by_default_and_only_takes_the_three_modes():
+def test_the_page_setting_is_firm_grip_by_default_and_only_takes_the_three_modes():
     from robot_control.auto.runtime import EXTRA_DEFAULTS, validate_settings
 
-    assert EXTRA_DEFAULTS["finish"] == "off"
+    assert EXTRA_DEFAULTS["finish"] == "serrage"
     base = {"noise_scale": 0.55, "near_noise_scale": None, "num_steps": 10, "inference": "async"}
-    assert validate_settings(base)["finish"] == "off"
+    assert validate_settings(base)["finish"] == "serrage"
+    assert validate_settings({**base, "finish": "off"})["finish"] == "off"
     assert validate_settings({**base, "finish": "geometrie"})["finish"] == "geometrie"
     with pytest.raises(ValueError):
         validate_settings({**base, "finish": "toujours"})
