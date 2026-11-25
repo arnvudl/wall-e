@@ -340,6 +340,84 @@ Les demandes passent par `POST /settings` avec un numéro de révision et un ide
 
 ---
 
+### 8.1 Comparateur Gemini, hors pilotage
+
+**But.** Comparer la vision locale à `gemini-robotics-er-2-preview`, sans injecter sa réponse dans
+la commande du SO-101. Le bouton du volet « Comparaison Gemini » déclenche `POST /vision-compare`
+avec `{}`. Les routes suivent les mêmes restrictions locales Host/Origin que les commandes existantes.
+`GET /vision-compare` retourne l'état ; `/vision-compare/image.jpg?job=…` affiche l'image du travail
+correspondant. Aucune de ces routes n'écrit `control.json` ou `tuning.json`.
+
+**Observation synchronisée.** À la publication d'une détection, `AutoState.save_view` conserve en
+mémoire le JPEG brut déjà encodé pour `raw.jpg`, ses dimensions et les centres des contours détectés.
+Ces centres sont les centroïdes d'image calculés avec les moments OpenCV ; ce ne sont pas une nouvelle
+mesure physique ni nécessairement la projection exacte du centre X/Y utilisé par le traducteur.
+Le JPEG et les détections sont figés ensemble sur clic. Une observation de plus de 30 s est refusée.
+Les marqueurs de comparaison sont dessinés sur cette image, jamais sur un flux plus récent.
+
+**Calcul.** `VisionComparison` lance un worker séparé, une seule analyse simultanée. Le thread moteur
+ne fait aucun appel cloud. Une image est envoyée, au plus 640 pixels de large après réduction si
+nécessaire (entrée bornée à 1280 × 720 pixels en surface), sans image vide, historique ni coordonnées
+locales dans le prompt. Le service appelle `countTokens`, refuse plus de 5 000 tokens d'entrée, puis
+`generateContent` avec 2 048 tokens de sortie maximum, réflexion comprise, JSON et niveau de réflexion
+`medium`. Aucun outil de commande n'est exposé au modèle et aucune relance automatique n'est faite.
+
+**Validation.** La réponse doit être complète (`STOP`), contenir au plus 24 pièces des quatre formes
+connues et des points `[y,x]` finis dans `[0,1000]`. Ils sont convertis avec `x*(largeur-1)/1000` et
+`y*(hauteur-1)/1000`. Une réponse invalide est rejetée. Les propositions sont associées une à une aux
+centres locaux de même forme, par distances croissantes. Ce rapprochement d'image peut être faux
+en cas de pièces identiques multiples et ne constitue pas une identification persistante. Les
+détections sans correspondance restent signalées. Seuls les centres et l'incertitude textuelle sont
+conservés ; une orientation, un champ supplémentaire ou une commande n'ont aucun effet.
+
+**Coût et confidentialité.** La clé vient uniquement de `GEMINI_API_KEY` dans le processus serveur,
+est passée à Google dans un en-tête et n'est jamais renvoyée à la page ou au journal. Les erreurs HTTP
+ne recopient ni corps amont ni URL sensible. `gemini/budget.json` conserve une réserve cumulée
+bornée à 0,50 $ : `(tokens_entree*2 + 2048*10)/1e6` dollars, sur une base volontairement majorée
+de 2 $/million en entrée et 10 $/million en sortie. Le montant est réservé avant la génération, y
+compris en cas de délai ou d'erreur de réponse ; aucun remboursement local automatique ne suppose
+que Google n'a pas facturé. Un fichier de budget illisible bloque les générations. La limite est
+locale à ce dossier et à l'instance normale du serveur, pas un plafond du projet Google ; autres
+programmes, autres PC ou autres dossiers ne sont pas couverts. Ne pas supprimer le fichier pour
+contourner la limite : vérifier d'abord la consommation Google et décider explicitement d'un nouveau
+budget. La formule devra être revue si les tarifs augmentent. Le JSONL `gemini/analyses.jsonl`
+conserve l'identifiant et l'âge de l'observation, les points, les rapprochements et l'usage retourné,
+sans la clé ni les images en base64. L'aperçu de la dernière image reste en mémoire seulement.
+
+**Annulation et dossier unique.** Tous les fichiers du comparateur sont dans `robot_control_data/auto/gemini/` :
+`analyses.jsonl`, `budget.json` et `images/<job>_brute.jpg` (image envoyée) et `<job>_annotee.jpg` (croix L, cercles G),
+référencées par leur chemin relatif dans la ligne du JSONL. `POST /vision-compare/cancel` (objet JSON vide, mêmes
+restrictions locales) passe l'analyse en `cancelled` et l'écrit au JSONL. La requête HTTP déjà partie n'est pas
+interrompue : la réserve reste comptée, et la réponse tardive n'est ni affichée ni dessinée, seulement journalisée en
+`ignored_after_cancel` avec son usage. Une nouvelle analyse peut partir aussitôt. Les fichiers de la première
+version (`vision-compare-budget.json`, `vision-comparisons.jsonl`) sont recopiés une fois sans remise à zéro.
+
+**Premiers essais, limites.** Cinq séquences (trois prises réussies et deux ratées) ont été correctement
+classées dans un essai exploratoire ; l'ajout de coordonnées à cette demande générale avait surtout
+produit des abstentions. Douze demandes ciblées supplémentaires incluent sept variantes d'une même
+vue (original, recadrage, translation, rotation de 10°, homographie, luminosité -30 % et +25 %), deux
+autres vraies caméras, deux gros plans de pince et un gros plan de triangle. Les 28 centres des sept
+variantes ont un écart médian d'environ 1 pixel et maximal 2,3 pixels vis-à-vis de repères manuels
+approximatifs : ce n'est ni une vérité terrain métrologique, ni un résultat sur 28 scènes indépendantes.
+La pointe a changé de sommet après une homographie malgré une faible incertitude déclarée. Les deux
+gros plans ont été interprétés comme pince encadrant le triangle et pince à côté de l'hexagone.
+Délais observés : 11–17 s pour les séquences, 4,5–7,5 s pour les images ciblées. Coût total théorique
+aux tarifs affichés pendant ces essais : environ 0,20 $, sans vérification de facture ou de quota.
+Aucun déplacement physique de caméra ni essai de prise avec Gemini n'a été effectué. Une homographie
+2D ne reproduit pas parallaxe, occultations et changement de vue d'un objet en hauteur. Le modèle
+reste en preview et son délai ne permet pas d'en déduire une correction continue de la pince.
+
+Sources : [documentation Robotics ER](https://ai.google.dev/gemini-api/docs/robotics-overview),
+[tarifs officiels](https://ai.google.dev/gemini-api/docs/pricing),
+[exemple Google sur SO-101](https://github.com/google-gemini/robotics-pointing-sample).
+
+**Validation de l'intégration.** Tests unitaires et HTTP avec fournisseur simulé : image et détections
+figées ensemble, double clic refusé, validation des points, absence d'écriture de commandes, budget
+conservé après erreur et redémarrage. Aperçu navigateur vérifié à 1366 × 768 et 1920 × 1080, sans bras.
+Un appel réel du nouveau service sur une image archivée a retourné quatre centres en environ 3,9 s,
+pour une estimation majorée de 0,0098 $ et une réserve de 0,0231 $. Les quatre repères locaux de cet
+appel étaient manuels : il valide le transport et l'affichage, pas la précision du détecteur local.
+
 ## 9. Sécurité et exploitation
 
 - Le garde-fou `so101 check` (petit mouvement de chaque articulation, valable 30 minutes) précède tout mouvement ; on ne le saute pas.

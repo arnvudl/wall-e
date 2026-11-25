@@ -47,7 +47,7 @@ def install_v2(trial_factory, log=print, result_file: Path | None = None, finish
     original = SyncInferenceEngine.get_action
     shared = {"tick": 0, "trial": None, "scene": None, "phase": None, "done_at": None}
     names = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : dépose rejouée.",
-             "retour": "Pas de prise à temps : retour au repos.", "fini": "Terminé : le bras est au repos."}
+             "retour": "Pas de prise : la pince monte, puis retour au repos.", "fini": "Terminé : le bras est au repos."}
 
     def write_result() -> None:
         trial = shared["trial"]
@@ -209,6 +209,58 @@ def gripper_force_setter(holder):
     return set_force
 
 
+STIFF_P = {"shoulder_lift": 48, "elbow_flex": 48}     # « Stiff arm » (ADR-002): LeRobot sets 16 on every joint
+
+
+def install_stiff_arm(log=print, gains: dict | None = None) -> None:
+    """When the arm connects, write a higher P gain on the shoulder and the elbow, in the same torque-off moment as
+    LeRobot's own configuration (SOFollower.configure writes P on each motor: only those two values are changed). The gains
+    are read back and printed. LeRobot writes its own values again at the next connection: nothing stays in the servos."""
+    from lerobot.robots.so_follower.so_follower import SOFollower
+
+    gains = dict(STIFF_P if gains is None else gains)
+    original = SOFollower.configure
+    if getattr(original, "_stiff", False):
+        return
+
+    def configure(self) -> None:
+        write = self.bus.write
+
+        def stiff_write(name, motor, value, *args, **kwargs):
+            if name == "P_Coefficient" and motor in gains:
+                value = gains[motor]
+            return write(name, motor, value, *args, **kwargs)
+
+        self.bus.write = stiff_write
+        try:
+            original(self)
+        finally:
+            del self.bus.write                               # back to the class's own method
+        try:
+            read = {motor: int(self.bus.read("P_Coefficient", motor)) for motor in gains}
+            log("Bras raide : gain P relu " + ", ".join(f"{m} {v}" for m, v in read.items()) + " (16 sur les autres).")
+        except Exception as error:                           # reading back is a check only
+            log(f"Bras raide : gains écrits, relecture impossible ({error}).")
+
+    configure._stiff = True
+    SOFollower.configure = configure
+
+
+def make_grasp_checker(empty_rgb, top_camera, base_xy, radius_m: float = 0.025):
+    """(image, piece_xy, shape, tool_xy) -> True when a piece of that shape is still seen within `radius_m` of where it was
+    taken (ADR-002, D4: the grasp was false), False when there is none. The pieces along the arm are left out, as always."""
+    import numpy as np
+
+    from robot_control.target.conformity import WORK_AREA_M, analyse
+
+    def check(image, piece_xy, shape, tool_xy):
+        pieces = analyse(np.asarray(image), empty_rgb, top_camera, base_xy, tool_xy, regions=[WORK_AREA_M], ignore_shapes=frozenset())
+        return any(np.linalg.norm(np.asarray(p.centre_m) - np.asarray(piece_xy)) <= radius_m and (shape is None or p.shape == shape)
+                   for p in pieces)
+
+    return check
+
+
 def chunk_predictor(engine, noise_scale=1.0, near_noise_scale=None, runtime=None):
     """frame (erased pictures, state with the target posture, "__task") -> the whole chunk as (steps, 6), like LeRobot's RTC engine."""
     from contextlib import nullcontext
@@ -313,6 +365,7 @@ def run_session(args, rest: list[str]) -> int:
         loop = SessionLoop(bridge, build, None, state_size(engine) > 6, control_file=state.control_file, log=state.log,
                            runtime=runtime, publish_runtime=state.set, recorder=Recorder(), record_file=state.folder / 'record.json')
         loop.chunker = LiveChunker(chunk_predictor(engine, args.noise_scale, args.near_noise_scale, runtime), args.inference, chunk=chunk)
+        loop.grasp_checker = make_grasp_checker(empties["dessus"], cameras["dessus"], [kinematics.base["x_m"], kinematics.base["y_m"]])
         import torch
         device = str(engine._device)
         state.set(runtime=runtime.status(), device=device,
@@ -327,6 +380,11 @@ def run_session(args, rest: list[str]) -> int:
         return loop
 
     install_session(make_loop)
+    from robot_control.auto.runtime import load_saved_settings
+
+    if load_saved_settings(state.folder).get("stiff_arm"):
+        install_stiff_arm(state.log)
+        state.log("Bras raide demandé (Garder comme défaut) : gain P 48 sur l'épaule et le coude à la connexion. Essai comparatif, non validé.")
     finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
                            f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT))
     from lerobot.scripts.lerobot_rollout import main as rollout_main

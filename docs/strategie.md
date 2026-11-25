@@ -6,6 +6,27 @@ dans [v1.md](v1.md) ; une explication animée, dans [tableau/tableau-3-singes.ht
 
 ## 1. L'idée générale : chaque brique fait ce qu'elle sait faire
 
+### Comparer une seconde vision, sans changer les prises
+
+Depuis le 23 novembre, la page propose un volet **Comparaison Gemini**. « Analyser avec Gemini »
+envoie une seule image de la dernière détection à Google et affiche ses centres proposés à côté
+des centres locaux, sur cette même image figée. Le flux direct reste séparé. Les écarts sont des
+pixels, pas des millimètres, et deux méthodes d'accord peuvent toutes deux se tromper.
+
+Cette première intégration sert uniquement à comparer. Elle ne sélectionne pas la pièce à prendre,
+ne change pas la cible ou SmolVLA et ne commande jamais le bras. L'orientation proposée par une IA
+n'est pas utilisée : les essais ont montré des confusions de sommets du triangle.
+
+La clé `GEMINI_API_KEY` doit être configurée dans l'environnement du PC qui lance `so101` ; elle
+n'est saisie ni conservée dans la page. Chaque clic peut consommer du crédit sur le projet Google
+associé. Le programme réserve un coût majoré avant chaque génération et s'arrête à un plafond local
+persistant de **0,50 $**, sans remettre ce compteur à zéro au redémarrage. Cette réserve n'est pas
+la facture Google ; les tarifs et quotas se vérifient dans le compte Google.
+
+Pour juger son intérêt : garder les images et comparer détections, omissions, fausses pièces, temps
+de réponse et coût. Il reste à tester de **vrais déplacements de caméra** avant toute conclusion de
+robustesse ou utilisation dans la préparation d'une prise. Le détail est en section 8.1 du rapport.
+
 ```mermaid
 flowchart LR
     CAM["3 caméras<br/>+ marqueurs ArUco"] --> VIS["VISION<br/>YOLO + OpenCV<br/>quelles pièces, où,<br/>conformes ou non"]

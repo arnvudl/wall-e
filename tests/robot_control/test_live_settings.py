@@ -6,7 +6,8 @@ import pytest
 INITIAL = {'noise_scale': .8, 'erase': True, 'crosscheck': True, 'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False, 'gripper_speed': 1.0, 'gripper_force': 100.0, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7,
            'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2, 'grasp_timeout': 30.0, 'tolerance': 0.2,
            'cases': {'star': 'case_1_1', 'triangle': 'case_1_2', 'hexagon': 'case_2_1', 'circle': 'case_2_2'},
-           'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0}
+           'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0,
+           'one_grip': True, 'retreat_lift': 6.0, 'grasp_check': True, 'stiff_arm': False}
 
 
 def test_windows_reader_lock_is_retried_without_losing_the_state(tmp_path, monkeypatch):
@@ -277,3 +278,74 @@ def test_saved_settings_are_what_a_new_session_starts_with(tmp_path):
     (tmp_path / 'saved-settings.json').write_text('{"speed": 9}', encoding='utf-8')            # a file no longer valid is ignored
     assert load_saved_settings(tmp_path) == {}
     assert RuntimeTuning(tmp_path, {**INITIAL, **saved}, supports_target=True).snapshot()['settings']['triangle_aim'] == 0.5
+
+
+def test_write_json_waits_long_enough_for_a_slow_reader_and_cleans_up_when_it_gives_up(tmp_path, monkeypatch):
+    from robot_control.auto import state
+    real, failures = state.os.replace, {'left': 12}
+
+    def busy(source, target):
+        if failures['left']:
+            failures['left'] -= 1
+            raise PermissionError('antivirus or page still holds the destination')
+        return real(source, target)
+
+    monkeypatch.setattr(state.os, 'replace', busy)
+    monkeypatch.setattr(state.time, 'sleep', lambda _s: None)
+    state.write_json(tmp_path / 'state.json', {'value': 1})          # 12 refusals in a row are survived
+    assert json.loads((tmp_path / 'state.json').read_text(encoding='utf-8')) == {'value': 1}
+
+    monkeypatch.setattr(state.os, 'replace', lambda *_: (_ for _ in ()).throw(PermissionError('held')))
+    with pytest.raises(PermissionError):
+        state.write_json(tmp_path / 'other.json', {'value': 2})
+    assert not list(tmp_path.glob('.*.tmp'))                          # no temporary file left behind
+
+
+def test_a_display_state_that_cannot_be_written_never_stops_the_arm(tmp_path, monkeypatch):
+    from robot_control.auto import state
+    auto = state.AutoState(tmp_path)
+    monkeypatch.setattr(state, 'write_json', lambda *_: (_ for _ in ()).throw(PermissionError('held')))
+    auto.set(status='marche')                                         # must not raise inside the motor loop
+    auto.log('une ligne')
+    assert auto.data['status'] == 'marche' and auto.save_errors == 2
+
+
+def test_the_retreat_settings_are_validated_and_old_saved_settings_get_the_safe_defaults():
+    from robot_control.auto.runtime import validate_settings
+
+    old = {k: v for k, v in INITIAL.items() if k not in ('one_grip', 'retreat_lift', 'grasp_check', 'stiff_arm')}
+    settled = validate_settings(old)                       # a saved-settings.json from before ADR-002
+    assert settled['one_grip'] and settled['grasp_check'] and settled['retreat_lift'] == 6.0 and not settled['stiff_arm']
+    for patch in [{'retreat_lift': 9}, {'retreat_lift': -1}, {'retreat_lift': True}, {'one_grip': 1}, {'stiff_arm': 'oui'}]:
+        with pytest.raises(ValueError):
+            validate_settings({**INITIAL, **patch})
+
+
+def test_stiff_arm_changes_only_the_shoulder_and_elbow_gains_while_lerobot_configures(monkeypatch):
+    from lerobot.robots.so_follower import so_follower
+    from scripts.rollout_v2 import install_stiff_arm
+
+    class Bus:
+        def __init__(self):
+            self.values = {}
+
+        def write(self, name, motor, value, *args, **kwargs):
+            self.values[(name, motor)] = value
+
+        def read(self, name, motor):
+            return self.values[(name, motor)]
+
+    def configure(self):                                   # what LeRobot does: P 16 on every motor
+        for motor in ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"):
+            self.bus.write("P_Coefficient", motor, 16)
+
+    monkeypatch.setattr(so_follower.SOFollower, "configure", configure)
+    lines = []
+    install_stiff_arm(lines.append)
+    install_stiff_arm(lines.append)                       # a second install does not wrap twice
+    robot = type("Robot", (), {})()
+    robot.bus = Bus()
+    so_follower.SOFollower.configure(robot)
+    gains = {motor: value for (name, motor), value in robot.bus.values.items()}
+    assert gains == {"shoulder_pan": 16, "shoulder_lift": 48, "elbow_flex": 48, "wrist_flex": 16, "wrist_roll": 16, "gripper": 16}
+    assert "write" not in vars(robot.bus) and "shoulder_lift 48" in lines[-1]

@@ -113,18 +113,21 @@ class SessionRunner:
         return self.bridge.result
 
 
-def result_of(outcome: str, seconds: float) -> RunResult:
+def result_of(outcome: str, seconds: float, details: dict | None = None) -> RunResult:
+    reason = (details or {}).get("reason") or ""
     if outcome == "depose":
-        return RunResult(True, "", seconds)
+        return RunResult(True, "", seconds, details=details)
     if outcome == "arret":
-        return RunResult(False, "arrêté : le bras est rentré au repos", seconds, stopped=True)
+        return RunResult(False, "arrêté : le bras est rentré au repos", seconds, stopped=True, details=details)
     if outcome == "echec":
-        return RunResult(False, "prise vide ou délai dépassé, le bras est rentré au repos", seconds, retryable=True)
-    return RunResult(False, f"fin inattendue ({outcome or 'inconnue'}) : vérifiez le bras avant de relancer", seconds)
+        why = reason or "prise vide ou délai dépassé"
+        return RunResult(False, f"{why}, le bras est rentré au repos", seconds, retryable=True, details=details)
+    return RunResult(False, f"fin inattendue ({outcome or 'inconnue'}) : vérifiez le bras avant de relancer", seconds, details=details)
 
 
 NAMES = {"modele": "Le modèle approche et saisit.", "depose": "Pièce tenue : dépose rejouée.",
-         "retour": "Retour au repos.", "fini": "Terminé : le bras est au repos."}
+         "retour": "Retrait : la pince monte, puis retour au repos.", "fini": "Terminé : le bras est au repos."}
+CHECK_DISTANCE_M = 0.08       # the camera check of the grasp waits until the gripper is this far from where the piece was
 
 
 LATE_TICK_S = 0.040           # a tick (33.3 ms at 30 Hz) that came more than 20 % late
@@ -160,6 +163,14 @@ class SessionLoop:
         self.roll_candidates, self._roll_gap = None, 0.0
         self.set_force = None                 # callable(percent): the arm's process sets the gripper torque limit
         self._force_sent, self._last_gripper, self._steps = 100.0, None, 0
+        # ADR-002: the closed gripper's reading at rest, and the camera check of the grasp during the drop.
+        self._idle_gripper = deque(maxlen=15)
+        self.gripper_zero = None
+        self.grasp_checker = None             # callable(image, piece_xy, shape, tool_xy) -> True (still there) / False / None
+        self._pick = None
+        self._check = None                    # None, "running", or the checker's answer
+        self._check_note = None
+        self.one_grip, self.retreat_lift_m, self.grasp_check = True, 0.06, True
 
     def wanted(self) -> bool:
         if self.control_file is None:
@@ -178,8 +189,26 @@ class SessionLoop:
             self.phase = self.trial.phase
             self.log(f"{NAMES[self.phase]} (pas {self.tick})")
 
-    def _start(self, obs_frame, request) -> None:
+    def _closed_reading(self, state) -> float | None:
+        """What the closed gripper reads at rest: the median of the last idle readings (the arm at rest, gripper ordered
+        closed), else the reading now. None when the gripper is open (above 20): nothing can be said."""
+        readings = list(self._idle_gripper) or [float(state[5])]
+        value = float(np.median(readings))
+        return None if value > 20.0 else value
+
+    def _start(self, obs_frame, request) -> bool:
+        from robot_control.target.trial import CLOSED_AT_REST, GRIPPER_ZERO_MAX, GraspWatch
+
         piece, case = request
+        state = np.asarray(obs_frame["observation.state"], np.float32)[:6]
+        zero = self._closed_reading(state)
+        if zero is not None and zero > GRIPPER_ZERO_MAX:
+            self.log(f"Pince fermée lue à {zero:.1f} % au repos (attendu sous {GRIPPER_ZERO_MAX:g} %) : aucun essai. Vérifiez la "
+                     "calibration de la pince (Plus → 3 → Réinstaller les calibrations du dépôt) et que rien ne la bloque.")
+            self.bridge.finish(RunResult(False, f"pince fermée lue à {zero:.1f} % au repos : calibration de la pince à vérifier",
+                                         stopped=True, details={"gripper_zero": round(zero, 1)}))
+            return False
+        self.gripper_zero = CLOSED_AT_REST if zero is None else zero
         self.task = piece.task
         aim = getattr(piece, "grasp_xy", None) or piece.centre_m          # a triangle can be aimed towards its tip
         prepared = getattr(piece, 'prepared_drop', None)
@@ -212,8 +241,73 @@ class SessionLoop:
             if triangle is not None:
                 piece_settings['triangle_settings'] = triangle
             self.chunker.mode = self.runtime.begin_piece(**piece_settings)
+        self.trial.gripper_zero = self.gripper_zero
+        self.trial.watch = GraspWatch(zero=self.gripper_zero)
+        self._apply_try_settings(self.trial)
+        self._pick = (tuple(float(v) for v in piece.centre_m), getattr(piece, "shape", None))
+        self._check, self._check_note = None, None
+        self._idle_gripper.clear()
         self.tick, self.phase, self.done_at, self.started = 0, None, None, time.time()
         self.rest_ticks = 0
+        return True
+
+    def _apply_try_settings(self, trial) -> None:
+        if self.runtime is not None:
+            live = self.runtime.snapshot()['settings']
+            self.one_grip = bool(live.get('one_grip', True))
+            self.retreat_lift_m = float(live.get('retreat_lift', 6.0)) / 100.0
+            self.grasp_check = bool(live.get('grasp_check', True))
+        trial.max_grips = 1 if self.one_grip else None
+        trial.retreat_lift_m = self.retreat_lift_m
+
+    def _details(self, trial) -> dict:
+        return {"reason": getattr(trial, "reason", "") or None, "gripper_zero": None if self.gripper_zero is None else round(self.gripper_zero, 1),
+                "grips": getattr(trial, "grips", None), "grasp_tick": getattr(trial, "grasp_tick", None), "camera": self._check_note}
+
+    def _camera_check(self, trial, state):
+        """During the drop (ADR-002, D4): once the gripper is CHECK_DISTANCE_M away from where the piece stood, the top camera
+        looks there, in a thread. Still there while the gripper is still closed: a false grasp, the drop is given up."""
+        if self.grasp_checker is None or not self.grasp_check or self._pick is None:
+            return None
+        if self._check is None:
+            from robot_control.target.trial import _kinematics
+
+            try:
+                tool = np.asarray(_kinematics().tool_point(np.asarray(state, float)), float)[:2]
+            except (OSError, ValueError, KeyError):
+                self._check, self._check_note = "off", "indéterminé (cinématique absente)"
+                return None
+            if np.linalg.norm(tool - np.asarray(self._pick[0])) < CHECK_DISTANCE_M or not self.bridge.frames:
+                return None
+            self._check = "running"
+            image = np.asarray(self.bridge.frames[-1]).copy()
+            pick, shape = self._pick
+            trial_now = trial
+
+            def run() -> None:
+                try:
+                    answer = self.grasp_checker(image, pick, shape, tuple(tool))
+                except Exception as error:                    # a failed picture analysis must not stop the arm
+                    answer, self._check_note = None, f"indéterminé ({error})"
+                if self.trial is trial_now:
+                    self._check = answer
+                    if answer is True:
+                        self._check_note = "pièce restée à sa place"
+                    elif answer is False:
+                        self._check_note = "pièce partie"
+                    elif self._check_note is None:
+                        self._check_note = "indéterminé"
+
+            threading.Thread(target=run, daemon=True).start()
+            return None
+        if self._check is True and trial.phase == "depose":
+            self._check = "acted"
+            upcoming = np.asarray(trial.path[min(trial.step, len(trial.path) - 1)], float)
+            if upcoming[5] < 15.0:                            # the gripper is still closed: nothing will be dropped
+                self.log("Vérification caméra : la pièce est restée à sa place. Dépose abandonnée, l'essai compte comme raté.")
+                return trial.abort(state, "echec", reason="caméra : pièce restée sur le tapis (fausse prise)")
+            self.log("Vérification caméra : la pièce est restée à sa place (la pince s'ouvrait déjà).")
+        return None
 
     def step(self, obs_frame, erase) -> np.ndarray:
         started = time.perf_counter()
@@ -388,8 +482,11 @@ class SessionLoop:
         if self.trial is None:
             request = self.bridge.take_request()
             if request is None:
+                if self.hold[5] < 3.0 or not self._idle_gripper:      # at rest, gripper ordered closed: its reading is the zero
+                    self._idle_gripper.append(float(state[5]))
                 return self.hold                            # nothing asked: the arm stays where it is (at rest)
-            self._start(obs_frame, request)
+            if not self._start(obs_frame, request):
+                return self.hold
         trial, tick = self.trial, self.tick
         self.tick += 1
         if self.runtime is not None and tick % 10 == 0:         # live settings that act on every tick, read 3 times a second
@@ -398,6 +495,7 @@ class SessionLoop:
             self.trash_speed, self.exchange_speed = live['trash_speed'], live['exchange_speed']
             trial.max_model_ticks = int(live['grasp_timeout'] * 30)      # give up on the grasp after this long (30 ticks a second)
             trial.lift_m = float(live['carry_lift']) / 100.0             # the drop is carried this much higher (cm on the page)
+            self._apply_try_settings(trial)
         trial.speed = self.trash_speed if getattr(getattr(trial, 'drop', None), 'name', '') == 'poubelle' else self.exchange_speed
         self._note_phase()
         if trial.phase == "fini":
@@ -416,13 +514,19 @@ class SessionLoop:
             if tick - self.done_at >= self.finish_ticks:
                 self.hold = np.asarray(trial.path[-1], np.float32)
                 self.trial = None
-                self.bridge.finish(result_of(trial.outcome, time.time() - self.started))
+                self.bridge.finish(result_of(trial.outcome, time.time() - self.started, self._details(trial)))
             return np.asarray(trial.path[-1], np.float32)
         if tick % 10 == 0 and trial.phase in ("modele", "depose") and not self.wanted():
             self.chunker.reset()
             self.phase = "retour"
             self.log(f"Arrêt demandé (pas {tick}) : retour au repos.")
             return np.asarray(trial.abort(state, "arret"), np.float32)
+        if trial.phase == "depose":
+            aborted = self._camera_check(trial, state)
+            if aborted is not None:
+                self.chunker.reset()
+                self._note_phase()
+                return np.asarray(aborted, np.float32)
         if trial.phase != "modele":
             return np.asarray(trial.next_order(), np.float32)
 

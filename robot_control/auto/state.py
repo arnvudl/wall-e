@@ -8,6 +8,7 @@ view.jpg      the top camera with every piece outlined (green: conform, red: not
 from __future__ import annotations
 
 import json
+import copy
 import os
 import time
 import threading
@@ -21,20 +22,28 @@ AUTO_DIR = Path(__file__).resolve().parents[2] / "robot_control_data" / "auto"
 GREEN, RED, YELLOW, GREY = (60, 200, 90), (230, 60, 60), (255, 220, 40), (150, 150, 150)
 
 
+WRITE_ATTEMPTS = 16
+
+
 def write_json(path: Path, data: dict) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
     temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    # Windows can briefly deny replacement while the page reads the destination.
-    for attempt in range(6):
+    # Windows can deny replacement while the page, the antivirus or the indexer reads the destination:
+    # retry for about half a second (backoff 2 ms, 4 ms ... capped at 50 ms), then give up cleanly.
+    for attempt in range(WRITE_ATTEMPTS):
         try:
             os.replace(temporary, path)
-            break
+            return
         except PermissionError:
-            if attempt == 5:
+            if attempt == WRITE_ATTEMPTS - 1:
+                try:
+                    temporary.unlink()
+                except OSError:
+                    pass
                 raise
-            time.sleep(.001 * (attempt + 1))
+            time.sleep(min(.05, .002 * 2 ** attempt))
 
 
 def read_json(path: Path, default: dict) -> dict:
@@ -64,6 +73,8 @@ class AutoState:
 
     def __init__(self, folder: Path = AUTO_DIR, keep_lines: int = 12):
         self._lock = threading.RLock()
+        self.save_errors = 0                 # state.json writes refused by Windows (skipped, never fatal)
+        self._comparison = None
         self.folder = Path(folder)
         self.keep_lines = keep_lines
         self.data = {"status": "arrêté", "message": "En attente.", "queue": [], "current": None,
@@ -131,9 +142,21 @@ class AutoState:
             self.save()
 
     def save(self) -> None:
+        """state.json is only what the page shows: a write refused by Windows is skipped (the next save retries),
+        it must never stop the motor loop."""
         with self._lock:
             self.data["updated"] = time.time()
-            write_json(self.state_file, self.data)
+            try:
+                write_json(self.state_file, self.data)
+            except OSError:
+                self.save_errors += 1
+
+    def record_attempt(self, event: dict) -> None:
+        """One line per try (ADR-002) in essais.jsonl, kept across sessions: shape, distance, outcome, reason."""
+        with self._lock:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            with (self.folder / "essais.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n")
 
     def record_delivery(self, event: dict) -> None:
         """Keep an append-only coordinate history outside the 12-line UI journal."""
@@ -144,9 +167,27 @@ class AutoState:
             self.data["last_delivery"] = event
             self.save()
 
-    def save_view(self, image_rgb: np.ndarray, raw_rgb: np.ndarray | None = None) -> None:
+    def comparison_snapshot(self):
+        """A raw JPEG and its detections from the same observation; never read a newer live frame."""
+        with self._lock:
+            return copy.deepcopy(self._comparison)
+
+    def save_view(self, image_rgb: np.ndarray, raw_rgb: np.ndarray | None = None, pieces=None) -> None:
         """The annotated picture for the page and, when given, the raw one (raw.jpg) to study a wrong detection afterwards."""
         self.folder.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(self.view_file), cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])
         if raw_rgb is not None:
-            cv2.imwrite(str(self.folder / "raw.jpg"), cv2.cvtColor(raw_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
+            ok, data = cv2.imencode('.jpg', cv2.cvtColor(raw_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
+            if ok:
+                jpeg = data.tobytes()
+                (self.folder / 'raw.jpg').write_bytes(jpeg)
+                local = []
+                for piece in (() if pieces is None else pieces):
+                    outline = np.asarray(piece.outline_px, np.float32).reshape(-1, 1, 2)
+                    moments = cv2.moments(outline)
+                    if piece.shape is None or moments['m00'] <= 0:
+                        continue
+                    local.append({'shape': piece.shape, 'center_xy': [moments['m10']/moments['m00'], moments['m01']/moments['m00']]})
+                with self._lock:
+                    self._comparison = {'image_id': uuid.uuid4().hex, 'captured_at': time.time(), 'jpeg': jpeg,
+                                        'width': raw_rgb.shape[1], 'height': raw_rgb.shape[0], 'local': local}

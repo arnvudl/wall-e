@@ -4,6 +4,69 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-25
+
+### Ajouté
+- **Prise ratée : le bras ne cherche plus sur place** ([ADR-002](docs/adr/ADR-002-prise-ratee-retrait-securise-verification.md)).
+  Une seule fermeture de pince par essai : si le modèle ferme puis rouvre la pince sans tenir la pièce, l'essai est raté.
+  Le bras ouvre la pince, **monte de 6 cm à la verticale**, puis rentre au repos par le haut au lieu de balayer le tapis.
+  Il reprend une photo et réessaie, dans la limite de « Max attempts ».
+- **Seuils de pince mesurés sur le bras** : la valeur de la pince fermée est lue au repos. « Pièce tenue » et « pince vide »
+  en tiennent compte (une pince qui lit 6 % fermée n'est plus prise pour une pièce). Au-dessus de 8 %, aucun essai ne
+  démarre et la page dit de vérifier la calibration de la pince.
+- **Vérification de la prise par la caméra du dessus** pendant la dépose : si la pièce est encore à sa place, la dépose est
+  abandonnée et l'essai compte comme raté. Gratuit, sans Gemini.
+- **Journal de chaque essai** : `robot_control_data/auto/essais.jsonl`, une ligne par essai (forme, position, distance à la
+  base, numéro d'essai, résultat, cause, lecture de la pince fermée, fermetures, vérification caméra, durée).
+- **Option « Stiff arm »** : gain P 48 au lieu de 16 sur l'épaule et le coude, écrit à la connexion du bras, au lancement
+  suivant (cocher, Appliquer, Garder comme défaut, relancer). Décochée par défaut ; à comparer sur 20 pièces.
+- Nouveaux réglages de la page (section Grasp) : « Retreat lift », « One closing per try », « Camera grasp check »,
+  « Stiff arm (next launch) ». Les anciens `saved-settings.json` reçoivent les valeurs par défaut.
+- [Historique des idées](docs/historique-idees.md) : toutes les pistes, essayées ou non, avec leur résultat.
+  ADR-001 et ADR-002 sont copiés dans `docs/adr/`.
+
+Tests sans le bras (cinématique réelle du bras pour le retrait, caméra et pince simulées). **Rien n'a été essayé sur le bras.**
+
+## 2026-11-23
+
+### Ajouté
+- Comparateur manuel Gemini Robotics ER 2 dans la page : image figée et détections locales
+  synchronisées, centres proposés et écarts en pixels, durée et estimation de coût majorée.
+  Traitement réseau hors pilotage, une requête à la fois, clé uniquement dans l'environnement,
+  budget local persistant de 0,50 $ réservé avant génération ; aucun ordre ou réglage du bras
+  issu de Gemini. Historique dans `robot_control_data/auto/vision-comparisons.jsonl`.
+  Tests avec fournisseur simulé, aperçu navigateur et un appel réel sur image archivée sans matériel ; modèle en preview,
+  orientation non utilisée et robustesse aux vrais déplacements de caméra non démontrée.
+- **Comparateur Gemini : bouton « Annuler » et tout dans un seul dossier** (`robot_control_data/auto/gemini/`).
+  « Annuler » libère la page tout de suite ; la demande déjà partie ne peut pas être rappelée (Google peut la
+  facturer), sa réponse tardive est seulement écrite dans l'historique (`ignored_after_cancel`, avec son coût estimé).
+  Le dossier contient `analyses.jsonl`, `budget.json` et, pour chaque analyse, l'image envoyée et l'image annotée
+  (`images/<job>_brute.jpg`, `images/<job>_annotee.jpg`), pour relire ou transmettre les résultats. L'historique
+  et le budget de la première version sont recopiés une fois, jamais remis à zéro ; les anciens fichiers restent.
+  Tests avec fournisseur simulé ; pas d'appel Gemini réel ni d'essai avec le bras.
+
+### Corrigé
+- **Session arrêtée par « PermissionError [WinError 5] … state.json »** (signalé le 23 novembre, 16 h 47, 1re pièce) :
+  Windows refusait de remplacer `state.json` pendant qu'un autre programme le lisait (la page, l'antivirus ou
+  l'indexation). Le remplacement est maintenant réessayé pendant environ 0,5 s au lieu de 15 ms ; s'il échoue
+  encore, l'affichage de la page n'est pas mis à jour cette fois-là (compteur `save_errors`) et la session continue :
+  un fichier d'affichage ne peut plus arrêter la boucle du bras. Les autres fichiers (réglages, budget…) signalent
+  toujours l'erreur. Le fichier temporaire n'est plus laissé derrière. Tests hors matériel uniquement.
+
+### Modifié
+- **« Lancer la cellule » (menu 1) ne teste plus le bras** : plus de test des moteurs ni de garde-fou (petit mouvement
+  de chaque articulation et de la pince) à chaque démarrage, et le mode automatique ne demande plus un garde-fou de
+  moins de 30 minutes. Ces tests sont regroupés dans **menu 4 Plus → 4 « Tester le bras »** (moteurs puis garde-fou).
+  La confirmation de mouvement au démarrage du mode automatique reste ; les autres modes qui bougent le bras
+  (téléopération, enregistrement, essai d'un modèle…) gardent la règle des 30 minutes. Décision d'Arnaud.
+
+### Hors dépôt
+- Réglages de la page remis à ceux de la dernière session du 16 novembre (17 h 22) : tentatives 5,
+  délai de prise 30 s, tolérance 0,2 ; le reste était déjà identique (même modèle step2000, bruit 0,55, asynchrone).
+  Ancien fichier gardé : `robot_control_data/auto/saved-settings.avant-16nov-retour-20261123.json`.
+- Prérequis locaux de tests complétés : URDF et 13 maillages du SO-101 (révision publique fixée
+  par le projet), DataFusion 52.3.0 correspondant au supplément Rerun déjà déclaré.
+  Aucun fichier de calibration ni enregistrement modifié.
 ## 2026-11-20
 
 ### Ajouté

@@ -110,6 +110,17 @@ Polices du système uniquement (la page est servie sans accès extérieur).
 - États vides parlants et courts : « Aucune pièce sur le tapis. »
 - Erreurs en une phrase qui dit quoi faire.
 
+### Comparaison visuelle facultative
+
+- Un volet « Comparaison Gemini » dans la colonne de droite, fermé au départ. Un bouton
+  « Analyser avec Gemini », indépendant de l'alimentation et des modes du robot.
+- Avant le clic, indiquer qu'une image part vers Google et que le résultat reste une observation.
+- Afficher une image figée séparée du direct : croix bleue « L » pour les centres locaux,
+  cercle jaune « G » pour Gemini. Lien pour agrandir, écarts en pixels, âge de l'image et durée.
+- Afficher réserve de budget et estimation majorée, sans les présenter comme une facture.
+  L'analyse est désactivée sans clé, pendant une requête ou si le budget est inutilisable.
+- Aucun réglage de prise n'est changé par ce volet ; aucune orientation de triangle n'en est déduite.
+
 ## 10. À vérifier avant de livrer
 
 - Aucun défilement de la page à 1366 × 768 et à 1920 × 1080.

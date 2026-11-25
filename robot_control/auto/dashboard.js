@@ -9,6 +9,10 @@ const TIPS = {
   exchangeSpeed: 'Vitesse du trajet enregistré vers la case de la zone d\'échange, et du retour au repos. 1 = vitesse de la démonstration. Plus bas = plus lent et plus doux. Prochaine dépose.',
   trashSpeed: 'Vitesse du trajet enregistré vers la poubelle. 1 = vitesse de la démonstration. Prochaine dépose.',
   maxAttempts: 'Essais sur une même pièce (1 à 10). Si la prise rate, le bras revient au repos, regarde de nouveau et réessaie jusqu\'à ce nombre, puis met la pièce de côté.',
+  retreatLift: 'Montée de retrait, en cm (0 à 8) : après une prise ratée ou un arrêt, la pince monte d\'abord tout droit de cette hauteur, puis le bras rentre au repos par le haut (il ne balaie plus le tapis). 0 = retour direct, comme avant. Prochain essai.',
+  oneGrip: 'Coché : une seule fermeture de pince par essai. Si le modèle ferme puis rouvre sans tenir la pièce, l\'essai est raté : le bras monte, rentre au repos, reprend une photo et réessaie au lieu de chercher sur place (ce qui poussait les pièces). Décoché : comportement d\'avant.',
+  graspCheck: 'Coché : pendant la dépose, quand la pince s\'est éloignée de 8 cm, la caméra du dessus vérifie que la pièce a quitté sa place. Si elle y est encore, la dépose est abandonnée et l\'essai compte comme raté. Gratuit, sans Gemini.',
+  stiffArm: 'Coché : gain P 48 au lieu de 16 sur l\'épaule et le coude, pour un bras qui suit mieux sa cible au loin (idée du dépôt so101-leap-teleop). Le modèle a appris avec 16 : à comparer sur 20 pièces. Pris en compte au PROCHAIN lancement : cochez, Appliquer, Garder comme défaut, puis relancez la cellule. Non testé sur le bras.',
   graspTimeout: 'Durée maximale, en secondes (10 à 90), laissée au modèle pour saisir. Passé ce délai le bras rentre au repos et compte un échec. Ce n\'est pas une vitesse : c\'est le temps avant d\'abandonner un essai.',
   tolerance: 'Écart de taille accepté pour une pièce conforme, en % de sa surface de référence (5 à 40). Plus petit = plus de pièces jugées non conformes. L\'équivalent en millimètres est affiché dessous. Prochaine pièce.',
   caseStar: 'Case de la zone d\'échange où va toute étoile conforme. Vue du dessus : 1-1 en haut à gauche, 1-2 en haut à droite, 2-1 en bas à gauche, 2-2 en bas à droite. Prochaine pièce.',
@@ -63,6 +67,8 @@ function fill(settings) {
   $('graspLower').value=settings.grasp_lower??$('graspLower').value;$('carryLift').value=settings.carry_lift??$('carryLift').value;$('triangleAim').value=settings.triangle_aim??$('triangleAim').value;
   $('dropDx').value=settings.drop_dx_mm??0;$('dropDy').value=settings.drop_dy_mm??0;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
+  $('retreatLift').value=settings.retreat_lift??$('retreatLift').value;$('oneGrip').checked=settings.one_grip??$('oneGrip').checked;
+  $('graspCheck').checked=settings.grasp_check??$('graspCheck').checked;$('stiffArm').checked=settings.stiff_arm??$('stiffArm').checked;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
   readTolerance();
   for (const [shape, id] of Object.entries(CASE_IDS)) $(id).value=settings.cases?.[shape]??$(id).value;
@@ -76,7 +82,7 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','triangleAim','dropDx','dropDy',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','triangleAim','dropDx','dropDy','retreatLift','oneGrip','graspCheck','stiffArm',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('resetDropOffset').onclick=()=>{$('dropDx').value=$('dropDy').value=0;edit();};
 $('standardTriangle').onclick=()=>{$('triangleAim').value=0;$('triangleRoll').checked=false;edit();};
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
@@ -99,6 +105,7 @@ $('tuningForm').onsubmit=async event=>{
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
                   drop_dx_mm:Number($('dropDx').value),drop_dy_mm:Number($('dropDy').value),
                   grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,stars:$('stars').checked,triangle_roll:$('triangleRoll').checked,carry_lift:Number($('carryLift').value),grasp_lower:Number($('graspLower').value),triangle_aim:Number($('triangleAim').value),tolerance:Number($('tolerance').value)/100,
+                  retreat_lift:Number($('retreatLift').value),one_grip:$('oneGrip').checked,grasp_check:$('graspCheck').checked,stiff_arm:$('stiffArm').checked,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Near-target noise doit être inférieur ou égal à Noise.',true);return;}
@@ -156,6 +163,79 @@ for (const camera of OTHERS) {
 layout();
 
 $('clearLog').onclick=()=>post('/clear-log',{});
+// Cloud observation is manual and has its own image, status, budget and worker.
+// Never route a proposal to /request, /control or /settings.
+let visionPosting=false, visionImageVersion='';
+const VISION_NAMES={triangle:'Triangle',circle:'Cercle',hexagon:'Hexagone',star:'Étoile'};
+function showVision(v){
+  const running=v.status==='running';
+  $('visionAnalyze').disabled=visionPosting||running||!v.configured||!v.source_available||!!v.budget_error||v.budget_remaining_usd<=0;
+  $('visionAnalyze').textContent=running?'Analyse en cours…':'Analyser avec Gemini';
+  $('visionCancel').hidden=!running;$('visionCancel').disabled=!running;
+  let message='Prêt. Comparer la dernière détection sur une image figée.';
+  if(!v.source_available)message='Comparaison indisponible dans cette page.';
+  if(!v.configured)message='Configurez GEMINI_API_KEY sur le PC du robot, puis relancez so101.';
+  if(v.budget_error)message=v.budget_error;
+  else if(v.budget_remaining_usd<=0)message='Budget local épuisé. Faites vérifier la consommation avant de le renouveler.';
+  if(running)message='Analyse de l’image figée… Le flux en direct reste indépendant.';
+  if(v.status==='done')message=`Terminé en ${fmt(v.latency_seconds)} s · image de détection datant de ${fmt(v.image_age_seconds)} s.`;
+  if(v.status==='error')message=v.error;
+  if(v.status==='cancelled')message='Analyse annulée. La demande déjà partie peut être facturée par Google ; sa réponse sera ignorée.';
+  $('visionStatus').textContent=message;
+  $('visionStatus').classList.toggle('error',v.status==='error'||!!v.budget_error);
+  if(v.job_id){
+    const version=v.job_id+'-'+v.status;
+    if(version!==visionImageVersion){
+      visionImageVersion=version;
+      const url='/vision-compare/image.jpg?job='+encodeURIComponent(v.job_id)+'&state='+encodeURIComponent(v.status);
+      $('visionImage').src=url;$('visionImage').hidden=false;$('visionOpen').href=url;$('visionOpen').hidden=false;
+    }
+  }
+  const rows=[];
+  if(v.status==='done'){
+    rows.push(`Local : ${v.local_count} pièce(s) · Gemini : ${v.gemini_count} pièce(s)`);
+    for(const m of v.matches||[])rows.push(`${VISION_NAMES[m.shape]||m.shape} : écart ${fmt(m.distance_px)} px`);
+    const matches=(v.matches||[]).length;
+    if(v.local_count>matches||v.gemini_count>matches)rows.push('Certaines détections n’ont pas de correspondance.');
+    const uncertainty={low:'faible',medium:'moyenne',high:'forte'};
+    for(const p of v.gemini||[])rows.push(`${VISION_NAMES[p.shape]||p.shape} · incertitude déclarée : ${uncertainty[p.uncertainty]||p.uncertainty}`);
+    rows.push('Un accord des deux méthodes ne garantit pas une position physique exacte.');
+    if(v.history_error)rows.push(v.history_error);
+  }
+  $('visionResults').textContent=rows.join('\n');
+  $('visionCost').textContent=`Réserve cumulée : ${(v.budget_reserved_usd??0).toFixed(3)} $ / ${(v.budget_limit_usd??.5).toFixed(2)} $`+
+    (v.estimated_cost_usd!=null?` · dernière estimation majorée : ${v.estimated_cost_usd.toFixed(4)} $`:'');
+}
+async function readVision(){
+  const response=await fetch('/vision-compare',{cache:'no-store'});
+  if(!response.ok)throw new Error('Comparaison indisponible. Vérifiez la connexion à la page.');
+  const value=await response.json();showVision(value);return value;
+}
+$('visionAnalyze').onclick=async()=>{
+  visionPosting=true;$('visionAnalyze').disabled=true;$('visionStatus').textContent='Préparation de l’image…';
+  try{
+    const response=await fetch('/vision-compare',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const value=await response.json();
+    if(!response.ok)throw new Error(value.error||'Analyse refusée.');
+    await readVision();
+  }catch(error){$('visionStatus').textContent=error.message;$('visionStatus').classList.add('error');}
+  finally{visionPosting=false;}
+};
+$('visionCancel').onclick=async()=>{
+  $('visionCancel').disabled=true;
+  try{
+    const response=await fetch('/vision-compare/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const value=await response.json();
+    if(!response.ok)throw new Error(value.error||'Annulation refusée.');
+    await readVision();
+  }catch(error){$('visionStatus').textContent=error.message;$('visionStatus').classList.add('error');}
+};
+async function visionTick(){
+  try{await readVision();}
+  catch(error){$('visionStatus').textContent=error.message;$('visionAnalyze').disabled=true;}
+  finally{setTimeout(visionTick,$('visionPanel').open?1500:5000);}
+}
+visionTick();
 $('recStart').onclick=()=>post('/record',{action:'start'});$('recStop').onclick=()=>post('/record',{action:'stop'});
 $('keepYes').onclick=()=>{post('/record',{action:'keep'});$('keepDialog').close();};
 $('keepNo').onclick=()=>{post('/record',{action:'delete'});$('keepDialog').close();};
