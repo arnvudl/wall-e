@@ -26,10 +26,14 @@ WRITE_ATTEMPTS = 16
 
 
 def write_json(path: Path, data: dict) -> None:
+    write_json_text(path, json.dumps(data, ensure_ascii=False))
+
+
+def write_json_text(path: Path, text: str) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
-    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    temporary.write_text(text, encoding="utf-8")
     # Windows can deny replacement while the page, the antivirus or the indexer reads the destination:
     # retry for about half a second (backoff 2 ms, 4 ms ... capped at 50 ms), then give up cleanly.
     for attempt in range(WRITE_ATTEMPTS):
@@ -71,8 +75,17 @@ def annotate(image_rgb: np.ndarray, pieces: list, current=None, abandoned=()) ->
 class AutoState:
     """The controller's side: keeps the counters and the last lines, writes state.json and view.jpg, reads control.json."""
 
-    def __init__(self, folder: Path = AUTO_DIR, keep_lines: int = 12):
+    def __init__(self, folder: Path = AUTO_DIR, keep_lines: int = 12, background: bool = False):
         self._lock = threading.RLock()
+        # background: state.json is written by a thread of its own, never by the caller. The arm's session asks for it:
+        # its control loop logs and publishes through this object, and a Windows lock on state.json (the page, the
+        # antivirus) made it wait up to half a second (seen in review, 25/11). Only the newest content is written.
+        self._background = background
+        self._pending: str | None = None
+        self._wake = threading.Event()
+        self._idle = threading.Event()
+        self._idle.set()
+        self._writer: threading.Thread | None = None
         self.save_errors = 0                 # state.json writes refused by Windows (skipped, never fatal)
         self._comparison = None
         self.folder = Path(folder)
@@ -143,13 +156,41 @@ class AutoState:
 
     def save(self) -> None:
         """state.json is only what the page shows: a write refused by Windows is skipped (the next save retries),
-        it must never stop the motor loop."""
+        it must never stop the motor loop. In background mode the content is handed to the writer thread: the caller
+        never waits for the disk."""
         with self._lock:
             self.data["updated"] = time.time()
+            if self._background:
+                self._pending = json.dumps(self.data, ensure_ascii=False)
+                self._idle.clear()
+                if self._writer is None:
+                    self._writer = threading.Thread(target=self._write_loop, name="state-writer", daemon=True)
+                    self._writer.start()
+                self._wake.set()
+                return
             try:
                 write_json(self.state_file, self.data)
             except OSError:
                 self.save_errors += 1
+
+    def _write_loop(self) -> None:
+        while True:
+            self._wake.wait()
+            self._wake.clear()
+            with self._lock:
+                text, self._pending = self._pending, None
+            if text is not None:
+                try:
+                    write_json_text(self.state_file, text)
+                except OSError:
+                    self.save_errors += 1
+            with self._lock:
+                if self._pending is None:
+                    self._idle.set()
+
+    def flush(self, timeout: float = 2.0) -> bool:
+        """Wait until the last content asked for is on disk (end of session, tests). True when it is."""
+        return self._idle.wait(timeout)
 
     def record_attempt(self, event: dict) -> None:
         """One line per try (ADR-002) in essais.jsonl, kept across sessions: shape, distance, outcome, reason."""

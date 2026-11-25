@@ -336,7 +336,7 @@ def run_session(args, rest: list[str]) -> int:
     from robot_control.rerun_view.kinematics import ArmKinematics
     from robot_control.twin.scene import load_scene
 
-    state = AutoState()
+    state = AutoState(background=True)          # the control loop never waits for state.json (Windows locks)
     bridge = Bridge()
     build, empties = make_builder(print)
     if not all(name in empties for name in ("dessus", "pc", "paysage")):
@@ -400,6 +400,7 @@ def run_session(args, rest: list[str]) -> int:
         rollout_main()
     finally:
         finish()
+        state.flush()
     return 0
 
 

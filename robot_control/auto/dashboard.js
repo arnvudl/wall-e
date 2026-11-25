@@ -83,7 +83,7 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','triangleAim','dropDx','dropDy','retreatLift','oneGrip','graspCheck','stiffArm',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','triangleAim','dropDx','dropDy','retreatLift','oneGrip','graspCheck','stiffArm','finishGrasp',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('resetDropOffset').onclick=()=>{$('dropDx').value=$('dropDy').value=0;edit();};
 $('standardTriangle').onclick=()=>{$('triangleAim').value=0;$('triangleRoll').checked=false;edit();};
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;

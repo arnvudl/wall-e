@@ -27,7 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from robot_control.target.drops import DropPath, blend_from, raise_path
-from robot_control.target.finish import CLOSE_TICKS, FINISH_TRIGGER_ORDER, GraspFinish
+from robot_control.target.finish import CLOSE_TICKS, FINISH_NEAR_DEG, FINISH_TRIGGER_ORDER, GraspFinish
 from robot_control.twin.grasps import GRIPPER_COLUMN, HOLD_BLOCKED, HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG
 
 HOLD_TICKS = 6     # consecutive steps with the piece held before the drop starts (0.2 s)
@@ -196,7 +196,8 @@ class V2Trial:
         opening = float(np.asarray(state)[GRIPPER_COLUMN])
         ordered = float(order[GRIPPER_COLUMN])
         self.opened = self.opened or opening > HOLD_OPENING_RANGE[1]
-        if self.finish_mode in ("serrage", "geometrie") and self.opened and ordered < FINISH_TRIGGER_ORDER:
+        if (self.finish_mode in ("serrage", "geometrie") and self.opened and ordered < FINISH_TRIGGER_ORDER
+                and self._near_target(state)):
             return self._start_finish(tick, state, order)
         # Require an open/close cycle, then 0.4 s fully closed on nothing.
         empty = self.opened and opening < 3.0 + gripper_shift(self.gripper_zero) and ordered < 3.0
@@ -225,6 +226,17 @@ class V2Trial:
         self.step = 0
         return self.next_order()
 
+    def _near_target(self, state) -> bool:
+        """v4 takes over only near the grasp: each of the 4 joints within FINISH_NEAR_DEG of the target posture (the model's
+        target, else the computed one). No posture known: never (the model goes on, as with v4 off)."""
+        reference = self.target if self.target is not None else self.finish_target
+        if reference is None:
+            if "v4 : pas de posture cible" not in self.finish_note:
+                self.finish_note = (self.finish_note + " ; " if self.finish_note else "") + "v4 : pas de posture cible, le modèle continue"
+            return False
+        gap = float(np.max(np.abs(np.asarray(state, float).ravel()[:4] - np.asarray(reference, float).ravel()[:4])))
+        return gap <= FINISH_NEAR_DEG
+
     def _start_finish(self, tick: int, state, order) -> np.ndarray:
         """v4: the model starts to close; from now on the end of the grasp is computed (finish.py)."""
         kinematics = None
@@ -242,6 +254,8 @@ class V2Trial:
     def finish_step(self, tick: int, state) -> np.ndarray:
         """v4, phase "fin": the computed order of this tick; the grasp watch decides as with the model's orders."""
         order = self.finisher.order(state)
+        if self.finisher.unreached is not None:
+            return self.abort(state, reason=f"fin de prise calculée : posture non atteinte ({self.finisher.unreached:.1f}° restants), pince non fermée")
         if self.watch.update(state, order):
             return self._start_drop(tick, state)
         opening = float(np.asarray(state)[GRIPPER_COLUMN])

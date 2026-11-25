@@ -20,6 +20,9 @@ import numpy as np
 FINISH_MODES = ("off", "serrage", "geometrie")
 FINISH_TRIGGER_ORDER = 15.0   # the model orders the gripper below this after it was open: it starts its grasp, v4 takes over
 FINISH_MAX_GAP_DEG = 20.0     # geometrie only if each of the 4 joints is this close to the computed posture
+FINISH_NEAR_DEG = 20.0        # v4 takes over only if each of the 4 joints is this close to the target posture (the model's
+                              # own target, else the computed one); farther, the model goes on. On 23/11 the gap at the
+                              # first closing was 0 to 8 degrees, 14 once (Andrej, v4_twin.py).
 FINISH_MIN_REACH_M = 0.20     # geometrie only from this reach from the base (closer, v3 is less precise than the model)
 FINISH_OPEN = 25.0            # gripper opening during the geometric move (the model opens to 20-27 before closing)
 FINISH_HOVER_M = 0.02         # the gripper rises this much, moves above the computed grasp, then goes down
@@ -90,6 +93,7 @@ class GraspFinish:
         self.settled = 0
         self.ramp_from = None
         self.close_ticks = 0                    # ticks since the gripper was ordered fully closed
+        self.unreached: float | None = None     # geometrie: degrees left when the settle ran out; the gripper is not closed
 
     @property
     def closing(self) -> bool:
@@ -107,6 +111,8 @@ class GraspFinish:
             self.settled = self.settled + 1 if np.max(np.abs(error)) <= SETTLE_TOLERANCE_DEG else 0
             self.correction = np.clip(self.correction + SETTLE_GAIN * error, -SETTLE_MAX_DEG, SETTLE_MAX_DEG)
             self.settle_ticks = SETTLE_TICKS if self.settled >= 3 else self.settle_ticks + 1
+            if self.settle_ticks >= SETTLE_TICKS and self.settled < 3:
+                self.unreached = float(np.max(np.abs(error)))       # never close on a posture that was not reached
             order[:4] = self.goal[:4] + self.correction
             return order
         order[:4] = self.goal[:4] + self.correction

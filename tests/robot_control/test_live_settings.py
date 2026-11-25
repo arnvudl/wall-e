@@ -349,3 +349,36 @@ def test_stiff_arm_changes_only_the_shoulder_and_elbow_gains_while_lerobot_confi
     gains = {motor: value for (name, motor), value in robot.bus.values.items()}
     assert gains == {"shoulder_pan": 16, "shoulder_lift": 48, "elbow_flex": 48, "wrist_flex": 16, "wrist_roll": 16, "gripper": 16}
     assert "write" not in vars(robot.bus) and "shoulder_lift 48" in lines[-1]
+
+
+def test_a_locked_state_file_never_makes_the_session_wait(tmp_path, monkeypatch):
+    import time
+
+    from robot_control.auto import state as module
+
+    original = module.os.replace
+    locked = {"until": time.monotonic() + 0.4}
+
+    def replace(source, destination):
+        if time.monotonic() < locked["until"]:
+            raise PermissionError("the page is reading state.json")
+        original(source, destination)
+
+    monkeypatch.setattr(module.os, "replace", replace)
+    state = module.AutoState(tmp_path, background=True)
+    started = time.perf_counter()
+    for index in range(20):
+        state.log(f"ligne {index}")
+        state.set(phase=index)
+    assert time.perf_counter() - started < 0.05                    # 40 saves, no wait for the disk
+    assert state.flush(3.0)
+    written = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
+    assert written["phase"] == 19 and written["message"] == "ligne 19"     # the newest content ends on disk
+
+
+def test_a_change_of_finish_grasp_on_the_page_is_kept_as_a_change():
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[2] / "robot_control" / "auto" / "dashboard.js").read_text(encoding="utf-8")
+    line = next(l for l in script.splitlines() if ".onchange=edit" in l)
+    assert "'finishGrasp'" in line

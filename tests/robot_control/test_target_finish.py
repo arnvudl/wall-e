@@ -39,7 +39,7 @@ def test_off_by_default_the_model_closes_the_gripper_itself():
 
 
 def test_firm_grip_holds_the_arm_where_the_model_brought_it_and_closes_fully():
-    trial = V2Trial(DROP, finish_mode="serrage")
+    trial = V2Trial(DROP, target=ARM[:4], finish_mode="serrage")
     order = _model_until_closing(trial)
     assert trial.phase == "fin" and trial.finisher.mode == "serrage"
     orders = [order] + [trial.finish_step(2 + k, _state(28.0)) for k in range(CLOSE_RAMP_TICKS + 1)]
@@ -49,7 +49,7 @@ def test_firm_grip_holds_the_arm_where_the_model_brought_it_and_closes_fully():
 
 
 def test_firm_grip_on_the_piece_goes_to_the_drop():
-    trial = V2Trial(DROP, finish_mode="serrage")
+    trial = V2Trial(DROP, target=ARM[:4], finish_mode="serrage")
     _model_until_closing(trial)
     tick = 2
     while trial.phase == "fin":
@@ -60,7 +60,7 @@ def test_firm_grip_on_the_piece_goes_to_the_drop():
 
 
 def test_firm_grip_on_nothing_is_a_miss_with_the_safe_retreat():
-    trial = V2Trial(DROP, finish_mode="serrage")
+    trial = V2Trial(DROP, target=ARM[:4], finish_mode="serrage")
     _model_until_closing(trial)
     tick = 2
     while trial.phase == "fin":
@@ -73,7 +73,7 @@ def test_firm_grip_on_nothing_is_a_miss_with_the_safe_retreat():
 
 
 def test_a_gripper_that_never_closes_ends_the_try_instead_of_waiting():
-    trial = V2Trial(DROP, finish_mode="serrage")
+    trial = V2Trial(DROP, target=ARM[:4], finish_mode="serrage")
     _model_until_closing(trial)
     for tick in range(2, 2 + CLOSE_RAMP_TICKS + CLOSE_TICKS + 5):
         if trial.phase != "fin":
@@ -173,3 +173,35 @@ def test_the_session_falls_back_to_the_firm_grip_when_the_computed_posture_is_un
     loop._prepare_finish(trial, (0.3, -0.1))
     assert trial.finish_mode == "geometrie" and trial.finish_target is None
     assert "serrage seul" in trial.finish_note and any("v4" in line for line in lines)
+
+
+# Review of 25/11: v4 takes over only near the target posture, and never closes on an unreached posture.
+
+def test_firm_grip_does_not_take_over_far_from_the_target_posture():
+    trial = V2Trial(DROP, target=ARM[:4] + np.array([60.0, 0, 0, 0]), finish_mode="serrage")
+    order = _model_until_closing(trial)
+    assert trial.phase == "modele" and order[5] == 12.0            # the model goes on with its own orders
+
+
+def test_firm_grip_does_not_take_over_without_any_target_posture():
+    trial = V2Trial(DROP, finish_mode="serrage")
+    order = _model_until_closing(trial)
+    assert trial.phase == "modele" and order[5] == 12.0
+    assert "pas de posture cible" in trial.finish_note
+
+
+def test_geometric_finish_never_closes_on_a_posture_it_did_not_reach():
+    target = ARM[:4] + np.array([2.0, 2.0, 2.0, 2.0])
+    trial = V2Trial(DROP, target=ARM[:4], finish_mode="geometrie", finish_target=target, retreat_lift_m=0)
+    trial.after_model(0, _state(30.0), _state(30.0))
+    trial.finisher = GraspFinish(_state(28.0), _state(28.0), target, LinearArm())
+    trial.phase = "fin"
+    stuck = _state(28.0, ARM)                                       # the joints stay 2 degrees away (10 in the review)
+    stuck[1] += 10.0
+    orders = []
+    for tick in range(2, 200):
+        if trial.phase != "fin":
+            break
+        orders.append(trial.finish_step(tick, stuck))
+    assert trial.phase == "retour" and "posture non atteinte" in trial.reason
+    assert min(o[5] for o in orders) >= 25.0                        # the gripper was never closed
