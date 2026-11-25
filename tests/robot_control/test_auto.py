@@ -497,3 +497,28 @@ def test_a_triangle_gets_a_roll_to_reach_only_when_asked_on_the_page(tmp_path, m
     world.append(triangle)
     loop.turn()
     assert seen[0][1] is None
+
+
+def test_every_try_is_written_to_the_journal_of_tries_with_its_attempt_number(tmp_path, monkeypatch):
+    import json
+
+    world = [piece(1, (.10, -.10))]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    outcomes = [RunResult(False, "pince rouverte sans pièce, le bras est rentré au repos", 6.0, retryable=True,
+                          details={"reason": "pince rouverte sans pièce", "grips": 1, "camera": None}),
+                RunResult(True, seconds=14.0, details={"reason": None, "grips": 1, "camera": "pièce partie"})]
+
+    def run(target, case):
+        result = outcomes.pop(0)
+        if result.success:
+            world.clear()
+        return result
+
+    runner.run = run
+    state.set_run(True)
+    loop.turn()
+    loop.turn()
+    lines = [json.loads(line) for line in (tmp_path / "essais.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [(l["attempt"], l["outcome"]) for l in lines] == [(1, "ratee"), (2, "prise")]
+    assert lines[0]["reason"] == "pince rouverte sans pièce" and lines[1]["camera"] == "pièce partie"
+    assert lines[0]["distance_mm"] > 0 and lines[0]["x_mm"] == 100.0

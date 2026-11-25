@@ -6,7 +6,8 @@ import pytest
 INITIAL = {'noise_scale': .8, 'erase': True, 'crosscheck': True, 'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False, 'gripper_speed': 1.0, 'gripper_force': 100.0, 'near_noise_scale': None, 'num_steps': 10, 'inference': 'async', 'speed': 1.0, 'horizon': 50, 'threshold': 0.7,
            'trash_speed': 0.7, 'exchange_speed': 0.6, 'max_attempts': 2, 'grasp_timeout': 30.0, 'tolerance': 0.2,
            'cases': {'star': 'case_1_1', 'triangle': 'case_1_2', 'hexagon': 'case_2_1', 'circle': 'case_2_2'},
-           'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0}
+           'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0,
+           'one_grip': True, 'retreat_lift': 6.0, 'grasp_check': True, 'stiff_arm': False}
 
 
 def test_windows_reader_lock_is_retried_without_losing_the_state(tmp_path, monkeypatch):
@@ -307,3 +308,44 @@ def test_a_display_state_that_cannot_be_written_never_stops_the_arm(tmp_path, mo
     auto.set(status='marche')                                         # must not raise inside the motor loop
     auto.log('une ligne')
     assert auto.data['status'] == 'marche' and auto.save_errors == 2
+
+
+def test_the_retreat_settings_are_validated_and_old_saved_settings_get_the_safe_defaults():
+    from robot_control.auto.runtime import validate_settings
+
+    old = {k: v for k, v in INITIAL.items() if k not in ('one_grip', 'retreat_lift', 'grasp_check', 'stiff_arm')}
+    settled = validate_settings(old)                       # a saved-settings.json from before ADR-002
+    assert settled['one_grip'] and settled['grasp_check'] and settled['retreat_lift'] == 6.0 and not settled['stiff_arm']
+    for patch in [{'retreat_lift': 9}, {'retreat_lift': -1}, {'retreat_lift': True}, {'one_grip': 1}, {'stiff_arm': 'oui'}]:
+        with pytest.raises(ValueError):
+            validate_settings({**INITIAL, **patch})
+
+
+def test_stiff_arm_changes_only_the_shoulder_and_elbow_gains_while_lerobot_configures(monkeypatch):
+    from lerobot.robots.so_follower import so_follower
+    from scripts.rollout_v2 import install_stiff_arm
+
+    class Bus:
+        def __init__(self):
+            self.values = {}
+
+        def write(self, name, motor, value, *args, **kwargs):
+            self.values[(name, motor)] = value
+
+        def read(self, name, motor):
+            return self.values[(name, motor)]
+
+    def configure(self):                                   # what LeRobot does: P 16 on every motor
+        for motor in ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"):
+            self.bus.write("P_Coefficient", motor, 16)
+
+    monkeypatch.setattr(so_follower.SOFollower, "configure", configure)
+    lines = []
+    install_stiff_arm(lines.append)
+    install_stiff_arm(lines.append)                       # a second install does not wrap twice
+    robot = type("Robot", (), {})()
+    robot.bus = Bus()
+    so_follower.SOFollower.configure(robot)
+    gains = {motor: value for (name, motor), value in robot.bus.values.items()}
+    assert gains == {"shoulder_pan": 16, "shoulder_lift": 48, "elbow_flex": 48, "wrist_flex": 16, "wrist_roll": 16, "gripper": 16}
+    assert "write" not in vars(robot.bus) and "shoulder_lift 48" in lines[-1]

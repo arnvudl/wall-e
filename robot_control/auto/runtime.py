@@ -22,7 +22,12 @@ EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 
                   'grasp_timeout': 30.0, 'tolerance': 0.2, 'cases': SHAPE_CASES,
                   'erase': True, 'gripper_speed': 1.0, 'gripper_force': 100, 'crosscheck': True,
                   'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False,
-                  'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0}
+                  'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0,
+                  'one_grip': True, 'retreat_lift': 6.0, 'grasp_check': True, 'stiff_arm': False}
+# ADR-002. one_grip: one closing of the gripper per try (a reopening with nothing held ends the try: no second grasp on the spot).
+# retreat_lift: cm the gripper rises straight up after a miss or a stop before folding back (0 = straight to rest, as before).
+# grasp_check: during the drop the top camera checks that the piece has left its place (else: the try is a miss).
+# stiff_arm: P 48 instead of 16 on shoulder_lift and elbow_flex, set when the arm connects: next launch only.
 # grasp_lower: mm; the target posture given to the model is lowered by this much (0 = as the translator gives it).
 # triangle_roll: the wrist roll is brought to the demonstrated one (jaws along a tip and the opposite edge): see target/grasp_roll.py.
 # stars: False leaves the green stars on the mat (a quick way out when a shadow is taken for a star).
@@ -72,8 +77,11 @@ def validate_settings(value, supports_target=True) -> dict:
         number = value[key]
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
             raise ValueError(f'{label} doit être compris entre {low} et {high}.')
-    if any(type(value[key]) is not bool for key in ('erase', 'crosscheck', 'stars', 'triangle_roll')):
-        raise ValueError('Effacer les autres pièces, Cross-check et Étoiles : oui ou non.')
+    if any(type(value[key]) is not bool for key in ('erase', 'crosscheck', 'stars', 'triangle_roll', 'one_grip', 'grasp_check', 'stiff_arm')):
+        raise ValueError('Effacer les autres pièces, Cross-check, Étoiles, Une fermeture, Vérif caméra et Bras raide : oui ou non.')
+    number = value['retreat_lift']
+    if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not 0.0 <= number <= 8.0:
+        raise ValueError('La montée de retrait doit être comprise entre 0 et 8 cm.')
     for key, low, high, label in (('grasp_lower', 0.0, 30.0, 'La descente de la cible'), ('carry_lift', 0.0, 6.0, 'La hauteur de transport'), ('triangle_aim', 0.0, 1.0, 'La visée du triangle')):
         number = value[key]
         if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not low <= number <= high:
@@ -95,7 +103,9 @@ def validate_settings(value, supports_target=True) -> dict:
             'exchange_speed': float(value['exchange_speed']), 'max_attempts': value['max_attempts'],
             'grasp_timeout': float(value['grasp_timeout']), 'tolerance': float(value['tolerance']), 'cases': dict(cases),
             'erase': value['erase'], 'crosscheck': value['crosscheck'], 'stars': value['stars'], 'triangle_roll': value['triangle_roll'], 'carry_lift': float(value['carry_lift']), 'grasp_lower': float(value['grasp_lower']), 'triangle_aim': float(value['triangle_aim']), 'gripper_speed': float(gripper_speed), 'gripper_force': float(gripper_force),
-            'drop_dx_mm': float(value['drop_dx_mm']), 'drop_dy_mm': float(value['drop_dy_mm'])}
+            'drop_dx_mm': float(value['drop_dx_mm']), 'drop_dy_mm': float(value['drop_dy_mm']),
+            'one_grip': value['one_grip'], 'retreat_lift': float(value['retreat_lift']), 'grasp_check': value['grasp_check'],
+            'stiff_arm': value['stiff_arm']}
 
 
 SAVED_FILE = 'saved-settings.json'

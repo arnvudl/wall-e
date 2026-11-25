@@ -282,3 +282,86 @@ def test_the_recording_notes_which_piece_each_approach_is_about(tmp_path):
     assert len(events) == 1 and events[0]["shape"] == "hexagon" and events[0]["case"] == "case_2_1"
     assert events[0]["centre_mm"] == [100.0, -150.0] and events[0]["aim_mm"] == [100.0, -150.0]
     loop.recorder.stop()
+
+
+# ADR-002: no try with a suspicious closed gripper, the camera check of the grasp, the details of each try.
+
+def test_a_closed_gripper_read_too_high_at_rest_starts_no_try(tmp_path):
+    loop, seen, _ = make_loop(tmp_path)
+    for _ in range(5):
+        loop.step(frame((0, -100, 90, 60, 20, 12.0)), erase)        # idle, closed gripper read at 12 %
+    loop.bridge.submit(Piece(), "case_1_1")
+    order = loop.step(frame((0, -100, 90, 60, 20, 12.0)), erase)
+    assert loop.trial is None and not seen                          # the model was never asked
+    assert loop.bridge.result.stopped and "12.0 %" in loop.bridge.result.note
+    assert order[5] == 12.0                                         # the arm holds still
+
+
+def test_the_measured_closed_gripper_sets_the_thresholds_of_the_try(tmp_path):
+    loop, _, _ = make_loop(tmp_path)
+    for _ in range(5):
+        loop.step(frame((0, -100, 90, 60, 20, 6.0)), erase)
+    loop.bridge.submit(Piece(), "case_1_1")
+    loop.step(frame((0, -100, 90, 60, 20, 6.0)), erase)
+    assert loop.trial.gripper_zero == 6.0 and loop.trial.watch.low == 10.5
+
+
+class Stuck:
+    shape, conform = "hexagon", True
+    task = "Take the yellow hexagon"
+    centre_m = (0.1, -0.15)
+
+
+def _held_trial(loop, checker):
+    loop.grasp_checker = checker
+    loop.bridge.submit(Stuck(), "case_1_1")
+    loop.step(frame(), erase)
+    trial = loop.trial
+    trial.phase, trial.outcome, trial.step = "depose", "depose", 0
+    trial.path = np.tile(np.array([0.0, -100, 90, 60, 20, 2.0]), (200, 1))      # gripper closed all along: carrying
+    return trial
+
+
+def _until_checked(loop, far=(-60.0, -40, 40, 40, 20, 2.0)):
+    import time
+
+    for _ in range(200):
+        loop.step(frame(far), erase)
+        if loop.trial is None or loop.trial.phase != "depose":
+            return
+        time.sleep(0.005)
+
+
+def test_a_piece_still_on_the_mat_during_the_drop_ends_the_try_as_a_miss(tmp_path):
+    loop, _, _ = make_loop(tmp_path)
+    asked = []
+    trial = _held_trial(loop, lambda image, xy, shape, tool: asked.append((xy, shape)) or True)
+    _until_checked(loop)
+    assert asked and asked[0] == ((0.1, -0.15), "hexagon")
+    assert trial.phase in ("retour", "fini") and trial.outcome == "echec"
+    assert "caméra" in trial.reason and loop._details(trial)["camera"] == "pièce restée à sa place"
+
+
+def test_a_piece_gone_from_its_place_lets_the_drop_go_on(tmp_path):
+    loop, _, _ = make_loop(tmp_path)
+    trial = _held_trial(loop, lambda image, xy, shape, tool: False)
+    _until_checked(loop)
+    assert trial.outcome == "depose" and loop._details(trial)["camera"] == "pièce partie"
+
+
+def test_no_camera_check_while_the_gripper_is_still_above_the_piece(tmp_path):
+    loop, _, _ = make_loop(tmp_path)
+    asked = []
+    _held_trial(loop, lambda *args: asked.append(args) or True)
+    from robot_control.target.trial import _kinematics
+
+    near = np.array([0.0, -100, 90, 60, 20, 2.0])
+    loop._pick = (tuple(float(v) for v in _kinematics().tool_point(near)[:2]), "hexagon")
+    for _ in range(10):
+        loop.step(frame(near), erase)
+    assert not asked
+
+
+def test_result_of_carries_the_reason_and_the_details():
+    result = result_of("echec", 4, {"reason": "pince rouverte sans pièce", "grips": 1})
+    assert result.retryable and result.note.startswith("pince rouverte") and result.details["grips"] == 1

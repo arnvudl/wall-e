@@ -151,6 +151,13 @@ class AutoState:
             except OSError:
                 self.save_errors += 1
 
+    def record_attempt(self, event: dict) -> None:
+        """One line per try (ADR-002) in essais.jsonl, kept across sessions: shape, distance, outcome, reason."""
+        with self._lock:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            with (self.folder / "essais.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n")
+
     def record_delivery(self, event: dict) -> None:
         """Keep an append-only coordinate history outside the 12-line UI journal."""
         with self._lock:

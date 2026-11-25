@@ -30,6 +30,7 @@ class RunResult:
     seconds: float = 0.0
     stopped: bool = False        # the user pressed Arrêter: not a failure of the piece
     retryable: bool = False      # returned to rest after a missed grasp
+    details: dict | None = None  # how the try went (ADR-002): reason, closed-gripper reading, closings, camera check
 
 
 class AutoController:
@@ -119,6 +120,24 @@ class AutoController:
             if note:
                 self.state.log(note)
         return kept
+
+    def _record_attempt(self, target, case: str, attempt: int, result) -> None:
+        """One line per try in essais.jsonl (ADR-002): the honest rate per try, by shape and distance, without a recording."""
+        record = getattr(self.state, "record_attempt", None)
+        if record is None:
+            return
+        base = np.asarray(getattr(self.source, "base_xy", (0.0, 0.0)), float)
+        centre = np.asarray(target.centre_m, float)
+        outcome = "prise" if result.success else ("arret" if result.stopped else "ratee")
+        event = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "shape": getattr(target, "shape", None),
+                 "conform": getattr(target, "conform", None), "case": case if target.conform else "poubelle", "attempt": attempt,
+                 "x_mm": round(float(centre[0]) * 1000, 1), "y_mm": round(float(centre[1]) * 1000, 1),
+                 "distance_mm": round(float(np.linalg.norm(centre - base)) * 1000), "outcome": outcome,
+                 "seconds": round(float(result.seconds), 1), "note": result.note, **(result.details or {})}
+        try:
+            record(event)
+        except (OSError, TypeError, ValueError) as error:          # the journal must never stop the cell
+            self.state.log(f"Journal des essais non écrit : {error}")
 
     def look(self, delivery: bool = False):
         snapshot = getattr(self.source, 'delivery_snapshot', self.source.snapshot) if delivery else self.source.snapshot
@@ -271,7 +290,9 @@ class AutoController:
                 centre, tip = np.asarray(target.centre_m, float), np.asarray(target.tip_xy, float)
                 target.grasp_xy = tuple(float(v) for v in centre + self.triangle_aim * (tip - centre))
                 self.state.log(f"Visée du triangle : {self.triangle_aim:g} du centre vers la pointe principale.")
+        attempt = self.retry_count + 1 if self.retry_target is not None else 1
         result = self.runner.run(target, case)
+        self._record_attempt(target, case, attempt, result)
         if result.success:
             self.retry_target, self.retry_count = None, 0
             if target.conform and not self._report_delivery(target, case):

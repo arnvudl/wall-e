@@ -4,6 +4,29 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-25
+
+### Ajouté
+- **Prise ratée : le bras ne cherche plus sur place** ([ADR-002](docs/adr/ADR-002-prise-ratee-retrait-securise-verification.md)).
+  Une seule fermeture de pince par essai : si le modèle ferme puis rouvre la pince sans tenir la pièce, l'essai est raté.
+  Le bras ouvre la pince, **monte de 6 cm à la verticale**, puis rentre au repos par le haut au lieu de balayer le tapis.
+  Il reprend une photo et réessaie, dans la limite de « Max attempts ».
+- **Seuils de pince mesurés sur le bras** : la valeur de la pince fermée est lue au repos. « Pièce tenue » et « pince vide »
+  en tiennent compte (une pince qui lit 6 % fermée n'est plus prise pour une pièce). Au-dessus de 8 %, aucun essai ne
+  démarre et la page dit de vérifier la calibration de la pince.
+- **Vérification de la prise par la caméra du dessus** pendant la dépose : si la pièce est encore à sa place, la dépose est
+  abandonnée et l'essai compte comme raté. Gratuit, sans Gemini.
+- **Journal de chaque essai** : `robot_control_data/auto/essais.jsonl`, une ligne par essai (forme, position, distance à la
+  base, numéro d'essai, résultat, cause, lecture de la pince fermée, fermetures, vérification caméra, durée).
+- **Option « Stiff arm »** : gain P 48 au lieu de 16 sur l'épaule et le coude, écrit à la connexion du bras, au lancement
+  suivant (cocher, Appliquer, Garder comme défaut, relancer). Décochée par défaut ; à comparer sur 20 pièces.
+- Nouveaux réglages de la page (section Grasp) : « Retreat lift », « One closing per try », « Camera grasp check »,
+  « Stiff arm (next launch) ». Les anciens `saved-settings.json` reçoivent les valeurs par défaut.
+- [Historique des idées](docs/historique-idees.md) : toutes les pistes, essayées ou non, avec leur résultat.
+  ADR-001 et ADR-002 sont copiés dans `docs/adr/`.
+
+Tests sans le bras (cinématique réelle du bras pour le retrait, caméra et pince simulées). **Rien n'a été essayé sur le bras.**
+
 ## 2026-11-23
 
 ### Ajouté
