@@ -8,7 +8,6 @@ Before the first run of a session: `so101 vide` (picture of the empty cell, came
 from __future__ import annotations
 
 import webbrowser
-from pathlib import Path
 
 from robot_control.auto.controller import AutoController
 from robot_control.auto.real import CASES, SHAPE_CASES

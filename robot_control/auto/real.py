@@ -13,7 +13,6 @@ import tempfile
 import time
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from robot_control.auto.controller import RunResult

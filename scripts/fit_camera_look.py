@@ -16,7 +16,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from robot_control.twin.look import Look, fit_gain, save_looks  # noqa: E402
-from robot_control.twin.sim import PLATES_DIR, TwinSim  # noqa: E402
+from robot_control.twin.sim import TwinSim  # noqa: E402
 
 PROJECT = Path(__file__).resolve().parents[1]
 DATA = PROJECT / "robot_control_data" / "twin_web"

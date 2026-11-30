@@ -50,48 +50,21 @@ calibrations versionnées dans [`calibration/`](calibration/).
   bras, numéros de série des adaptateurs USB, image de référence de chaque caméra.
 - [`docs/`](docs/) : documentation (français).
 - [`tests/`](tests/) : tests automatisés (sans matériel).
-- [`vision/`](vision/), [`sorting/`](sorting/), [`communication/`](communication/) : à venir
-  (YOLO, tri, protocole TCP/IP avec le P-Robo).
+- [`communication/`](communication/) : le protocole avec le robot Romo (`robot_control/link/`).
+- [`vision/`](vision/), [`sorting/`](sorting/) : à venir (YOLO, tri).
 
-## Atelier virtuel (sans bras ni caméras)
+## Modèle 3D du bras (jumeau, traducteur v3, v4)
 
-Sur ce PC, MuJoCo et le modèle 3D sont installés. L’ancien atelier reste accessible en ligne de commande :
-
-```powershell
-so101 sim
-```
-
-Le navigateur ouvre l'atelier local sur la **démonstration complète** (10,4 s pour le cercle v1).
-Appuyer sur **Lire** ; ralentir, avancer image par image ou utiliser la barre de lecture.
-Les variantes du modèle apparaissent après comparaison. Les articulations se pilotent aussi avec les boutons.
-Les vues `dessus`, `pc`, `paysage` sont virtuelles. La case « réponse mécanique » active les moteurs et
-contacts simulés, activés au départ ; décochée, les angles sont affichés directement et les pièces
-restent immobiles. La référence humaine soulève et dépose le cercle dans cette scène ajustée à l'épisode.
-
-Pour un autre modèle : renseigner son dossier ou son dépôt Hugging Face, puis **Comparer le cycle
-complet**. Cela recalcule tout l'épisode avec trois réglages, en utilisant ses images et postures
-enregistrées. Pour mesurer aussi toutes les observations de contrôle :
+Il n'est pas dans Git et `setup.ps1` ne l'installe pas. Sur un nouveau PC, dans le dossier du projet :
 
 ```powershell
-so101 sim --benchmark Wall-E-Romo/smolvla_formes_v1_step5680
+git clone https://github.com/TheRobotStudio/SO-ARM100 robot_control_data/so101_model_src/SO-ARM100
+git -C robot_control_data/so101_model_src/SO-ARM100 checkout a758567c3978dfeefe282ede0500085a48fe8f78
 ```
 
-La banque locale contient un épisode complet et 17 observations du cercle v1. Pour un autre montage, construire
-une banque depuis un enregistrement local complet, sans modifier ses originaux :
-
-```powershell
-so101 sim --import-dataset "C:\chemin\so101_CERCLE_V2" --bank robot_control_data/simulation/references-v2
-so101 sim --bank robot_control_data/simulation/references-v2
-```
-
-Un essai en boucle fermée sur les images de synthèse est disponible dans « Essai sur la scène 3D ».
-**La scène est approximative : elle ne remplace pas une validation réelle de la prise.** Les zéros du
-modèle 3D, la géométrie de la pince, les frottements et les caméras n'ont pas été recalés sur la cellule.
-Voir [la stratégie](docs/strategie.md#8-tester-sans-remonter-la-cellule) pour les limites.
-
-Sur un nouveau PC : `pip install -e ".[sim]"`, puis `so101 sim --install`. Les poids et données privés
-restent à récupérer avec le compte Hugging Face de l'équipe. Le modèle 3D public est téléchargé à une
-révision fixe dans `robot_control_data/simulation/`, les résultats vont dans `outputs/simulation/`.
+Le programme lit `Simulation/SO101/` (`so101_new_calib.xml`, `so101_new_calib.urdf`, `assets/`). Vérifié le 30/11 :
+ces deux fichiers et les 13 maillages du PC d'Arnaud sont identiques à cette révision. L'installation complète sur un
+autre PC n'a pas encore été essayée. MuJoCo est installé par `setup.ps1` (option `sim` de `pyproject.toml`).
 
 ## Tests
 

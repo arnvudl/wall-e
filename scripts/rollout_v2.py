@@ -120,11 +120,9 @@ def make_builder(log=print):
     from robot_control.target.collect import colour_of
     from robot_control.target.drops import load_paths, cell_centres, DropPlanner
     from robot_control.target.live_scene import load_empty_cells, read_scene
-    from robot_control.target.translator import Translator
     from robot_control.target.trial import V2Trial, choose_drop
     from robot_control.twin.grasps import PIECE_CENTRE_Z, piece_position
     from robot_control.twin.store import load_twin_cameras
-    from robot_control.modes.target_prep import TRANSLATOR_FILE
 
     from robot_control.target.ik_translator import load_translator
 

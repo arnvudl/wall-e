@@ -271,7 +271,7 @@ d'attente** choisit la suivante (la plus proche du bras d'abord), le robot la pr
 le tapis. Une pièce **conforme** va dans la zone d'échange, une pièce **non conforme** est jetée à la poubelle. Une pièce
 ratée deux fois est mise de côté. La page ne sert qu'à voir la file et à appuyer sur **Marche** ou **Arrêter**. Une pièce est
 conforme si sa couleur, sa forme et sa taille (±20 %) sont celles de sa forme ; tout est mesuré par la caméra du dessus,
-calibrée en millimètres. Prochaine séance : [seance-2026-11-16.md](seance-2026-11-16.md).
+calibrée en millimètres.
 
 **Voir ce qui se passe : Rerun.** On ne devine plus, on regarde :
 - **un épisode** (`docs/outils.md`) : le bras en 3D sur le vrai tapis, les trois caméras à leur place, l'ordre du
@@ -296,29 +296,8 @@ flowchart LR
 
 ## 8. Tester sans remonter la cellule
 
-Depuis le 20 octobre, **`so101 sim`** ouvre un atelier virtuel MuJoCo sur le PC. On peut voir
-le bras bouger, ralentir, avancer image par image, comparer les commandes d'une démonstration avec
-celles du modèle et piloter les six articulations au clavier. Aucun bras ni aucune webcam n'est utilisé.
-
-Deux tests se complètent :
-
-- **Avec les vraies images enregistrées** : on donne les mêmes images et angles à plusieurs modèles,
-  puis on compare leurs mouvements avec le réglage habituel, une part aléatoire réduite et une part
-  aléatoire nulle. Le bouton compare désormais **tout l'épisode** (10,4 s pour le cercle v1), en
-  renouvelant les observations enregistrées pendant le trajet. Ce retour enregistré ne remplace pas
-  une boucle autonome. Une banque du montage v2 se construit à partir d'un enregistrement local.
-- **Dans la scène 3D** : les pièces, la table, la poubelle et les caméras sont simulées ; SmolVLA peut
-  recevoir ces images et commander le bras virtuel en boucle fermée. C'est exploratoire : la scène ne
-  ressemble pas exactement aux images sur lesquelles le modèle a appris.
-
-La scène démarre sur la démonstration complète, avec les contacts activés. La référence humaine
-soulève et dépose maintenant le cercle dans la zone d'échange en simulation. La base est orientée
-vers les pièces et la poubelle est séparée de la zone de prise. La barre de lecture permet de revoir
-la prise ou le dépôt ; les contacts sont recalculés depuis le début lorsqu'on avance dans le cycle.
-La case « réponse mécanique » simule les moteurs et les contacts ; décochée, on voit directement les
-angles demandés et les pièces restent immobiles. **Ce banc sert d'abord à repérer les commandes irrégulières et les erreurs de chaîne
-logicielle. Il ne certifie pas qu'une prise marchera dans la vraie cellule.** Les positions des caméras,
-les dimensions des pièces, les zéros géométriques du bras et les frottements restent à mesurer et valider.
+Le **jumeau numérique** (`robot_control/twin/`) remplace l'ancien atelier `so101 sim`, retiré le 30 novembre (il reste
+dans l'historique Git). Il sert à vérifier des trajets ; il ne certifie pas qu'une prise marchera dans la vraie cellule.
 
 **Résultat du diagnostic v1** : les deux sauvegardes `step7100` et `step5680` produisent des petits
 allers-retours même avec les observations enregistrées. Réduire le hasard de génération les atténue

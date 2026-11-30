@@ -179,20 +179,6 @@ def build_parser() -> argparse.ArgumentParser:
     test_model_parser.add_argument("--skip-check", action="store_true")
     test_model_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
     subparsers.add_parser("results", help="Bilan des essais notés (taux de réussite, intervalle de confiance)")
-    sim_parser = subparsers.add_parser("sim", help="Atelier virtuel MuJoCo : mouvements, caméras simulées et modèles (sans matériel)")
-    sim_parser.add_argument("--install", action="store_true", help="Télécharger le modèle 3D public à sa révision fixe")
-    sim_parser.add_argument("--headless", action="store_true", help="Vérifier la simulation et écrire quatre images, sans interface")
-    sim_parser.add_argument("--frames", type=int, default=60, help="Nombre d’images du test sans interface")
-    sim_parser.add_argument("--physics", action="store_true", help="Avec --headless : simuler aussi la réponse mécanique")
-    sim_parser.add_argument("--port", type=int, default=8765, help="Port du tableau de bord local")
-    sim_parser.add_argument("--no-browser", action="store_true", help="Ne pas ouvrir le navigateur automatiquement")
-    from pathlib import Path
-
-    sim_parser.add_argument("--clips", type=Path, default=None, help="Banque de mouvements .npz à afficher")
-    sim_parser.add_argument("--bank", type=Path, default=None, help="Banque d’observations réelles à utiliser")
-    sim_parser.add_argument("--import-dataset", type=Path, default=None, help="Construire la banque depuis un enregistrement local (copie, jamais modifié)")
-    sim_parser.add_argument("--benchmark", default=None, metavar="MODELE", help="Comparer un modèle sur toutes les observations réelles")
-    sim_parser.add_argument("--output", type=Path, default=None, help="Dossier des résultats du test")
     subparsers.add_parser("update", help="Mettre à jour le programme (git pull)")
 
     subparsers.add_parser("annotate", help="Annoter les photos de scène (rectangles + forme)")
@@ -321,11 +307,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _dispatch(args: argparse.Namespace) -> int:
-    if args.mode == "sim":
-        from robot_control.modes.simulate import run_simulate
-
-        return run_simulate(args)
-
     if args.mode == "ports":
         run_ports(follower_id=args.follower_id, leader_id=args.leader_id)
         return 0

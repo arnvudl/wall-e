@@ -6,7 +6,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import cv2
-import numpy as np
 
 from robot_control.rerun_view.episode import decode_frames, list_episodes, read_episode
 from robot_control.rerun_view.kinematics import ArmKinematics

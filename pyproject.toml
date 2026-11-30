@@ -42,7 +42,6 @@ build-backend = "setuptools.build_meta"
 include = ["robot_control*"]
 
 [tool.setuptools.package-data]
-"robot_control.simulation" = ["*.html"]
 "robot_control.auto" = ["*.html", "*.js"]
 
 [tool.pytest.ini_options]

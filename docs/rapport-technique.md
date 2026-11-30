@@ -469,7 +469,7 @@ contacts approchés) : il sert à vérifier des trajets. L'apprentissage par ren
 
 **Travaux prévus.** Dépose unique centrée et orientée, mesure après retrait et échange TCP avec l'autre robot (`docs/depose-orientee-et-tcp-ip.md`) ; repère de
 contraste sur la pointe du triangle ; mesure des taux de réussite par forme ; réentraînement sur les bonnes prises enregistrées ; optimisation du calcul
-(`docs/audit-cpu-gpu-2026-11-17.md`, `docs/prompt-codex-optimisation.md`).
+(`docs/audit-cpu-gpu-2026-11-17.md`).
 
 ---
 

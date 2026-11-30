@@ -51,10 +51,8 @@ class V2Policy:
 class TwinWorld:
     def __init__(self, model: str, pieces: dict, mode: str = "sync", noise: float = 1.0, latency_s: float = 0.45,
                  device: str = "cuda", grasp_timeout_s: float = 25.0, near_noise: float | None = None):
-        from robot_control.modes.target_prep import TRANSLATOR_FILE
         from robot_control.rerun_view.kinematics import ArmKinematics
         from robot_control.target.drops import load_paths
-        from robot_control.target.translator import Translator
         from robot_control.twin.model_policy import SmolVLAChunks
         from robot_control.twin.scene import load_scene
         from robot_control.twin.sim import TwinSim

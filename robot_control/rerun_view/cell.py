@@ -150,7 +150,6 @@ class ArmModel:
 
     def send_motion(self, states, indexes) -> None:
         """Joint values (N x 6, LeRobot units) at N moments of `indexes` (rerun TimeColumns), in one go per joint."""
-        import rerun as rr
 
         angles = urdf_radians(states, self.offsets)
         for name in JOINTS:

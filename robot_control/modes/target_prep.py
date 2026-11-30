@@ -12,7 +12,6 @@ Nothing is sent anywhere and the source folders are only read.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
