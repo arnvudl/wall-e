@@ -41,14 +41,26 @@ Incident : coupure, message illisible, Romo qui redémarre, les deux robots qui 
 redémarre les deux côtés**. `ABANDON_IA` n'est pas un arrêt d'urgence. Aucun délai : un câble débranché peut passer
 inaperçu, d'où l'affichage de ce qui est attendu et la commande `defaut`.
 
-## Repère proposé
+## Repère (le nôtre fait foi)
 
 Origine au point rouge (coin intérieur bas gauche du ruban du carré de droite), +X vers la droite et +Y vers le haut de
 la vue du dessus. `x`, `y` : mm entiers de 0 à 100. `angle` : degrés entiers de -180 à 179, 0 = +X, 90 = +Y.
-**À confirmer par Pierre.** Attention : l'origine de `calibration/twin/scene.json` est mesurée 16 mm plus bas en Y que
+**Confirmé le 30/11 (réponses transmises par Arnaud).** Attention : l'origine de `calibration/twin/scene.json` est mesurée 16 mm plus bas en Y que
 ce point rouge (photo et caméra du dessus) ; non corrigé, à vérifier à la règle.
 
 ## Avec le vrai Romo (Ethernet)
+
+Réglages du 30/11 : **Romo est le serveur, notre PC le client.** Romo : `192.168.100.21`, port `5000`, IPv4, fin de
+message 64 (`@`), délai 0 (aucun). PC : adresse fixe sur le même réseau (proposée : `192.168.100.10`, masque
+`255.255.255.0`, sans passerelle).
+
+```powershell
+.venv\Scripts\python.exe scripts\chat_ia.py --client --hote 192.168.100.21 --port 5000
+```
+
+Confirmé aussi : Romo n'entre jamais dans la zone sans notre `ZONE_OK`, et il en est sorti avant
+`PIECE_NON_DETECTEE`. **Règle d'or : aucune collision.** Reste ouvert : la prise en charge de `ABANDON_IA` par Romo.
+Le protocole ne lit aucune caméra et ne pilote pas notre bras.
 
 Mode manuel seulement ; `--auto` refuse toute adresse autre que ce PC. `--hote <adresse de ce PC> --port <port>` pour
 attendre Romo, ou `--client --hote <adresse de Romo>`. Aucune authentification : câble direct ou réseau de confiance.
