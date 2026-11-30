@@ -68,6 +68,75 @@ la vue du dessus. `x`, `y` : mm entiers de 0 à 100. `angle` : degrés entiers d
 **Confirmé le 30/11 (réponses transmises par Arnaud).** Attention : l'origine de `calibration/twin/scene.json` est mesurée 16 mm plus bas en Y que
 ce point rouge (photo et caméra du dessus) ; non corrigé, à vérifier à la règle.
 
+## Brancher Romo sur n'importe quel PC (guide pour Tim)
+
+Rien dans le code ne dépend d'un PC : adresse et port se donnent dans la commande, la caméra a son numéro propre à chaque
+PC. Les réglages Windows ci-dessous sont **à faire sur le PC qui pilote** ; Git ne les transporte pas.
+
+### 1. Récupérer le programme
+
+```powershell
+git checkout main
+git pull
+```
+
+PC neuf : suivre d'abord « Installer sur un nouveau PC » du [README](../README.md). **Ne pas recalibrer les bras.**
+
+### 2. Adresse Ethernet (une fois)
+
+Romo est réglé pour **appeler `192.168.100.22`**. Le PC relié au câble doit donc prendre cette adresse (un seul PC à la
+fois), ou bien Pierre doit changer l'adresse que Romo appelle.
+
+Brancher le câble (un adaptateur USB-Ethernet convient). Windows en anglais : **Settings > Network & internet >
+Ethernet > IP assignment > Edit > Manual > IPv4 on**.
+
+| Champ | Valeur |
+|---|---|
+| IP address | `192.168.100.22` |
+| Subnet mask (ou Subnet prefix length) | `255.255.255.0` (ou `24`) |
+| Gateway, DNS | vides |
+
+Pour utiliser ensuite le câble sur un réseau normal : remettre **Automatic (DHCP)**.
+
+Contrôle : `ping 192.168.100.21` (Romo allumé) doit répondre.
+
+### 3. Pare-feu Windows (une fois)
+
+Notre PC **attend** la connexion : Windows doit laisser entrer Romo. Au premier lancement, si la fenêtre
+« Windows Security Alert » apparaît : cocher **Public networks** (le câble est vu comme réseau public), **Allow access**.
+Sinon, ou si la fenêtre avait été refusée, ouvrir **PowerShell en administrateur** :
+
+```powershell
+New-NetFirewallRule -DisplayName "Romo 5000" -Direction Inbound -Protocol TCP -LocalPort 5000 -RemoteAddress 192.168.100.21 -Action Allow -Profile Public
+```
+
+Une ancienne règle qui **bloque** Python passe avant celle-ci : la chercher dans **Windows Defender Firewall with
+Advanced Security > Inbound Rules**. Ne pas désactiver le pare-feu.
+
+### 4. Lancer
+
+Notre fenêtre **d'abord**, le programme de Romo ensuite. Sans `--auto` ni `--client`.
+
+```powershell
+.venv\Scripts\python.exe scripts\chat_ia.py --hote 192.168.100.22 --port 5000
+```
+
+Attendu : `En attente de Romo`, puis `connecté`. `Ctrl+C` ferme le port. Garder `--port 5000` (sans lui : 5005).
+
+### 5. Caméra du dessus (sur chaque PC)
+
+- Le numéro change d'un PC à l'autre et peut changer quand on rebranche. Reconnaître les caméras :
+  menu **2 > Reconnaître quelle caméra est quelle vue**, ou forcer avec `--camera N` (essayer 0, 1, 2 : un mauvais
+  numéro donne un refus « 0 repère »).
+- La photo du tapis vide n'est pas dans Git : la refaire sur ce PC (menu **2 > Photo de la cellule vide**). Cette
+  commande vise toutes les caméras enregistrées ; son usage avec une seule caméra branchée n'a pas été vérifié.
+- Le zéro (`calibration/link/romo_frame.json`) dépend du tapis et du ruban, pas du PC : à remesurer s'ils bougent.
+- Le calibrage de la caméra du dessus est celui de la caméra du labo (Logitech C310).
+
+```powershell
+.venv\Scripts\python.exe scripts\camera_romo.py ROND --camera 0
+```
+
 ## Avec le vrai Romo (Ethernet)
 
 Constaté le 30/11 : **Romo est le client ; notre PC attend sa connexion** (serveur). Romo : `192.168.100.21`, port `5000`, IPv4, fin de

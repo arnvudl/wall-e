@@ -12,6 +12,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   faux Romo. `ZONE_OK` et `FORME_PRESENTE` ne partent qu'aux étapes prévues ; tout incident envoie `ABANDON_IA` une fois puis plus rien.
   Le mode automatique ne marche que sur ce PC. Relié ni au bras, ni aux caméras, ni à la page.
   Le 30/11, le dialogue a marché avec le vrai Romo (Romo client) ; Romo a répondu « hors de portée » à la prise.
+- Guide « Brancher Romo sur n'importe quel PC » dans `communication/README.md` (Ethernet, pare-feu, caméra).
 - **Position de la pièce par la caméra du dessus, en affichage seul** (`scripts/camera_romo.py`,
   `robot_control/link/camera_pose.py`, zéro dans `calibration/link/romo_frame.json`) : affiche `posee X Y A` à vérifier et
   à taper ; n'envoie rien. Testé sur une photo de référence avec des pièces dessinées ; **jamais avec la caméra en direct**.
