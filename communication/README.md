@@ -51,7 +51,7 @@ ce point rouge (photo et caméra du dessus) ; non corrigé, à vérifier à la r
 ## Avec le vrai Romo (Ethernet)
 
 Réglages du 30/11 : **Romo est le serveur, notre PC le client.** Romo : `192.168.100.21`, port `5000`, IPv4, fin de
-message 64 (`@`), délai 0 (aucun). PC : adresse fixe sur le même réseau (proposée : `192.168.100.10`, masque
+message 64 (`@`), délai 0 (aucun). PC : adresse fixe sur le même réseau (`192.168.100.22` depuis le 30/11, masque
 `255.255.255.0`, sans passerelle).
 
 ```powershell
