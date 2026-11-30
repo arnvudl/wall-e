@@ -4,6 +4,14 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-11-30
+
+### Ajouté
+- **Protocole avec le robot Romo, « double chat » sans matériel** (`robot_control/link/`, `scripts/chat_ia.py`, `scripts/chat_romo.py`,
+  mode d'emploi dans `communication/README.md`) : les messages du script de Pierre en TCP, une fenêtre pour notre IA et une pour un
+  faux Romo. `ZONE_OK` et `FORME_PRESENTE` ne partent qu'aux étapes prévues ; tout incident envoie `ABANDON_IA` une fois puis plus rien.
+  Le mode automatique ne marche que sur ce PC. Relié ni au bras, ni aux caméras, ni à la page. **Jamais essayé avec le vrai Romo.**
+
 ## 2026-11-25
 
 ### Modifié
