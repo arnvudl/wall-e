@@ -10,7 +10,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - **Protocole avec le robot Romo, « double chat » sans matériel** (`robot_control/link/`, `scripts/chat_ia.py`, `scripts/chat_romo.py`,
   mode d'emploi dans `communication/README.md`) : les messages du script de Pierre en TCP, une fenêtre pour notre IA et une pour un
   faux Romo. `ZONE_OK` et `FORME_PRESENTE` ne partent qu'aux étapes prévues ; tout incident envoie `ABANDON_IA` une fois puis plus rien.
-  Le mode automatique ne marche que sur ce PC. Relié ni au bras, ni aux caméras, ni à la page. **Jamais essayé avec le vrai Romo.**
+  Le mode automatique ne marche que sur ce PC. Relié ni au bras, ni aux caméras, ni à la page.
+  Le 30/11, le dialogue a marché avec le vrai Romo (Romo client) ; Romo a répondu « hors de portée » à la prise.
+- **Position de la pièce par la caméra du dessus, en affichage seul** (`scripts/camera_romo.py`,
+  `robot_control/link/camera_pose.py`, zéro dans `calibration/link/romo_frame.json`) : affiche `posee X Y A` à vérifier et
+  à taper ; n'envoie rien. Testé sur une photo de référence avec des pièces dessinées ; **jamais avec la caméra en direct**.
 
 ## 2026-11-25
 

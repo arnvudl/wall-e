@@ -2,7 +2,7 @@
 
 Dialogue TCP avec le robot de Pierre pour la zone d'échange : un seul robot dans la zone à la fois, et la position de la
 pièce déposée. Code dans `robot_control/link/`. **Il n'est relié ni à notre bras, ni aux caméras, ni à la page.**
-Testé en simulation sur un seul PC ; **jamais essayé avec le vrai Romo.**
+Testé en simulation ; le 30/11 le dialogue a marché avec le vrai Romo (positions et prise **non validées** : « hors de portée »).
 
 ## Le double chat (sans matériel)
 
@@ -41,6 +41,26 @@ Incident : coupure, message illisible, Romo qui redémarre, les deux robots qui 
 redémarre les deux côtés**. `ABANDON_IA` n'est pas un arrêt d'urgence. Aucun délai : un câble débranché peut passer
 inaperçu, d'où l'affichage de ce qui est attendu et la commande `defaut`.
 
+## Position par la caméra du dessus (affichage seul)
+
+La cellule fermée, la caméra du dessus branchée, une photo du tapis vide à jour (menu « Cellule vide », `so101 vide`,
+à refaire si la caméra ou le tapis a bougé). Poser la pièce demandée, retirer ses mains, puis dans une deuxième fenêtre :
+
+```powershell
+.venv\Scripts\python.exe scripts\camera_romo.py ROND              # ou ETOILE, HEXAGONE, TRIANGLE
+.venv\Scripts\python.exe scripts\camera_romo.py ROND --corrigee   # après PIECE_NON_DETECTEE
+```
+
+Il affiche `posee X Y A` (ou `corrigee X Y A`) et **n'envoie rien** : on vérifie, puis on tape la ligne dans `chat_ia`.
+En cas de doute il refuse (7 images toutes valides, 3 repères au moins, écarts de 2 mm et 5 degrés au plus, aucun zéro de
+secours). Zéro : `calibration/link/romo_frame.json`, à remesurer si le tapis ou le ruban bouge. En correction, ne mettre la
+main dans la zone qu'après avoir vu Romo arrêté dehors.
+
+**Précision non validée.** Pièce dessinée sur une photo de référence : 1,8 mm d'écart en médiane, 2,3 mm au plus, avec un
+décalage toujours du même côté (+1,3 mm en X, -1,3 mm en Y), non corrigé. **Avant tout usage avec Romo**, Romo arrêté :
+5 positions (dont 20, 30) comparées aux carrés comptés, plus un triangle à 0° et 90° : 3 mm d'écart au plus.
+La caméra ne dit pas si Romo peut atteindre un point.
+
 ## Repère (le nôtre fait foi)
 
 Origine au point rouge (coin intérieur bas gauche du ruban du carré de droite), +X vers la droite et +Y vers le haut de
@@ -50,12 +70,12 @@ ce point rouge (photo et caméra du dessus) ; non corrigé, à vérifier à la r
 
 ## Avec le vrai Romo (Ethernet)
 
-Réglages du 30/11 : **Romo est le serveur, notre PC le client.** Romo : `192.168.100.21`, port `5000`, IPv4, fin de
+Constaté le 30/11 : **Romo est le client ; notre PC attend sa connexion** (serveur). Romo : `192.168.100.21`, port `5000`, IPv4, fin de
 message 64 (`@`), délai 0 (aucun). PC : adresse fixe sur le même réseau (`192.168.100.22` depuis le 30/11, masque
 `255.255.255.0`, sans passerelle).
 
 ```powershell
-.venv\Scripts\python.exe scripts\chat_ia.py --client --hote 192.168.100.21 --port 5000
+.venv\Scripts\python.exe scripts\chat_ia.py --hote 192.168.100.22 --port 5000
 ```
 
 Confirmé aussi : Romo n'entre jamais dans la zone sans notre `ZONE_OK`, et il en est sorti avant
