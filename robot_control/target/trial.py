@@ -22,12 +22,14 @@ a recorded drop path takes the piece away.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from robot_control.target.drops import DropPath, blend_from, raise_path
-from robot_control.target.finish import CLOSE_TICKS, DEFAULT_FINISH_MODE, FINISH_NEAR_DEG, FINISH_TRIGGER_ORDER, GraspFinish
+from robot_control.link.fingers import Fingers
+from robot_control.target.finish import (CLOSE_TICKS, DEFAULT_FINISH_MODE, FINISH_NEAR_DEG, FINISH_TRIGGER_ORDER, LEGACY_CLOSE_S,
+                                         GraspFinish, close_plan)
 from robot_control.twin.grasps import GRIPPER_COLUMN, HOLD_BLOCKED, HOLD_OPENING_RANGE, HOLD_ORDER_MAX, HOLD_STILL_DEG
 
 HOLD_TICKS = 6     # consecutive steps with the piece held before the drop starts (0.2 s)
@@ -53,15 +55,20 @@ class GraspWatch:
     `zero`: what this arm's closed gripper reads at rest; the opening range moves up with it (a gripper that reads 6 % when
     closed on nothing must not look like a piece held)."""
 
-    def __init__(self, ticks: int = HOLD_TICKS, zero: float = CLOSED_AT_REST):
+    def __init__(self, ticks: int = HOLD_TICKS, zero: float = CLOSED_AT_REST, fingers: Fingers | None = None,
+                 shape: str | None = None):
         self.ticks, self.count, self.openings = ticks, 0, []
         self.low = HOLD_OPENING_RANGE[0] + gripper_shift(zero)
+        self.high = HOLD_OPENING_RANGE[1]
+        measured = None if fingers is None or shape is None else fingers.held.get(shape)
+        if measured is not None:                  # measured on these fingers, on this PC: replaces the range of the old fingers
+            self.low, self.high = measured
 
     def update(self, state, order) -> bool:
         opening, ordered = float(np.asarray(state)[GRIPPER_COLUMN]), float(np.asarray(order)[GRIPPER_COLUMN])
         self.openings = (self.openings + [opening])[-4:]
         still = len(self.openings) == 4 and abs(self.openings[-1] - self.openings[0]) < HOLD_STILL_DEG
-        held = (self.low < opening < HOLD_OPENING_RANGE[1] and ordered < HOLD_ORDER_MAX
+        held = (self.low < opening < self.high and ordered < HOLD_ORDER_MAX
                 and opening - ordered > HOLD_BLOCKED and still)
         self.count = self.count + 1 if held else 0
         return self.count >= self.ticks
@@ -170,9 +177,13 @@ class V2Trial:
     finish_mode: str = DEFAULT_FINISH_MODE             # v4: "off" (the model to the end), "serrage" or "geometrie" (finish.py)
     finish_target: np.ndarray | None = None   # v4 geometrie: the 4-joint posture computed for the piece (None: serrage)
     finish_note: str = ""                # v4: what the end of the grasp did, for the journal of the tries
+    close_s: float = LEGACY_CLOSE_S      # v4: seconds of the slow part of a gentle close (the default is the quick close of before)
+    fingers: Fingers = field(default_factory=Fingers.default)   # the fingers fitted, with their measured "held" ranges
+    shape_name: str | None = None        # Romo's name of the piece (ROND...), to pick its range
+    held_opening: float | None = None    # gripper reading when the piece was judged held, for the journal of the tries
 
     def __post_init__(self):
-        self.watch = GraspWatch(zero=self.gripper_zero)
+        self.watch = GraspWatch(zero=self.gripper_zero, fingers=self.fingers, shape=self.shape_name)
         self.opened = False
         self.empty_ticks = 0
         self.grips = 0                   # closings of the gripper seen so far in this try
@@ -219,6 +230,7 @@ class V2Trial:
 
     def _start_drop(self, tick: int, state) -> np.ndarray:
         self.phase, self.grasp_tick, self.outcome = "depose", tick, "depose"
+        self.held_opening = float(np.asarray(state)[GRIPPER_COLUMN])
         orders = blend_from(state, self.drop.orders)
         if self.lift_m > 0:
             orders = raise_path(orders, self.drop.release, self.lift_m, _kinematics())
@@ -246,7 +258,7 @@ class V2Trial:
             except (OSError, ValueError, KeyError):
                 kinematics = None
         target = self.finish_target if self.finish_mode == "geometrie" else None
-        self.finisher = GraspFinish(state, order, target, kinematics, self.speed)
+        self.finisher = GraspFinish(state, order, target, kinematics, self.speed, plan=close_plan(self.fingers, self.close_s))
         self.finish_note = (self.finish_note + " ; " if self.finish_note else "") + self.finisher.note
         self.phase, self.finish_tick, self.empty_finish = "fin", tick, 0
         return self.finish_step(tick, state)
@@ -256,7 +268,7 @@ class V2Trial:
         order = self.finisher.order(state)
         if self.finisher.unreached is not None:
             return self.abort(state, reason=f"fin de prise calculée : posture non atteinte ({self.finisher.unreached:.1f}° restants), pince non fermée")
-        if self.watch.update(state, order):
+        if self.finisher.watch_ready and self.watch.update(state, order):
             return self._start_drop(tick, state)
         opening = float(np.asarray(state)[GRIPPER_COLUMN])
         if self.finisher.closing and opening < 3.0 + gripper_shift(self.gripper_zero):

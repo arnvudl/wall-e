@@ -24,7 +24,7 @@ EXTRA_DEFAULTS = {'speed': 1.0, 'horizon': 50, 'threshold': 0.7, 'trash_speed': 
                   'erase': True, 'gripper_speed': 1.0, 'gripper_force': 100, 'crosscheck': True,
                   'carry_lift': 3.0, 'triangle_aim': 0.0, 'stars': True, 'triangle_roll': False,
                   'drop_dx_mm': 0.0, 'drop_dy_mm': 0.0, 'grasp_lower': 0.0,
-                  'one_grip': True, 'retreat_lift': 6.0, 'grasp_check': True, 'stiff_arm': False, 'finish': DEFAULT_FINISH_MODE}
+                  'one_grip': True, 'retreat_lift': 6.0, 'grasp_check': True, 'stiff_arm': False, 'close_s': 0.2, 'finish': DEFAULT_FINISH_MODE}
 # finish (v4, target/finish.py): "off" = the model to the end of the grasp; "serrage" = when the model starts to close, the arm
 # is held and the gripper closed firmly; "geometrie" = first the posture of translator v3 (beyond 200 mm), then the firm grip.
 # ADR-002. one_grip: one closing of the gripper per try (a reopening with nothing held ends the try: no second grasp on the spot).
@@ -84,6 +84,9 @@ def validate_settings(value, supports_target=True) -> dict:
         raise ValueError('Effacer les autres pièces, Cross-check, Étoiles, Une fermeture, Vérif caméra et Bras raide : oui ou non.')
     if value['finish'] not in ('off', 'serrage', 'geometrie'):
         raise ValueError('Fin de prise : off, serrage ou geometrie.')
+    number = value['close_s']
+    if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not 0.2 <= number <= 3.0:
+        raise ValueError('Le temps de fermeture doit être compris entre 0,2 et 3 s.')
     number = value['retreat_lift']
     if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or not 0.0 <= number <= 8.0:
         raise ValueError('La montée de retrait doit être comprise entre 0 et 8 cm.')
@@ -110,7 +113,7 @@ def validate_settings(value, supports_target=True) -> dict:
             'erase': value['erase'], 'crosscheck': value['crosscheck'], 'stars': value['stars'], 'triangle_roll': value['triangle_roll'], 'carry_lift': float(value['carry_lift']), 'grasp_lower': float(value['grasp_lower']), 'triangle_aim': float(value['triangle_aim']), 'gripper_speed': float(gripper_speed), 'gripper_force': float(gripper_force),
             'drop_dx_mm': float(value['drop_dx_mm']), 'drop_dy_mm': float(value['drop_dy_mm']),
             'one_grip': value['one_grip'], 'retreat_lift': float(value['retreat_lift']), 'grasp_check': value['grasp_check'],
-            'stiff_arm': value['stiff_arm'], 'finish': value['finish']}
+            'stiff_arm': value['stiff_arm'], 'close_s': float(value['close_s']), 'finish': value['finish']}
 
 
 SAVED_FILE = 'saved-settings.json'

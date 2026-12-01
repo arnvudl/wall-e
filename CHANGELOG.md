@@ -13,6 +13,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Le mode automatique ne marche que sur ce PC. Relié ni au bras, ni aux caméras, ni à la page.
   Le 30/11, le dialogue a marché avec le vrai Romo (Romo client) ; Romo a répondu « hors de portée » à la prise.
 - Modèle 3D du bras : comment l'obtenir sur un nouveau PC (`README.md`).
+- **Firm grip pour les nouveaux doigts imprimés** (branche `andrej/pince-v4`) : réglage de page **« Close time »** (0,2 à 3 s,
+  défaut 0,2 = la fermeture rapide d'avant, mêmes ordres et mêmes décisions). Au-dessus de 0,2 : fermeture rapide jusqu'à la
+  zone de contact puis lente ; la règle « pièce tenue » n'est interrogée qu'une fois l'ordre de fermeture complet atteint et
+  stabilisé (une fermeture lente à vide ne passe plus pour une pièce tenue). Plage « pièce tenue » **par forme et par paire de
+  doigts**, lue dans `robot_control_data/link/fingers.json` (propre à chaque PC, hors Git, format dans `robot_control/link/fingers.py`) ;
+  absent ou invalide : règle d'avant (5 à 20 %) et une ligne dans le journal de la cellule. `essais.jsonl` note les doigts et
+  l'ouverture de la pince à « tenue » ; `scripts/fingers_report.py` **propose** des plages (n'écrit rien).
+  **Jamais essayé sur le bras.** La mesure d'ouverture avec une pièce posée à la main n'est pas codée (elle fait bouger la pince :
+  accord d'Arnaud). « Gripper speed » agit encore après ces ordres (au-dessous de 1 il ralentit aussi cette fermeture).
 - **Romo dans la page de la cellule, étape 1** (branche `andrej/romo-lot1`) : une ligne « Romo » (activer, un bouton qui
   suit le dialogue, mesurer puis envoyer après une seconde mesure au clic, défaut). Port ouvert seulement quand activé ;
   adresse propre à chaque PC. **Le bras reste immobile** tant que Romo est activé (boutons refusés et boucle verrouillée).

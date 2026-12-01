@@ -15,6 +15,8 @@ When the model starts to close the gripper near the piece, it is no longer asked
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 DEFAULT_FINISH_MODE = "serrage"
@@ -33,7 +35,26 @@ SETTLE_TOLERANCE_DEG = 1.0    # ... done when every joint is this close, 3 ticks
 SETTLE_GAIN = 0.3             # share of the remaining joint error added to the order each tick
 SETTLE_MAX_DEG = 6.0          # the correction never moves an order more than this from the computed posture
 CLOSE_RAMP_TICKS = 6          # 0.2 s from the gripper's opening to fully closed
+FAST_TICKS = 3                # a gentle close: 0.1 s to reach the contact zone, then the slow part
+STABILIZE_TICKS = 6           # a gentle close: the "held" rule is asked this long after the order is fully closed
+LEGACY_CLOSE_S = 0.2          # the close of before: one linear ramp of CLOSE_RAMP_TICKS, same decisions as on main
 CLOSE_TICKS = 24              # after the ramp, 0.8 s for the grasp watch to see the piece held, else the try is a miss
+
+
+@dataclass(frozen=True)
+class ClosePlan:
+    slow_from: float = 20.0               # opening (percent) under which the close is slow: the piece is about to be touched
+    close_s: float = LEGACY_CLOSE_S       # seconds of the slow part (the default keeps the quick ramp of before)
+
+    @property
+    def legacy(self) -> bool:
+        return abs(self.close_s - LEGACY_CLOSE_S) < 1e-9
+
+
+def close_plan(fingers, close_s: float) -> ClosePlan:
+    """The slow zone starts 3 points above the widest opening a piece is known to hold the jaws at (20 when unknown)."""
+    top = max((high for _, high in fingers.held.values()), default=None)
+    return ClosePlan(20.0 if top is None else top + 3.0, float(close_s))
 
 
 def _smooth(count: int) -> np.ndarray:
@@ -63,11 +84,12 @@ class GraspFinish:
     `state`: the measured joints then; `last_order`: the model's last order (the arm was following it); `target`: the
     computed 4-joint posture (geometrie) or None (serrage); `kinematics`: for the rise above the piece (tool_point)."""
 
-    def __init__(self, state, last_order, target=None, kinematics=None, speed: float = 1.0):
+    def __init__(self, state, last_order, target=None, kinematics=None, speed: float = 1.0, plan: ClosePlan | None = None):
         from robot_control.target.trial import lifted_posture, resample_path
 
         state, last = np.asarray(state, float).ravel()[:6], np.asarray(last_order, float).ravel()[:6]
         self.mode, self.note = "serrage", "serrage"
+        self.plan = plan or ClosePlan()
         hold = last.copy()
         self.path = np.empty((0, 6))
         if target is not None:
@@ -121,8 +143,36 @@ class GraspFinish:
             self.ramp_from = float(state[5])
             self.ramp_step = 0
         self.ramp_step += 1
+        if not self.plan.legacy:
+            order[5] = self._gentle_gripper()
+            if self._gentle_done():
+                self.close_ticks += 1
+            return order
         share = min(1.0, self.ramp_step / CLOSE_RAMP_TICKS)
         order[5] = (1 - share) * self.ramp_from
         if share >= 1.0:
             self.close_ticks += 1
         return order
+
+    @property
+    def watch_ready(self) -> bool:
+        """May the grasp watch judge "held"? Always with the quick close (as before); with a gentle close only once the order
+        is fully closed and has settled: a slow close on nothing must not look like a piece held."""
+        return self.plan.legacy or self.close_ticks >= STABILIZE_TICKS
+
+    def _slow_ticks(self) -> int:
+        return max(1, round(self.plan.close_s * 30))
+
+    def _fast_ticks(self) -> int:
+        return FAST_TICKS if self.ramp_from is not None and self.ramp_from > self.plan.slow_from else 0
+
+    def _gentle_done(self) -> bool:
+        return self.ramp_step >= self._fast_ticks() + self._slow_ticks()
+
+    def _gentle_gripper(self) -> float:
+        start = float(self.ramp_from)
+        knee = min(self.plan.slow_from, start)
+        fast = self._fast_ticks()
+        if fast and self.ramp_step <= fast:
+            return start + (knee - start) * self.ramp_step / fast
+        return knee * (1.0 - min(1.0, (self.ramp_step - fast) / self._slow_ticks()))

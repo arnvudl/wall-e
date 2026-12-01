@@ -9,6 +9,7 @@ const TIPS = {
   exchangeSpeed: 'Vitesse du trajet enregistré vers la case de la zone d\'échange, et du retour au repos. 1 = vitesse de la démonstration. Plus bas = plus lent et plus doux. Prochaine dépose.',
   trashSpeed: 'Vitesse du trajet enregistré vers la poubelle. 1 = vitesse de la démonstration. Prochaine dépose.',
   maxAttempts: 'Essais sur une même pièce (1 à 10). Si la prise rate, le bras revient au repos, regarde de nouveau et réessaie jusqu\'à ce nombre, puis met la pièce de côté.',
+  closeS: 'Temps de fermeture lente, en secondes (0,2 à 3) : la pince ferme vite jusqu\'à la zone de contact, puis cette durée jusqu\'à fermé. 0,2 = la fermeture rapide d\'avant. Utile avec les doigts en V : la pièce a le temps de glisser et de se caler. Prochain essai ; la pince ne dit « pièce tenue » qu\'une fois fermée.',
   retreatLift: 'Montée de retrait, en cm (0 à 8) : après une prise ratée ou un arrêt, la pince monte d\'abord tout droit de cette hauteur, puis le bras rentre au repos par le haut (il ne balaie plus le tapis). 0 = retour direct, comme avant. Prochain essai.',
   oneGrip: 'Coché : une seule fermeture de pince par essai. Si le modèle ferme puis rouvre sans tenir la pièce, l\'essai est raté : le bras monte, rentre au repos, reprend une photo et réessaie au lieu de chercher sur place (ce qui poussait les pièces). Décoché : comportement d\'avant.',
   graspCheck: 'Coché : pendant la dépose, quand la pince s\'est éloignée de 8 cm, la caméra du dessus vérifie que la pièce a quitté sa place. Si elle y est encore, la dépose est abandonnée et l\'essai compte comme raté. Gratuit, sans Gemini.',
@@ -68,7 +69,7 @@ function fill(settings) {
   $('graspLower').value=settings.grasp_lower??$('graspLower').value;$('carryLift').value=settings.carry_lift??$('carryLift').value;$('triangleAim').value=settings.triangle_aim??$('triangleAim').value;
   $('dropDx').value=settings.drop_dx_mm??0;$('dropDy').value=settings.drop_dy_mm??0;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
-  $('retreatLift').value=settings.retreat_lift??$('retreatLift').value;$('oneGrip').checked=settings.one_grip??$('oneGrip').checked;
+  $('closeS').value=settings.close_s??$('closeS').value;$('retreatLift').value=settings.retreat_lift??$('retreatLift').value;$('oneGrip').checked=settings.one_grip??$('oneGrip').checked;
   $('graspCheck').checked=settings.grasp_check??$('graspCheck').checked;$('stiffArm').checked=settings.stiff_arm??$('stiffArm').checked;$('finishGrasp').value=settings.finish??$('finishGrasp').value;
   if (settings.tolerance!=null) $('tolerance').value=Math.round(settings.tolerance*100);
   readTolerance();
@@ -83,7 +84,7 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','triangleAim','dropDx','dropDy','retreatLift','oneGrip','graspCheck','stiffArm','finishGrasp',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['closeS','inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','triangleAim','dropDx','dropDy','retreatLift','oneGrip','graspCheck','stiffArm','finishGrasp',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('resetDropOffset').onclick=()=>{$('dropDx').value=$('dropDy').value=0;edit();};
 $('standardTriangle').onclick=()=>{$('triangleAim').value=0;$('triangleRoll').checked=false;edit();};
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
@@ -106,7 +107,7 @@ $('tuningForm').onsubmit=async event=>{
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
                   drop_dx_mm:Number($('dropDx').value),drop_dy_mm:Number($('dropDy').value),
                   grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,stars:$('stars').checked,triangle_roll:$('triangleRoll').checked,carry_lift:Number($('carryLift').value),grasp_lower:Number($('graspLower').value),triangle_aim:Number($('triangleAim').value),tolerance:Number($('tolerance').value)/100,
-                  retreat_lift:Number($('retreatLift').value),one_grip:$('oneGrip').checked,grasp_check:$('graspCheck').checked,stiff_arm:$('stiffArm').checked,finish:$('finishGrasp').value,
+                  close_s:Number($('closeS').value),retreat_lift:Number($('retreatLift').value),one_grip:$('oneGrip').checked,grasp_check:$('graspCheck').checked,stiff_arm:$('stiffArm').checked,finish:$('finishGrasp').value,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}
   if(settings.near_noise_scale!==null&&settings.near_noise_scale>settings.noise_scale){feedback('Near-target noise doit être inférieur ou égal à Noise.',true);return;}

@@ -177,6 +177,8 @@ class SessionLoop:
         self._check_note = None
         self.one_grip, self.retreat_lift_m, self.grasp_check = True, 0.06, True
         self.finish_mode = DEFAULT_FINISH_MODE              # v4 (target/finish.py): "off", "serrage" or "geometrie", from the page
+        self._fingers = None                  # the fingers fitted on this PC, read at the first piece
+        self.close_s = 0.2                    # seconds of the slow part of a gentle close (page: Close time)
         self._finish_translator = None        # translator v3, loaded the first time the geometric finish is asked
 
     def wanted(self) -> bool:
@@ -249,7 +251,7 @@ class SessionLoop:
                 piece_settings['triangle_settings'] = triangle
             self.chunker.mode = self.runtime.begin_piece(**piece_settings)
         self.trial.gripper_zero = self.gripper_zero
-        self.trial.watch = GraspWatch(zero=self.gripper_zero)
+        self._fit_fingers(self.trial, piece)
         self._apply_try_settings(self.trial)
         self._prepare_finish(self.trial, aim)
         self._pick = (tuple(float(v) for v in piece.centre_m), getattr(piece, "shape", None))
@@ -259,6 +261,24 @@ class SessionLoop:
         self.rest_ticks = 0
         return True
 
+    def _fit_fingers(self, trial, piece) -> None:
+        """The "held" range of the fingers fitted on this PC, for the shape of this piece (file of this PC, never inventing a value)."""
+        from robot_control.link.fingers import FINGERS_FILE, Fingers, FingersRefused, SHAPE_NAME, load_fingers
+        from robot_control.target.trial import GraspWatch
+
+        if self._fingers is None:
+            try:
+                self._fingers = load_fingers(FINGERS_FILE, closed_reading_now=self.gripper_zero)
+                ranges = ", ".join(f"{shape} {low:g}-{high:g} %" for shape, (low, high) in self._fingers.held.items())
+                self.log(f"Doigts : {self._fingers.name}, pièce tenue mesurée ({ranges}).")
+            except FingersRefused as error:
+                self._fingers = Fingers.default()
+                self.log(f"Doigts : plages « pièce tenue » NON mesurées pour ces doigts ({error}). Règle d'avant : 5 à 20 % "
+                         "(réglée pour les anciens doigts). Voir scripts/fingers_report.py.")
+        trial.fingers = self._fingers
+        trial.shape_name = SHAPE_NAME.get(str(getattr(piece, "shape", None)))
+        trial.watch = GraspWatch(zero=self.gripper_zero, fingers=trial.fingers, shape=trial.shape_name)
+
     def _apply_try_settings(self, trial) -> None:
         if self.runtime is not None:
             live = self.runtime.snapshot()['settings']
@@ -266,7 +286,9 @@ class SessionLoop:
             self.retreat_lift_m = float(live.get('retreat_lift', 6.0)) / 100.0
             self.grasp_check = bool(live.get('grasp_check', True))
             self.finish_mode = str(live.get('finish', DEFAULT_FINISH_MODE))
+            self.close_s = float(live.get('close_s', 0.2))
         trial.max_grips = 1 if self.one_grip else None
+        trial.close_s = self.close_s
         trial.retreat_lift_m = self.retreat_lift_m
 
     def _prepare_finish(self, trial, aim) -> None:
@@ -290,6 +312,7 @@ class SessionLoop:
     def _details(self, trial) -> dict:
         return {"reason": getattr(trial, "reason", "") or None, "gripper_zero": None if self.gripper_zero is None else round(self.gripper_zero, 1),
                 "grips": getattr(trial, "grips", None), "grasp_tick": getattr(trial, "grasp_tick", None), "camera": self._check_note,
+                "fingers": getattr(getattr(trial, "fingers", None), "name", None), "held_opening": getattr(trial, "held_opening", None),
                 "finish": getattr(trial, "finish_mode", "off"), "finish_note": getattr(trial, "finish_note", "") or None}
 
     def _camera_check(self, trial, state):
