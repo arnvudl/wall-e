@@ -25,6 +25,7 @@ Les décisions d'architecture détaillées sont dans [docs/adr/](adr/).
 
 | Date | Idée | Origine | Statut | Résultat / raison |
 |---|---|---|---|---|
+| 02/12 | **Firm grip pour les doigts imprimés** (plats larges + patin, V de 90° sur la mâchoire fixe, deux tailles) : fermeture lente réglable, « pièce tenue » mesurée par forme et par paire de doigts | Arnaud, Andrej, Werner | codé, branche `andrej/pince-v4`, jamais essayé sur le bras | non mesuré ; les plages restent à relever sur le PC de Tim |
 | 30/11 | En attendant une demande de Romo, notre bras range les pièces non conformes (précise l'idée « jeter après un temps X » : pas de délai, et seulement les non conformes) | Arnaud | proposée, à faire | rien de codé. Une demande qui arrive pendant un rangement attend la fin du trajet. Règle d'or : aucune collision (trajet vers la poubelle à vérifier loin de la zone d'échange ; à décider si le bras peut ranger pendant que Romo a la zone) |
 | 30/11 | Hexagone : l'angle se réfère à un côté plat, pas à un sommet (côté plat à droite = 0) | Arnaud | proposée, à faire | la caméra donne encore la direction d'un sommet : 30° d'écart |
 | 25/11 | **Une seule fermeture de pince par essai, retrait vertical, vérification de la prise par la caméra, journal de chaque essai** (ADR-002) | Werner, constat d'Arnaud : le bras réessaie sur place et pousse les pièces | en cours, branche `werner/adr-002-prise-securisee` | codé et testé sans le bras ; non mesuré sur le bras |
