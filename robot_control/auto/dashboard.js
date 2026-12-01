@@ -123,8 +123,8 @@ $('tuningForm').onsubmit=async event=>{
 
 async function post(path, body) {
   try{const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!response.ok)throw new Error('Commande refusée.');}
-  catch(error){$('msg').textContent=error.message;}
+    if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Commande refusée.');}
+  catch(error){$('msg').textContent=error.message;if(romo&&romo.on){romoError=error.message;showRomo();}}
 }
 // ON / OFF. OFF: the gripper lets go and the arm goes back to its start pose. ON: the modes below can be used.
 let powerOn=false;
@@ -164,6 +164,56 @@ for (const camera of OTHERS) {
 layout();
 
 $('clearLog').onclick=()=>post('/clear-log',{});
+
+// Romo: one line, one main button that changes with the dialogue. Hidden when the page has no Romo link (twin).
+const ROMO_TEXT={CONNEXION:'connecté, attend Romo',ATTENTE_START:'attend le départ',LIBRE:'attend une demande',DEMANDEE:'demandé',
+  ATTENTE_ZONE:'attend l’accord de Romo',DEPOSE:'posez la pièce, mains sorties, puis mesurez',ATTENTE_RESERVATION:'pièce annoncée',
+  ROMO_EN_ZONE:'Romo a la zone : ne pas toucher',CORRECTION:'non détectée : Romo arrêté dehors ? alors mesurez',ARRET:'terminé',DEFAUT:'défaut'};
+const ROMO_SHAPES={ETOILE:'Étoile',ROND:'Rond',HEXAGONE:'Hexagone',TRIANGLE:'Triangle'};
+let romo=null,romoSending=false,romoEditing=false,romoError='';
+async function romoCommand(kind,extra={}){
+  if(!romo||(romoSending&&kind!=='fault'&&kind!=='off'))return;
+  romoSending=true;romoError='';showRomo();
+  try{const response=await fetch('/romo',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({session:romo.session,seq:Date.now(),kind,...extra})});
+    const result=await response.json();if(result.available)romo=result;
+    if(!response.ok)romoError=result.error||'Refusé.';else if(kind==='on')romoEditing=false;}
+  catch(error){romoError=error.message;}
+  finally{romoSending=false;showRomo();}
+}
+function romoButton(id,label,action){const button=$(id);button.hidden=!label;button.textContent=label||'';button.onclick=action||null;button.disabled=romoSending;}
+function showRomo(){
+  $('romoBox').hidden=!romo;if(!romo)return;
+  const phase=romo.phase,offer=romo.offer,live=romo.on&&romo.connected&&phase!=='ARRET'&&phase!=='DEFAUT';
+  const needsAddress=!romo.on&&(romoEditing||!romo.config.host);
+  $('romoHost').hidden=!needsAddress;$('romoPort').hidden=!needsAddress;
+  $('romoZone').hidden=!romo.on||!romo.zone;$('romoZone').textContent='Zone : '+(romo.zone||'');
+  let info='éteint';
+  if(romo.on)info=phase?(ROMO_TEXT[phase]||phase):'en attente de la connexion de Romo';
+  if(romo.on&&romo.shape&&phase&&phase!=='DEFAUT')info=(ROMO_SHAPES[romo.shape]||romo.shape)+' : '+info;
+  if(romoSending)info+=' …';
+  $('romoInfo').textContent=info;
+  let primary=null,secondary=null;
+  if(live&&phase==='DEMANDEE'){primary=['Pièce disponible',()=>romoCommand('available')];secondary=['Absente',()=>romoCommand('absent')];}
+  if(live&&(phase==='DEPOSE'||phase==='CORRECTION')){
+    if(offer){const [x,y,a]=offer.pose;primary=[`Envoyer X ${x} · Y ${y} · ${a}°`,()=>romoCommand('confirm',{offer_id:offer.id})];secondary=['Remesurer',()=>romoCommand('measure')];}
+    else primary=['Mesurer',()=>romoCommand('measure')];
+  }
+  romoButton('romoPrimary',primary&&primary[0],primary&&primary[1]);romoButton('romoSecondary',secondary&&secondary[0],secondary&&secondary[1]);
+  $('romoFault').hidden=!live;$('romoFault').onclick=()=>romoCommand('fault');
+  $('romoEdit').hidden=romo.on||needsAddress;$('romoEdit').title=romo.config.host?`${romo.config.host}:${romo.config.port}`:'';
+  $('romoEdit').onclick=()=>{romoEditing=true;$('romoHost').value=romo.config.host;$('romoPort').value=romo.config.port;showRomo();};
+  $('romoPower').textContent=romo.on?'Éteindre Romo':'Activer';
+  $('romoPower').title=romo.on?'Ferme le port. En plein échange : défaut, Romo est prévenu.':'Ouvre le port et attend Romo. Le bras doit être au repos ; il ne bougera pas.';
+  $('romoPower').onclick=()=>romo.on?romoCommand('off'):romoCommand('on',needsAddress?{host:$('romoHost').value,port:$('romoPort').value}:{});
+  const problem=romoError||romo.problem||'';$('romoProblem').hidden=!problem;$('romoProblem').textContent=problem;
+}
+async function pollRomo(){
+  try{const result=await (await fetch('/romo',{cache:'no-store'})).json();if(!romoSending){romo=result.available?result:null;showRomo();}}
+  catch(error){if(romo){romoError='Page déconnectée de la cellule.';showRomo();}}
+  setTimeout(pollRomo,700);
+}
+pollRomo();
 // Cloud observation is manual and has its own image, status, budget and worker.
 // Never route a proposal to /request, /control or /settings.
 let visionPosting=false, visionImageVersion='';

@@ -111,6 +111,8 @@ def pose_from_detections(frames: Sequence[Sequence[Detection]], requested: str,
         mean, spread_deg = _direction(known, period)
         if spread_deg > MAX_SPREAD_DEG:
             raise MeasureRefused(f"les angles ne concordent pas : {spread_deg:.0f} degrés d'écart")
+        if shape == "hexagon":
+            mean += period / 2                       # decided 30/11: a flat side is the reference, not a vertex
         angle = round(mean) % int(period)
         if shape == "triangle":
             angle = (angle + 180) % 360 - 180

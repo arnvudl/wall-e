@@ -33,6 +33,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .cam{position:relative;min-height:0;min-width:0;background:#000;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .cam img{width:100%;height:100%;display:block;object-fit:contain}
 .cam img.off{visibility:hidden;position:absolute}.cam .empty{display:none;color:var(--mute);padding:16px;text-align:center}.cam img.off~.empty{display:block}
+.romo{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px}.romo[hidden],.romo-actions [hidden],.romo .pill[hidden],.romo-problem[hidden]{display:none}
+.romo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}.romo input{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:4px 8px;min-height:32px}
+.romo-problem{flex-basis:100%;margin:0;border:1px solid var(--bad);border-radius:4px;padding:4px 8px}
 .log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.log-head h2{margin:0}
 .rec{display:flex;align-items:center;gap:8px;margin-left:auto}.recbtn{min-height:32px;padding:4px 12px}
 #recStart{color:var(--bad);border-color:var(--bad)}#recStart.on{background:var(--bad);color:var(--text)}
@@ -131,6 +134,12 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="actions"><span id="powerState" class="power-state">Robot éteint</span><button id="power" class="power" aria-pressed="false">Activer le robot</button></div></header>
 <div class="block take"><span class="lbl" id="modeLabel">Activez le robot pour choisir un mode</span><button id="go" class="need-on" title="Tout traiter : conformes à l'échange, non conformes à la poubelle">Auto</button><button class="want need-on" data-shape="star">Étoile</button><button class="want need-on" data-shape="triangle">Triangle</button><button class="want need-on" data-shape="hexagon">Hexagone</button><button class="want need-on" data-shape="circle">Cercle</button><button class="want need-on" data-shape="trash" title="Jeter les pièces non conformes, une après l'autre">Poubelle</button><button id="stop" class="need-on" title="Termine et revient au repos, le bras reste sous tension">Pause</button>
 <div class="rec"><button id="recStart" class="recbtn" title="Enregistrer ce que le bras voit et fait">● Rec</button><button id="recStop" class="recbtn" disabled>■ Stop</button><span id="recInfo" class="mute"></span></div>
+<div class="romo" id="romoBox" hidden><strong>Romo</strong><span id="romoZone" class="pill" hidden></span><span id="romoInfo" class="mute" role="status" aria-live="polite">éteint</span>
+<span class="romo-actions"><input id="romoHost" aria-label="Adresse Ethernet de ce PC" placeholder="Adresse de ce PC" size="14" hidden><input id="romoPort" aria-label="Port" placeholder="Port" size="5" inputmode="numeric" hidden>
+<button id="romoPrimary" class="recbtn primary" type="button" hidden></button><button id="romoSecondary" class="recbtn" type="button" hidden></button>
+<button id="romoFault" class="recbtn danger" type="button" title="Arrête le dialogue et prévient Romo. Ce n'est pas un arrêt d'urgence." hidden>Défaut</button>
+<button id="romoEdit" class="recbtn" type="button" hidden>Adresse</button><button id="romoPower" class="recbtn" type="button">Activer</button></span>
+<p id="romoProblem" class="romo-problem" role="alert" hidden></p></div>
 </div>
 <div class="block cams" id="cams"><div class="cam" id="camTop"><span class="tag">Dessus</span></div>
 <div class="side" id="side" hidden><div class="cam" id="camLandscape" hidden><span class="tag">Paysage</span><span class="empty">En attente de la caméra…</span></div><div class="cam" id="camPc" hidden><span class="tag">PC</span><span class="empty">En attente de la caméra…</span></div></div></div>

@@ -389,8 +389,11 @@ def run_session(args, rest: list[str]) -> int:
     if load_saved_settings(state.folder).get("stiff_arm"):
         install_stiff_arm(state.log)
         state.log("Bras raide demandé (Garder comme défaut) : gain P 48 sur l'épaule et le coude à la connexion. Essai comparatif, non validé.")
+    from robot_control.link.service import RomoLink, camera_measure
+
+    romo = RomoLink(bridge, camera_measure(), stop_robot=lambda: state.set_run(False), log=state.log)
     finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
-                           f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT))
+                           f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT), romo=romo)
     from lerobot.scripts.lerobot_rollout import main as rollout_main
 
     sys.argv = ["lerobot-rollout", *[a for a in rest if not a.startswith("--display_data")]]

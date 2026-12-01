@@ -65,7 +65,7 @@ def parse_command(line: str) -> Local | None:
 
 
 def run_session(connection: socket.socket, commands: queue.Queue[str] | None = None, auto: bool = False,
-                log: Callable[[str], None] = print) -> State:
+                log: Callable[[str], None] = print, on_state: Callable[[State], None] | None = None) -> State:
     """Talks until STOP or a fault, then closes the connection and returns the final state.
     `commands`: the operator's lines (manual mode). `auto`: our facts are invented, on this computer only."""
     state = State()
@@ -85,12 +85,16 @@ def run_session(connection: socket.socket, commands: queue.Queue[str] | None = N
                 log(f"envoi impossible de {message}@ ({error})")
                 if state.phase is not Phase.DEFAUT:      # the other side did not get it: the dialogue is broken
                     apply(on_local(State() if state.phase is Phase.ARRET else state, Local("FAULT")))
-                return
+                break
+        if on_state is not None:
+            on_state(state)
 
     with connection:
         if auto:
             check_auto(connection.getsockname()[0], connection.getpeername()[0])
         connection.settimeout(SEND_TIMEOUT_S)
+        if on_state is not None:
+            on_state(state)
         try:
             while state.phase not in TERMINAL:
                 if state.phase is not shown:

@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 from robot_control.auto.cells import SHAPES
 from robot_control.auto.state import AUTO_DIR, read_json, write_json
 from robot_control.auto.runtime import request_settings, save_current_settings, PIECE_FIELDS
+from robot_control.link.panel import motion_allowed
 
 PAGE = Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
 
@@ -28,7 +29,7 @@ def encode_camera(image, width: int = 640, quality: int = 70) -> bytes:
     return data.tobytes() if ok else b''
 
 
-def make_handler(folder: Path, camera=None, comparison=None):
+def make_handler(folder: Path, camera=None, comparison=None, romo=None):
     """`camera(name)` returns the last RGB picture of 'pc' or 'paysage' (the arm's process), or None."""
     folder = Path(folder)
     control_lock = threading.Lock()
@@ -76,6 +77,8 @@ def make_handler(folder: Path, camera=None, comparison=None):
                     self._send(404, b'', 'text/plain')
                 else:
                     self._send(200, image, 'image/jpeg')
+            elif route == '/romo':
+                self._json(200, {'available': False} if romo is None else romo.status())
             elif route == '/dashboard.js':
                 self._send(200, Path(__file__).with_name('dashboard.js').read_bytes(), 'text/javascript; charset=utf-8')
             elif route == '/state.json':
@@ -104,7 +107,7 @@ def make_handler(folder: Path, camera=None, comparison=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/vision-compare', '/vision-compare/cancel'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/vision-compare', '/vision-compare/cancel', '/romo'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -113,6 +116,14 @@ def make_handler(folder: Path, camera=None, comparison=None):
                 body = json.loads(self.rfile.read(length))               # /off sends {}
                 if not isinstance(body, dict):
                     raise ValueError('Une commande JSON est attendue.')
+                if self.path == '/romo':
+                    if romo is None or self.headers.get('Content-Type') != 'application/json':
+                        return self._json(404, {'error': 'Romo n’est pas disponible dans cette page.'})
+                    done, why = romo.command(body)
+                    return self._json(200 if done else 409, {**romo.status(), **({} if done else {'error': why})})
+                asked = {'/request': 'shape', '/off': 'off', '/control': 'run' if body.get('run') is True else ''}.get(self.path)
+                if asked and romo is not None and not motion_allowed(asked, romo.on):
+                    return self._json(409, {'error': 'Romo est activé : éteignez-le (ligne Romo) pour bouger le bras.'})
                 if self.path in ('/vision-compare', '/vision-compare/cancel'):
                     from robot_control.auto.vision_compare import ComparisonError
 
@@ -173,11 +184,11 @@ def make_handler(folder: Path, camera=None, comparison=None):
     return Handler
 
 
-def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, comparison))
+def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, comparison, romo))
 
 
-def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None) -> ThreadingHTTPServer:
-    server = serve(folder, port, camera, comparison)
+def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None) -> ThreadingHTTPServer:
+    server = serve(folder, port, camera, comparison, romo)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

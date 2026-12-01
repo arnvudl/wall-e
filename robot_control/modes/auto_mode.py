@@ -90,7 +90,7 @@ def run_auto_twin(model: str, pieces_text: str, mode: str, port: int, with_page:
 
 
 def serve_session(controller: AutoController, state: AutoState, bridge, port: int, with_page: bool, start: bool, once: bool,
-                  mode: str, stop) -> callable:
+                  mode: str, stop, romo=None) -> callable:
     """The page and the controller in background threads of the arm's process. Returns `finish()` to call when the arm's
     loop ends. `stop()` ends the arm's loop (used with --une-fois when no piece is left)."""
     import threading
@@ -108,7 +108,7 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
     if with_page:
         try:
             server = start_in_thread(state.folder, port, camera=getattr(bridge, "latest", None),
-                                     comparison=VisionComparison(state.folder, state.comparison_snapshot))
+                                     comparison=VisionComparison(state.folder, state.comparison_snapshot), romo=romo)
             url = f"http://127.0.0.1:{port}"
             print(f"Page : {url}  ({'en marche' if start else 'cliquer sur Marche pour démarrer'})")
             webbrowser.open(url)
@@ -127,6 +127,8 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
     threading.Thread(target=work, daemon=True).start()
 
     def finish() -> None:
+        if romo is not None:
+            romo.off()                  # closes the port; a dialogue in progress ends in a fault, announced to Romo
         bridge.quit.set()
         state.set(status="arrêté")
         state.set_run(False)

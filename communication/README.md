@@ -68,6 +68,23 @@ la vue du dessus. `x`, `y` : mm entiers de 0 à 100. `angle` : degrés entiers d
 **Confirmé le 30/11 (réponses transmises par Arnaud).** Attention : l'origine de `calibration/twin/scene.json` est mesurée 16 mm plus bas en Y que
 ce point rouge (photo et caméra du dessus) ; non corrigé, à vérifier à la règle.
 
+## Romo dans la page de la cellule (étape 1)
+
+La ligne **Romo**, sous les boutons de mode. Une seule ligne quand Romo est éteint ; le reste de la page est inchangé.
+
+1. Cellule lancée (menu 1), bras au repos. **Activer** : la première fois, donner l'adresse Ethernet de ce PC et le port
+   (gardés dans `robot_control_data/link/config.json`, propre à chaque PC). Le port n'est ouvert que tant que Romo est activé.
+2. Un seul gros bouton suit le dialogue : **Pièce disponible** (ou **Absente**), puis **Mesurer** une fois la pièce posée
+   à la main et les mains sorties, puis **Envoyer X · Y · angle**. Au clic, la pièce est mesurée de nouveau : si elle a
+   bougé de plus de 2 mm ou 5 degrés, rien n'est envoyé. Une mesure vaut 30 s et une seule fois.
+3. **Défaut** arrête le dialogue et envoie `ABANDON_IA`. Ce n'est pas un arrêt d'urgence.
+
+**Tant que Romo est activé, notre bras ne bouge pas** : les boutons Auto, formes, Poubelle et Éteindre le robot sont
+refusés, et la boucle du bras refuse tout essai. Romo ne commande pas encore le bras (étapes suivantes).
+Pour la ligne Romo, `chat_ia.py` n'est plus nécessaire (ne pas le lancer en même temps sur le même port).
+Essai avec le faux Romo : activer avec `127.0.0.1`, puis `.venv\Scripts\python.exe scripts\chat_romo.py --port 5000`.
+La précision de la caméra n'est pas validée : comparer aux carrés avant d'envoyer au vrai Romo.
+
 ## Brancher Romo sur n'importe quel PC (guide pour Tim)
 
 Rien dans le code ne dépend d'un PC : adresse et port se donnent dans la commande, la caméra a son numéro propre à chaque
@@ -155,6 +172,9 @@ Mode manuel seulement ; `--auto` refuse toute adresse autre que ce PC. `--hote <
 attendre Romo, ou `--client --hote <adresse de Romo>`. Aucune authentification : câble direct ou réseau de confiance.
 Nos messages font bouger le robot de Pierre : lui présent, arrêt d'urgence à portée. `posee` seulement quand la pièce est
 posée et les mains sorties, Romo arrêté hors de la zone. Commencer par un essai sans mouvement de Romo.
+
+**Angle** (0 = vers la droite, 90 = vers le haut) : triangle = vers la pointe principale (-180 à 179) ; étoile = vers une
+pointe (0 à 71) ; **hexagone = vers le milieu d'un côté plat** (0 à 59, décidé le 30/11) ; rond = 0.
 
 ## Décisions
 

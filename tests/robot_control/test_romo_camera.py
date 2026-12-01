@@ -43,9 +43,11 @@ def test_the_origin_is_the_red_dot_and_the_result_is_in_whole_millimetres():
     ("TRIANGLE", "triangle", [359, 1, 0, 358, 2, 0, 0], 0),          # around 0/360
     ("TRIANGLE", "triangle", [179, -179, 180, 178, -178, 180, 180], -180),
     ("TRIANGLE", "triangle", [90.2] * 7, 90),
-    ("HEXAGONE", "hexagon", [59, 1, 0, 58, 2, 0, 0], 0),             # around 0/60
-    ("HEXAGONE", "hexagon", [130] * 7, 10),
-    ("HEXAGONE", "hexagon", [59.7] * 7, 0),                          # rounds to the period: 0
+    ("HEXAGONE", "hexagon", [59, 1, 0, 58, 2, 0, 0], 30),            # a vertex around 0/60: a flat side at 30
+    ("HEXAGONE", "hexagon", [130] * 7, 40),                          # a vertex at 10: a flat side at 40
+    ("HEXAGONE", "hexagon", [29.7] * 7, 0),                          # a flat side at 59.7: rounds to the period, 0
+    ("HEXAGONE", "hexagon", [30] * 7, 0),                            # a vertex up and right: a flat side faces right
+    ("HEXAGONE", "hexagon", [0] * 7, 30),
     ("ETOILE", "star", [71, 1, 0, 70, 2, 0, 0], 0),                  # around 0/72
     ("ETOILE", "star", [-10] * 7, 62),
 ])

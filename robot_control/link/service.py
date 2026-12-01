@@ -1,0 +1,324 @@
+"""The link with Romo inside the cell's own process (step 1): the port is open only while the page's switch is on, the
+dialogue is `tcp.run_session`, and the top camera's pictures are the ones the cell already has. It never moves the arm:
+while it is on, the arm's loop is locked (`Bridge.motion_locked`) and the page's motion buttons are refused.
+
+Commands come from the page in memory (same process): nothing survives a restart.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import json
+import queue
+import select
+import socket
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import numpy.typing as npt
+
+from robot_control.link import tcp
+from robot_control.link.panel import (
+    OFFER_LIFE_S,
+    Offer,
+    PanelCommand,
+    Pose,
+    accept_command,
+    arm_is_at_rest,
+    confirmable,
+    to_measure_picture,
+    zone_owner,
+)
+from robot_control.link.protocol import TERMINAL, Phase, State
+
+__all__ = ["CONFIG_FILE", "RomoLink", "arm_is_at_rest", "camera_measure", "fresh_pictures"]
+
+PROJECT = Path(__file__).resolve().parents[2]
+CONFIG_FILE = PROJECT / "robot_control_data" / "link" / "config.json"      # this PC's address, never in Git
+PICTURES = 7
+PICTURE_TIMEOUT_S = 4.0
+ASKING = (Phase.DEPOSE, Phase.CORRECTION)
+
+Picture = npt.NDArray[np.uint8]
+Measure = Callable[[str, list[Picture]], Pose]
+
+
+def fresh_pictures(bridge: Any, after: int, timeout_s: float = PICTURE_TIMEOUT_S) -> list[Picture]:
+    """PICTURES different pictures of the cell's top camera, all taken after picture number `after`. ValueError when
+    the camera does not give them in time (stopped or frozen)."""
+    pictures: list[Picture] = []
+    seen = after
+    end = time.monotonic() + timeout_s
+    while len(pictures) < PICTURES:
+        if time.monotonic() > end:
+            raise ValueError("la caméra du dessus ne donne pas de nouvelles images (arrêtée ou figée)")
+        count = bridge.frame_count
+        if count > seen and bridge.frames:
+            seen = count
+            picture = np.array(bridge.frames[-1])
+            if not pictures or not np.array_equal(picture, pictures[-1]):
+                pictures.append(picture)
+        time.sleep(0.005)
+    return pictures
+
+
+def camera_measure() -> Measure:
+    """The measure of scripts/camera_romo.py applied to the cell's pictures. The empty-mat picture and the red dot are
+    read again each time."""
+    from robot_control.link import camera_pose
+    from robot_control.target.live_scene import load_empty_cells
+    from robot_control.twin.store import load_twin_cameras
+
+    stored = load_twin_cameras(PROJECT / "calibration" / "twin" / "cameras.json")
+    nominal = stored.cameras["dessus"]
+
+    def measure(shape: str, pictures: list[Picture]) -> Pose:
+        empty = load_empty_cells().get("dessus")
+        if empty is None:
+            raise camera_pose.MeasureRefused("pas de photo du tapis vide")
+        origin = camera_pose.load_origin()
+        frames = []
+        for rgb in pictures:
+            picture = to_measure_picture(rgb)
+            camera_pose.check_resolution((picture.shape[1], picture.shape[0]), (nominal.width, nominal.height))
+            camera = camera_pose.camera_from_picture(picture, nominal, stored.layout)
+            frames.append(camera_pose.detect_pieces(picture, empty, camera, origin))
+        return camera_pose.pose_from_detections(frames, shape, origin).pose
+
+    return measure
+
+
+def _address(host: Any, port: Any) -> tuple[str, int] | None:
+    try:
+        address = ipaddress.ip_address(str(host).strip())
+        number = int(port)
+    except (ValueError, TypeError):
+        return None
+    if isinstance(port, bool) or address.is_unspecified or address.version != 4 or not 1 <= number <= 65535:
+        return None
+    return str(address), number
+
+
+class RomoLink:
+    def __init__(self, bridge: Any, measure: Measure, stop_robot: Callable[[], None], log: Callable[[str], None] = print,
+                 config_file: Path = CONFIG_FILE, clock: Callable[[], float] = time.time):
+        self.bridge, self.measure, self.stop_robot, self.log = bridge, measure, stop_robot, log
+        self.config_file, self.clock = Path(config_file), clock
+        self.session = uuid.uuid4().hex                        # this run of the cell, for the page's commands
+        self.last_seq = 0
+        self._lock = threading.RLock()
+        self._command_lock = threading.Lock()                  # one command at a time (a measure takes about a second)
+        self._reset()
+
+    def _reset(self) -> None:
+        self.on = False
+        self.connected = False
+        self.state: State | None = None
+        self.offer: Offer | None = None
+        self.used: set[str] = set()
+        self.problem: str | None = None
+        self.demand = 0
+        self.entry_frame = 0
+        self.connection_id = ""
+        self.commands: queue.Queue[str] = queue.Queue()
+        self.stop_event = threading.Event()
+        self.thread: threading.Thread | None = None
+
+    # --- what the page reads --------------------------------------------------------------------------------------------
+    def config(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.config_file.read_text(encoding="utf-8"))
+            return {"host": str(data["host"]), "port": int(data["port"])}
+        except (OSError, ValueError, KeyError, TypeError):
+            return {"host": "", "port": ""}
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            phase = None if self.state is None else self.state.phase
+            offer = self.offer
+            if offer is not None and self.clock() - offer.taken_at > OFFER_LIFE_S:
+                offer = None
+            return {"available": True, "session": self.session, "on": self.on, "connected": self.connected,
+                    "phase": None if phase is None else phase.name, "shape": None if self.state is None else self.state.shape,
+                    "zone": None if phase is None else zone_owner(phase), "problem": self.problem,
+                    "offer": None if offer is None else {"id": offer.offer_id, "pose": list(offer.pose)},
+                    "busy": self._command_lock.locked(), "config": self.config()}
+
+    # --- what the page asks ---------------------------------------------------------------------------------------------
+    def command(self, body: Any) -> tuple[bool, str]:
+        if not self._command_lock.acquire(blocking=False):
+            if not (isinstance(body, dict) and body.get("kind") in ("fault", "off")):
+                return False, "Une mesure est en cours."
+            self._command_lock.acquire()                        # a fault or OFF is never lost: it waits for its turn
+        try:
+            command = accept_command(body, self.session, self.last_seq)
+            if command is None:
+                return False, "Commande ancienne ou inconnue : actualisez la page."
+            self.last_seq = command.seq
+            if command.kind == "on":
+                return self._switch_on(body.get("host"), body.get("port"))
+            if command.kind == "off":
+                self.off()
+                return True, ""
+            return self._dialogue(command)
+        finally:
+            self._command_lock.release()
+
+    def _switch_on(self, host: Any, port: Any) -> tuple[bool, str]:
+        if self.on:
+            return False, "Romo est déjà activé."
+        saved = self.config()
+        address = _address(host or saved["host"], port or saved["port"])
+        if address is None:
+            return False, "Donnez l'adresse Ethernet de ce PC (par exemple celle que Romo appelle) et le port."
+        self.stop_robot()
+        self.bridge.motion_locked.set()                         # first the lock, then the check: nothing can start in between
+        start = self.bridge.frame_count
+        end = time.monotonic() + 2.0
+        while self.bridge.frame_count < start + 2 and time.monotonic() < end:
+            time.sleep(0.01)
+        if self.bridge.frame_count < start + 2 or not self.bridge.arm_at_rest:
+            self.bridge.motion_locked.clear()
+            return False, "Le bras doit être au repos (replié, rien en cours) pour activer Romo."
+        try:
+            server = tcp.listen(*address)
+        except OSError as error:
+            self.bridge.motion_locked.clear()
+            return False, f"Impossible d'écouter sur {address[0]}:{address[1]} (adresse absente de ce PC ou port pris) : {error}"
+        with self._lock:
+            self._reset()
+            self.on = True
+            self.connection_id = uuid.uuid4().hex
+        try:
+            self.config_file.parent.mkdir(parents=True, exist_ok=True)
+            self.config_file.write_text(json.dumps({"host": address[0], "port": address[1]}), encoding="utf-8")
+        except OSError as error:
+            self.log(f"Adresse Romo non enregistrée : {error}")
+        self.thread = threading.Thread(target=self._run, args=(server, self.stop_event, self.commands), daemon=True,
+                                       name="romo-link")
+        self.thread.start()
+        self.log(f"Romo activé : en attente sur {address[0]}:{address[1]}. Le bras reste immobile.")
+        return True, ""
+
+    def _run(self, server: socket.socket, stop: threading.Event, commands: queue.Queue[str]) -> None:
+        try:
+            with server:
+                while not stop.is_set() and not select.select([server], [], [], tcp.POLL_S)[0]:
+                    pass
+                if stop.is_set():
+                    return
+                connection, _ = server.accept()
+            with self._lock:
+                self.connected = True
+            tcp.run_session(connection, commands=commands, log=self._journal, on_state=self._on_state)
+        except Exception as error:  # noqa: BLE001 - the link must never take the cell down
+            with self._lock:
+                self.problem = f"Liaison Romo arrêtée : {error}. Vérifiez la zone, puis éteignez et réactivez Romo."
+                self.state = State(phase=Phase.DEFAUT)
+        finally:
+            with self._lock:
+                self.connected, self.offer = False, None
+
+    def _journal(self, line: str) -> None:
+        if not line.startswith("... "):       # "waiting for..." is on the Romo line; the page's short journal keeps the facts
+            self.log(f"Romo : {line}")
+
+    def _on_state(self, state: State) -> None:
+        with self._lock:
+            previous = self.state
+            self.state = state
+            if previous is not None and previous.phase is state.phase and previous.shape == state.shape:
+                return
+            self.offer = None
+            self.entry_frame = self.bridge.frame_count
+            if state.phase is Phase.DEMANDEE:
+                self.demand += 1
+                self.problem = None
+            if state.phase is Phase.DEFAUT:
+                self.problem = "Défaut : vérifiez que la zone est libre, éteignez Romo, puis relancez les deux côtés."
+
+    def off(self) -> None:
+        thread = self.thread
+        if thread is not None and thread.is_alive():
+            if self.connected and self.state is not None and self.state.phase not in TERMINAL:
+                self.commands.put("defaut")
+                thread.join(timeout=2.0)
+            self.stop_event.set()
+            thread.join(timeout=3.0)
+        was_on = self.on
+        with self._lock:
+            self._reset()
+        self.bridge.motion_locked.clear()
+        if was_on:
+            self.log("Romo éteint : port fermé.")
+
+    def _send(self, line: str, leaving: Phase) -> tuple[bool, str]:
+        self.commands.put(line)
+        end = time.monotonic() + 2.0
+        while time.monotonic() < end:
+            with self._lock:
+                if self.state is not None and self.state.phase is not leaving:
+                    if self.state.phase is Phase.DEFAUT and line != "defaut":
+                        return False, "Liaison en défaut : rien n'est confirmé."
+                    return True, ""
+            time.sleep(0.01)
+        return False, "La commande n'a pas été prise en compte."
+
+    def _measured(self, shape: str, after: int) -> Pose:
+        return self.measure(shape, fresh_pictures(self.bridge, after))
+
+    def _dialogue(self, command: PanelCommand) -> tuple[bool, str]:
+        with self._lock:
+            state = self.state
+        if not self.on or not self.connected or state is None or state.phase in TERMINAL:
+            return False, "Pas de dialogue en cours avec Romo."
+        if command.kind == "fault":
+            return self._send("defaut", state.phase)
+        if command.kind in ("available", "absent"):
+            if state.phase is not Phase.DEMANDEE:
+                return False, "Aucune demande à laquelle répondre."
+            return self._send("dispo" if command.kind == "available" else "absente", state.phase)
+        if state.phase not in ASKING or state.shape is None:
+            return False, "Aucune position n'est attendue maintenant."
+        shape, demand, correction, connection = state.shape, self.demand, state.retries, self.connection_id
+        if command.kind == "measure":
+            with self._lock:
+                self.offer, after = None, max(self.entry_frame, self.bridge.frame_count)
+            try:
+                pose = self._measured(shape, after)
+            except Exception as error:  # noqa: BLE001 - any doubt: nothing is sent
+                return self._refuse(f"Mesure refusée : {error}")
+            with self._lock:
+                if self.state != state or self.demand != demand:
+                    return False, "Le dialogue a changé pendant la mesure."
+                self.offer = Offer(uuid.uuid4().hex, connection, demand, state.phase, correction, shape, pose, self.clock())
+                self.problem = None
+            return True, ""
+        offer = self.offer                                      # "confirm": the piece is measured once more first
+        if offer is None or offer.offer_id != command.offer_id or offer.offer_id in self.used:
+            return False, "Cette mesure n'est plus valable : mesurez de nouveau."
+        try:
+            again: Pose | None = self._measured(shape, self.bridge.frame_count)
+        except Exception as error:  # noqa: BLE001 - any doubt: nothing is sent
+            self.log(f"Romo : seconde mesure refusée ({error})")
+            again = None
+        with self._lock:
+            current = self.state
+            if current is None or not confirmable(self.offer, command.offer_id, connection, self.demand, current.phase,
+                                                  current.retries, self.clock(), frozenset(self.used), again):
+                return self._refuse("Rien envoyé : la pièce a bougé, n'est plus nette ou la mesure est trop ancienne. "
+                                    "Mesurez de nouveau.")
+            self.used.add(offer.offer_id)
+            self.offer, self.problem = None, None
+        word = "posee" if offer.phase is Phase.DEPOSE else "corrigee"
+        return self._send(" ".join([word, *map(str, offer.pose)]), offer.phase)
+
+    def _refuse(self, why: str) -> tuple[bool, str]:
+        with self._lock:
+            self.offer, self.problem = None, why
+        return False, why

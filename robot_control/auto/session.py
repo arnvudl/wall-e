@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from robot_control.auto.controller import RunResult
+from robot_control.link.panel import arm_is_at_rest
 from robot_control.target.drops import lower_posture
 from robot_control.target.finish import DEFAULT_FINISH_MODE
 from robot_control.target.grasp_roll import roll_candidates, snap_roll
@@ -35,6 +36,8 @@ class Bridge:
         self.result: RunResult | None = None
         self.done = threading.Event()
         self.quit = threading.Event()
+        self.motion_locked = threading.Event()      # set while Romo is on (link/service.py): no trial, no OFF
+        self.arm_at_rest = False                    # measured by the control loop at every tick
 
     def push(self, image) -> None:
         self.frames.append(np.asarray(image))
@@ -502,6 +505,14 @@ class SessionLoop:
                 self.bridge.views[name] = other
         if self.hold is None:
             self.hold = state.copy()
+        self.bridge.arm_at_rest = arm_is_at_rest(state, busy=self.trial is not None or self._release is not None
+                                                 or self.bridge.request is not None)
+        if self.bridge.motion_locked.is_set() and self.trial is None and self._release is None:
+            self._release_asked = False
+            if self.bridge.take_request() is not None:
+                self.bridge.finish(RunResult(False, "Romo est activé : le bras reste immobile (éteindre Romo sur la page)",
+                                             stopped=True))
+            return self.hold
         if self._release is not None or self._release_asked:
             return self._release_step(state)
         if self.trial is None:

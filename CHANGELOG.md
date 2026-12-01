@@ -13,6 +13,11 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Le mode automatique ne marche que sur ce PC. Relié ni au bras, ni aux caméras, ni à la page.
   Le 30/11, le dialogue a marché avec le vrai Romo (Romo client) ; Romo a répondu « hors de portée » à la prise.
 - Modèle 3D du bras : comment l'obtenir sur un nouveau PC (`README.md`).
+- **Romo dans la page de la cellule, étape 1** (branche `andrej/romo-lot1`) : une ligne « Romo » (activer, un bouton qui
+  suit le dialogue, mesurer puis envoyer après une seconde mesure au clic, défaut). Port ouvert seulement quand activé ;
+  adresse propre à chaque PC. **Le bras reste immobile** tant que Romo est activé (boutons refusés et boucle verrouillée).
+  Hexagone : l'angle se réfère à un côté plat. Testé avec un faux Romo, une fausse caméra et la page dans un navigateur ;
+  **ni la cellule réelle, ni la caméra en direct, ni le vrai Romo.**
 
 ### Supprimé
 - Nettoyage (branche `andrej/nettoyage`) : ancien atelier `so101 sim` (`robot_control/simulation/`), modules utilisés par
