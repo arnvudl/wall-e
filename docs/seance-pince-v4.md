@@ -1,0 +1,94 @@
+# Séance « pince v4 » sur le PC de Tim
+
+But : savoir si les **nouveaux doigts imprimés** et la **fermeture lente** prennent mieux les pièces que la pince d'avant.
+On compare **avant / après** avec le même nombre d'essais. Rien de ce qui suit n'a encore été essayé sur le bras.
+
+> Pour un assistant (ChatGPT, Claude…) qui aide Tim : ce document suffit. Le code concerné est
+> `robot_control/target/finish.py` (fermeture), `robot_control/target/trial.py` (`GraspWatch`, règle « pièce tenue »),
+> `robot_control/link/fingers.py` (plages par paire de doigts) et `scripts/fingers_report.py`. Règles du dépôt : `AGENTS.md`
+> (ne jamais toucher à `main` sans accord, jamais de mouvement du bras sans accord humain).
+
+## 0. Préparer le PC (une fois)
+
+```powershell
+cd <dossier du projet>
+git fetch
+git checkout andrej/pince-v4
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Les tests doivent tous passer (864 sur le PC d'Arnaud le 02/12). La branche contient aussi le panneau Romo et le nettoyage.
+Le modèle 3D du bras doit être présent (voir `README.md`, « Modèle 3D du bras »).
+
+## 1. Deux mesures avant tout essai (sans faire bouger le bras)
+
+1. **Longueur du bout de pince.** Pince **hors tension**, à la règle : de combien de mm le nouveau doigt dépasse (ou recule)
+   par rapport à l'ancien. À noter. Si l'écart dépasse 3 mm, le mode « geometry » visera à côté : le laisser sur « firm grip ».
+2. **Pince fermée à vide.** Menu 1 (Lancer la cellule), bras au repos, pince fermée, rien dedans : relever le pourcentage de la
+   pince affiché (journal ou page). À noter. Au-dessus de 8 %, la cellule refuse de démarrer un essai : vérifier la calibration
+   (menu 4 → 3 → Réinstaller les calibrations du dépôt) et que rien ne bloque les doigts.
+
+## 2. Réglages de la page
+
+| Réglage | Valeur |
+|---|---|
+| Approach speed | **0,5** |
+| Gripper speed | **1** (sinon il ralentit aussi la fermeture et fausse la comparaison) |
+| Finish grasp (v4) | **firm grip** |
+| Close time | **0,2** pour la série « avant », **1** pour la série « après » |
+| Max attempts | 1 (on compte la réussite au premier essai) |
+
+Tout le reste : ne pas toucher.
+
+## 3. Les séries (environ 1 h)
+
+Une pièce à la fois, posée **au même endroit** pour les deux séries, au milieu de la zone de prise. Mains hors du tapis
+pendant que le bras bouge, main près de « Éteindre le robot ». En cas de choc ou de bruit anormal : couper l'alimentation.
+
+| Série | Doigts | Close time | Essais |
+|---|---|---|---|
+| A (avant) | anciens doigts **ou** nouveaux doigts | 0,2 | 5 par forme (rond, hexagone, étoile, triangle) |
+| B (après) | nouveaux doigts plats larges | 1 | 5 par forme, mêmes positions |
+| C (si le temps) | nouveaux doigts plats larges | 1,5 | 5 par forme |
+| D (si le temps) | doigt fixe en V | 1,5 | 5 par forme |
+
+Noter sur papier, pour chaque essai : forme, prise oui/non, remarque (glisse, tourne, rebondit, tombe pendant le transport).
+Le journal `robot_control_data\auto\essais.jsonl` garde aussi chaque essai (forme, distance, résultat, ouverture de la pince).
+
+**Lire le résultat** : 20 essais ne prouvent pas un taux, ils montrent une tendance. 5 réussites sur 5 donnent seulement
+« au moins environ 55 % » avec 95 % de confiance. Pour annoncer 99 %, il faut environ 300 réussites d'affilée.
+
+## 4. Après les séries : les plages « pièce tenue »
+
+Avec les nouveaux doigts, la pince ne s'arrête plus au même pourcentage sur une pièce. Le programme utilise encore la règle
+des anciens doigts (5 à 20 %) tant que ce n'est pas mesuré : le journal de la cellule l'écrit au premier essai.
+
+```powershell
+.venv\Scripts\python.exe scripts\fingers_report.py --closed <valeur de l'étape 1.2>
+```
+
+L'outil affiche, par paire de doigts et par forme, les ouvertures vues sur les prises confirmées par la caméra, et une plage
+proposée. Il n'écrit rien. Avec au moins 5 prises par forme, recopier les plages à la main dans
+`robot_control_data\link\fingers.json` (propre à ce PC, pas dans Git) :
+
+```json
+{"active": "plats-L",
+ "pairs": {"plats-L": {"closed_reading": 1.0,
+                       "held": {"ROND": [6.5, 11.5], "HEXAGONE": [8.0, 13.0], "ETOILE": [7.0, 12.0], "TRIANGLE": [6.0, 11.0]}}}}
+```
+
+Les valeurs ci-dessus sont des **exemples**, pas des mesures. `closed_reading` = la valeur de l'étape 1.2. Une plage qui commence
+à moins de 3 points de cette valeur est refusée. Pour la paire en V, ajouter une autre entrée (par exemple `"V90"`) et changer
+`"active"`. Relancer la cellule : le journal doit écrire « Doigts : plats-L, pièce tenue mesurée (…) ».
+
+## 5. Ce qu'il faut renvoyer à Arnaud / Andrej
+
+- les deux mesures de l'étape 1 ;
+- le tableau des séries (prises sur essais, par forme et par série) et les remarques ;
+- la sortie de `fingers_report.py` ;
+- toute erreur affichée (copier le texte).
+
+## Pas encore fait
+
+« Geometry » orienté pièce (pointe du triangle, côté plat de l'hexagone) et l'approche sans SmolVLA : plan à venir, pas codé.
+La fermeture lente n'a été testée que sans le bras (tests automatiques).

@@ -13,6 +13,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Le mode automatique ne marche que sur ce PC. Relié ni au bras, ni aux caméras, ni à la page.
   Le 30/11, le dialogue a marché avec le vrai Romo (Romo client) ; Romo a répondu « hors de portée » à la prise.
 - Modèle 3D du bras : comment l'obtenir sur un nouveau PC (`README.md`).
+- Guide de séance `docs/seance-pince-v4.md` (PC de Tim, comparaison avant / après).
 - **Firm grip pour les nouveaux doigts imprimés** (branche `andrej/pince-v4`) : réglage de page **« Close time »** (0,2 à 3 s,
   défaut 0,2 = la fermeture rapide d'avant, mêmes ordres et mêmes décisions). Au-dessus de 0,2 : fermeture rapide jusqu'à la
   zone de contact puis lente ; la règle « pièce tenue » n'est interrogée qu'une fois l'ordre de fermeture complet atteint et
