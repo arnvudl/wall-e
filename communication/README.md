@@ -1,7 +1,8 @@
 # communication/ : protocole avec le robot Romo
 
 Dialogue TCP avec le robot de Pierre pour la zone d'échange : un seul robot dans la zone à la fois, et la position de la
-pièce déposée. Code dans `robot_control/link/`. **Il n'est relié ni à notre bras, ni aux caméras, ni à la page.**
+pièce déposée. Code dans `robot_control/link/`. Le double chat reste indépendant du bras ; la ligne Romo de la cellule
+réelle utilise les caméras et orchestre désormais le tri (validation en séance à faire).
 Testé en simulation ; le 30/11 le dialogue a marché avec le vrai Romo (positions et prise **non validées** : « hors de portée »).
 
 ## Le double chat (sans matériel)
@@ -68,19 +69,22 @@ la vue du dessus. `x`, `y` : mm entiers de 0 à 100. `angle` : degrés entiers d
 **Confirmé le 30/11 (réponses transmises par Arnaud).** Attention : l'origine de `calibration/twin/scene.json` est mesurée 16 mm plus bas en Y que
 ce point rouge (photo et caméra du dessus) ; non corrigé, à vérifier à la règle.
 
-## Romo dans la page de la cellule (étape 1)
+## Romo dans la page de la cellule (tri intégré, 3 décembre)
 
 La ligne **Romo**, sous les boutons de mode. Une seule ligne quand Romo est éteint ; le reste de la page est inchangé.
 
 1. Cellule lancée (menu 1), bras au repos. **Activer** : la première fois, donner l'adresse Ethernet de ce PC et le port
    (gardés dans `robot_control_data/link/config.json`, propre à chaque PC). Le port n'est ouvert que tant que Romo est activé.
-2. Un seul gros bouton suit le dialogue : **Pièce disponible** (ou **Absente**), puis **Mesurer** une fois la pièce posée
-   à la main et les mains sorties, puis **Envoyer X · Y · angle**. Au clic, la pièce est mesurée de nouveau : si elle a
-   bougé de plus de 2 mm ou 5 degrés, rien n'est envoyé. Une mesure vaut 30 s et une seule fois.
+2. Après `START`, le bras trie seulement les non-conformes vers la poubelle. Une `DEMANDE,<forme>` attend la fin de la
+   tâche en cours ; la disponibilité est vérifiée sur une nouvelle observation, puis la zone est réservée. Après
+   `ZONE_OK`, le bras cherche la forme conforme demandée. Dépose confirmée et bras au repos, deux mesures fraîches
+   concordantes fournissent les coordonnées. Prise ratée, dépose douteuse ou caméra indisponible : défaut, rien annoncé.
 3. **Défaut** arrête le dialogue et envoie `ABANDON_IA`. Ce n'est pas un arrêt d'urgence.
 
-**Tant que Romo est activé, notre bras ne bouge pas** : les boutons Auto, formes, Poubelle et Éteindre le robot sont
-refusés, et la boucle du bras refuse tout essai. Romo ne commande pas encore le bras (étapes suivantes).
+**Les boutons manuels Auto, formes, Poubelle et Éteindre le robot restent refusés pendant Romo** : seul le coordinateur
+autorise les essais en phase libre ou après accord de dépose. Pendant la prise de Romo et les corrections, notre bras
+ne démarre aucun essai. `ZONE_LIBRE` permet de reprendre le tri. Arrêter dans la page met aussi le dialogue en défaut.
+Sans coordinateur (tests du panneau manuel), l'ancien comportement reste disponible : bras verrouillé et confirmation humaine.
 Pour la ligne Romo, `chat_ia.py` n'est plus nécessaire (ne pas le lancer en même temps sur le même port).
 Essai avec le faux Romo : activer avec `127.0.0.1`, puis `.venv\Scripts\python.exe scripts\chat_romo.py --port 5000`.
 La précision de la caméra n'est pas validée : comparer aux carrés avant d'envoyer au vrai Romo.

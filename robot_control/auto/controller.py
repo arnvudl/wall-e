@@ -57,6 +57,7 @@ class AutoController:
         self.measure_deliveries = measure_deliveries
         self.drop_offsets_mm = (0., 0.)
         self._triangle_note = None
+        self.coordinator = None                 # optional Romo scheduler, called only at task boundaries
 
     def _report_delivery(self, target, case: str) -> bool:
         """Read a new observation after the runner returns; never replace a missing measurement by the target."""
@@ -212,6 +213,10 @@ class AutoController:
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
         want = self.state.wanted()
+        if self.coordinator is not None:
+            selection = self.coordinator.select(queue)
+            if selection is not None:
+                running, want = selection
         if want == "trash":                                 # trash mode: the defective pieces, one after the other
             target = next((p for p in queue if not p.conform and not self.attempts.abandoned(p.centre_m)), None)
             if target is None:
@@ -297,6 +302,8 @@ class AutoController:
             self.retry_target, self.retry_count = None, 0
             if target.conform and not self._report_delivery(target, case):
                 self.failed += 1
+                if self.coordinator is not None:
+                    self.coordinator.completed(target, result, False)
                 return "ran"
             if target.conform:
                 self.delivered += 1
@@ -331,6 +338,8 @@ class AutoController:
         if want and want != "trash" and self.retry_target is None:      # one piece per request (the trash mode goes on until none is left)
             self.state.set_run(False)
             self.state.set(status="arrêté")
+        if self.coordinator is not None:
+            self.coordinator.completed(target, result)
         return "ran"
 
     def run(self, max_turns: int | None = None, stop_when_empty: bool = False) -> None:

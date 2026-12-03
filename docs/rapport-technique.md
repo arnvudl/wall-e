@@ -1,5 +1,24 @@
 # WALL-E : cellule de tri automatique avec un bras SO-101 et SmolVLA. Architecture et fonctions actuelles
 
+## Intégration du tri et de Romo (3 décembre 2026)
+
+`robot_control/link/automation.py` est appelé par `AutoController.turn` après une observation fraîche et seulement
+entre deux tâches bloquantes du `SessionRunner`. En phase `LIBRE` (après `START`), la sélection est limitée aux
+non-conformes ; `DEMANDEE` attend la fin de l'essai, vérifie la disponibilité puis envoie `RESERVE_ZONE` ou
+`FORME_ABSENTE`. `ATTENTE_ZONE` interdit tout nouvel essai. `DEPOSE`, après `ZONE_OK`, sélectionne uniquement la
+forme conforme demandée. Une ancienne cible de reprise est invalidée au changement de sélection.
+
+Le verrou de `RomoLink._on_state` n'autorise de nouveaux essais qu'en `LIBRE` et `DEPOSE`. Une demande ne coupe pas
+la pièce en cours ; STOP, défaut et arrêt utilisateur arrêtent la commande de marche. Les commandes manuelles de
+la page restent refusées tant que Romo est actif. Le retour réussi du runner ne suffit pas pour annoncer la pièce :
+la confirmation de dépose du contrôleur, le repos mesuré, deux mesures fraîches de `camera_measure`, une pose valide
+et les tolérances de `panel._same` (2 mm, 5° selon la symétrie) sont exigés. Le dialogue et la demande sont revérifiés
+avant l'envoi. `CORRECTION` refait les mesures sans aucun mouvement de notre bras. Un doute déclenche `ABANDON_IA`,
+qui n'est pas un arrêt d'urgence. Cette logique ne prouve ni la précision physique ni l'absence de collision.
+
+Sources : `robot_control/link/{automation,service,protocol,panel}.py`, `robot_control/auto/controller.py`,
+`tests/robot_control/test_romo_automation.py` et le scénario TCP de `test_romo_link.py`. Aucun essai matériel lancé.
+
 Le mode v4 « firm grip » devient le réglage par défaut. Un choix enregistré reste prioritaire. Le serrage intervient à proximité de la posture cible, sans correction géométrique. Son effet sur les prises réelles reste à mesurer.
 
 **Arnaud, Tim**, Pôle IA, projet « Intégration Robotique & IA », HELMo (Liège). Encadrement : G. Baltus.

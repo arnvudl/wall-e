@@ -392,6 +392,9 @@ def run_session(args, rest: list[str]) -> int:
     from robot_control.link.service import RomoLink, camera_measure
 
     romo = RomoLink(bridge, camera_measure(), stop_robot=lambda: state.set_run(False), log=state.log)
+    from robot_control.link.automation import RomoAutomation
+
+    controller.coordinator = RomoAutomation(romo, controller, state)
     finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
                            f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT), romo=romo)
     from lerobot.scripts.lerobot_rollout import main as rollout_main

@@ -138,6 +138,8 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None):
                 if self.path == '/control':
                     if set(body) != {'run'} or type(body['run']) is not bool:
                         raise ValueError('Marche ou Arrêter doit être explicite.')
+                    if not body['run'] and romo is not None and romo.on and romo.automation is not None:
+                        romo.automation.fault('Arrêt demandé depuis la page : dialogue interrompu.')
                     with control_lock:
                         write_json(folder / 'control.json', body)
                     return self._json(200, {})

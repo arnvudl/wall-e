@@ -1,5 +1,13 @@
 # Stratégie : la version simple
 
+Depuis le 3 décembre, la liaison Romo de la cellule réelle orchestre le tri : `START` autorise les non-conformes vers
+la poubelle. Une demande attend la fin de la pièce en cours, puis réserve la zone ; la forme conforme demandée n'est
+prise qu'après `ZONE_OK`. Rien n'est annoncé avant une dépose confirmée, le bras au repos mesuré et deux mesures caméra
+fraîches concordantes. Pendant que Romo possède la zone, notre bras attend. Une prise ratée, une dépose non confirmée
+ou une mesure douteuse déclenche un défaut, sans coordonnées inventées. Les boutons manuels ne concurrencent pas Romo.
+Le double chat autonome reste un simulateur sans bras ; utiliser la ligne Romo de la cellule pour ce fonctionnement.
+Cette intégration reste à valider en séance avec les deux robots.
+
 Le mode v4 « firm grip » devient le réglage par défaut. Un choix enregistré reste prioritaire. Le serrage intervient à proximité de la posture cible, sans correction géométrique. Son effet sur les prises réelles reste à mesurer.
 
 Pôle IA · état au 20 octobre 2026. Ce qu'on veut construire et comment, sans jargon. Le détail, les

@@ -1,6 +1,7 @@
-"""The link with Romo inside the cell's own process (step 1): the port is open only while the page's switch is on, the
-dialogue is `tcp.run_session`, and the top camera's pictures are the ones the cell already has. It never moves the arm:
-while it is on, the arm's loop is locked (`Bridge.motion_locked`) and the page's motion buttons are refused.
+"""Romo inside the cell's process: TCP dialogue and shared top-camera pictures.
+
+Without an automation coordinator the arm stays locked. With one, new tasks are allowed only in our free phase
+and our granted deposit; the page's manual motion buttons remain refused.
 
 Commands come from the page in memory (same process): nothing survives a restart.
 """
@@ -111,6 +112,7 @@ class RomoLink:
         self.config_file, self.clock = Path(config_file), clock
         self.session = uuid.uuid4().hex                        # this run of the cell, for the page's commands
         self.last_seq = 0
+        self.automation = None
         self._lock = threading.RLock()
         self._command_lock = threading.Lock()                  # one command at a time (a measure takes about a second)
         self._reset()
@@ -146,6 +148,7 @@ class RomoLink:
             return {"available": True, "session": self.session, "on": self.on, "connected": self.connected,
                     "phase": None if phase is None else phase.name, "shape": None if self.state is None else self.state.shape,
                     "zone": None if phase is None else zone_owner(phase), "problem": self.problem,
+                    "automatic": self.automation is not None,
                     "offer": None if offer is None else {"id": offer.offer_id, "pose": list(offer.pose)},
                     "busy": self._command_lock.locked(), "config": self.config()}
 
@@ -165,6 +168,8 @@ class RomoLink:
             if command.kind == "off":
                 self.off()
                 return True, ""
+            if self.automation is not None and command.kind != "fault":
+                return False, "Dialogue automatique : les demandes de Romo pilotent le tri."
             return self._dialogue(command)
         finally:
             self._command_lock.release()
@@ -202,7 +207,8 @@ class RomoLink:
         self.thread = threading.Thread(target=self._run, args=(server, self.stop_event, self.commands), daemon=True,
                                        name="romo-link")
         self.thread.start()
-        self.log(f"Romo activé : en attente sur {address[0]}:{address[1]}. Le bras reste immobile.")
+        behavior = "Tri des non-conformes après START, demandes de pièces prioritaires." if self.automation else "Le bras reste immobile."
+        self.log(f"Romo activé : en attente sur {address[0]}:{address[1]}. {behavior}")
         return True, ""
 
     def _run(self, server: socket.socket, stop: threading.Event, commands: queue.Queue[str]) -> None:
@@ -217,9 +223,9 @@ class RomoLink:
                 self.connected = True
             tcp.run_session(connection, commands=commands, log=self._journal, on_state=self._on_state)
         except Exception as error:  # noqa: BLE001 - the link must never take the cell down
+            self._on_state(State(phase=Phase.DEFAUT))
             with self._lock:
                 self.problem = f"Liaison Romo arrêtée : {error}. Vérifiez la zone, puis éteignez et réactivez Romo."
-                self.state = State(phase=Phase.DEFAUT)
         finally:
             with self._lock:
                 self.connected, self.offer = False, None
@@ -241,8 +247,19 @@ class RomoLink:
                 self.problem = None
             if state.phase is Phase.DEFAUT:
                 self.problem = "Défaut : vérifiez que la zone est libre, éteignez Romo, puis relancez les deux côtés."
+            if self.automation is not None:
+                # Only our free phase and our granted deposit may start a new arm task.
+                # Setting the lock does not interrupt the task already in progress.
+                if state.phase in (Phase.LIBRE, Phase.DEPOSE):
+                    self.bridge.motion_locked.clear()
+                else:
+                    self.bridge.motion_locked.set()
+                if state.phase in TERMINAL:
+                    self.stop_robot()
 
     def off(self) -> None:
+        if self.automation is not None:
+            self.stop_robot()
         thread = self.thread
         if thread is not None and thread.is_alive():
             if self.connected and self.state is not None and self.state.phase not in TERMINAL:

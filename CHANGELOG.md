@@ -4,6 +4,15 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-03
+
+### Corrigé
+- Liaison Romo et tri dans la cellule réelle : après `START`, traiter seulement les non-conformes ; une demande attend
+  la fin de la tâche en cours, réserve la zone puis prend uniquement la forme conforme demandée après `ZONE_OK`.
+  Annonce après dépose confirmée, repos mesuré et deux mesures caméra fraîches concordantes ; correction sans mouvement.
+  Défaut ou STOP bloque les prochains essais ; Arrêter dans la page interrompt aussi le dialogue. Tests sans matériel,
+  fonctionnement avec les deux vrais robots encore à valider. Aucun mouvement ni envoi au vrai Romo lancé par l'agent.
+
 ## 2026-11-30
 
 ### Ajouté

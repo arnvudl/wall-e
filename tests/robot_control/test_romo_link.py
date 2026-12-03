@@ -210,6 +210,48 @@ def to_depose(link):
     return romo, port
 
 
+def test_automatic_link_start_request_zone_and_camera_handover(link):
+    from types import SimpleNamespace
+    from robot_control.link.automation import RomoAutomation
+
+    controller = SimpleNamespace(retry_target=None, retry_count=0,
+                                 attempts=SimpleNamespace(abandoned=lambda xy: False))
+    auto = RomoAutomation(link, controller, SimpleNamespace(set_run=lambda value: None))
+    port = free_port()
+    assert do(link, 'on', host='127.0.0.1', port=port)[0]
+    romo = Romo(port)
+    try:
+        romo.send('ROMO_ONLINE', 'START')
+        assert [romo.read(), romo.read()] == ['IA_ONLINE', 'START_OK']
+        assert wait_for(lambda: link.status()['phase'] == 'LIBRE')
+        assert not link.bridge.motion_locked.is_set()
+        assert auto.select([]) == (True, 'trash')
+        romo.send('DEMANDE,TRIANGLE')
+        assert wait_for(lambda: link.status()['phase'] == 'DEMANDEE')
+        assert link.bridge.motion_locked.is_set()
+        piece = SimpleNamespace(conform=True, shape='triangle', centre_m=(.1, -.1))
+        assert auto.select([piece]) == (False, None)
+        assert romo.read() == 'RESERVE_ZONE'
+        assert link.bridge.motion_locked.is_set()
+        romo.send('ZONE_OK')
+        assert wait_for(lambda: link.status()['phase'] == 'DEPOSE')
+        assert auto.select([piece]) == (True, 'triangle')
+        assert not link.bridge.motion_locked.is_set()
+        link._measured = lambda shape, after: (30, 40, 90)
+        auto.completed(piece, SimpleNamespace(success=True, stopped=False), True)
+        assert romo.read() == 'FORME_PRESENTE,TRIANGLE,30,40,90'
+        assert link.bridge.motion_locked.is_set()
+        romo.send('RESERVE_ZONE')
+        assert romo.read() == 'ZONE_OK'
+        assert auto.select([piece]) == (False, None)
+        romo.send('ZONE_LIBRE')
+        assert romo.read() == 'ACK'
+        assert wait_for(lambda: link.status()['phase'] == 'LIBRE')
+        assert auto.select([]) == (True, 'trash')
+    finally:
+        romo.socket.close()
+
+
 def test_nothing_listens_until_romo_is_switched_on_and_off_closes_the_port(link):
     port = free_port()
     with pytest.raises(OSError):
