@@ -6,6 +6,14 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-03
 
+### Ajouté
+- `scripts/simulate_romo.py` : tout l'échange Romo simulé sur ce PC avant tout lien TCP réel. Le faux Romo de Pierre
+  (`romo_fake.py`) parle en 127.0.0.1 à notre vrai `RomoLink`, dont la vraie mesure caméra lit des images de synthèse
+  (photo de référence du dessus, pièce de taille réelle dessinée à une place et un angle connus). Chaque
+  `FORME_PRESENTE` est comparé à la vérité. Sur 11 tirages de 2 puzzles : étoile (avec correction), rond et hexagone
+  toujours justes (écart ≤ 2,4 mm, ≤ 3°) ; triangle juste ou refusé (environ 1 fois sur 10 la seconde mesure ne
+  concorde pas : pointe ambiguë, côtés 31 mm / base 28 mm) ; jamais une mauvaise pose envoyée. Sans robot ni vrai Romo.
+
 ### Corrigé
 - Angle donné à Romo par la caméra du dessus : l'hexagone et l'étoile sont mesurés sur tout le contour (les 6 ou 5
   bosses de la distance au centre) au lieu de compter exactement 6 ou 10 coins, trop fragile à ~20 px de large.
