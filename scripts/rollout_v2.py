@@ -391,7 +391,7 @@ def run_session(args, rest: list[str]) -> int:
         state.log("Bras raide demandé (Garder comme défaut) : gain P 48 sur l'épaule et le coude à la connexion. Essai comparatif, non validé.")
     from robot_control.link.service import RomoLink, camera_measure
 
-    romo = RomoLink(bridge, camera_measure(), stop_robot=lambda: state.set_run(False), log=state.log)
+    romo = RomoLink(bridge, camera_measure(log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
     from robot_control.link.automation import RomoAutomation
 
     controller.coordinator = RomoAutomation(romo, controller, state)

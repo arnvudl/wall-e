@@ -68,9 +68,9 @@ def fresh_pictures(bridge: Any, after: int, timeout_s: float = PICTURE_TIMEOUT_S
     return pictures
 
 
-def camera_measure() -> Measure:
+def camera_measure(log: Callable[[str], None] | None = None) -> Measure:
     """The measure of scripts/camera_romo.py applied to the cell's pictures. The empty-mat picture and the red dot are
-    read again each time."""
+    read again each time. `log` receives what the operator needs to judge the angle (pictures, strength)."""
     from robot_control.link import camera_pose
     from robot_control.target.live_scene import load_empty_cells
     from robot_control.twin.store import load_twin_cameras
@@ -89,7 +89,10 @@ def camera_measure() -> Measure:
             camera_pose.check_resolution((picture.shape[1], picture.shape[0]), (nominal.width, nominal.height))
             camera = camera_pose.camera_from_picture(picture, nominal, stored.layout)
             frames.append(camera_pose.detect_pieces(picture, empty, camera, origin))
-        return camera_pose.pose_from_detections(frames, shape, origin).pose
+        proposal = camera_pose.pose_from_detections(frames, shape, origin)
+        if log is not None:
+            log(f"Mesure caméra {shape} : {camera_pose.command_line(proposal)} ; {camera_pose.angle_note(proposal)}")
+        return proposal.pose
 
     return measure
 

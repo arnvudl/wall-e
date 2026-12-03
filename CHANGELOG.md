@@ -7,6 +7,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-12-03
 
 ### Corrigé
+- Angle donné à Romo par la caméra du dessus : l'hexagone et l'étoile sont mesurés sur tout le contour (les 6 ou 5
+  bosses de la distance au centre) au lieu de compter exactement 6 ou 10 coins, trop fragile à ~20 px de large.
+  Sur les enregistrements du 23/11, mesure acceptée pour 33/34 hexagones et 47/47 étoiles (avant : 1/34 et 3/47).
+  Un seuil par forme refuse un contour ambigu (hexagone 0,015, étoile 0,05, mesurés sur ces enregistrements).
+  L'angle exige 5 images sur 7 au lieu de 7 (le centre exige toujours les 7) ; la page et `camera_romo.py` affichent
+  le nombre d'images et la netteté. Repères inchangés : côté plat de l'hexagone, pointe de l'étoile, pointe du
+  triangle. Précision réelle non mesurée : essai caméra seule sur gabarit d'angles connus à faire avant Romo.
 - Liaison Romo et tri dans la cellule réelle : après `START`, traiter seulement les non-conformes ; une demande attend
   la fin de la tâche en cours, réserve la zone puis prend uniquement la forme conforme demandée après `ZONE_OK`.
   Annonce après dépose confirmée, repos mesuré et deux mesures caméra fraîches concordantes ; correction sans mouvement.

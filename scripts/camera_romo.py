@@ -53,6 +53,7 @@ def main() -> int:
         return 1
     print(f"{datetime.now():%H:%M:%S}  {proposal.shape}  (écart entre images : {proposal.spread_mm:.1f} mm, "
           f"{proposal.spread_deg:.0f} degrés)")
+    print(f"Angle : {camera_pose.angle_note(proposal)}")
     print("Rien n'est envoyé. Vérifiez, puis tapez dans la fenêtre chat_ia :")
     print(f"    {camera_pose.command_line(proposal, args.corrigee)}")
     print("Si la pièce bouge, relancez la mesure.")

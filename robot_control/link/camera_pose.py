@@ -35,6 +35,13 @@ MAX_REPROJECTION_PX = 2.0
 MAX_SPREAD_MM = 2.0
 MAX_SPREAD_DEG = 5.0
 PERIOD_DEG = {"triangle": 360.0, "star": 72.0, "hexagon": 60.0}      # a circle has no direction
+MIN_ANGLES = 5                   # pictures out of PICTURES that must give an angle (the centre still needs all of them)
+BUMPS = {"hexagon": 6, "star": 5}                                    # vertices / tips around the outline
+# Strength of those bumps (|h| / mean radius) below which the angle is refused. Measured 03/12 on the 23/11 recordings
+# (pieces ~20 px wide): hexagons 1st percentile 0.0137, round pieces read as hexagons 99th percentile 0.0140; stars
+# 1st percentile 0.078, round pieces read as stars 99th percentile 0.012.
+MIN_STRENGTH = {"hexagon": 0.015, "star": 0.05}
+RESAMPLED_POINTS = 360
 
 Image = npt.NDArray[np.uint8]
 
@@ -50,6 +57,7 @@ class Detection:
     shape: str | None
     centre_mat_mm: tuple[float, float]
     angle_deg: float | None
+    angle_strength: float | None = None          # hexagon and star: how clear the bumps of the outline are
 
 
 @dataclass(frozen=True)
@@ -58,6 +66,46 @@ class Proposal:
     pose: tuple[int, int, int]
     spread_mm: float
     spread_deg: float
+    angle_pictures: int = 0                       # pictures that gave an angle, out of PICTURES
+    angle_strength: float | None = None           # median strength of those pictures (hexagon and star)
+
+
+def contour_angle(shape: str | None, outline: npt.ArrayLike, centre: npt.ArrayLike) -> tuple[float | None, float]:
+    """(angle, strength) of a hexagon's vertex or a star's tip, from the whole outline on the mat, modulo the period.
+
+    The distance from the centre to the edge rises and falls BUMPS times around the outline; the phase of that
+    harmonic gives the direction of the farthest points. Every point of the outline counts, so a blurred or missed
+    corner barely moves it. Same direction as `piece_orientation` (a vertex, a tip), in any unit (only ratios are
+    used). The angle is None when the bumps are weaker than MIN_STRENGTH or the outline cannot be used."""
+    bumps = BUMPS.get(shape) if shape is not None else None
+    points = np.asarray(outline, float)
+    middle = np.asarray(centre, float).reshape(-1)
+    if (bumps is None or points.ndim != 2 or points.shape[1] != 2 or len(points) < 3 or middle.shape != (2,)
+            or not np.isfinite(points).all() or not np.isfinite(middle).all()):
+        return None, 0.0
+    closed = np.vstack([points, points[:1]])
+    steps = np.linalg.norm(np.diff(closed, axis=0), axis=1)
+    closed = closed[np.r_[True, steps > 0]]                      # repeated points: no segment of length zero
+    steps = steps[steps > 0]
+    if len(steps) < 3:
+        return None, 0.0
+    length = float(steps.sum())
+    area = 0.5 * abs(float(np.dot(closed[:-1, 0], closed[1:, 1]) - np.dot(closed[1:, 0], closed[:-1, 1])))
+    if not area > 1e-3 * length ** 2:                            # a line or a sliver, not a piece
+        return None, 0.0
+    along = np.r_[0.0, np.cumsum(steps)]
+    t = np.arange(RESAMPLED_POINTS) * length / RESAMPLED_POINTS
+    relative = np.c_[np.interp(t, along, closed[:, 0]), np.interp(t, along, closed[:, 1])] - middle
+    radius = np.linalg.norm(relative, axis=1)
+    mean_radius = float(radius.mean())
+    if not mean_radius > 0:
+        return None, 0.0
+    harmonic = np.mean((radius - mean_radius) * np.exp(1j * bumps * np.arctan2(relative[:, 1], relative[:, 0])))
+    strength = float(abs(harmonic) / mean_radius)
+    if not (math.isfinite(strength) and strength >= MIN_STRENGTH[str(shape)]):
+        return None, strength if math.isfinite(strength) else 0.0
+    period = 360.0 / bumps
+    return float(np.degrees(np.angle(harmonic)) / bumps) % period, strength
 
 
 def check_resolution(actual: tuple[int, int], expected: tuple[int, int]) -> None:
@@ -101,12 +149,16 @@ def pose_from_detections(frames: Sequence[Sequence[Detection]], requested: str,
     spread = float(np.linalg.norm(centres - centre, axis=1).max())
     if not spread <= MAX_SPREAD_MM:
         raise MeasureRefused(f"les images ne concordent pas : {spread:.1f} mm d'écart")
-    angle, spread_deg = 0, 0.0
+    angle, spread_deg, angle_pictures, strength = 0, 0.0, 0, None
     if shape in PERIOD_DEG:
-        angles = [frame[0].angle_deg for frame in frames]
-        known = [a for a in angles if a is not None and math.isfinite(a)]
-        if len(known) != PICTURES:
-            raise MeasureRefused("angle incertain (pointe ou sommets pas nets)")
+        found = [frame[0] for frame in frames if frame[0].angle_deg is not None and math.isfinite(frame[0].angle_deg)]
+        known = [float(d.angle_deg) for d in found if d.angle_deg is not None]
+        angle_pictures = len(known)
+        if angle_pictures < MIN_ANGLES:
+            raise MeasureRefused(f"angle incertain : lu sur {angle_pictures}/{PICTURES} images, il en faut "
+                                 f"{MIN_ANGLES} (pointe ou sommets pas nets)")
+        strengths = [d.angle_strength for d in found if d.angle_strength is not None]
+        strength = float(np.median(strengths)) if strengths else None
         period = PERIOD_DEG[shape]
         mean, spread_deg = _direction(known, period)
         if spread_deg > MAX_SPREAD_DEG:
@@ -119,12 +171,23 @@ def pose_from_detections(frames: Sequence[Sequence[Detection]], requested: str,
     x, y = (round(float(v)) for v in centre - np.asarray(origin_mm))
     if not valid_pose((x, y, angle)):
         raise MeasureRefused(f"pièce hors du carré : X={x} mm, Y={y} mm")
-    return Proposal(requested, (x, y, angle), spread, spread_deg)
+    return Proposal(requested, (x, y, angle), spread, spread_deg, angle_pictures, strength)
 
 
 def command_line(proposal: Proposal, corrected: bool = False) -> str:
     """The line the operator reads, checks and types in the dialogue window."""
     return " ".join(["corrigee" if corrected else "posee", *map(str, proposal.pose)])
+
+
+def angle_note(proposal: Proposal) -> str:
+    """What the operator reads next to the command to judge the angle before typing it."""
+    shape = SHAPES[proposal.shape]
+    if shape not in PERIOD_DEG:
+        return "pas d'angle (rond)"
+    note = f"angle lu sur {proposal.angle_pictures}/{PICTURES} images, écart {proposal.spread_deg:.0f}°"
+    if proposal.angle_strength is not None and shape in MIN_STRENGTH:
+        note += f", netteté {proposal.angle_strength:.3f} (seuil {MIN_STRENGTH[shape]:.3f})"
+    return note
 
 
 def camera_from_picture(picture_bgr: Image, nominal: Camera, layout: dict[int, tuple[float, float, float]]) -> Camera:
@@ -178,9 +241,13 @@ def detect_pieces(picture_bgr: Image, empty_rgb: Image, camera: Camera,
         centre = _area_centre(outline)
         if centre is None or not np.isfinite(outline).all():
             raise MeasureRefused("contour de pièce inexploitable")
-        angle = piece_orientation(piece, np.asarray(centre), outline)["yaw_deg"]
+        strength: float | None = None
+        if piece.shape in BUMPS:                 # the whole outline, not a count of corners (too few pixels for that)
+            angle, strength = contour_angle(piece.shape, outline, centre)
+        else:                                    # triangle: the main apex, over 360 degrees
+            angle = piece_orientation(piece, np.asarray(centre), outline)["yaw_deg"]
         detections.append(Detection(piece.shape, (centre[0] * 1000, centre[1] * 1000),
-                                    None if angle is None else float(angle)))
+                                    None if angle is None else float(angle), strength))
     return detections
 
 
