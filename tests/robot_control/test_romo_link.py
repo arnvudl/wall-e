@@ -239,15 +239,61 @@ def test_automatic_link_start_request_zone_and_camera_handover(link):
         assert not link.bridge.motion_locked.is_set()
         link._measured = lambda shape, after: (30, 40, 90)
         auto.completed(piece, SimpleNamespace(success=True, stopped=False), True)
+        # Paused: the arm is locked, the coordinates wait on the page, nothing reached Romo.
+        status = link.status()
+        assert status['awaiting'] and status['offer']['pose'] == [30, 40, 90] and status['phase'] == 'DEPOSE'
+        assert link.bridge.motion_locked.is_set()
+        romo.silent()
+        assert auto.select([piece]) == (False, None)                        # no second piece taken meanwhile
+        assert do(link, 'confirm', offer_id=status['offer']['id']) == (True, '')
         assert romo.read() == 'FORME_PRESENTE,TRIANGLE,30,40,90'
         assert link.bridge.motion_locked.is_set()
         romo.send('RESERVE_ZONE')
         assert romo.read() == 'ZONE_OK'
         assert auto.select([piece]) == (False, None)
+        romo.send('PIECE_NON_DETECTEE,TRIANGLE')
+        assert wait_for(lambda: link.status()['phase'] == 'CORRECTION')
+        link._measured = lambda shape, after: (32, 41, 90)
+        assert auto.select([piece]) == (False, None)                        # measured, shown, not sent
+        status = link.status()
+        assert status['awaiting'] and status['offer']['pose'] == [32, 41, 90]
+        romo.silent()
+        assert do(link, 'confirm', offer_id=status['offer']['id']) == (True, '')
+        assert romo.read() == 'FORME_PRESENTE,TRIANGLE,32,41,90'
+        romo.send('RESERVE_ZONE')
+        assert romo.read() == 'ZONE_OK'
         romo.send('ZONE_LIBRE')
         assert romo.read() == 'ACK'
         assert wait_for(lambda: link.status()['phase'] == 'LIBRE')
         assert auto.select([]) == (True, 'trash')
+    finally:
+        romo.socket.close()
+
+
+def test_romo_never_gets_the_zone_while_our_arm_is_not_at_rest(link, bridge):
+    from types import SimpleNamespace
+    from robot_control.link.automation import RomoAutomation
+
+    romo, _ = to_depose(link)
+    controller = SimpleNamespace(retry_target=None, retry_count=0,
+                                 attempts=SimpleNamespace(abandoned=lambda xy: False))
+    auto = RomoAutomation(link, controller, SimpleNamespace(set_run=lambda value: None))
+    try:
+        link._measured = lambda shape, after: (30, 40, 90)
+        piece = SimpleNamespace(conform=True, shape='circle', centre_m=(.1, -.1))
+        auto.completed(piece, SimpleNamespace(success=True, stopped=False), True)
+        offer = link.status()['offer']
+        bridge.arm_at_rest = False                                          # the arm moved: nothing is announced
+        assert do(link, 'confirm', offer_id=offer['id'])[0] is False
+        romo.silent()
+        bridge.arm_at_rest = True
+        assert do(link, 'measure')[0]
+        assert do(link, 'confirm', offer_id=link.status()['offer']['id']) == (True, '')
+        assert romo.read() == 'FORME_PRESENTE,ROND,30,40,90'
+        bridge.arm_at_rest = False                                          # moved before Romo asks: zone refused
+        romo.send('RESERVE_ZONE')
+        assert romo.read() == 'ABANDON_IA'
+        assert link.bridge.motion_locked.is_set()
     finally:
         romo.socket.close()
 
@@ -414,3 +460,49 @@ def test_the_arm_loop_refuses_off_while_romo_is_on_and_reports_its_rest(tmp_path
     for _ in range(8):
         order = loop.step(frame(tuple(REST)), erase)
     assert loop._release is None and np.allclose(order, REST)
+
+
+def test_tim_script_two_puzzles_with_absent_piece_and_correction():
+    """The whole script of 3 December: connection, 4 pieces per puzzle, absent piece asked again, correction, STOP."""
+    from robot_control.link.protocol import Local, State, on_local, on_message
+
+    state, sent = State(), []
+
+    def romo(text):
+        nonlocal state
+        step = on_message(state, text)
+        state = step.state
+        sent.extend(step.send)
+
+    def ours(kind, pose=None):
+        nonlocal state
+        step = on_local(state, Local(kind, pose))
+        state = step.state
+        sent.extend(step.send)
+
+    romo("ROMO_ONLINE"); romo("START")
+    assert sent == ["IA_ONLINE", "START_OK"]
+    for puzzle in range(2):
+        for shape in ("ETOILE", "ROND", "HEXAGONE", "TRIANGLE"):
+            sent.clear()
+            romo(f"DEMANDE,{shape}")
+            if shape == "ROND" and puzzle == 0:
+                ours("ABSENT")
+                assert sent == ["FORME_ABSENTE"]
+                sent.clear()
+                romo(f"DEMANDE,{shape}")                    # Romo asks again 2 s later
+            ours("AVAILABLE")
+            romo("ZONE_OK")
+            ours("PLACED", (50, 50, 0))
+            romo("RESERVE_ZONE")
+            expected = ["RESERVE_ZONE", f"FORME_PRESENTE,{shape},50,50,0", "ZONE_OK"]
+            if shape == "ETOILE":
+                romo(f"PIECE_NON_DETECTEE,{shape}")
+                ours("CORRECTED", (55, 48, 0))
+                romo("RESERVE_ZONE")
+                expected += [f"FORME_PRESENTE,{shape},55,48,0", "ZONE_OK"]
+            romo("ZONE_LIBRE")
+            assert sent == expected + ["ACK"]
+    sent.clear()
+    romo("STOP")
+    assert sent == ["STOP_OK"] and state.phase.name == "ARRET"

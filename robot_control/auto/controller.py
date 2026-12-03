@@ -257,6 +257,8 @@ class AutoController:
         case = (self.shape_cases or {}).get(target.shape) or self.cases[self.case_index % len(self.cases)]
         where = "poubelle" if not target.conform else case
         if target.conform and self.measure_deliveries and pieces_in_cell(pieces, self.scene, case):
+            if self.coordinator is not None:
+                self.coordinator.fault(f"{case} occupée : la pièce demandée ne peut pas être posée.")
             self.state.set_run(False)
             self.state.set(status="arrêté")
             self.state.log(f"{case} occupée : aucune nouvelle dépose. Retirez la pièce avant de relancer.")

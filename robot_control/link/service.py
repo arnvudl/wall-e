@@ -149,6 +149,7 @@ class RomoLink:
                     "phase": None if phase is None else phase.name, "shape": None if self.state is None else self.state.shape,
                     "zone": None if phase is None else zone_owner(phase), "problem": self.problem,
                     "automatic": self.automation is not None,
+                    "awaiting": self.automation is not None and self.automation.awaiting(),
                     "offer": None if offer is None else {"id": offer.offer_id, "pose": list(offer.pose)},
                     "busy": self._command_lock.locked(), "config": self.config()}
 
@@ -168,7 +169,8 @@ class RomoLink:
             if command.kind == "off":
                 self.off()
                 return True, ""
-            if self.automation is not None and command.kind != "fault":
+            if self.automation is not None and command.kind != "fault" and not (
+                    command.kind in ("measure", "confirm") and self.automation.awaiting()):
                 return False, "Dialogue automatique : les demandes de Romo pilotent le tri."
             return self._dialogue(command)
         finally:
@@ -221,7 +223,8 @@ class RomoLink:
                 connection, _ = server.accept()
             with self._lock:
                 self.connected = True
-            tcp.run_session(connection, commands=commands, log=self._journal, on_state=self._on_state)
+            tcp.run_session(connection, commands=commands, log=self._journal, on_state=self._on_state,
+                            zone_clear=self._zone_clear)
         except Exception as error:  # noqa: BLE001 - the link must never take the cell down
             self._on_state(State(phase=Phase.DEFAUT))
             with self._lock:
@@ -229,6 +232,10 @@ class RomoLink:
         finally:
             with self._lock:
                 self.connected, self.offer = False, None
+
+    def _zone_clear(self) -> bool:
+        """Romo may enter the zone only with our arm measured at rest and no new task allowed to start."""
+        return bool(self.bridge.arm_at_rest and (self.automation is None or self.bridge.motion_locked.is_set()))
 
     def _journal(self, line: str) -> None:
         if not line.startswith("... "):       # "waiting for..." is on the Romo line; the page's short journal keeps the facts
@@ -304,18 +311,9 @@ class RomoLink:
             return False, "Aucune position n'est attendue maintenant."
         shape, demand, correction, connection = state.shape, self.demand, state.retries, self.connection_id
         if command.kind == "measure":
-            with self._lock:
-                self.offer, after = None, max(self.entry_frame, self.bridge.frame_count)
-            try:
-                pose = self._measured(shape, after)
-            except Exception as error:  # noqa: BLE001 - any doubt: nothing is sent
-                return self._refuse(f"Mesure refusée : {error}")
-            with self._lock:
-                if self.state != state or self.demand != demand:
-                    return False, "Le dialogue a changé pendant la mesure."
-                self.offer = Offer(uuid.uuid4().hex, connection, demand, state.phase, correction, shape, pose, self.clock())
-                self.problem = None
-            return True, ""
+            return self.measure_offer()
+        if not self.bridge.arm_at_rest:                         # Romo may enter after this: our arm must be out
+            return self._refuse("Bras pas au repos : rien envoyé à Romo.")
         offer = self.offer                                      # "confirm": the piece is measured once more first
         if offer is None or offer.offer_id != command.offer_id or offer.offer_id in self.used:
             return False, "Cette mesure n'est plus valable : mesurez de nouveau."
@@ -334,6 +332,25 @@ class RomoLink:
             self.offer, self.problem = None, None
         word = "posee" if offer.phase is Phase.DEPOSE else "corrigee"
         return self._send(" ".join([word, *map(str, offer.pose)]), offer.phase)
+
+    def measure_offer(self) -> tuple[bool, str]:
+        """Measure the piece and show its coordinates on the page as an offer. Nothing is sent to Romo."""
+        with self._lock:
+            state = self.state
+            if not self.on or not self.connected or state is None or state.phase not in ASKING or state.shape is None:
+                return False, "Aucune position n'est attendue maintenant."
+            shape, demand, connection = state.shape, self.demand, self.connection_id
+            self.offer, after = None, max(self.entry_frame, self.bridge.frame_count)
+        try:
+            pose = self._measured(shape, after)
+        except Exception as error:  # noqa: BLE001 - any doubt: nothing is sent
+            return self._refuse(f"Mesure refusée : {error}")
+        with self._lock:
+            if self.state != state or self.demand != demand:
+                return False, "Le dialogue a changé pendant la mesure."
+            self.offer = Offer(uuid.uuid4().hex, connection, demand, state.phase, state.retries, shape, pose, self.clock())
+            self.problem = None
+        return True, ""
 
     def _refuse(self, why: str) -> tuple[bool, str]:
         with self._lock:

@@ -65,9 +65,12 @@ def parse_command(line: str) -> Local | None:
 
 
 def run_session(connection: socket.socket, commands: queue.Queue[str] | None = None, auto: bool = False,
-                log: Callable[[str], None] = print, on_state: Callable[[State], None] | None = None) -> State:
+                log: Callable[[str], None] = print, on_state: Callable[[State], None] | None = None,
+                zone_clear: Callable[[], bool] | None = None) -> State:
     """Talks until STOP or a fault, then closes the connection and returns the final state.
-    `commands`: the operator's lines (manual mode). `auto`: our facts are invented, on this computer only."""
+    `commands`: the operator's lines (manual mode). `auto`: our facts are invented, on this computer only.
+    `zone_clear()`: checked just before answering ZONE_OK to Romo; False is a fault, so Romo never enters while our
+    arm may be in the zone."""
     state = State()
     buffer = b""
     shown: Phase | None = None
@@ -126,6 +129,11 @@ def run_session(connection: socket.socket, commands: queue.Queue[str] | None = N
                     if state.phase in TERMINAL:
                         break
                     log(f"reçu : {message}@")
+                    if (message == "RESERVE_ZONE" and state.phase is Phase.ATTENTE_RESERVATION and zone_clear is not None
+                            and not zone_clear()):
+                        log("bras pas au repos ou tâche possible : zone refusée à Romo")
+                        apply(on_local(state, Local("FAULT")))
+                        break
                     apply(on_message(state, message))
         except KeyboardInterrupt:
             log("interrompu au clavier")

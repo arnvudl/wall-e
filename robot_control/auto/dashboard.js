@@ -191,7 +191,7 @@ function showRomo(){
   $('romoZone').hidden=!romo.on||!romo.zone;$('romoZone').textContent='Zone : '+(romo.zone||'');
   let info='éteint';
   if(romo.on)info=phase?(ROMO_TEXT[phase]||phase):'en attente de la connexion de Romo';
-  if(romo.on&&romo.automatic){const automaticText={LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;}
+  if(romo.on&&romo.automatic){const automaticText={LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;if(romo.awaiting)info=phase==='CORRECTION'?'non détectée : bras arrêté, vérifiez les coordonnées puis envoyez':'pièce posée, bras arrêté : vérifiez les coordonnées puis envoyez';}
   if(romo.on&&romo.shape&&phase&&phase!=='DEFAUT')info=(ROMO_SHAPES[romo.shape]||romo.shape)+' : '+info;
   if(romoSending)info+=' …';
   $('romoInfo').textContent=info;
@@ -206,7 +206,7 @@ function showRomo(){
   $('romoEdit').hidden=romo.on||needsAddress;$('romoEdit').title=romo.config.host?`${romo.config.host}:${romo.config.port}`:'';
   $('romoEdit').onclick=()=>{romoEditing=true;$('romoHost').value=romo.config.host;$('romoPort').value=romo.config.port;showRomo();};
   $('romoPower').textContent=romo.on?'Éteindre Romo':'Activer';
-  if(romo.automatic){primary=null;secondary=null;romoButton('romoPrimary',null);romoButton('romoSecondary',null);}
+  if(romo.automatic&&!romo.awaiting){primary=null;secondary=null;romoButton('romoPrimary',null);romoButton('romoSecondary',null);}
   $('romoPower').title=romo.on?'Ferme le port. En plein échange : défaut, Romo est prévenu.':romo.automatic?'Ouvre le port. START lancera le tri des non-conformes ; une demande attend la fin de la tâche en cours.':'Ouvre le port et attend Romo. Le bras doit être au repos ; il ne bougera pas.';
   $('romoPower').onclick=()=>romo.on?romoCommand('off'):romoCommand('on',needsAddress?{host:$('romoHost').value,port:$('romoPort').value}:{});
   const problem=romoError||romo.problem||'';$('romoProblem').hidden=!problem;$('romoProblem').textContent=problem;

@@ -77,8 +77,12 @@ La ligne **Romo**, sous les boutons de mode. Une seule ligne quand Romo est éte
    (gardés dans `robot_control_data/link/config.json`, propre à chaque PC). Le port n'est ouvert que tant que Romo est activé.
 2. Après `START`, le bras trie seulement les non-conformes vers la poubelle. Une `DEMANDE,<forme>` attend la fin de la
    tâche en cours ; la disponibilité est vérifiée sur une nouvelle observation, puis la zone est réservée. Après
-   `ZONE_OK`, le bras cherche la forme conforme demandée. Dépose confirmée et bras au repos, deux mesures fraîches
-   concordantes fournissent les coordonnées. Prise ratée, dépose douteuse ou caméra indisponible : défaut, rien annoncé.
+   `ZONE_OK`, le bras cherche la forme conforme demandée. Prise manquée : une nouvelle tentative avant le défaut.
+   **Pause :** pièce posée et bras au repos, le bras est verrouillé, la pièce est mesurée et la ligne Romo affiche
+   **Envoyer X · Y · angle** (ou **Mesurer** si la mesure a échoué ou a plus de 30 s). Rien ne part sans ce clic. Même
+   chose après `PIECE_NON_DETECTEE`. `ZONE_OK` n'est envoyé que bras au repos mesuré, sinon défaut (aucune collision).
+   Au clic, la pièce est mesurée de nouveau : bougée de plus de 2 mm ou 5 degrés, rien n'est envoyé. Prise ratée ou dépose
+   douteuse : défaut, rien annoncé.
 3. **Défaut** arrête le dialogue et envoie `ABANDON_IA`. Ce n'est pas un arrêt d'urgence.
 
 **Les boutons manuels Auto, formes, Poubelle et Éteindre le robot restent refusés pendant Romo** : seul le coordinateur

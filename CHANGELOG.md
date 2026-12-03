@@ -12,6 +12,12 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
   Annonce après dépose confirmée, repos mesuré et deux mesures caméra fraîches concordantes ; correction sans mouvement.
   Défaut ou STOP bloque les prochains essais ; Arrêter dans la page interrompt aussi le dialogue. Tests sans matériel,
   fonctionnement avec les deux vrais robots encore à valider. Aucun mouvement ni envoi au vrai Romo lancé par l'agent.
+- Romo, suite : **pause avant chaque envoi de coordonnées**. Pièce posée (ou `PIECE_NON_DETECTEE`) : le bras est
+  verrouillé, la pièce est mesurée et la page affiche « Envoyer X · Y · angle » (et « Remesurer ») ; `FORME_PRESENTE` ne
+  part qu'au clic, après une nouvelle mesure et bras au repos. **Anti-collision** : `ZONE_OK` n'est jamais envoyé à Romo si
+  notre bras n'est pas au repos mesuré ou si un essai peut encore démarrer (défaut à la place) ; aucune autre pièce n'est
+  prise pendant la pause. Une prise manquée récupérable est retentée avant tout défaut ; une case d'échange occupée met le
+  dialogue en défaut au lieu de bloquer sans rien dire. Tests sans matériel ; pas testé avec le vrai Romo.
 
 ## 2026-11-30
 
