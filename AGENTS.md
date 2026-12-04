@@ -77,3 +77,9 @@ de l'équipe suivent les mêmes règles.
 `.venv/`, `outputs/`, `photos/`, `robot_control_data/` (déjà ignorés), les enregistrements et les modèles.
 Ils vont sur Hugging Face, en privé. Exception : les petits fichiers de `calibration/`, versionnés
 exprès.
+
+## Protocole d'Exécution Économe
+1. **Batch Python plutôt que appels unitaires :** Si une action porte sur plusieurs fichiers (recherche, refactoring, vérification, parsing de logs/PDF/transcriptions), écris et exécute un seul script Python concis dans le terminal au lieu d'enchaîner des dizaines de lectures/éditions individuelles.
+2. **Zéro dump brut dans le contexte :** Ne lis jamais intégralement un fichier massif (>500 lignes, gros log, transcription de 2h). Filtre, découpe ou extrais uniquement les lignes pertinentes via Python avant de les afficher.
+3. **Fonctions réutilisables :** Si une tâche d'analyse ou de vérification doit être répétée, sauvegarde un petit script Python propre dans un dossier local scripts/ pour le réutiliser aux tours suivants.
+4. **Preuve par commande avant clôture :** Avant d'affirmer qu'une tâche code/config est terminée, exécute la commande de validation (tests, build, linter ou dry-run) et vérifie que le code de sortie est 0.
