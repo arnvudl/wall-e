@@ -1,7 +1,7 @@
 """Schedule Romo work at controller boundaries; never interrupt a piece to serve a new request.
 
-Coordinates are never sent by themselves: once the piece is placed (or Romo did not detect it), the arm is locked, the
-piece is measured and the page shows "Envoyer X · Y · angle". Only the human's click sends FORME_PRESENTE.
+After deposit, keep the arm locked, wait for measured rest and settling, then retry fresh camera
+measurements every two seconds and send automatically once the result is stable.
 """
 
 import time
@@ -18,6 +18,10 @@ class RomoAutomation:
         self._handed = None                 # (connection, demand) whose piece is placed: waiting for the human's send
         self._faulted = False
         self._connection = getattr(link, 'connection_id', '')
+        self._next_measure = 0.0
+        self._rest_since = None
+        self._pending_case = None
+        self._sent = None
 
     def select(self, pieces):
         """Called only between runs, after a fresh observation. None means ordinary manual cell operation."""
@@ -25,11 +29,14 @@ class RomoAutomation:
         if not link.on:
             self._selection, self._correction, self._handed = None, None, None
             self._faulted = False
+            self._pending_case, self._sent, self._rest_since = None, None, None
             return None
         connection = getattr(link, 'connection_id', '')
         if connection != self._connection:
             self._connection = connection
             self._selection, self._correction, self._handed, self._faulted = None, None, None, False
+            self._pending_case, self._sent, self._rest_since = None, None, None
+            self._next_measure = 0.0
         if self._faulted:
             self.state.set_run(False)
             return False, None
@@ -38,14 +45,10 @@ class RomoAutomation:
             self.state.set_run(False)
             return False, None
         phase = state.phase
-        if self.awaiting():                 # piece placed or Romo's correction: the arm stays still until the human sends
+        if self.awaiting():
             link.bridge.motion_locked.set()
-            if phase is Phase.CORRECTION:
-                key = (connection, link.demand, state.retries)
-                if self._correction != key:
-                    self._correction = key
-                    self._offer()
             self.state.set_run(False)
+            self._offer()
             return False, None
         want = 'trash' if phase is Phase.LIBRE else SHAPES.get(state.shape) if phase is Phase.DEPOSE else None
         if want != self._selection:
@@ -92,21 +95,65 @@ class RomoAutomation:
         elif piece.conform and state is not None and state.phase is Phase.DEPOSE:
             if not result.success and delivery_ok and self.controller.retry_target is not None:
                 self.link.log('Romo automatique : prise manquée, nouvelle tentative avant toute annonce.')
-            elif not result.success or not delivery_ok:
+            elif not result.success:
                 self.fault('Prise ou dépose non confirmée : aucune pièce annoncée à Romo.')
             else:
-                self._handed = (getattr(link, 'connection_id', ''), link.demand)
-                link.bridge.motion_locked.set()
-                self.state.set_run(False)
-                self._offer()
+                if not self.awaiting():
+                    self._begin_delivery()
+
+    def delivery_pending(self):
+        link = self.link
+        return bool(link.on and link.connected and not self._faulted and link.state is not None
+                    and link.state.phase is Phase.DEPOSE)
+
+    def verify_delivery(self, piece, case):
+        """Use the whole Romo square, not the historical quarter-cell acceptance gate."""
+        self._pending_case = case
+        self._begin_delivery()
+        return False
+
+    def _begin_delivery(self):
+        link = self.link
+        self._handed = (getattr(link, 'connection_id', ''), link.demand)
+        self._rest_since = time.monotonic() if link.bridge.arm_at_rest else None
+        self._next_measure = 0.0
+        self._sent = None
+        link.bridge.motion_locked.set()
+        self.state.set_run(False)
+        link.log('Romo : dépose terminée, attente du repos et de 1 seconde de stabilisation. '
+                 'Mesure du carré complet puis envoi automatiques ; aucun clic nécessaire.')
 
     def _offer(self):
-        """Measure the piece with the arm at rest and show the coordinates on the page. Nothing is sent: a refused
-        measure only leaves the "Mesurer" button."""
         link = self.link
-        deadline = time.monotonic() + 2.0
-        while not link.bridge.arm_at_rest and time.monotonic() < deadline:
-            time.sleep(.02)
-        done, why = link.measure_offer()
-        link.log('Romo : coordonnées prêtes, vérifiez puis cliquez sur Envoyer.' if done
-                 else f'Romo : {why} Cliquez sur Mesurer quand la pièce est nette.')
+        state = link.state
+        if not self.awaiting():
+            return
+        token = (getattr(link, 'connection_id', ''), link.demand, state.phase, state.retries)
+        if token == self._sent:
+            return
+        if not link.bridge.arm_at_rest:
+            self._rest_since = None
+            return
+        now = time.monotonic()
+        if self._rest_since is None:
+            self._rest_since = now
+        if now - self._rest_since < 1.0 or now < self._next_measure:
+            return
+        link.log('Romo : mesure automatique sur images fraîches, bras au repos verrouillé.')
+        try:
+            done, why = link.measure_offer()
+            if done:
+                done, why = link.confirm_offer()
+        except Exception as error:
+            done, why = False, str(error)
+        self._next_measure = time.monotonic() + 2.0
+        if done:
+            self._sent = token
+            if self._pending_case is not None:
+                self.controller.delivered += 1
+                self.controller.case_index += 1
+                self._pending_case = None
+            link.log('Romo : FORME_PRESENTE envoyée. Mesures arrêtées ; attente de Romo, bras verrouillé.')
+        else:
+            link.log(f'Romo : mesure en attente ({why}). Nouvelle tentative dans 2 secondes, '
+                     'sans reprendre de pièce et sans abandon pour ce refus caméra.')

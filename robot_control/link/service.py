@@ -327,14 +327,23 @@ class RomoLink:
             again = None
         with self._lock:
             current = self.state
-            if current is None or not confirmable(self.offer, command.offer_id, connection, self.demand, current.phase,
+            if not self._zone_clear() or current is None or not confirmable(self.offer, command.offer_id, connection, self.demand, current.phase,
                                                   current.retries, self.clock(), frozenset(self.used), again):
                 return self._refuse("Rien envoyé : la pièce a bougé, n'est plus nette ou la mesure est trop ancienne. "
-                                    "Mesurez de nouveau.")
+                                    "Nouvelle mesure automatique à venir." if self.automation is not None else
+                                    "Rien envoyé : mesure instable ou périmée. Mesurez de nouveau.")
             self.used.add(offer.offer_id)
             self.offer, self.problem = None, None
         word = "posee" if offer.phase is Phase.DEPOSE else "corrigee"
         return self._send(" ".join([word, *map(str, offer.pose)]), offer.phase)
+
+    def confirm_offer(self) -> tuple[bool, str]:
+        """Automatic counterpart of the confirm click; use the same fresh-picture checks."""
+        with self._command_lock:
+            offer = self.offer
+            if offer is None:
+                return False, "Aucune mesure à envoyer."
+            return self._dialogue(PanelCommand(self.session, self.last_seq, "confirm", offer.offer_id))
 
     def measure_offer(self) -> tuple[bool, str]:
         """Measure the piece and show its coordinates on the page as an offer. Nothing is sent to Romo."""

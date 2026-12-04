@@ -61,6 +61,8 @@ class AutoController:
 
     def _report_delivery(self, target, case: str) -> bool:
         """Read a new observation after the runner returns; never replace a missing measurement by the target."""
+        if self.coordinator is not None and self.coordinator.delivery_pending():
+            return self.coordinator.verify_delivery(target, case)
         if not self.measure_deliveries:
             return True
         try:
@@ -303,7 +305,8 @@ class AutoController:
         if result.success:
             self.retry_target, self.retry_count = None, 0
             if target.conform and not self._report_delivery(target, case):
-                self.failed += 1
+                if self.coordinator is None or not self.coordinator.awaiting():
+                    self.failed += 1
                 if self.coordinator is not None:
                     self.coordinator.completed(target, result, False)
                 return "ran"

@@ -9,7 +9,7 @@ bras revient au repos.
 
 Après la dépose, une nouvelle image du dessus vérifie la case : une seule pièce, de la bonne forme, conforme, au centre
 de la case. La mesure va dans `robot_control_data/auto/deliveries.jsonl`, et le programme ne remplace jamais une mesure
-manquante par la cible. Avec Romo, seule une dépose confirmée permet d'annoncer la pièce (6).
+manquante par la cible. Avec Romo, ce contrôle de sous-case est remplacé par la mesure automatique du carré complet après stabilisation (6), avec reprises caméra sans abandon.
 
 ```mermaid
 flowchart TD
@@ -18,7 +18,8 @@ flowchart TD
   OCC -- oui --> PLAN["Trajet de la case :<br/>centré, + décalage X/Y,<br/>atteignable ?"]
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet raccordé<br/>et rejoué, retour au repos"]
-  JOUE --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>dans la case ?"}
+  JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
+  JOUE -- "hors Romo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>dans la case ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>dépose confirmée"]
   MESURE -- non --> NON["Non confirmée :<br/>rien annoncé"]
   class OCC,MESURE,STOP guard

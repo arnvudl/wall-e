@@ -193,13 +193,13 @@ function showRomo(){
   $('romoZone').hidden=!romo.on||!romo.zone;$('romoZone').textContent='Zone : '+(romo.zone||'');
   let info='éteint';
   if(romo.on)info=phase?(ROMO_TEXT[phase]||phase):'en attente de la connexion de Romo';
-  if(romo.on&&romo.automatic){const automaticText={LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;if(romo.awaiting)info=phase==='CORRECTION'?'non détectée : bras arrêté, vérifiez les coordonnées puis envoyez':'pièce posée, bras arrêté : vérifiez les coordonnées puis envoyez';}
+  if(romo.on&&romo.automatic){const automaticText={LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;if(romo.awaiting)info=phase==='CORRECTION'?'nouvelle mesure et envoi automatiques, bras verrouillé':'pièce déposée : stabilisation, mesure et envoi automatiques, bras verrouillé';}
   if(romo.on&&romo.shape&&phase&&phase!=='DEFAUT')info=(ROMO_SHAPES[romo.shape]||romo.shape)+' : '+info;
   if(romoSending)info+=' …';
   $('romoInfo').textContent=info;
   let primary=null,secondary=null;
   if(live&&!romo.automatic&&phase==='DEMANDEE'){primary=['Pièce disponible',()=>romoCommand('available')];secondary=['Absente',()=>romoCommand('absent')];}
-  if(live&&(phase==='DEPOSE'||phase==='CORRECTION')){
+  if(live&&!romo.automatic&&(phase==='DEPOSE'||phase==='CORRECTION')){
     if(offer){const [x,y,a]=offer.pose;primary=[`Envoyer X ${x} · Y ${y} · ${a}°`,()=>romoCommand('confirm',{offer_id:offer.id})];secondary=['Remesurer',()=>romoCommand('measure')];}
     else primary=['Mesurer',()=>romoCommand('measure')];
   }

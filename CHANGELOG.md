@@ -7,6 +7,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-12-04
 
 ### Corrigé
+- Romo : après dépose, attendre une seconde de repos mesuré, rechercher dans tout le carré et envoyer automatiquement après mesures fraîches cohérentes. Refus caméra : reprise toutes les deux secondes, sans abandon ni clic. Arrêt des mesures après envoi, verrou de zone conservé.
+
+
+### Corrigé
 - Module `link.star_tracking` restauré sur `dev` pour l’import différé d’une session antérieure au changement de branche. Ne change pas la reconnaissance native de `dev` ; redémarrage complet nécessaire après changement de branche.
 
 

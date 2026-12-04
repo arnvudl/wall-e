@@ -586,3 +586,18 @@ Documentation : `docs/README.md` (l'index), `docs/architecture/` (un schéma par
 ### Compatibilité après changement de branche (4 décembre)
 
 `link/star_tracking.py` est conservé sur `dev` pour satisfaire l’import différé du suivi d’étoile d’une session chargée avant le changement de branche. Le module produit une copie corrigée ; il ne modifie ni les pixels sources ni les couleurs hors masque. Le service natif de cette version de `dev` ne l’appelle pas : cela ne réintègre pas automatiquement les fonctions de l’autre branche. Un changement de branche exige toujours un arrêt complet puis un redémarrage de la cellule, les deux robots hors échange. Aucun angle ni coordonnée fictif n’est envoyé ; validation logicielle seulement.
+
+
+### Dépose Romo automatique et mesure différée (4 décembre)
+
+`AutoController._report_delivery` délègue à `RomoAutomation.verify_delivery` pendant une dépose Romo :
+plus de refus terminal parce que la pièce n'est pas reconnue dans le quart de case prévu. Après le trajet,
+`_begin_delivery` verrouille le bras et marque la dépose en attente. `_offer` exige une seconde de repos mesuré
+continu (toute perte du repos réinitialise ce délai), puis appelle `measure_offer` et `confirm_offer`.
+Ce dernier réutilise la seconde acquisition fraîche, les seuils de cohérence et le contrôle de zone du dialogue.
+Les sept images de chaque lot et les contraintes de forme/angle restent inchangées. Un refus est journalisé,
+puis le prochain essai commence au moins deux secondes après la fin du précédent. Aucun clic en mode automatique.
+`_sent`, la phase du dialogue et la demande empêchent une répétition ; la correction explicite de Romo autorise
+une nouvelle mesure. Le compteur de déposes est incrémenté après notification réussie, une seule fois.
+Les échecs de prise, erreurs matérielles et ruptures de liaison restent distincts des refus temporaires de vision.
+Validation : tests de temps simulé, contrôleur complet et TCP local ; aucune validation matérielle par l'agent.

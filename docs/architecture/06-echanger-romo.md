@@ -9,26 +9,30 @@ La ligne Romo s'allume sur la page, avec l'adresse et le port, demandés une foi
 aucun bouton de la page ne fait bouger le bras.
 
 Après `START`, notre bras trie les non-conformes vers la poubelle. Une `DEMANDE` attend la fin de la pièce en cours.
-Notre bras ne pose la forme demandée qu'après `ZONE_OK`. Une fois la pièce posée et la dépose confirmée (5), le bras
-est verrouillé, la pièce est mesurée et la page affiche « Envoyer X · Y · angle ». **Rien ne part sans le clic d'un humain.**
-Au clic, la pièce est mesurée une seconde fois : si elle a bougé (plus de 2 mm ou 5°), rien n'est envoyé. Romo n'obtient
-la zone (`ZONE_OK`) que si notre bras est mesuré au repos et verrouillé. Tout doute envoie `ABANDON_IA`, une seule fois :
-la zone devient « inconnue » et un humain vérifie avant de relancer les deux côtés.
+Notre bras ne pose la forme demandée qu'après `ZONE_OK`. Après le trajet de dépose, il reste verrouillé.
+Il faut un repos mesuré continu et une seconde de stabilisation avant la première mesure. La caméra cherche la
+forme dans tout le carré Romo, sans imposer son quart de case. Deux lots frais cohérents valident X/Y et angle,
+puis `FORME_PRESENTE` part automatiquement une seule fois : aucun clic « Mesurer / Envoyer » en mode automatique.
+Une mesure refusée ou instable laisse la dépose en attente ; nouvelle tentative deux secondes après la précédente.
+Aucun abandon pour ce seul refus caméra, aucune autre prise pendant l'attente. Après l'envoi, les mesures s'arrêtent
+jusqu'à une éventuelle demande de correction de Romo. Le repos mesuré, le verrou de zone, les contrôles d'angle et
+l'absence de coordonnées inventées restent exigés. Un arrêt matériel ou une rupture du dialogue reste bloquant.
+Le mode manuel, sans coordinateur, conserve ses boutons et sa confirmation.
 
 ```mermaid
 flowchart TD
   LIBRE["LIBRE : tri des<br/>non-conformes"] -- "DEMANDE,forme" --> DISPO{"Forme conforme<br/>sur le tapis ?"}
   DISPO -- "non : FORME_ABSENTE" --> LIBRE
   DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : poser la forme<br/>(4, 5), puis bras verrouillé"]
-  POSE --> MES["Mesure caméra<br/>repère du point rouge"]
-  MES --> CLIC{"Clic « Envoyer »<br/>et 2e mesure identique ?"}
+  POSE --> MES["Repos + stabilisation 1 s<br/>mesure du carré complet"]
+  MES --> CLIC{"2 lots frais cohérents ?"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
   ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>ZONE_LIBRE → ACK"]
   RZ -- "PIECE_NON_DETECTEE<br/>(sans bouger notre bras)" --> MES
   RZ --> LIBRE
-  CLIC -- non --> DEF["ABANDON_IA<br/>défaut, zone inconnue"]
-  ZONE -- non --> DEF
+  CLIC -- "non : attendre 2 s" --> MES
+  ZONE -- non --> DEF["ABANDON_IA<br/>défaut, zone inconnue"]
   class CLIC,ZONE,DEF guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
 ```

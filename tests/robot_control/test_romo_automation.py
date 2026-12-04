@@ -21,6 +21,10 @@ class Link:
         self.offers.append(self.state)
         return True, ''
 
+    def confirm_offer(self):
+        self.state = State(Phase.ATTENTE_RESERVATION, self.state.shape)
+        return True, ''
+
     def _send(self, text, phase):
         self.sent.append(text)
         return True, ''
@@ -90,27 +94,28 @@ def test_failed_requested_pick_never_announces_a_piece():
     assert link.bridge.motion_locked.is_set()
 
 
-def test_placed_piece_pauses_the_arm_and_shows_coordinates_without_sending():
+def test_placed_piece_waits_for_settling_then_sends_automatically():
     auto, link, running = setup()
     link.state = State(Phase.DEPOSE, 'TRIANGLE')
     auto.completed(piece(), SimpleNamespace(success=True, stopped=False), True)
-    assert link.offers == [link.state] and link.sent == []
+    assert link.offers == [] and link.sent == []
     assert link.bridge.motion_locked.is_set() and running[-1] is False
     assert auto.awaiting()
-    assert auto.select([piece()]) == (False, None)                 # no other triangle taken while waiting
-    assert link.offers == [link.state] and link.sent == []
+    auto._rest_since -= 2
+    assert auto.select([piece()]) == (False, None)
+    assert len(link.offers) == 1 and link.state.phase is Phase.ATTENTE_RESERVATION
+    auto.select([piece()])
+    assert len(link.offers) == 1
 
 
-def test_correction_measures_once_shows_it_and_keeps_the_arm_still():
+def test_correction_sends_automatically_and_keeps_arm_still():
     auto, link, _ = setup()
     link.state = State(Phase.CORRECTION, 'ETOILE', retries=1)
     assert auto.select([piece(shape='star')]) == (False, None)
+    auto._rest_since -= 2
     assert auto.select([piece(shape='star')]) == (False, None)
-    assert link.offers == [link.state] and link.sent == []
+    assert len(link.offers) == 1 and link.state.phase is Phase.ATTENTE_RESERVATION
     assert link.bridge.motion_locked.is_set()
-    link.state = State(Phase.CORRECTION, 'ETOILE', retries=2)      # a second PIECE_NON_DETECTEE: measured again
-    auto.select([piece(shape='star')])
-    assert len(link.offers) == 2
 
 
 def test_next_demand_is_not_paused_by_the_previous_piece():
@@ -168,7 +173,8 @@ def test_missed_requested_pick_is_retried_before_any_fault(tmp_path, monkeypatch
     assert link.sent == [] and cell.retry_target is not None
     runner.fail.clear()
     cell.turn()
-    assert len(runner.calls) == 2 and len(link.offers) == 1 and link.sent == []
+    assert len(runner.calls) == 2 and len(link.offers) == 0 and link.sent == []
+    assert cell.coordinator.awaiting()
 
 
 def test_occupied_romo_cell_is_a_fault_not_a_silent_wait(tmp_path, monkeypatch):
@@ -183,3 +189,91 @@ def test_occupied_romo_cell_is_a_fault_not_a_silent_wait(tmp_path, monkeypatch):
     link.state = State(Phase.DEPOSE, 'TRIANGLE')
     assert cell.turn() == 'stopped'
     assert runner.calls == [] and link.sent == ['defaut']
+
+
+def test_automatic_delivery_waits_then_retries_and_sends_once(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr('robot_control.link.automation.time.monotonic', lambda: now[0])
+    auto, link, running = setup()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    link.confirm_offer = lambda: (setattr(link, 'state', State(Phase.ATTENTE_RESERVATION, 'TRIANGLE')) or (True, ''))
+    outcomes = iter([(False, 'pas encore nette'), (True, '')])
+    def measure():
+        link.offers.append(link.state)
+        return next(outcomes)
+    link.measure_offer = measure
+    auto.completed(piece(), SimpleNamespace(success=True, stopped=False), False)
+    assert not auto._faulted and not link.sent and not link.offers
+    now[0] = 1.1
+    auto.select([])
+    assert len(link.offers) == 1 and not auto._faulted
+    now[0] = 2.0
+    auto.select([])
+    assert len(link.offers) == 1
+    now[0] = 3.2
+    auto.select([])
+    assert link.state.phase is Phase.ATTENTE_RESERVATION
+    now[0] = 8.0
+    auto.select([])
+    assert len(link.offers) == 2 and running[-1] is False
+
+
+def test_delivery_does_not_measure_until_continuous_measured_rest(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr('robot_control.link.automation.time.monotonic', lambda: now[0])
+    auto, link, _ = setup()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    link.bridge.arm_at_rest = False
+    auto.completed(piece(), SimpleNamespace(success=True, stopped=False))
+    now[0] = 3.0
+    auto.select([])
+    assert not link.offers
+    link.bridge.arm_at_rest = True
+    auto.select([])
+    assert not link.offers
+
+
+def test_real_controller_skips_quarter_cell_gate_after_romo_drop(tmp_path, monkeypatch):
+    from tests.robot_control.test_auto import controller, piece as info
+    world = [info(1, (.10, -.10), shape='triangle')]
+    cell, runner, state = controller(tmp_path, monkeypatch, world)
+    link = Link()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    cell.coordinator = RomoAutomation(link, cell, state)
+    cell.measure_deliveries = True
+    monkeypatch.setattr('robot_control.auto.controller.pieces_in_cell', lambda *args: False)
+    original = cell.look
+    def look(*args, **kwargs):
+        assert not kwargs.get('delivery'), 'old quarter-cell measurement must not run'
+        return original(*args, **kwargs)
+    cell.look = look
+    cell.turn()
+    assert cell.coordinator.awaiting() and not cell.coordinator._faulted
+    assert cell.failed == 0 and not link.sent
+    cell.coordinator._rest_since -= 2
+    cell.turn()
+    assert len(runner.calls) == 1 and cell.delivered == 1
+
+
+def test_unstable_confirmation_retries_without_announcing_or_fault(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr('robot_control.link.automation.time.monotonic', lambda: now[0])
+    auto, link, _ = setup()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    confirmations = []
+    def confirm():
+        confirmations.append(True)
+        if len(confirmations) == 1:
+            return False, 'pièce encore en mouvement'
+        link.state = State(Phase.ATTENTE_RESERVATION, 'TRIANGLE')
+        return True, ''
+    link.confirm_offer = confirm
+    auto.completed(piece(), SimpleNamespace(success=True, stopped=False))
+    now[0] = 1.1
+    auto.select([])
+    assert len(confirmations) == 1 and not auto._faulted and not link.sent
+    now[0] = 3.2
+    auto.select([])
+    assert len(confirmations) == 2 and link.state.phase is Phase.ATTENTE_RESERVATION
+    auto.select([])
+    assert len(confirmations) == 2

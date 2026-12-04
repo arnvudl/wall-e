@@ -92,3 +92,9 @@ Les valeurs ci-dessus sont des **exemples**, pas des mesures. `closed_reading` =
 
 « Geometry » orienté pièce (pointe du triangle, côté plat de l'hexagone) et l'approche sans SmolVLA : plan à venir, pas codé.
 La fermeture lente n'a été testée que sans le bras (tests automatiques).
+
+### Mesure Romo automatique après dépose
+
+- [x] Reprises caméra, stabilisation au repos et envoi sans clic testés en logiciel.
+- [ ] Après arrêt coordonné des deux robots, fermer puis relancer complètement la cellule.
+- [ ] Tester une dépose : stabilisation 1 s, refus éventuel puis reprise 2 s, un seul FORME_PRESENTE reçu par Pierre. Aucun nouveau mouvement avant libération de zone.
