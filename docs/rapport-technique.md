@@ -581,3 +581,8 @@ Documentation : `docs/README.md` (l'index), `docs/architecture/` (un schéma par
 20. J. O'Rourke, A. Aggarwal, S. Maddila, M. Baldwin. An optimal algorithm for finding minimal enclosing triangles. *Journal of Algorithms*,
     7(2):258-269, 1986.
 21. C. T. Zahn, R. Z. Roskies. Fourier descriptors for plane closed curves. *IEEE Transactions on Computers*, C-21(3):269-281, 1972.
+
+
+### Compatibilité après changement de branche (4 décembre)
+
+`link/star_tracking.py` est conservé sur `dev` pour satisfaire l’import différé du suivi d’étoile d’une session chargée avant le changement de branche. Le module produit une copie corrigée ; il ne modifie ni les pixels sources ni les couleurs hors masque. Le service natif de cette version de `dev` ne l’appelle pas : cela ne réintègre pas automatiquement les fonctions de l’autre branche. Un changement de branche exige toujours un arrêt complet puis un redémarrage de la cellule, les deux robots hors échange. Aucun angle ni coordonnée fictif n’est envoyé ; validation logicielle seulement.

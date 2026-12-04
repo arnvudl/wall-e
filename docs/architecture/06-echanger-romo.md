@@ -63,3 +63,8 @@ enregistrements du 23/11.
 - Le tri orchestré par Romo n'a pas été essayé avec les deux robots : seulement en simulation (8).
 - La précision réelle de l'angle n'est pas mesurée : il faut un essai caméra seule sur gabarit (0, 15, 30, 45°, 3° au plus).
 - Le triangle est refusé environ 1 fois sur 10 en simulation : sa pointe est ambiguë.
+
+
+### Compatibilité après changement de branche (4 décembre)
+
+`link/star_tracking.py` est conservé sur `dev` pour satisfaire l’import différé du suivi d’étoile d’une session chargée avant le changement de branche. Le module produit une copie corrigée ; il ne modifie ni les pixels sources ni les couleurs hors masque. Le service natif de cette version de `dev` ne l’appelle pas : cela ne réintègre pas automatiquement les fonctions de l’autre branche. Un changement de branche exige toujours un arrêt complet puis un redémarrage de la cellule, les deux robots hors échange. Aucun angle ni coordonnée fictif n’est envoyé ; validation logicielle seulement.

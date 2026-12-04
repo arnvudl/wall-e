@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-04
 
+### Corrigé
+- Module `link.star_tracking` restauré sur `dev` pour l’import différé d’une session antérieure au changement de branche. Ne change pas la reconnaissance native de `dev` ; redémarrage complet nécessaire après changement de branche.
+
+
 ### Ajouté
 - **Plongée selon la distance à la base** (demande d'Arnaud) : deux réglages de la page, « Dive from » (`dive_from_mm`,
   100 à 400 mm, 200 par défaut) et « Dive / 100 mm » (`dive_per_100mm`, 0 à 15 mm, **0 par défaut : rien ne change**).
