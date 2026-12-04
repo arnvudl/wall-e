@@ -601,3 +601,22 @@ puis le prochain essai commence au moins deux secondes après la fin du précéd
 une nouvelle mesure. Le compteur de déposes est incrémenté après notification réussie, une seule fois.
 Les échecs de prise, erreurs matérielles et ruptures de liaison restent distincts des refus temporaires de vision.
 Validation : tests de temps simulé, contrôleur complet et TCP local ; aucune validation matérielle par l'agent.
+
+
+### Allègement ciblé de l’attente Romo (4 décembre)
+
+Le profilage de sept captures locales confirme le coût des appels répétés à `analyse` et au recalage ArUco.
+`AutoController.turn` court-circuite désormais la vision de prise quand `RomoAutomation.awaiting()` est vrai :
+seuls la mesure Romo à sa cadence, l’actualisation de la vue brute et les compteurs continuent. Dès qu’une nouvelle
+prise est autorisée, une observation complète est recalculée ; aucune ancienne cible n’est réutilisée.
+`camera_pose.validate_frame` partage la validation par image entre le service et la validation finale du lot.
+Un lot déjà invalide s’arrête immédiatement ; une mesure acceptée requiert toujours sept images neuves et les mêmes
+contrôles de centre/angle. Les refus multiples listent jusqu’à quatre formes et leurs X/Y relatifs au carré.
+La variable `_correction` devenue inutilisée est retirée du coordinateur, sans suppression de fichiers.
+
+Commande sans caméra, bras ni réseau : `python scripts/profile_vision.py <dossier-capture>` ; options `--scene`,
+`--shape`, `--rounds`. Référence locale : `outputs/diagnostic-vision/tim-20261204-085553-d70e56`.
+Sur trois répétitions après échauffement : étoile-1 refusée dès image 1, calcul médian 0,4079 s pour sept images
+contre 0,0581 s pour une ; même refus. Rond-1 accepté : 0,4123 s contre 0,4119 s, sept images analysées dans les deux
+cas. Ces temps excluent l’acquisition des images, le GPU et les mouvements ; ils ne constituent pas une mesure du
+cycle réel ni une preuve que les tremblements sont résolus. Aucun réglage caméra ou moteur changé.

@@ -38,3 +38,5 @@ vérifiable, qu'on peut tester sans le bras.
 - Le repère de Romo est le point rouge ([06-echanger-romo](architecture/06-echanger-romo.md)).
 
 Après dépose Romo, un refus caméra entraîne une nouvelle mesure deux secondes plus tard, sans abandon ni nouvelle prise. Les mesures cessent après l’envoi ; le bras reste verrouillé pour laisser la zone à Romo.
+
+Pour limiter les calculs, la vision de prise est suspendue pendant la mesure de dépose Romo. Un lot caméra déjà invalide s’arrête dès la première image qui le prouve ; une mesure valide conserve les sept images. Les refus détaillent les objets comptés, sans ajouter un affichage permanent.

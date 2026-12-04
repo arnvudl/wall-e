@@ -210,6 +210,14 @@ class AutoController:
             self._triangle_note = triangle_note
             self.state.log(f"Triangle : visée {'au centre' if not self.triangle_aim else 'vers la pointe (' + str(self.triangle_aim) + ')'} ; "
                            f"correction du poignet {'activée (expérimentale)' if self.triangle_roll else 'désactivée (modèle seul)' }.")
+        if self.coordinator is not None and self.coordinator.awaiting():
+            # The deposited piece is measured by Romo's own path. Do not detect feed pieces again.
+            self.coordinator.select([])
+            image = self.source.snapshot()
+            self.state.save_view(image, image)
+            self.state.set(status="en attente", current=None, queue=[],
+                           delivered=self.delivered, trashed=self.trashed, failed=self.failed)
+            return "stopped"
         image, pieces = self.look()
         queue = self.queue_of(pieces)
         target = next_piece(queue, self.attempts)

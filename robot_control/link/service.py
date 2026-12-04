@@ -88,7 +88,9 @@ def camera_measure(log: Callable[[str], None] | None = None) -> Measure:
             picture = to_measure_picture(rgb)
             camera_pose.check_resolution((picture.shape[1], picture.shape[0]), (nominal.width, nominal.height))
             camera = camera_pose.camera_from_picture(picture, nominal, stored.layout)
-            frames.append(camera_pose.detect_pieces(picture, empty, camera, origin))
+            detected = camera_pose.detect_pieces(picture, empty, camera, origin)
+            camera_pose.validate_frame(detected, shape, origin, len(frames) + 1)
+            frames.append(detected)
         proposal = camera_pose.pose_from_detections(frames, shape, origin)
         if log is not None:
             log(f"Mesure caméra {shape} : {camera_pose.command_line(proposal)} ; {camera_pose.angle_note(proposal)}")

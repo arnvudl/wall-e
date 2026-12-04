@@ -24,7 +24,7 @@ flowchart TD
   LIBRE["LIBRE : tri des<br/>non-conformes"] -- "DEMANDE,forme" --> DISPO{"Forme conforme<br/>sur le tapis ?"}
   DISPO -- "non : FORME_ABSENTE" --> LIBRE
   DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : poser la forme<br/>(4, 5), puis bras verrouillé"]
-  POSE --> MES["Repos + stabilisation 1 s<br/>mesure du carré complet"]
+  POSE --> MES["Repos + stabilisation 1 s<br/>mesure du carré complet<br/>refus dès image invalide"]
   MES --> CLIC{"2 lots frais cohérents ?"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
@@ -72,3 +72,7 @@ enregistrements du 23/11.
 ### Compatibilité après changement de branche (4 décembre)
 
 `link/star_tracking.py` est conservé sur `dev` pour satisfaire l’import différé du suivi d’étoile d’une session chargée avant le changement de branche. Le module produit une copie corrigée ; il ne modifie ni les pixels sources ni les couleurs hors masque. Le service natif de cette version de `dev` ne l’appelle pas : cela ne réintègre pas automatiquement les fonctions de l’autre branche. Un changement de branche exige toujours un arrêt complet puis un redémarrage de la cellule, les deux robots hors échange. Aucun angle ni coordonnée fictif n’est envoyé ; validation logicielle seulement.
+
+### Calcul utile seulement
+
+Une image contenant zéro, plusieurs pièces ou une mauvaise forme suffit déjà à refuser le lot : la mesure interrompt alors l’analyse des images restantes. Une mesure valide exige toujours sept images. Le message indique les formes et X/Y locaux des objets comptés (quatre au plus), sans calcul d’un second affichage. La file de prise n’est plus réanalysée pendant l’attente de mesure après dépose ; la vue brute reste actualisée.

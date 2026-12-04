@@ -14,8 +14,7 @@ class RomoAutomation:
         self.link, self.controller, self.state = link, controller, state
         link.automation = self
         self._selection = None
-        self._correction = None
-        self._handed = None                 # (connection, demand) whose piece is placed: waiting for the human's send
+        self._handed = None                 # (connection, demand) whose piece is placed: automatic measure/send pending
         self._faulted = False
         self._connection = getattr(link, 'connection_id', '')
         self._next_measure = 0.0
@@ -27,14 +26,14 @@ class RomoAutomation:
         """Called only between runs, after a fresh observation. None means ordinary manual cell operation."""
         link = self.link
         if not link.on:
-            self._selection, self._correction, self._handed = None, None, None
+            self._selection, self._handed = None, None
             self._faulted = False
             self._pending_case, self._sent, self._rest_since = None, None, None
             return None
         connection = getattr(link, 'connection_id', '')
         if connection != self._connection:
             self._connection = connection
-            self._selection, self._correction, self._handed, self._faulted = None, None, None, False
+            self._selection, self._handed, self._faulted = None, None, False
             self._pending_case, self._sent, self._rest_since = None, None, None
             self._next_measure = 0.0
         if self._faulted:
@@ -67,7 +66,7 @@ class RomoAutomation:
         return running, want
 
     def awaiting(self):
-        """True while coordinates wait for the human's send: our piece is placed, or Romo asked for a correction."""
+        """True while our deposited piece awaits automatic coordinates or Romo requested a correction."""
         link = self.link
         state = link.state
         if not link.on or self._faulted or state is None:

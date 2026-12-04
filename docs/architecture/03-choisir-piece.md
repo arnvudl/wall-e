@@ -1,6 +1,6 @@
 # 3 · Choisir la pièce
 
-À chaque tour, la file d'attente reprend les pièces vues (2). Une pièce déjà dans la zone d'échange ou dans la poubelle
+Hors attente de mesure Romo, à chaque tour, la file d'attente reprend les pièces vues (2). Une pièce déjà dans la zone d'échange ou dans la poubelle
 est faite : elle sort de la file. Les autres attendent, la plus proche du bras en premier. Une pièce ratée autant de fois
 que le réglage « essais » (2 par défaut) est mise de côté pour ne pas bloquer les autres ; « Effacer le journal » la
 remet dans la file. Après un raté, le bras ne reprend que la même pièce, retrouvée à 6 cm près. Sinon il s'arrête et
@@ -12,15 +12,17 @@ Trois façons de choisir la cible :
 - **poubelle** : les non-conformes, l'une après l'autre.
 
 Quand Romo est actif, c'est lui qui décide (6) : il impose « poubelle » en phase `LIBRE` et la forme demandée en phase
-`DEPOSE`. Dans les autres phases, notre bras attend.
+`DEPOSE`. Dans les autres phases, notre bras attend. Après dépose ou pendant une correction, le contrôleur actualise seulement la vue brute et les compteurs ; il ne recalcule plus la file ni la vision de prise. La mesure dédiée Romo continue selon sa cadence (6).
 
 ```mermaid
 flowchart TD
-  PIECES["Pièces vues (2)"] --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
+  ATTENTE{"Dépose Romo<br/>en attente de mesure ?"} -- oui --> REPOS["Mesure dédiée (6)<br/>vue brute, sans vision de prise"]
+  ATTENTE -- non --> PIECES["Pièces vues (2)"]
+  PIECES --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
   FILE --> MODE{"Qui choisit ?"}
-  MODE -- page --> PAGE["normal · forme demandée<br/>· poubelle"]
+  MODE -- "page : normal, forme, poubelle" --> MIS
   MODE -- "Romo actif" --> ROMO["LIBRE → poubelle<br/>DEPOSE → forme demandée<br/>sinon : on attend"]
-  PAGE --> MIS{"Mise de côté ?<br/>essais max atteints"}
+  MIS{"Mise de côté ?<br/>essais max atteints"}
   ROMO --> MIS
   MIS -- non --> CIBLE["Cible + case de sa forme"]
   CIBLE --> MARCHE{"Marche ?"}

@@ -277,3 +277,15 @@ def test_unstable_confirmation_retries_without_announcing_or_fault(monkeypatch):
     assert len(confirmations) == 2 and link.state.phase is Phase.ATTENTE_RESERVATION
     auto.select([])
     assert len(confirmations) == 2
+
+
+def test_waiting_camera_does_not_analyse_feed_again(tmp_path, monkeypatch):
+    from tests.robot_control.test_auto import controller
+    cell, _, state = controller(tmp_path, monkeypatch, [])
+    link = Link()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    cell.coordinator = RomoAutomation(link, cell, state)
+    cell.coordinator.completed(piece(), SimpleNamespace(success=True, stopped=False))
+    monkeypatch.setattr(cell, 'look', lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError('redundant feed analysis')))
+    cell.turn()
+    assert cell.coordinator.awaiting()

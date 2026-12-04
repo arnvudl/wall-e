@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-04
 
+### Modifié
+- Calculs Romo : ne plus réanalyser la zone de prise pendant l’attente de mesure ; actualiser la vue brute. Arrêter un lot dès une image invalide, sans réduire les sept images exigées pour accepter. Refus multiples : formes et X/Y locaux dans le message. Variable inutilisée retirée ; script de comparaison hors matériel `scripts/profile_vision.py`.
+
+
 ### Corrigé
 - Romo : après dépose, attendre une seconde de repos mesuré, rechercher dans tout le carré et envoyer automatiquement après mesures fraîches cohérentes. Refus caméra : reprise toutes les deux secondes, sans abandon ni clic. Arrêt des mesures après envoi, verrou de zone conservé.
 

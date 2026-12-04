@@ -133,6 +133,21 @@ def _direction(angles: Sequence[float], period: float) -> tuple[float, float]:
     return mean % period, float(gaps.max())
 
 
+def validate_frame(frame: Sequence[Detection], requested: str,
+                   origin_mm: tuple[float, float], number: int) -> None:
+    """Reject an unusable picture before processing the rest of the batch; no weaker acceptance rule."""
+    if len(frame) != 1:
+        details = []
+        for item in frame[:4]:
+            x, y = np.asarray(item.centre_mat_mm) - np.asarray(origin_mm)
+            details.append(f"{item.shape or 'inconnue'} X={x:.0f} Y={y:.0f} mm")
+        suffix = ' ; objets : ' + ', '.join(details) if details else ''
+        raise MeasureRefused(f"image {number} : {len(frame)} pièce(s) dans le carré au lieu d'une seule{suffix}")
+    shape = SHAPES[requested]
+    if frame[0].shape != shape:
+        raise MeasureRefused(f"image {number} : forme vue {frame[0].shape}, forme demandée {shape}")
+
+
 def pose_from_detections(frames: Sequence[Sequence[Detection]], requested: str,
                          origin_mm: tuple[float, float]) -> Proposal:
     """`frames`: what each picture shows in Romo's square. `requested`: Romo's name of the shape (ETOILE, ROND...)."""
@@ -140,10 +155,7 @@ def pose_from_detections(frames: Sequence[Sequence[Detection]], requested: str,
     if len(frames) != PICTURES:
         raise MeasureRefused(f"{len(frames)} images au lieu de {PICTURES}")
     for number, frame in enumerate(frames, start=1):
-        if len(frame) != 1:
-            raise MeasureRefused(f"image {number} : {len(frame)} pièce(s) dans le carré au lieu d'une seule")
-        if frame[0].shape != shape:
-            raise MeasureRefused(f"image {number} : forme vue {frame[0].shape}, forme demandée {shape}")
+        validate_frame(frame, requested, origin_mm, number)
     centres = np.array([frame[0].centre_mat_mm for frame in frames], float)
     centre = np.median(centres, axis=0)
     spread = float(np.linalg.norm(centres - centre, axis=1).max())

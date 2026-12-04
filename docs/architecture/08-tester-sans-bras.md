@@ -40,3 +40,5 @@ flowchart TD
   ni le vrai Romo ni le vrai réseau.
 - Gemini consomme du crédit (clé `GEMINI_API_KEY` dans l'environnement, plafond local de 0,50 $). Il reste à essayer
   avec de vrais déplacements de caméra.
+
+Profilage hors matériel : `python scripts/profile_vision.py <dossier-capture>` compare le calcul complet et l’arrêt sur refus sur les mêmes images ; aucune acquisition ni inférence GPU n’est mesurée.
