@@ -212,6 +212,17 @@ def raise_path(orders, release: int, height_m: float, kinematics, ramp_up: int |
     return orders
 
 
+MAX_LOWER_MM = 30.0
+
+
+def dive_mm(lower_mm: float, radius_mm: float, dive_from_mm: float, dive_per_100mm: float) -> float:
+    """How far (mm) to lower the target posture for a piece `radius_mm` from the arm's base: the constant `lower_mm`, plus
+    `dive_per_100mm` mm for every 100 mm beyond `dive_from_mm` (the farther from the base, the deeper), capped at MAX_LOWER_MM.
+    A slope of 0 gives `lower_mm` alone (the behaviour before the dive)."""
+    extra = dive_per_100mm * max(0.0, radius_mm - dive_from_mm) / 100.0
+    return float(min(MAX_LOWER_MM, max(0.0, lower_mm + extra)))
+
+
 def lower_posture(target4, state6, height_m: float, kinematics, max_change: float = 12.0) -> np.ndarray:
     """The target posture (shoulder_pan, shoulder_lift, elbow_flex, wrist_flex) changed so that the gripper tip it describes is `height_m` lower.
 

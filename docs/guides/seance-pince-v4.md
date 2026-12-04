@@ -13,7 +13,7 @@ On compare **avant / après** avec le même nombre d'essais. Rien de ce qui suit
 ```powershell
 cd <dossier du projet>
 git fetch
-git checkout andrej/pince-v4
+git checkout dev
 .venv\Scripts\python.exe -m pytest -q
 ```
 

@@ -23,6 +23,8 @@ const TIPS = {
   caseCircle: 'Case de la zone d\'échange où va tout cercle conforme.',
   gripperSpeed: 'Vitesse de la pince, de 0,2 à 1 (1 = les ordres du modèle, sans limite). En dessous, la pince ferme et ouvre plus doucement : sa cible avance au plus de 6 unités × cette valeur par pas. Agit à la prise comme à la dépose. Non testé sur le bras.',
   gripperForce: 'Force de la pince, de 20 à 100 %. 100 % = la limite de couple que LeRobot règle déjà (jamais plus). Plus bas = serrage plus doux, mais la pièce peut glisser. Écrit dans le moteur de la pince, une fois à chaque changement. Non testé sur le bras.',
+  diveFrom: 'Début de la plongée, en mm de la base du bras (100 à 400, 200 par défaut) : au-delà de cette distance, la pièce est visée plus bas (voir Dive / 100 mm).',
+  divePer100: 'Plongée, en mm par 100 mm au-delà de « Dive from » (0 à 15, 0 = éteint) : plus la pièce est loin de la base, plus la posture cible est abaissée, en plus de Grasp lower, 30 mm au plus en tout. Jamais essayé sur le bras : à essayer seul.',
   graspLower: 'Descente de la cible, en mm (0 à 30) : la posture cible donnée au modèle est abaissée de cette valeur (le bras est visé plus bas au moment de la prise), sans déplacement latéral. 0 = comme le traducteur la donne. À utiliser si le bras ferme la pince au-dessus de la pièce ; les mesures du 17 novembre ne montraient pas de prise trop haute, commencez par 3 à 5 mm. Prochaine pièce.',
   carryLift: 'Hauteur de transport, en cm (0 à 6) : pendant le trajet vers la case ou la poubelle, la pièce passe plus haut que sur le trajet enregistré, puis redescend exactement au point de dépose. 0 = trajet enregistré tel quel. Utile quand la pièce frôle les autres (cases 1-2 et 2-2). Prochaine dépose.',
   triangleAim: 'Visée du triangle (0 à 1, par pas de 0,05) : 0 = le modèle vise le centre du triangle ; 1 = la pointe PRINCIPALE (le sommet entre les deux côtés égaux) ; 0,5 = à mi-chemin. Si la caméra n\'est pas sûre de la pointe principale, la visée reste au centre. Expérimental : c\'est une aide, pas une garantie de saisir par la pointe. Prochaine pièce.',
@@ -66,7 +68,7 @@ function fill(settings) {
   $('maxAttempts').value=settings.max_attempts??$('maxAttempts').value;
   $('gripperSpeed').value=settings.gripper_speed??$('gripperSpeed').value;$('gripperForce').value=settings.gripper_force??$('gripperForce').value;
   $('erase').checked=settings.erase??$('erase').checked;$('crosscheck').checked=settings.crosscheck??$('crosscheck').checked;$('stars').checked=settings.stars??$('stars').checked;$('triangleRoll').checked=settings.triangle_roll??$('triangleRoll').checked;
-  $('graspLower').value=settings.grasp_lower??$('graspLower').value;$('carryLift').value=settings.carry_lift??$('carryLift').value;$('triangleAim').value=settings.triangle_aim??$('triangleAim').value;
+  $('graspLower').value=settings.grasp_lower??$('graspLower').value;$('diveFrom').value=settings.dive_from_mm??$('diveFrom').value;$('divePer100').value=settings.dive_per_100mm??$('divePer100').value;$('carryLift').value=settings.carry_lift??$('carryLift').value;$('triangleAim').value=settings.triangle_aim??$('triangleAim').value;
   $('dropDx').value=settings.drop_dx_mm??0;$('dropDy').value=settings.drop_dy_mm??0;
   $('graspTimeout').value=settings.grasp_timeout??$('graspTimeout').value;
   $('closeS').value=settings.close_s??$('closeS').value;$('retreatLift').value=settings.retreat_lift??$('retreatLift').value;$('oneGrip').checked=settings.one_grip??$('oneGrip').checked;
@@ -84,7 +86,7 @@ for (const [slider, number] of [['noise','noiseNumber']]) {
   $(slider).oninput=()=>{$(number).value=$(slider).value;edit();};
   $(number).oninput=()=>{$(slider).value=$(number).value;edit();};
 }
-for(const id of ['closeS','inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','triangleAim','dropDx','dropDy','retreatLift','oneGrip','graspCheck','stiffArm','finishGrasp',...Object.values(CASE_IDS)]) $(id).onchange=edit;
+for(const id of ['closeS','inference','numSteps','nearNoise','horizon','threshold','maxAttempts','graspTimeout','speed','exchangeSpeed','trashSpeed','gripperSpeed','gripperForce','erase','crosscheck','stars','triangleRoll','carryLift','graspLower','diveFrom','divePer100','triangleAim','dropDx','dropDy','retreatLift','oneGrip','graspCheck','stiffArm','finishGrasp',...Object.values(CASE_IDS)]) $(id).onchange=edit;
 $('resetDropOffset').onclick=()=>{$('dropDx').value=$('dropDy').value=0;edit();};
 $('standardTriangle').onclick=()=>{$('triangleAim').value=0;$('triangleRoll').checked=false;edit();};
 $('tolerance').onchange=()=>{readTolerance();edit();};$('tolerance').oninput=readTolerance;
@@ -106,7 +108,7 @@ $('tuningForm').onsubmit=async event=>{
                   speed:Number($('speed').value),horizon:Number($('horizon').value),threshold:Number($('threshold').value),
                   exchange_speed:Number($('exchangeSpeed').value),trash_speed:Number($('trashSpeed').value),max_attempts:Number($('maxAttempts').value),
                   drop_dx_mm:Number($('dropDx').value),drop_dy_mm:Number($('dropDy').value),
-                  grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,stars:$('stars').checked,triangle_roll:$('triangleRoll').checked,carry_lift:Number($('carryLift').value),grasp_lower:Number($('graspLower').value),triangle_aim:Number($('triangleAim').value),tolerance:Number($('tolerance').value)/100,
+                  grasp_timeout:Number($('graspTimeout').value),gripper_speed:Number($('gripperSpeed').value),gripper_force:Number($('gripperForce').value),erase:$('erase').checked,crosscheck:$('crosscheck').checked,stars:$('stars').checked,triangle_roll:$('triangleRoll').checked,carry_lift:Number($('carryLift').value),grasp_lower:Number($('graspLower').value),dive_from_mm:Number($('diveFrom').value),dive_per_100mm:Number($('divePer100').value),triangle_aim:Number($('triangleAim').value),tolerance:Number($('tolerance').value)/100,
                   close_s:Number($('closeS').value),retreat_lift:Number($('retreatLift').value),one_grip:$('oneGrip').checked,grasp_check:$('graspCheck').checked,stiff_arm:$('stiffArm').checked,finish:$('finishGrasp').value,
                   cases:Object.fromEntries(Object.entries(CASE_IDS).map(([shape,id])=>[shape,$(id).value]))};
   if($('progressive').checked&&!$('nearNoise').value.trim()){feedback('Renseignez le Near-target noise.',true);return;}

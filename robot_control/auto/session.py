@@ -19,9 +19,29 @@ import numpy as np
 
 from robot_control.auto.controller import RunResult
 from robot_control.link.panel import arm_is_at_rest
-from robot_control.target.drops import lower_posture
+from robot_control.target.drops import dive_mm, lower_posture
 from robot_control.target.finish import DEFAULT_FINISH_MODE
 from robot_control.target.grasp_roll import roll_candidates, snap_roll
+
+
+ARM_BASE_FILE = Path(__file__).resolve().parents[2] / "calibration" / "twin" / "arm_base.json"
+_ARM_BASE: list = []
+
+
+def _base_radius_mm(aim_xy) -> float | None:
+    """Horizontal distance (mm) from the arm's base (calibration/twin/arm_base.json, mat frame) to the aimed point, or None
+    when the calibration cannot be read (then only the constant « Grasp lower » applies)."""
+    if not _ARM_BASE:
+        try:
+            base = json.loads(ARM_BASE_FILE.read_text(encoding="utf-8"))
+            _ARM_BASE.append((float(base["x_m"]), float(base["y_m"])))
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+    try:
+        dx, dy = float(aim_xy[0]) - _ARM_BASE[0][0], float(aim_xy[1]) - _ARM_BASE[0][1]
+    except (TypeError, ValueError, IndexError):
+        return None
+    return float(np.hypot(dx, dy) * 1000.0)
 
 
 class Bridge:
@@ -223,18 +243,24 @@ class SessionLoop:
         prepared = getattr(piece, 'prepared_drop', None)
         kwargs = {} if prepared is None else {'prepared_drop': prepared}
         self.trial, self.scene = self.builder(obs_frame, self.wants_target, piece.task, case, aim, **kwargs)
-        lower = float(self.runtime.snapshot()['settings'].get('grasp_lower', 0.0)) if self.runtime is not None else 0.0
+        settings = self.runtime.snapshot()['settings'] if self.runtime is not None else {}
+        radius = _base_radius_mm(aim)                                  # distance of the aimed point from the arm's base
+        constant = float(settings.get('grasp_lower', 0.0))
+        lower = constant if radius is None else dive_mm(constant, radius, float(settings.get('dive_from_mm', 200.0)),
+                                                        float(settings.get('dive_per_100mm', 0.0)))
         started_target = None if getattr(self.trial, "target", None) is None else [round(float(v), 2) for v in np.asarray(self.trial.target).ravel()]
-        if lower > 0 and getattr(self.trial, "target", None) is not None:     # « Grasp lower »: aim lower than the translator says
+        if lower > 0 and getattr(self.trial, "target", None) is not None:     # « Grasp lower » and the dive: aim lower than the translator says
             from robot_control.target.trial import _kinematics
 
             self.trial.target = lower_posture(self.trial.target, np.asarray(obs_frame["observation.state"], np.float32), lower / 1000.0, _kinematics())
-            self.log(f"Posture cible abaissée de {lower:g} mm.")
+            where = "" if radius is None else f" (pièce à {radius:.0f} mm de la base)"
+            self.log(f"Posture cible abaissée de {lower:g} mm{where}.")
         if self.recorder is not None and self.recorder.active:        # what this approach was about, for reading the recording afterwards
             self.recorder.note({"event": "piece", "shape": getattr(piece, "shape", None), "conform": getattr(piece, "conform", None), "case": case,
                                 "centre_mm": [round(float(v) * 1000, 1) for v in piece.centre_m], "aim_mm": [round(float(v) * 1000, 1) for v in aim],
                                 "target_posture": started_target, "target_posture_used": None if getattr(self.trial, "target", None) is None else
-                                [round(float(v), 2) for v in np.asarray(self.trial.target).ravel()], "grasp_lower_mm": lower})
+                                [round(float(v), 2) for v in np.asarray(self.trial.target).ravel()], "grasp_lower_mm": round(lower, 2),
+                                "base_radius_mm": None if radius is None else round(radius, 1)})
         base = getattr(piece, "roll_base", None)                      # a triangle's roll, if asked on the page (grasp_roll.py)
         self.roll_candidates = None if base is None else roll_candidates(base)
         self._roll_gap = 0.0

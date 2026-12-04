@@ -6,7 +6,18 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-04
 
+### Ajouté
+- **Plongée selon la distance à la base** (demande d'Arnaud) : deux réglages de la page, « Dive from » (`dive_from_mm`,
+  100 à 400 mm, 200 par défaut) et « Dive / 100 mm » (`dive_per_100mm`, 0 à 15 mm, **0 par défaut : rien ne change**).
+  Au-delà de « Dive from », la posture cible est abaissée de « Dive / 100 mm » par 100 mm, en plus de « Grasp lower »,
+  30 mm au plus (`target/drops.py`, `dive_mm`). La descente et la distance sont notées dans l'enregistrement
+  (`grasp_lower_mm`, `base_radius_mm`). Jamais essayé sur le bras.
+- `tests/test_doc_links.py` : `pytest` échoue si un lien vers un document du dépôt est mort (Markdown de `README.md`,
+  `AGENTS.md`, `CHANGELOG.md`, `communication/`, `docs/`, et chemins `docs/…` cités dans le code).
+
 ### Modifié
+- La branche de travail `andrej/pince-v4` s'appelle maintenant **`dev`** (sur ce PC et sur GitHub). `main` n'est mis à
+  jour que sur demande d'Arnaud.
 - **Documentation rangée par processus** ([ADR-003](docs/adr/ADR-003-documentation-par-processus.md), validé par Arnaud) :
   `docs/README.md` (index d'une page) et `docs/architecture/00-carte.md` à `08-tester-sans-bras.md`, un schéma Mermaid de
   10 cases au plus par processus, écrit d'après le code, avec ses fichiers sources et ce qui n'est pas validé sur le bras.
@@ -19,10 +30,6 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Règle ajoutée à `AGENTS.md` : un commit qui change un processus met à jour son fichier `docs/architecture/` dans le même commit.
 - Statut d'ADR-001 mis à jour (« en partie réalisé ») ; `historique-idees.md` : tri des non-conformes et côté plat de
   l'hexagone codés.
-
-### Ajouté
-- `tests/test_doc_links.py` : `pytest` échoue si un lien vers un document du dépôt est mort (Markdown de `README.md`,
-  `AGENTS.md`, `CHANGELOG.md`, `communication/`, `docs/`, et chemins `docs/…` cités dans le code).
 
 ## 2026-12-03
 
