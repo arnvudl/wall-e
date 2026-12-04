@@ -19,7 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet raccordé<br/>et rejoué, retour au repos"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "hors Romo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>dans la case ?"}
+  JOUE -- "hors Romo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>dépose confirmée"]
   MESURE -- non --> NON["Non confirmée :<br/>rien annoncé"]
   class OCC,MESURE,STOP guard
@@ -38,3 +38,5 @@ rectangle d'échange configuré). Il n'est plus envoyé à Romo : Romo reçoit l
 
 **Non validé** : la précision du lâcher centré n'est mesurée que par la cinématique du bras, pas sur le tapis. Le réglage
 X/Y n'a pas été calé en séance.
+
+Hors Romo, une validation opérateur de la prise reste reconnue lors du contrôle de cette dépose : une seule pièce de la forme attendue doit être identifiée dans la case. Une mauvaise forme ou plusieurs pièces restent refusées. L’événement de dépose indique `operator_validated`.

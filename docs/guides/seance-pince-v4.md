@@ -104,3 +104,8 @@ La fermeture lente n'a été testée que sans le bras (tests automatiques).
 - [x] Reprise de vision différée, absence non terminale et remise à zéro séparée : tests logiciels.
 - [ ] Après arrêt coordonné puis redémarrage : vérifier le bouton des compteurs et les messages de mesure.
 - [ ] Vérifier avec Pierre la réception de FORME_ABSENTE après ZONE_OK, puis une nouvelle demande sans redémarrage.
+
+### Validation manuelle
+
+- [x] Validation ciblée et archivage d’image exact testé sans matériel.
+- [ ] Après arrêt coordonné puis redémarrage : sur une pièce refusée, cliquer « Valider conforme », puis lancer son mode ou attendre la demande Romo. Vérifier la dépose et la mention opérateur ; revalider après un raté si nécessaire.

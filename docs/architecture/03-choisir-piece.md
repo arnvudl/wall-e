@@ -19,7 +19,7 @@ flowchart TD
   ATTENTE{"Dépose Romo<br/>en attente de mesure ?"} -- oui --> REPOS["Mesure dédiée (6)<br/>vue brute, sans vision de prise"]
   ATTENTE -- non --> PIECES["Pièces vues (2)"]
   PIECES --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
-  FILE --> MODE{"Qui choisit ?"}
+  FILE --> MODE{"Qui choisit ?<br/>validation opérateur possible"}
   MODE -- "page : normal, forme, poubelle" --> MIS
   MODE -- "Romo actif" --> ROMO["LIBRE → poubelle<br/>DEPOSE → forme demandée<br/>absente : observer 6 s<br/>sinon : on attend"]
   MIS{"Mise de côté ?<br/>essais max atteints"}
@@ -44,3 +44,7 @@ n'a été essayé qu'en simulation.
 Après une prise ratée, si la pièce réservée disparaît ou n’est plus reconnue conforme, Romo attend jusqu’à six secondes de nouvelles observations. Si elle revient, la reprise utilise ses nouvelles coordonnées. Sinon `FORME_ABSENTE` termine la demande et notre bras attend la suivante ; une pièce non conforme n’est pas jetée au milieu de cette demande.
 
 Le bouton « Remettre les compteurs à zéro » remet déposées/jetées/échecs à zéro au prochain tour, après l’essai en cours. Il ne remet ni les essais par pièce ni l’ordre des cases à zéro et n’efface aucun journal.
+
+### Corriger une conformité à la main
+
+Une ligne non conforme, de forme connue et en attente propose « Valider conforme ». Le clic n’émet pas de commande de marche. L’image exacte, la boîte de la pièce, le verdict et les motifs originaux sont conservés dans `robot_control_data/auto/manual-validations/` (JPEG et `labels.jsonl`, hors Git). Au prochain tour, seule une pièce unique de même forme/couleur à moins de 10 mm est validée pour une prise ; l’autorisation expire au bout de 30 secondes et ne survit pas à un redémarrage. Un déplacement ou une ambiguïté exige un nouveau clic. La prise utilise les coordonnées actuelles et les verrous habituels ; le journal distingue la validation opérateur. Les seuils de conformité et SmolVLA restent inchangés : pas d’apprentissage automatique en ligne.

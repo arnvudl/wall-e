@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-04
 
+### Ajouté
+- « Valider conforme » pour une pièce connue, non conforme et en attente : correction opérateur limitée à une prise, correspondance fraîche unique à 10 mm, expiration 30 s. Image exacte et verdict initial archivés localement pour de futurs exemples ; aucun apprentissage ou démarrage automatique.
+
+
 ### Corrigé
 - Romo : après une pièce réservée non retrouvée, observer six secondes au lieu d’abandonner immédiatement ; si indisponibilité persistante ou prises récupérables épuisées, `FORME_ABSENTE@` puis attente d’une autre demande, bras au repos confirmé. Messages caméra explicites en français.
 

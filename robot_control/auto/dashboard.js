@@ -126,8 +126,8 @@ $('tuningForm').onsubmit=async event=>{
 
 async function post(path, body) {
   try{const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Commande refusée.');}
-  catch(error){$('msg').textContent=error.message;if(romo&&romo.on){romoError=error.message;showRomo();}}
+    if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Commande refusée.');return true;}
+  catch(error){$('msg').textContent=error.message;if(romo&&romo.on){romoError=error.message;showRomo();}return false;}
 }
 // ON / OFF. OFF: the gripper lets go and the arm goes back to its start pose. ON: the modes below can be used.
 let powerOn=false;
@@ -167,6 +167,13 @@ for (const camera of OTHERS) {
 layout();
 
 $('resetStats').onclick=()=>post('/reset-stats',{});
+$('queue').onclick=async event=>{
+  const button=event.target.closest('[data-validate]');if(!button)return;
+  button.disabled=true;
+  const ok=await post('/validate-piece',{n:Number(button.dataset.validate),observation_id:button.dataset.observation});
+  if(ok)$('msg').textContent='Conformité validée pour la prochaine prise. Image conservée ; aucun apprentissage automatique.';
+  else button.disabled=false;
+};
 $('clearLog').onclick=()=>post('/clear-log',{});
 
 // Romo: one line, one main button that changes with the dialogue. Hidden when the page has no Romo link (twin).
@@ -310,7 +317,7 @@ async function tick(){
     showRecording(s.recording);
     if(s.status==='marche'&&!powerOn)setPower(true);          // the arm is working: the page must not say OFF
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
-    $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
+    $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.manual?'validée opérateur':p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}${!p.conform&&p.shape&&p.observation_id&&p.etat==='attend'?`<button class="validate-piece" data-validate="${p.n}" data-observation="${encodeURIComponent(p.observation_id)}" title="Confirmer cette pièce conforme pour sa prochaine prise, sans démarrer le bras.">Valider conforme</button>`:''}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');
     const out=s.rejected||[];$('rejectedBox').hidden=!out.length;$('rejected').textContent=out.map(r=>`(${r.x_mm}, ${r.y_mm}) mm : ${r.reason}`).join('\n');
     if(s.updated!==lastImage){lastImage=s.updated;topView.src='/view.jpg?'+Math.floor(s.updated*10);}

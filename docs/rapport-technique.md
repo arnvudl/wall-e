@@ -638,3 +638,21 @@ fois au début d’un tour et remet seulement ses compteurs déposées/jetées/�
 finit avant ce tour, l’index de case et les limites de tentatives restent conservés ; aucun enregistrement n’est
 effacé et aucune commande de marche n’est émise. Les messages de mesure donnent la cause en français, les X/Y des
 objets multiples et les seuils de stabilité, sans multiplier les calculs. Validation logicielle uniquement.
+
+
+### Validation manuelle de conformité (4 décembre)
+
+`POST /validate-piece` accepte uniquement le numéro et l’identifiant d’observation affichés. La file courante doit
+encore contenir cette pièce non conforme, de forme connue et en attente ; l’image de `comparison_snapshot` doit avoir
+exactement le même identifiant. Une requête périmée, en cours de prise ou répétée est refusée. Le serveur conserve
+le JPEG original, le verdict/motifs initiaux, le centre tapis et la boîte pixel avec `operator_conform=true` dans
+`manual-validations/labels.jsonl` ; aucune image n’est envoyée à un service externe. Les 32 dernières demandes servent
+de boîte de réception locale. Le contrôleur ne considère que les demandes postérieures à son démarrage et datant
+de 30 secondes au plus. Une correspondance unique de même forme/couleur dans un rayon de 10 mm crée une copie validée
+de la détection fraîche, sans modifier la détection source ni les seuils. L’autorisation est consommée avant un essai,
+y compris raté : revalider si une nouvelle correction est nécessaire. Les duplicatas proches sont consommés ensemble.
+Une pièce manquante ou ambiguë annule la correction, pas le verrou de zone. La validation n’est pas un bouton de marche
+et ne force ni portée, ni nombre d’essais, ni réservation Romo. Ces exemples sont destinés à un examen ultérieur ;
+aucun apprentissage en ligne ou entraînement SmolVLA n’est ajouté. Tests sans matériel seulement.
+
+La validation de la prise est également portée au contrôle de sa dépose hors Romo : la conformité manuelle dispense seulement de rejuger le même verdict, jamais de retrouver une unique pièce de la bonne forme dans la case. L’événement conserve `operator_validated`.

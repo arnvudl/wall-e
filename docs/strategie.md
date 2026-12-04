@@ -42,3 +42,5 @@ Après dépose Romo, un refus caméra entraîne une nouvelle mesure deux seconde
 Pour limiter les calculs, la vision de prise est suspendue pendant la mesure de dépose Romo. Un lot caméra déjà invalide s’arrête dès la première image qui le prouve ; une mesure valide conserve les sept images. Les refus détaillent les objets comptés, sans ajouter un affichage permanent.
 
 Une pièce réservée perdue par la vision est recherchée pendant six secondes avant d’être signalée indisponible à Pierre, sans abandonner la session. Le bouton de remise à zéro des compteurs est indépendant du journal et des limites de tentatives.
+
+Un opérateur peut valider une pièce refusée pour sa prochaine prise. L’image et le verdict initial sont gardés comme exemples ; les critères automatiques ne changent pas et aucun réentraînement ne se déclenche.

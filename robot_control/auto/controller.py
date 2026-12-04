@@ -11,12 +11,13 @@ The loop only runs while the page (or the terminal) says "marche". "Arrêter" le
 from __future__ import annotations
 
 import time
+import copy
 import numpy as np
 from dataclasses import dataclass
 from typing import Callable
 
 from robot_control.auto.queue import Attempts, next_piece, waiting_pieces
-from robot_control.auto.state import AutoState, annotate
+from robot_control.auto.state import AutoState, annotate, read_json
 from robot_control.target.conformity import analyse, WORK_AREA_M
 from robot_control.target.crosscheck import confirm
 from robot_control.auto.delivery import delivery_measurement, pieces_in_cell
@@ -57,6 +58,9 @@ class AutoController:
         self.measure_deliveries = measure_deliveries
         self.drop_offsets_mm = (0., 0.)
         self._triangle_note = None
+        self._manual_started = time.time()
+        self._manual_seen = set()
+        self._manual_pending = {}
         self.coordinator = None                 # optional Romo scheduler, called only at task boundaries
 
     def _report_delivery(self, target, case: str) -> bool:
@@ -67,7 +71,8 @@ class AutoController:
             return True
         try:
             _, pieces = self.look(delivery=True)
-            event = delivery_measurement(pieces, case, target.shape, self.scene, camera=self.source.top_camera)
+            event = delivery_measurement(pieces, case, target.shape, self.scene, camera=self.source.top_camera,
+                                         operator_validated=bool(getattr(target, "manual_validation", None)))
         except Exception as error:
             event = delivery_measurement([], case, target.shape, self.scene)
             event["reason"] = f"mesure indisponible : {error}"
@@ -162,6 +167,30 @@ class AutoController:
         self.rejected = rejected[:6]                    # what was seen but not taken for a piece, with the reason (page: « Écartées »)
         return image, pieces
 
+    def _manual_conformity(self, pieces):
+        """One short-lived operator correction, matched to a unique fresh detection, never a global threshold."""
+        now = time.time()
+        for event in read_json(self.state.folder / 'manual-validations.json', {}).get('requests', []):
+            if event['id'] not in self._manual_seen:
+                self._manual_seen.add(event['id'])
+                if self._manual_started <= event['created'] <= now:
+                    self._manual_pending[event['id']] = event
+        result = list(pieces)
+        for key, event in list(self._manual_pending.items()):
+            candidates = [(i, p) for i, p in enumerate(result)
+                          if p.shape == event['shape'] and p.colour == event['colour']
+                          and np.linalg.norm(np.asarray(p.centre_m) * 1000 - [event['x_mm'], event['y_mm']]) <= 10]
+            if now - event['created'] > 30 or len(candidates) != 1:
+                self._manual_pending.pop(key)
+                self.state.log('Validation opérateur non appliquée : pièce déplacée, absente ou ambiguë. Validez de nouveau.')
+                continue
+            index, piece = candidates[0]
+            piece = copy.copy(piece)
+            piece.conform, piece.reasons = True, []
+            piece.manual_validation = key
+            result[index] = piece
+        return result
+
     def queue_of(self, pieces: list) -> list:
         """The pieces still to move, numbered 1, 2, 3 in the order they will be taken (what the page draws)."""
         queue = waiting_pieces(pieces, self.scene, self.source.base_xy)
@@ -177,7 +206,12 @@ class AutoController:
     def publish(self, image, pieces, queue, current=None) -> None:
         abandoned = {p.number for p in pieces if self.attempts.abandoned(p.centre_m)}
         self.state.save_view(annotate(image, pieces, current.number if current else None, abandoned), image, pieces=pieces)
+        observed = self.state.comparison_snapshot()
         self.state.set(queue=[{"n": p.number, "label": p.label, "conform": p.conform, "raisons": p.reasons,
+                               "shape": p.shape, "colour": p.colour,
+                               "observation_id": None if observed is None else observed["image_id"],
+                               "manual": bool(getattr(p, "manual_validation", None)),
+                               "bbox_px": [*np.asarray(p.outline_px).min(0).tolist(), *np.asarray(p.outline_px).max(0).tolist()],
                                "x_mm": round(p.centre_m[0] * 1000), "y_mm": round(p.centre_m[1] * 1000),
                                "etat": "abandonnée" if p.number in abandoned else ("en cours" if current and p.number == current.number else "attend")}
                               for p in queue],
@@ -223,6 +257,7 @@ class AutoController:
                            delivered=self.delivered, trashed=self.trashed, failed=self.failed)
             return "stopped"
         image, pieces = self.look()
+        pieces = self._manual_conformity(pieces)
         queue = self.queue_of(pieces)
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
@@ -312,6 +347,13 @@ class AutoController:
                 target.grasp_xy = tuple(float(v) for v in centre + self.triangle_aim * (tip - centre))
                 self.state.log(f"Visée du triangle : {self.triangle_aim:g} du centre vers la pointe principale.")
         attempt = self.retry_count + 1 if self.retry_target is not None else 1
+        manual = getattr(target, 'manual_validation', None)
+        if manual:
+            for key, event in list(self._manual_pending.items()):
+                if (event['shape'], event['colour']) == (target.shape, target.colour) and np.linalg.norm(
+                        np.asarray(target.centre_m) * 1000 - [event['x_mm'], event['y_mm']]) <= 10:
+                    self._manual_pending.pop(key)
+            self.state.log(f'{target.label} : conforme validée par l’opérateur pour cette prise ; critères automatiques inchangés.')
         result = self.runner.run(target, case)
         self._record_attempt(target, case, attempt, result)
         if result.success:

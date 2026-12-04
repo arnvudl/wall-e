@@ -76,10 +76,10 @@ def pieces_in_cell(pieces, scene: dict, case: str):
             and zone["y"][0]-1e-9 <= p.centre_m[1] <= zone["y"][1]+1e-9]
 
 
-def delivery_measurement(pieces, case: str, shape: str, scene: dict, camera=None) -> dict:
+def delivery_measurement(pieces, case: str, shape: str, scene: dict, camera=None, operator_validated: bool = False) -> dict:
     centre = cell_centres(scene["zones"]["exchange"], 2, 2)[case]
     found = pieces_in_cell(pieces, scene, case)
-    valid = len(found) == 1 and found[0].shape == shape and found[0].conform
+    valid = len(found) == 1 and found[0].shape == shape and (found[0].conform or operator_validated)
     measured = np.asarray(found[0].centre_m, float) if valid else None
     world_outline = None
     if valid and camera is not None:
@@ -112,7 +112,7 @@ def delivery_measurement(pieces, case: str, shape: str, scene: dict, camera=None
             "frame_id": FRAME_ID, "units": "mm", "target_mm": {"x": round(float(centre[0]*1000),1), "y": round(float(centre[1]*1000),1)},
             "measured_mm": None if measured is None else {"x": round(float(measured[0]*1000),1), "y": round(float(measured[1]*1000),1)},
             "error_mm": None if measured is None else round(float(np.linalg.norm(measured-centre)*1000),1),
-            "measurement_valid": bool(valid), "measurement_source": "top_camera_estimate",
+            "measurement_valid": bool(valid), "operator_validated": operator_validated, "measurement_source": "top_camera_estimate",
             "exchange_frame_id": EXCHANGE_FRAME_ID,
             "exchange_origin_mat_mm": {'x':round(float(origin[0]*1000),1),'y':round(float(origin[1]*1000),1)},
             "exchange_size_mm": {'x':round(float(np.ptp(zone['x'])*1000),1),'y':round(float(np.ptp(zone['y'])*1000),1)},
