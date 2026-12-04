@@ -6,6 +6,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-04
 
+### Corrigé
+- Caméras ouvertes par `so101` (photos, contrôle des caméras) : le format MJPG est demandé après la taille d'image, comme LeRobot, car DirectShow peut l'annuler en silence quand la taille change (trois C270 en USB 2.0 non compressées saturent le bus). Testé sans matériel seulement ; le mode auto passait déjà par LeRobot.
+
 ### Ajouté
 - « Valider conforme » pour une pièce connue, non conforme et en attente : correction opérateur limitée à une prise, correspondance fraîche unique à 10 mm, expiration 30 s. Image exacte et verdict initial archivés localement pour de futurs exemples ; aucun apprentissage ou démarrage automatique.
 

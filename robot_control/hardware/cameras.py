@@ -34,9 +34,10 @@ def open_camera(index: int, width: int = config.CAMERA_WIDTH, height: int = conf
         pass
     backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
     capture = cv2.VideoCapture(index, backend)
-    capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*FOURCC))
     capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+    # Last: with DirectShow a size change can silently drop the pixel format (LeRobot sets it last for the same reason).
+    capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*FOURCC))
     return capture
 
 
