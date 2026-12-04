@@ -6,6 +6,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-04
 
+### Corrigé
+- Romo : après une pièce réservée non retrouvée, observer six secondes au lieu d’abandonner immédiatement ; si indisponibilité persistante ou prises récupérables épuisées, `FORME_ABSENTE@` puis attente d’une autre demande, bras au repos confirmé. Messages caméra explicites en français.
+
+### Ajouté
+- Bouton de remise à zéro des compteurs déposées/jetées/échecs, sans effacer l’historique ni réinitialiser les limites d’essais ou l’index de case ; traitement après la tâche en cours.
+
+
 ### Modifié
 - Calculs Romo : ne plus réanalyser la zone de prise pendant l’attente de mesure ; actualiser la vue brute. Arrêter un lot dès une image invalide, sans réduire les sept images exigées pour accepter. Refus multiples : formes et X/Y locaux dans le message. Variable inutilisée retirée ; script de comparaison hors matériel `scripts/profile_vision.py`.
 

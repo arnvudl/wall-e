@@ -358,7 +358,7 @@ class RomoLink:
         try:
             pose = self._measured(shape, after)
         except Exception as error:  # noqa: BLE001 - any doubt: nothing is sent
-            return self._refuse(f"Mesure refusée : {error}")
+            return self._refuse(f"Mesure en attente : {error}" if self.automation is not None else f"Mesure refusée : {error}")
         with self._lock:
             if self.state != state or self.demand != demand:
                 return False, "Le dialogue a changé pendant la mesure."

@@ -21,7 +21,7 @@ flowchart TD
   PIECES --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
   FILE --> MODE{"Qui choisit ?"}
   MODE -- "page : normal, forme, poubelle" --> MIS
-  MODE -- "Romo actif" --> ROMO["LIBRE → poubelle<br/>DEPOSE → forme demandée<br/>sinon : on attend"]
+  MODE -- "Romo actif" --> ROMO["LIBRE → poubelle<br/>DEPOSE → forme demandée<br/>absente : observer 6 s<br/>sinon : on attend"]
   MIS{"Mise de côté ?<br/>essais max atteints"}
   ROMO --> MIS
   MIS -- non --> CIBLE["Cible + case de sa forme"]
@@ -40,3 +40,7 @@ cercle `case_2_2`. Non conforme : poubelle.
 
 **Non validé** : deux pièces de même forme vont dans la même case (empilement possible). Le choix imposé par Romo
 n'a été essayé qu'en simulation.
+
+Après une prise ratée, si la pièce réservée disparaît ou n’est plus reconnue conforme, Romo attend jusqu’à six secondes de nouvelles observations. Si elle revient, la reprise utilise ses nouvelles coordonnées. Sinon `FORME_ABSENTE` termine la demande et notre bras attend la suivante ; une pièce non conforme n’est pas jetée au milieu de cette demande.
+
+Le bouton « Remettre les compteurs à zéro » remet déposées/jetées/échecs à zéro au prochain tour, après l’essai en cours. Il ne remet ni les essais par pièce ni l’ordre des cases à zéro et n’efface aucun journal.

@@ -522,3 +522,40 @@ def test_every_try_is_written_to_the_journal_of_tries_with_its_attempt_number(tm
     assert [(l["attempt"], l["outcome"]) for l in lines] == [(1, "ratee"), (2, "prise")]
     assert lines[0]["reason"] == "pince rouverte sans pièce" and lines[1]["camera"] == "pièce partie"
     assert lines[0]["distance_mm"] > 0 and lines[0]["x_mm"] == 100.0
+
+
+def test_reset_stats_preserves_history_attempts_and_destination(tmp_path, monkeypatch):
+    loop, runner, state = controller(tmp_path, monkeypatch, [])
+    loop.delivered, loop.trashed, loop.failed, loop.case_index = 4, 2, 3, 5
+    loop.attempts.failed((.1, -.1))
+    state.log('historique conservé')
+    state.request_stats_reset()
+    loop.turn()
+    assert (loop.delivered, loop.trashed, loop.failed) == (0, 0, 0)
+    assert loop.case_index == 5 and loop.attempts.count((.1, -.1)) == 1
+    assert any('historique conservé' in line for line in state.data['log'])
+    loop.delivered = 1
+    loop.turn()
+    assert loop.delivered == 1
+
+
+def test_stats_reset_endpoint_does_not_change_control_or_clear_log(tmp_path):
+    import json, threading, urllib.request
+    from robot_control.auto.web import serve
+    from robot_control.auto.state import AutoState
+    state = AutoState(tmp_path)
+    state.set_run(False)
+    state.log('conservé')
+    before = state.control_file.read_bytes()
+    server = serve(tmp_path, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f'http://127.0.0.1:{server.server_address[1]}/reset-stats'
+        request = urllib.request.Request(url, data=b'{}', headers={'Content-Type':'application/json'})
+        with urllib.request.urlopen(request) as response:
+            assert response.status == 200
+        assert state.take_stats_reset() and not state.take_stats_reset()
+        assert state.control_file.read_bytes() == before and not state.take_clear()
+    finally:
+        server.shutdown()
+        server.server_close()

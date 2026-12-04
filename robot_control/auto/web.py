@@ -107,7 +107,7 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/vision-compare', '/vision-compare/cancel', '/romo'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/reset-stats', '/vision-compare', '/vision-compare/cancel', '/romo'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -153,6 +153,12 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None):
                         else:
                             current = {**current, 'decision': body['action']}
                         write_json(folder / 'record.json', current)
+                    return self._json(200, {})
+                if self.path == '/reset-stats':
+                    if body:
+                        raise ValueError('La remise à zéro attend un objet JSON vide.')
+                    with control_lock:
+                        write_json(folder / 'stats-reset.json', {'request': str(time.time_ns())})
                     return self._json(200, {})
                 if self.path == '/clear-log':
                     with control_lock:

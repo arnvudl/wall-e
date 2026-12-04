@@ -289,3 +289,26 @@ def test_waiting_camera_does_not_analyse_feed_again(tmp_path, monkeypatch):
     monkeypatch.setattr(cell, 'look', lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError('redundant feed analysis')))
     cell.turn()
     assert cell.coordinator.awaiting()
+
+
+def test_reserved_triangle_missing_once_does_not_abort(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr('robot_control.link.automation.time.monotonic', lambda: now[0])
+    auto, link, _ = setup()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    assert auto.select([]) == (False, 'triangle')
+    assert not link.sent and not auto._faulted
+    now[0] = 2.0
+    assert auto.select([piece()]) == (True, 'triangle')
+    assert not link.sent
+
+
+def test_reserved_triangle_stays_missing_notifies_pierre_after_grace(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr('robot_control.link.automation.time.monotonic', lambda: now[0])
+    auto, link, _ = setup()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    auto.select([])
+    now[0] = 6.1
+    auto.select([])
+    assert link.sent == ['prise_ratee'] and not auto._faulted

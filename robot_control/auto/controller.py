@@ -186,6 +186,10 @@ class AutoController:
 
     def turn(self) -> str:
         """One decision. Returns "idle" (nothing to take), "ran" or "stopped"."""
+        if self.state.take_stats_reset():
+            self.delivered, self.trashed, self.failed = 0, 0, 0
+            self.state.set(delivered=0, trashed=0, failed=0)
+            self.state.log("Compteurs remis à zéro : déposées, jetées et échecs.")
         if self.state.take_clear():                         # « Effacer le journal » on the page: set-aside pieces are tried again
             self.attempts = Attempts(self.attempts.maximum)
             self.retry_target, self.retry_count = None, 0

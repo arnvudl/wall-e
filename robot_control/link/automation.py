@@ -21,6 +21,7 @@ class RomoAutomation:
         self._rest_since = None
         self._pending_case = None
         self._sent = None
+        self._missing_since = None
 
     def select(self, pieces):
         """Called only between runs, after a fresh observation. None means ordinary manual cell operation."""
@@ -29,12 +30,14 @@ class RomoAutomation:
             self._selection, self._handed = None, None
             self._faulted = False
             self._pending_case, self._sent, self._rest_since = None, None, None
+            self._missing_since = None
             return None
         connection = getattr(link, 'connection_id', '')
         if connection != self._connection:
             self._connection = connection
             self._selection, self._handed, self._faulted = None, None, False
             self._pending_case, self._sent, self._rest_since = None, None, None
+            self._missing_since = None
             self._next_measure = 0.0
         if self._faulted:
             self.state.set_run(False)
@@ -58,10 +61,23 @@ class RomoAutomation:
                             and not self.controller.attempts.abandoned(p.centre_m) for p in pieces)
             link._send('dispo' if available else 'absente', phase)
         running = phase in (Phase.LIBRE, Phase.DEPOSE)
-        if phase is Phase.DEPOSE and not any(p.conform and p.shape == want
-                                             and not self.controller.attempts.abandoned(p.centre_m) for p in pieces):
-            self.fault('La pièce réservée est introuvable : aucune prise aux anciennes coordonnées.')
-            running = False
+        if phase is Phase.DEPOSE:
+            available = any(p.conform and p.shape == want
+                            and not self.controller.attempts.abandoned(p.centre_m) for p in pieces)
+            if not available:
+                running = False
+                link.bridge.motion_locked.set()
+                if self._missing_since is None:
+                    self._missing_since = time.monotonic()
+                    link.log(f'Romo : {state.shape} non retrouvé conforme sur cette image. '
+                             'Le bras attend ; nouvelles observations pendant 6 secondes, sans utiliser les anciennes coordonnées.')
+                elif time.monotonic() - self._missing_since >= 6.0:
+                    self._unavailable('Pièce toujours absente, non conforme ou déjà écartée après les échecs.')
+            else:
+                self._missing_since = None
+                link.bridge.motion_locked.clear()
+        else:
+            self._missing_since = None
         self.state.set_run(running)
         return running, want
 
@@ -94,11 +110,26 @@ class RomoAutomation:
         elif piece.conform and state is not None and state.phase is Phase.DEPOSE:
             if not result.success and delivery_ok and self.controller.retry_target is not None:
                 self.link.log('Romo automatique : prise manquée, nouvelle tentative avant toute annonce.')
+            elif not result.success and delivery_ok and getattr(result, 'retryable', False):
+                self._unavailable('Nombre maximal de prises atteint, la pince n’a pas confirmé la pièce.')
             elif not result.success:
                 self.fault('Prise ou dépose non confirmée : aucune pièce annoncée à Romo.')
             else:
                 if not self.awaiting():
                     self._begin_delivery()
+
+    def _unavailable(self, reason):
+        link = self.link
+        self.state.set_run(False)
+        link.bridge.motion_locked.set()
+        if not link.bridge.arm_at_rest:
+            self.fault('Retour du bras au repos non confirmé : impossible de terminer la demande.')
+            return
+        link.log(f'Romo : {reason} FORME_ABSENTE envoyé à Pierre ; attente de sa prochaine demande, sans redémarrage.')
+        done, why = link._send('prise_ratee', link.state.phase)
+        if not done:
+            self.fault(f'Impossible de prévenir Pierre : {why}')
+        self.controller.retry_target, self.controller.retry_count = None, 0
 
     def delivery_pending(self):
         link = self.link

@@ -87,6 +87,7 @@ class AutoState:
         self._idle.set()
         self._writer: threading.Thread | None = None
         self.save_errors = 0                 # state.json writes refused by Windows (skipped, never fatal)
+        self._stats_reset_seen = None
         self._comparison = None
         self.folder = Path(folder)
         self.keep_lines = keep_lines
@@ -108,6 +109,16 @@ class AutoState:
     @property
     def clear_file(self) -> Path:
         return self.folder / "clear.json"
+
+    def request_stats_reset(self) -> None:
+        write_json(self.folder / 'stats-reset.json', {'request': str(time.time_ns())})
+
+    def take_stats_reset(self) -> bool:
+        token = read_json(self.folder / 'stats-reset.json', {}).get('request')
+        if token is None or token == self._stats_reset_seen:
+            return False
+        self._stats_reset_seen = token
+        return True
 
     def request_clear(self) -> None:
         """The page's « Effacer le journal »: the controller wipes the log and forgets the pieces it had set aside."""

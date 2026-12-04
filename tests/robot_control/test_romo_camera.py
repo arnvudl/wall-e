@@ -176,7 +176,7 @@ def test_a_failed_read_is_refused_and_the_camera_is_released():
 
 def test_count_refusal_identifies_only_local_candidates():
     frame = [Detection('triangle', (458.8, -142.8), 90), Detection('hexagon', (488.8, -122.8), 0)]
-    with pytest.raises(MeasureRefused, match='triangle.*X=20.*Y=30.*hexagon.*X=50.*Y=50'):
+    with pytest.raises(MeasureRefused, match='triangle.*X=20.*Y=30.*hexagone.*X=50.*Y=50'):
         pose_from_detections([frame] * 7, 'TRIANGLE', ORIGIN)
 
 

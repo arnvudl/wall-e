@@ -23,7 +23,7 @@ Le mode manuel, sans coordinateur, conserve ses boutons et sa confirmation.
 flowchart TD
   LIBRE["LIBRE : tri des<br/>non-conformes"] -- "DEMANDE,forme" --> DISPO{"Forme conforme<br/>sur le tapis ?"}
   DISPO -- "non : FORME_ABSENTE" --> LIBRE
-  DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : poser la forme<br/>(4, 5), puis bras verrouillé"]
+  DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : prise et dépose<br/>ou absence après 6 s<br/>puis bras verrouillé"]
   POSE --> MES["Repos + stabilisation 1 s<br/>mesure du carré complet<br/>refus dès image invalide"]
   MES --> CLIC{"2 lots frais cohérents ?"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle"]
@@ -76,3 +76,7 @@ enregistrements du 23/11.
 ### Calcul utile seulement
 
 Une image contenant zéro, plusieurs pièces ou une mauvaise forme suffit déjà à refuser le lot : la mesure interrompt alors l’analyse des images restantes. Une mesure valide exige toujours sept images. Le message indique les formes et X/Y locaux des objets comptés (quatre au plus), sans calcul d’un second affichage. La file de prise n’est plus réanalysée pendant l’attente de mesure après dépose ; la vue brute reste actualisée.
+
+### Pièce réservée non retrouvée
+
+Une observation manquante après une prise ratée ne déclenche plus de défaut immédiat. Le bras se verrouille pendant six secondes d’observations ; si la pièce redevient conforme, la reprise est autorisée sur ses coordonnées actuelles. Si elle reste absente/non conforme/écartée, `FORME_ABSENTE@` est envoyé uniquement bras au repos, puis phase `ATTENTE_DEMANDE` sans mouvement. Après le maximum de prises récupérables ratées, même notification. Pierre doit accepter ce message après `ZONE_OK` et envoyer une nouvelle demande. Les défauts matériels, arrêts et retour au repos non confirmé restent terminaux. Les messages caméra décrivent désormais la cause : objet absent, objets multiples et positions locales, position ou orientation instable, pointe/côtés illisibles, repères masqués.

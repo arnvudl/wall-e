@@ -158,7 +158,7 @@ def test_three_pictures_without_an_angle_are_refused(shape, name):
 
 
 def test_five_angles_that_disagree_are_still_refused():
-    with pytest.raises(MeasureRefused, match="ne concordent pas"):
+    with pytest.raises(MeasureRefused, match="Orientation pas encore stable"):
         pose_from_detections(frames("hexagon", [10, None, 10, 10, None, 10, 22]), "HEXAGONE", ORIGIN)
 
 

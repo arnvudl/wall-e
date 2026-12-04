@@ -620,3 +620,21 @@ Sur trois répétitions après échauffement : étoile-1 refusée dès image 1, 
 contre 0,0581 s pour une ; même refus. Rond-1 accepté : 0,4123 s contre 0,4119 s, sept images analysées dans les deux
 cas. Ces temps excluent l’acquisition des images, le GPU et les mouvements ; ils ne constituent pas une mesure du
 cycle réel ni une preuve que les tremblements sont résolus. Aucun réglage caméra ou moteur changé.
+
+
+### Triangle non retrouvé après un raté et remise à zéro (4 décembre)
+
+L’état local à 12:30:17 décrit une pince fermée sur rien, puis une reprise prévue ; à 12:30:18, aucune pièce
+réservée conforme n’est trouvée et l’ancien sélecteur déclenche `ABANDON_IA`. Le terminal joint ne contient pas
+le dialogue Romo, donc c’est l’état local qui établit cette succession ; il ne dit pas si la pièce était masquée,
+déplacée ou rejetée par le classement. `RomoAutomation.select` attend maintenant six secondes d’observations,
+bras verrouillé, avant `_unavailable`. Si la pièce revient, une observation actuelle sert à la reprise.
+Une indisponibilité persistante ou des prises récupérables épuisées émet `PICK_FAILED` local, transmis en
+`FORME_ABSENTE@`, puis `ATTENTE_DEMANDE`. TCP exige le repos et le verrou avant cette notification ; une phase
+incompatible ne peut pas annoncer cette absence. Ne pas utiliser cette transition après une dépose déjà réalisée.
+
+`POST /reset-stats` enregistre une demande identifiée dans `stats-reset.json`. Le contrôleur la consomme une seule
+fois au début d’un tour et remet seulement ses compteurs déposées/jetées/échecs à zéro. L’essai bloquant en cours
+finit avant ce tour, l’index de case et les limites de tentatives restent conservés ; aucun enregistrement n’est
+effacé et aucune commande de marche n’est émise. Les messages de mesure donnent la cause en français, les X/Y des
+objets multiples et les seuils de stabilité, sans multiplier les calculs. Validation logicielle uniquement.

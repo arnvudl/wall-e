@@ -166,6 +166,7 @@ for (const camera of OTHERS) {
 }
 layout();
 
+$('resetStats').onclick=()=>post('/reset-stats',{});
 $('clearLog').onclick=()=>post('/clear-log',{});
 
 // Romo: one line, one main button that changes with the dialogue. Hidden when the page has no Romo link (twin).
@@ -193,7 +194,7 @@ function showRomo(){
   $('romoZone').hidden=!romo.on||!romo.zone;$('romoZone').textContent='Zone : '+(romo.zone||'');
   let info='éteint';
   if(romo.on)info=phase?(ROMO_TEXT[phase]||phase):'en attente de la connexion de Romo';
-  if(romo.on&&romo.automatic){const automaticText={LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;if(romo.awaiting)info=phase==='CORRECTION'?'nouvelle mesure et envoi automatiques, bras verrouillé':'pièce déposée : stabilisation, mesure et envoi automatiques, bras verrouillé';}
+  if(romo.on&&romo.automatic){const automaticText={ATTENTE_DEMANDE:'pièce non fournie : attend une autre demande de Pierre',LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;if(romo.awaiting)info=phase==='CORRECTION'?'nouvelle mesure et envoi automatiques, bras verrouillé':'pièce déposée : stabilisation, mesure et envoi automatiques, bras verrouillé';}
   if(romo.on&&romo.shape&&phase&&phase!=='DEFAUT')info=(ROMO_SHAPES[romo.shape]||romo.shape)+' : '+info;
   if(romoSending)info+=' …';
   $('romoInfo').textContent=info;
