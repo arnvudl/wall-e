@@ -7,7 +7,7 @@
 - references: replace the reference images, from a recorded episode or from
   the cameras as they are now (when the cell is rebuilt on purpose).
 
-Not exercised against the real cameras yet — see docs/v1.md.
+Not exercised against the real cameras yet — see docs/archive/v1.md.
 """
 
 from __future__ import annotations

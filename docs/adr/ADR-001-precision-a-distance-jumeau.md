@@ -1,6 +1,6 @@
 # ADR-001 — Précision loin du pied du bras : jumeau calibré d'abord, RL ensuite
 
-- Statut : **proposé**, à valider par Arnaud avant tout développement
+- Statut : **en partie réalisé** (mis à jour le 04/12/2026 d'après [historique-idees.md](../historique-idees.md)) : jumeau calibré et traducteur v3 codés, v3 désactivé par défaut et en réserve (jamais essayé sur le bras) ; correction de l'affaissement écartée ; apprentissage par renforcement en réserve
 - Date : 2026-11-20 (vendredi) — objectif : mesure sur le bras lundi 23/11
 - Auteur : Werner Vogels (architecture)
 - Périmètre : SO-101 « chaîne industrielle » (cellule de conditionnement). Le pilotage à la main
@@ -67,7 +67,7 @@ La fidélité visuelle (rendu) n'est pas prioritaire pour ce problème.
 | 1 | Ajouter à l'ajustement du bras (`scripts/fit_arm_pose.py`, `twin/grasps.py`) une flexion par articulation Δq = c·τ_gravité(q), sur les 9 jeux v2 du cache local, avec un jeu mis de côté | RMS < 5 mm (contre 9,9) et erreur résiduelle **plate** selon la portée sur le jeu mis de côté |
 | 2 | Traducteur v3 : cinématique inverse sur le jumeau calibré (+ affaissement), petit polynôme seulement en correction | Erreur sur zones jamais vues < 2° (contre 5-10°) ; erreur bout de pince < 5 mm de 120 à 350 mm |
 | 3 | Servo du jumeau : actionneurs MuJoCo en physique (kp, kv, frottement identifiés sur les commandes/mesures des Rec du 17/11), gravité active | Le jumeau reproduit le retard par bande de portée à 0,3° près |
-| 4 | **Lundi, sur le bras, avec l'accord d'Arnaud** : A/B traducteur v2 vs v3, 3 bandes de distance (< 200, 200-250, > 250 mm), mêmes réglages (step2000, async, bruit 0,8) | Voir §6 |
+| 4 | **Lundi, sur le bras, avec l'accord d'Arnaud** : A/B traducteur v2 vs v3, 3 bandes de distance (< 200, 200-250, > 250 mm), mêmes réglages (step2000, async, bruit 0,8 prévu le 20/11 ; le défaut actuel est 0,55) | Voir §6 |
 
 Les étapes 1-2 suffisent pour l'essai de lundi. L'étape 3 sert au RL.
 

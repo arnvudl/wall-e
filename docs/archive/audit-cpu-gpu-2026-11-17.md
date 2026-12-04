@@ -1,5 +1,8 @@
 # Audit CPU/GPU — 17 novembre 2026
 
+> **Archivé le 04/12/2026** (mesures de calcul du 17/11/2026 sur le PC de Tim, hors matériel). Ne décrit plus le programme actuel : voir [docs/README.md](../README.md).
+
+
 ## Conclusion
 
 Des calculs CPU peuvent consommer une grande partie du budget de 33,3 ms de la boucle.

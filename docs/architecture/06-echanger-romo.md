@@ -1,0 +1,65 @@
+# 6 · Échanger avec Romo
+
+Romo est le bras Stäubli de Pierre. Il dialogue avec nous en TCP avec le protocole texte de Pierre : des messages ASCII
+terminés par `@`, détaillés dans [communication/README.md](../../communication/README.md). Le protocole JSON
+(`REQUEST`/`READY`…) imaginé en novembre n'a jamais été codé ; il est [archivé](../archive/depose-orientee-et-tcp-ip.md).
+On ne garde qu'un seul robot dans la zone à la fois.
+
+La ligne Romo s'allume sur la page, avec l'adresse et le port, demandés une fois par PC. Tant qu'elle est allumée,
+aucun bouton de la page ne fait bouger le bras.
+
+Après `START`, notre bras trie les non-conformes vers la poubelle. Une `DEMANDE` attend la fin de la pièce en cours.
+Notre bras ne pose la forme demandée qu'après `ZONE_OK`. Une fois la pièce posée et la dépose confirmée (5), le bras
+est verrouillé, la pièce est mesurée et la page affiche « Envoyer X · Y · angle ». **Rien ne part sans le clic d'un humain.**
+Au clic, la pièce est mesurée une seconde fois : si elle a bougé (plus de 2 mm ou 5°), rien n'est envoyé. Romo n'obtient
+la zone (`ZONE_OK`) que si notre bras est mesuré au repos et verrouillé. Tout doute envoie `ABANDON_IA`, une seule fois :
+la zone devient « inconnue » et un humain vérifie avant de relancer les deux côtés.
+
+```mermaid
+flowchart TD
+  LIBRE["LIBRE : tri des<br/>non-conformes"] -- "DEMANDE,forme" --> DISPO{"Forme conforme<br/>sur le tapis ?"}
+  DISPO -- "non : FORME_ABSENTE" --> LIBRE
+  DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : poser la forme<br/>(4, 5), puis bras verrouillé"]
+  POSE --> MES["Mesure caméra<br/>repère du point rouge"]
+  MES --> CLIC{"Clic « Envoyer »<br/>et 2e mesure identique ?"}
+  CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle"]
+  FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
+  ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>ZONE_LIBRE → ACK"]
+  RZ -- "PIECE_NON_DETECTEE<br/>(sans bouger notre bras)" --> MES
+  RZ --> LIBRE
+  CLIC -- non --> DEF["ABANDON_IA<br/>défaut, zone inconnue"]
+  ZONE -- non --> DEF
+  class CLIC,ZONE,DEF guard
+  classDef guard fill:#fde2e2,stroke:#c00,color:#600
+```
+
+**Repère : le point rouge fait foi** (ADR-003). Origine au coin intérieur bas gauche du ruban du carré de droite,
+mesurée le 30/11 dans `calibration/link/romo_frame.json` : (438,8 ; −172,8) mm dans le repère du tapis. +X vers la
+droite, +Y vers le haut sur la vue du dessus, millimètres entiers de 0 à 100, angle de −180 à 179°. L'origine de
+`calibration/twin/scene.json` est mesurée **16 mm plus bas en Y** que ce point rouge, d'après la photo et la caméra du dessus.
+Cet écart est **non vérifié à la règle**.
+
+**La mesure.** 7 images neuves sont prises. Sur chacune, la pose de la caméra est recalée sur 3 repères ArUco au moins.
+Le centre doit être vu sur les 7 images, à 2 mm près. Il faut un angle sur 5 images au moins, qui concordent à 5° près.
+L'angle donné est celui que veut Pierre :
+
+| Pièce | Angle envoyé | Calcul |
+|---|---|---|
+| Hexagone | un côté plat (modulo 60°) | contour entier : les 6 bosses de la distance au centre, puis +30° |
+| Étoile | une pointe (modulo 72°) | contour entier : les 5 bosses |
+| Triangle | la pointe de la hauteur (−180..179°) | direction du centre vers la pointe principale |
+| Rond | 0 | — |
+
+Un seuil de netteté refuse un contour ambigu : 0,015 pour l'hexagone, 0,05 pour l'étoile. Il a été mesuré sur les
+enregistrements du 23/11.
+
+**Fichiers sources** : `robot_control/link/protocol.py` (machine à états), `robot_control/link/tcp.py`,
+`robot_control/link/service.py` (`RomoLink`, `camera_measure`), `robot_control/link/panel.py` (`Offer`, `confirmable`),
+`robot_control/link/automation.py` (`RomoAutomation`), `robot_control/link/camera_pose.py` (`contour_angle`,
+`pose_from_detections`), `scripts/camera_romo.py`, `calibration/link/romo_frame.json`.
+
+**Non validé** :
+- Le 30/11, le dialogue a marché avec le vrai Romo, mais la position et la prise n'étaient pas validées (« hors de portée »).
+- Le tri orchestré par Romo n'a pas été essayé avec les deux robots : seulement en simulation (8).
+- La précision réelle de l'angle n'est pas mesurée : il faut un essai caméra seule sur gabarit (0, 15, 30, 45°, 3° au plus).
+- Le triangle est refusé environ 1 fois sur 10 en simulation : sa pointe est ambiguë.

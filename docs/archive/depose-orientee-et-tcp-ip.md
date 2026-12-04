@@ -1,5 +1,8 @@
 # Échange de pièces : dépose centrée, orientation et TCP/IP
 
+> **Archivé le 04/12/2026** (conception de novembre. Le protocole JSON des §7 à 11 (`REQUEST`/`READY`…) **n'a jamais été codé** : on utilise le protocole texte de Pierre ([communication/README.md](../../communication/README.md)). Le zéro « coin du quadrillage » du §13 et `repere-echange.svg` sont remplacés par le **point rouge** ([06-echanger-romo](../architecture/06-echanger-romo.md)). Le centrage et le réglage X/Y (§12-13) sont résumés dans [05-deposer-verifier](../architecture/05-deposer-verifier.md)). Ne décrit plus le programme actuel : voir [docs/README.md](../README.md).
+
+
 Décisions discutées avec Tim le 17 novembre 2026. Ce document décrit la cible de travail,
 pas une fonctionnalité déjà validée sur les deux robots. Aucun mouvement ni modification
 de calibration n'est réalisé pour sa rédaction.

@@ -1,29 +1,10 @@
 # WALL-E : cellule de tri automatique avec un bras SO-101 et SmolVLA. Architecture et fonctions actuelles
 
-## Intégration du tri et de Romo (3 décembre 2026)
-
-`robot_control/link/automation.py` est appelé par `AutoController.turn` après une observation fraîche et seulement
-entre deux tâches bloquantes du `SessionRunner`. En phase `LIBRE` (après `START`), la sélection est limitée aux
-non-conformes ; `DEMANDEE` attend la fin de l'essai, vérifie la disponibilité puis envoie `RESERVE_ZONE` ou
-`FORME_ABSENTE`. `ATTENTE_ZONE` interdit tout nouvel essai. `DEPOSE`, après `ZONE_OK`, sélectionne uniquement la
-forme conforme demandée. Une ancienne cible de reprise est invalidée au changement de sélection.
-
-Le verrou de `RomoLink._on_state` n'autorise de nouveaux essais qu'en `LIBRE` et `DEPOSE`. Une demande ne coupe pas
-la pièce en cours ; STOP, défaut et arrêt utilisateur arrêtent la commande de marche. Les commandes manuelles de
-la page restent refusées tant que Romo est actif. Le retour réussi du runner ne suffit pas pour annoncer la pièce :
-la confirmation de dépose du contrôleur, le repos mesuré, deux mesures fraîches de `camera_measure`, une pose valide
-et les tolérances de `panel._same` (2 mm, 5° selon la symétrie) sont exigés. Le dialogue et la demande sont revérifiés
-avant l'envoi. `CORRECTION` refait les mesures sans aucun mouvement de notre bras. Un doute déclenche `ABANDON_IA`,
-qui n'est pas un arrêt d'urgence. Cette logique ne prouve ni la précision physique ni l'absence de collision.
-
-Sources : `robot_control/link/{automation,service,protocol,panel}.py`, `robot_control/auto/controller.py`,
-`tests/robot_control/test_romo_automation.py` et le scénario TCP de `test_romo_link.py`. Aucun essai matériel lancé.
-
-Le mode v4 « firm grip » devient le réglage par défaut. Un choix enregistré reste prioritaire. Le serrage intervient à proximité de la posture cible, sans correction géométrique. Son effet sur les prises réelles reste à mesurer.
-
 **Arnaud, Tim**, Pôle IA, projet « Intégration Robotique & IA », HELMo (Liège). Encadrement : G. Baltus.
-État du système au 17 novembre 2026. Ce document décrit **ce qui fonctionne aujourd'hui** ; l'historique est dans `CHANGELOG.md`
-et dans Git (l'ancienne version de ce rapport, qui décrivait la méthode prévue le 20 octobre, y est conservée).
+Détail et mesures, état au 17 novembre 2026, corrigé le 4 décembre. **Le fonctionnement actuel, processus par processus, est dans
+les [schémas d'architecture](architecture/00-carte.md)** ; ce rapport garde le détail, les mesures et les sources. Ce qui a changé depuis le
+17/11 et n'est décrit que dans les schémas : la fin de prise v4 « serrage » par défaut et le retrait après un raté ([04](architecture/04-prendre.md)),
+le tri orchestré par Romo et l'angle lu sur tout le contour ([06](architecture/06-echanger-romo.md)). L'historique est dans `CHANGELOG.md` et dans Git.
 
 ---
 
@@ -73,7 +54,8 @@ cercle 2-2). Une pièce non conforme va à la poubelle.
 ## 2. Architecture logicielle
 
 **Point d'entrée.** Le programme `so101` (dossier `robot_control/`) : un menu de quatre entrées (Lancer la cellule, Calibrer les caméras, Annoter,
-Plus) et des sous-commandes. Lancer la cellule enchaîne les moteurs du bras, le garde-fou `check`, le recalage des caméras, puis `so101 auto`.
+Plus) et des sous-commandes. Lancer la cellule enchaîne le recalage des caméras, la photo du tapis vide, puis `so101 auto` ; les tests des moteurs et le
+garde-fou `check` sont dans Plus → 4 depuis le 23/11 ([01](architecture/01-preparer-seance.md)).
 
 **Un seul processus pour le mode automatique.** `so101 auto` lance `scripts/rollout_v2.py --session` : la boucle de contrôle de LeRobot [2]
 tourne à 30 Hz et chacun de ses pas est confié à un `SessionLoop` (l'appel d'inférence de LeRobot est remplacé au démarrage). Le modèle est
@@ -239,7 +221,7 @@ de 6 cm de l'ancienne position. S'il n'y a pas exactement un candidat, le mode s
 
 ## 5. Le modèle
 
-**SmolVLA** [1] est un modèle vision-langage-action d'environ 450 millions de paramètres, dont la partie visuelle est gelée à l'entraînement (recette de `docs/entrainement-runpod.md`). Entrées : les trois images (dessus, pc, paysage), l'état et une instruction. Sortie : un **paquet de 50 ordres** de six angles de moteurs, soit
+**SmolVLA** [1] est un modèle vision-langage-action d'environ 450 millions de paramètres, dont la partie visuelle est gelée à l'entraînement (recette de `docs/guides/entrainement-runpod.md`). Entrées : les trois images (dessus, pc, paysage), l'état et une instruction. Sortie : un **paquet de 50 ordres** de six angles de moteurs, soit
 1,67 s à 30 Hz. La génération est un **flow matching** [3] : un bruit initial est transformé en gestes en `num_steps` étapes (10 à l'entraînement).
 
 **Instruction.** Une phrase par forme (`Pick the orange circle`, `Pick the yellow hexagon`, `Pick the green star`, `Pick the red triangle`) ; pour une
@@ -263,7 +245,7 @@ L'effacement se désactive depuis la page pour comparer.
 hexagone, étoile, triangle), poubelle, et quatre jeux à plusieurs pièces (les `MULTI_*`, copies effacées pour l'entraînement). Fusion `formes_v2` : 326 épisodes
 (294 d'entraînement, 32 de test). `formes_v2_cible_{train,test}` : épisodes coupés juste après la prise, état à 10 valeurs (51 352 images à l'entraînement) ;
 74 épisodes d'entraînement sur 294 reçoivent la posture du traducteur, les autres la vraie posture lue sur le moteur de la pince au moment de la prise.
-`formes_v2_coupe_*` : mêmes épisodes avec un état de 6 valeurs. Entraînement sur Runpod (procédure et erreurs à éviter : `docs/entrainement-runpod.md`) ;
+`formes_v2_coupe_*` : mêmes épisodes avec un état de 6 valeurs. Entraînement sur Runpod (procédure et erreurs à éviter : `docs/guides/entrainement-runpod.md`) ;
 la recette « régularisée » apprend tous les épisodes (`eval_split` à 0), ajoute un weight decay de 0,01 et choisit la sauvegarde sur notre jeu de test
 (`scripts/eval_checkpoints.py`). **Modèle utilisé en séance : `Wall-E-Romo/smolvla_formes_v2_cible_reg_step2000`.**
 
@@ -291,7 +273,8 @@ nécessaire de calculer un paquet en 33 ms en asynchrone.
 **Phases d'un essai (`trial.py`).** `modele` : le modèle approche et saisit. `depose` : le trajet enregistré porte la pièce. `fini` : le bras est au repos.
 `retour` : retour au repos après un échec ou un arrêt (90 pas, soit 3 s, à la vitesse réglée).
 
-**Règle de prise.** La pince est considérée fermée sur une pièce quand, pendant 6 pas consécutifs (0,2 s) : l'ouverture mesurée est entre 5 et 20, l'ordre
+**Règle de prise** (état du 17/11 ; depuis le 25/11 les seuils suivent la lecture de la pince fermée au repos, une seule fermeture par essai et retrait
+vertical après un raté, ADR-002 ; depuis le 02/12 la plage « pièce tenue » dépend des doigts montés ; voir [04](architecture/04-prendre.md)). La pince est considérée fermée sur une pièce quand, pendant 6 pas consécutifs (0,2 s) : l'ouverture mesurée est entre 5 et 20, l'ordre
 de pince est sous 10, l'ouverture dépasse l'ordre de plus de 3 (la pièce bloque la pince), et l'ouverture ne varie pas de plus de 0,5 sur 4 pas. Le modèle est alors
 coupé. Une prise **vide** est déclarée quand la pince, après s'être ouverte, reste sous 3 avec un ordre sous 3 pendant 12 pas. Un **délai de prise** (10 à 90 s,
 30 par défaut) abandonne l'essai si rien n'a été saisi.
@@ -304,16 +287,17 @@ trajet et une descente sur 35 % avant le lâcher ; le lâcher et tout ce qui sui
 tapis au milieu (pièces de 13,5 mm) ; avec 3 cm, le milieu monte de 29 à 30 mm, le déplacement latéral reste sous 2,5 mm, le changement d'articulation sous 11,4
 unités. Les limites des articulations ne sont pas vérifiées. Position de repos : (0 ; -106 ; 96 ; 65 ; 25 ; 0,5).
 
-**Centrage du lâcher et mesure après livraison (Tim, `docs/depose-orientee-et-tcp-ip.md`).** `drops.center_drop` copie les trajets des quatre cases et corrige,
+**Centrage du lâcher et mesure après livraison (Tim, conception archivée : `docs/archive/depose-orientee-et-tcp-ip.md`).** `drops.center_drop` copie les trajets des quatre cases et corrige,
 à la pose de lâcher, les trois premiers axes pour amener la pince au centre de la case (cinématique directe, hauteur et angles de poignet conservés) : au
 plus 8° par axe et 30 mm de translation, résidu calculé sous 0,5 mm (une borne de calcul, pas une précision réelle). La correction croît avant l'ouverture, la
 posture est tenue jusqu'à l'ordre d'ouverture (20 % de la pince) plus six pas, et le retour rejoint l'enregistrement en vingt pas au plus. La poubelle et les fichiers
 de `calibration/depose` ne changent pas. En séance, le contrôleur **vérifie que la case est libre** avant de prendre ; si elle est occupée, il s'arrête (deux pièces
 de la même forme ne se déposent donc pas dans la même case sans qu'on retire la première). Après le trajet, il attend des images neuves (sept appels de caméra,
 2 s au plus), cherche **exactement une pièce conforme de la bonne forme dans la case**, et note la position mesurée, l'écart au centre, un identifiant et un horodatage
-dans `deliveries.jsonl` (repère `mat_aruco_0`, et repère local `exchange_bottom_left`). L'angle de pointe est estimé si identifiable ; l'incertitude reste vide.
-Une mesure X/Y impossible arrête les essais sans compter la livraison. L'angle peut rester inconnu avec X/Y valides (section 10.1). Aucun
-message vers l'autre robot n'est envoyé ; ce n'est pas encore une précision validée.
+dans `deliveries.jsonl` (repère `mat_aruco_0`, et ancien repère local `exchange_bottom_left`, qui n'est pas celui de Romo : voir 10.1). L'angle de pointe est estimé si identifiable ; l'incertitude reste vide.
+Une mesure X/Y impossible arrête les essais sans compter la livraison. L'angle peut rester inconnu avec X/Y valides (section 10.1). Ce journal
+n'est pas envoyé à Romo ; depuis le 03/12, une dépose confirmée est seulement la condition pour que Romo soit prévenu ([06](architecture/06-echanger-romo.md)).
+Ce n'est pas encore une précision validée.
 
 **Pince.** La **vitesse** (0,2 à 1 ; 1 laisse les ordres du modèle) limite la progression de la cible de la pince à 6 unités par pas multiplié par la vitesse
 (99e centile des démonstrations : 4 unités par pas). La **force** (20 à 100 %) écrit le registre `Torque_Limit` de la pince [6] : 100 % vaut 500, la limite que LeRobot
@@ -441,11 +425,13 @@ appel étaient manuels : il valide le transport et l'affichage, pas la précisio
 
 ## 9. Sécurité et exploitation
 
-- Le garde-fou `so101 check` (petit mouvement de chaque articulation, valable 30 minutes) précède tout mouvement ; on ne le saute pas.
+- Le garde-fou `so101 check` (petit mouvement de chaque articulation) se lance depuis Plus → 4 après un choc, un câble rebranché ou un doute ; il n'est
+  plus imposé à chaque démarrage ni limité à 30 minutes depuis le 23/11 (décision d'Arnaud, `historique-idees.md`).
 - Aucun agent logiciel ne fait bouger le bras, ne recalibre, ne remplace les références des caméras, ne modifie un enregistrement ni ne supprime quoi que ce soit
   sans l'accord d'un humain ; les suppressions vont à la corbeille. Pas de jeton dans le code, un fichier ou une conversation (`hf auth login` est tapé par l'humain).
 - Vitesses limitées à 1 ; force de pince jamais au-dessus de la limite réglée par LeRobot ; OFF et Pause ramènent le bras au repos sans le mettre hors tension (Ctrl+C dans le terminal, lui, relâche les moteurs).
-- La page n'écoute que la boucle locale ; la commande de réseau pour l'autre robot sera un service distinct (`docs/depose-orientee-et-tcp-ip.md`).
+- La page n'écoute que la boucle locale. La liaison TCP avec Romo (protocole texte de Pierre, sans authentification : réseau de confiance seulement)
+  tourne dans le même processus ; tant qu'elle est allumée, aucun bouton de la page ne fait bouger le bras ([06](architecture/06-echanger-romo.md)).
 - Dépôt Git : les données, les modèles et `robot_control_data/` n'y vont jamais ; tests verts (`pytest`) avant tout commit, et approbation d'un humain avant tout `push` (`AGENTS.md`).
 
 ---
@@ -486,9 +472,9 @@ vérifiée par la caméra paysage. La pointe du triangle n'est pas fiable par la
 contrôle par la caméra paysage n'ont pas été essayés sur le bras. La précision de la dépose centrée n'est pas mesurée sur le bras (seule la vérification par cinématique l'est). Le jumeau numérique ne juge pas une prise (images différentes, détection court-circuitée,
 contacts approchés) : il sert à vérifier des trajets. L'apprentissage par renforcement n'est pas prévu.
 
-**Travaux prévus.** Dépose unique centrée et orientée, mesure après retrait et échange TCP avec l'autre robot (`docs/depose-orientee-et-tcp-ip.md`) ; repère de
+**Travaux prévus.** Dépose unique centrée et orientée, mesure après retrait et échange TCP avec l'autre robot (fait le 03/12, voir [06](architecture/06-echanger-romo.md)) ; repère de
 contraste sur la pointe du triangle ; mesure des taux de réussite par forme ; réentraînement sur les bonnes prises enregistrées ; optimisation du calcul
-(`docs/audit-cpu-gpu-2026-11-17.md`).
+(`docs/archive/audit-cpu-gpu-2026-11-17.md`).
 
 ---
 
@@ -525,19 +511,23 @@ refus avant prise. Les paramètres et réglages triangle sont figés/accusés à
 pièce, même si une nouvelle demande arrive pendant la préparation. Aucune calibration écrite.
 Le JSON distingue `target_mm`, `commanded_target_mm`, `drop_offset_mm` et `measured_mm`.
 
-Pour Pierre, l'export ajoute `exchange_pose` dans `exchange_bottom_left` : origine au
-coin inférieur gauche du rectangle d'échange configuré ; +X et +Y identiques au tapis.
-Origine actuelle dans `mat_aruco_0` : (437,5 ; -188,5) mm. Donc Xlocal = Xglobal - 437,5
-et Ylocal = Yglobal + 188,5. Le schéma [du repère](repere-echange.svg) montre les deux origines.
-L'angle à plat est compté de +X vers +Y : 0° à droite, 90° en haut. Il ne constitue pas
-à lui seul une orientation Euler RX/RY/RZ du contrôleur Stäubli.
+**Repère de Romo : le point rouge** (ADR-003). Romo reçoit des coordonnées dont l'origine est le point rouge,
+`calibration/link/romo_frame.json` : (438,8 ; -172,8) mm dans `mat_aruco_0`. +X vers la droite, +Y vers le haut,
+millimètres entiers. L'origine de `calibration/twin/scene.json` est mesurée 16 mm plus bas en Y que ce point rouge,
+**non vérifié à la règle** ([06](architecture/06-echanger-romo.md)). Le journal `deliveries.jsonl` garde un champ
+`exchange_pose` dans l'ancien repère `exchange_bottom_left` (coin du rectangle d'échange configuré, (437,5 ; -188,5) mm,
+[schéma archivé](archive/repere-echange.svg)) : ce champ n'est plus envoyé à Romo. L'angle à plat est compté de +X vers +Y :
+0° à droite, 90° en haut. Il ne constitue pas à lui seul une orientation Euler RX/RY/RZ du contrôleur Stäubli.
 
 Le triangle utilise uniquement sa pointe principale estimée (`tip_xy`), jamais l'orientation
 modulo 120° utilisée pour aider la prise. Direction centre→pointe, angle normalisé dans
 [-180°,180°[, coordonnées de pointe globales/locales. Si la pointe est ambiguë, angle null
-et `orientation_valid: false`, même avec X/Y valides. Hexagone et étoile utilisent les
+et `orientation_valid: false`, même avec X/Y valides. Dans ce journal, hexagone et étoile utilisent les
 sommets/pointes équivalents avec périodes 60° et 72°, avec contrôle de régularité ; cercle
-sans angle utile. Le calcul réutilise le contour reprojeté, sans nouvelle analyse d'image.
+sans angle utile. **Pour Romo, depuis le 03/12 (`83dc575`), l'angle de l'hexagone et de l'étoile
+n'est plus obtenu en comptant les coins** : il est lu sur tout le contour (phase des 6 ou 5 bosses de la distance au
+centre), avec un seuil de netteté, sur 5 images sur 7 au moins ; l'hexagone est envoyé sur un côté plat
+([06](architecture/06-echanger-romo.md), `link/camera_pose.py`, `contour_angle`). Le calcul réutilise le contour reprojeté, sans nouvelle analyse d'image.
 Les indicateurs de validité sont des critères de vision, pas des incertitudes métrologiques.
 Les bras n'ont pas été actionnés et aucun protocole TCP n'a été exécuté pour ces changements.
 
@@ -552,8 +542,9 @@ Les bras n'ont pas été actionnés et aucun protocole TCP n'a été exécuté p
 .venv\Scripts\python.exe -m robot_control.cli auto --jumeau        # le cycle complet dans le jumeau, sans bras
 ```
 
-Documentation : `docs/strategie.md` (le principe, simplement), `docs/entrainement-runpod.md` (entraîner sans refaire nos erreurs),
-`docs/outils.md` (outils d'analyse, dont le visualiseur Rerun [7]), `docs/audit-cpu-gpu-2026-11-17.md`, `docs/depose-orientee-et-tcp-ip.md`, `DESIGN.md` (la page), `CHANGELOG.md` (historique).
+Documentation : `docs/README.md` (l'index), `docs/architecture/` (un schéma par processus), `docs/strategie.md` (le principe, simplement),
+`docs/guides/entrainement-runpod.md` (entraîner sans refaire nos erreurs), `docs/guides/outils.md` (outils d'analyse, dont le visualiseur Rerun [7]),
+`DESIGN.md` (la page), `CHANGELOG.md` (historique). Archivés : `docs/archive/audit-cpu-gpu-2026-11-17.md`, `docs/archive/depose-orientee-et-tcp-ip.md`.
 
 ---
 
@@ -573,7 +564,7 @@ Documentation : `docs/strategie.md` (le principe, simplement), `docs/entrainemen
 7. Rerun. *The Data Layer for Physical AI* (SDK 0.33). [rerun.io/docs](https://rerun.io/docs/overview/what-is-rerun).
 8. E. B. Wilson. Probable Inference, the Law of Succession, and Statistical Inference. *Journal of the American Statistical Association*,
    22(158):209-212, 1927 (intervalle de confiance d'un taux de réussite, commande `results`).
-9. Tim. *Audit CPU/GPU, 17 novembre 2026.* `docs/audit-cpu-gpu-2026-11-17.md` ; *Dépose centrée, orientation et TCP/IP.* `docs/depose-orientee-et-tcp-ip.md`.
+9. Tim. *Audit CPU/GPU, 17 novembre 2026.* `docs/archive/audit-cpu-gpu-2026-11-17.md` ; *Dépose centrée, orientation et TCP/IP.* `docs/archive/depose-orientee-et-tcp-ip.md`.
 10. S. Garrido-Jurado, R. Muñoz-Salinas, F. J. Madrid-Cuevas, M. J. Marín-Jiménez. Automatic generation and detection of highly reliable fiducial
     markers under occlusion. *Pattern Recognition*, 47(6):2280-2292, 2014.
 11. R. Hartley, A. Zisserman. *Multiple View Geometry in Computer Vision*, 2e éd. Cambridge University Press, 2003 (modèle sténopé, projection).

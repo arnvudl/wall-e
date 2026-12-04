@@ -2,7 +2,7 @@
 and pick its shape. Labels are saved next to each image in YOLO text format
 (`class cx cy w h`, normalised), ready to train a detector.
 
-Not exercised against real photos yet — see docs/v1.md.
+Not exercised against real photos yet — see docs/archive/v1.md.
 """
 
 from __future__ import annotations

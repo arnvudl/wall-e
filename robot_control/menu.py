@@ -1,6 +1,6 @@
 """Interactive menu: `so101` with no arguments. Four entries follow a lab session: launch the cell, calibrate the cameras,
 annotate the green star, more. Recording, training and data tools are not in the menu (they still exist as `so101 …`
-subcommands; see docs/outils.md). The menu prints no command line: it only starts the right steps.
+subcommands; see docs/guides/outils.md). The menu prints no command line: it only starts the right steps.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ Tapez le numéro puis Entrée. Entrée vide ou q : retour.
 3 Annoter               Photos guidées de l'étoile verte, scènes à plusieurs pièces, annotation.
 4 Plus                  Téléopération, installer ce PC, réglages avancés, tester le bras (moteurs et pince).
 
-Enregistrer, entraîner et envoyer des données se font par les commandes `so101 rec`, `so101 push`… (docs/outils.md).
+Enregistrer, entraîner et envoyer des données se font par les commandes `so101 rec`, `so101 push`… (docs/guides/outils.md).
 """
 
 

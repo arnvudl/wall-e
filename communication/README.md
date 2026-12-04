@@ -53,7 +53,7 @@ La cellule fermée, la caméra du dessus branchée, une photo du tapis vide à j
 ```
 
 Il affiche `posee X Y A` (ou `corrigee X Y A`) et **n'envoie rien** : on vérifie, puis on tape la ligne dans `chat_ia`.
-En cas de doute il refuse (7 images toutes valides, 3 repères au moins, écarts de 2 mm et 5 degrés au plus, aucun zéro de
+En cas de doute il refuse (centre sur les 7 images, angle sur 5 au moins, 3 repères au moins, écarts de 2 mm et 5 degrés au plus, aucun zéro de
 secours). Zéro : `calibration/link/romo_frame.json`, à remesurer si le tapis ou le ruban bouge. En correction, ne mettre la
 main dans la zone qu'après avoir vu Romo arrêté dehors.
 
@@ -63,6 +63,8 @@ décalage toujours du même côté (+1,3 mm en X, -1,3 mm en Y), non corrigé. *
 La caméra ne dit pas si Romo peut atteindre un point.
 
 ## Repère (le nôtre fait foi)
+
+Schéma du processus complet : [docs/architecture/06-echanger-romo.md](../docs/architecture/06-echanger-romo.md).
 
 Origine au point rouge (coin intérieur bas gauche du ruban du carré de droite), +X vers la droite et +Y vers le haut de
 la vue du dessus. `x`, `y` : mm entiers de 0 à 100. `angle` : degrés entiers de -180 à 179, 0 = +X, 90 = +Y.
@@ -189,7 +191,7 @@ pointe (0 à 71) ; **hexagone = vers le milieu d'un côté plat** (0 à 59, déc
 | Choix | Écarté | Coût du choix |
 |---|---|---|
 | Automate sans réseau, TCP à part | tout dans la boucle réseau | un module de plus |
-| Messages de Pierre tels quels (texte, `@`) | JSON de `docs/depose-orientee-et-tcp-ip.md` §9 | pas d'identifiant de demande : doublons et reprise mal couverts |
+| Messages de Pierre tels quels (texte, `@`) | JSON de `docs/archive/depose-orientee-et-tcp-ip.md` §9 (archivé, jamais codé) | pas d'identifiant de demande : doublons et reprise mal couverts |
 | Défaut définitif | reprise automatique | relance à la main après tout incident |
 | Faux Romo indépendant | réutiliser notre automate | le script est écrit deux fois |
 

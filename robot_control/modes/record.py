@@ -4,7 +4,7 @@
 `lerobot-record` already synchronises all cameras in a single loop, so we only
 build its command line (remembered ports, named cameras) and run it.
 
-Not exercised against real hardware yet — see docs/v1.md.
+Not exercised against real hardware yet — see docs/archive/v1.md.
 """
 
 from __future__ import annotations

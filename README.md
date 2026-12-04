@@ -4,20 +4,10 @@ Projet « Intégration Robotique & IA » (HELMo, Bac 3 IA, cours de G. Baltus) :
 cellule de conditionnement pilotée par un bras SO-101 (LeRobot), en
 collaboration avec le pôle Robotique (P-Robo, bras Stäubli) sur la zone d'échange.
 
-**Documentation** (dossier [`docs/`](docs/)) :
-
-| Document | Pour quoi |
-|---|---|
-| [v1.md](docs/v1.md) | Tout ce qui a été fait jusqu'au premier modèle (cellule, programme, données, SmolVLA, problèmes connus) |
-| [entrainement-runpod.md](docs/entrainement-runpod.md) | Entraîner sur Runpod : la procédure et les erreurs à ne pas refaire |
-| [strategie.md](docs/strategie.md) | La stratégie, en simple, avec schémas |
-| [rapport-technique.md](docs/rapport-technique.md) | Architecture et fonctions actuelles : cellule, perception (filtres), modèle, exécution, page, mesures, références |
-| [tableau/tableau-3-singes.html](docs/tableau/tableau-3-singes.html) | Le tableau blanc animé (three.js) : les formules en 8 tableaux vulgarisés ; à ouvrir dans un navigateur |
-| [defi-3-singes.md](docs/defi-3-singes.md) | Le problème expliqué à tout le monde, sous forme de défi, et les solutions |
-| [seance-2026-10-19.md](docs/seance-2026-10-19.md) | La prochaine séance : tester v1 et décider la suite |
-
-L'historique est dans [CHANGELOG.md](CHANGELOG.md). Les anciens documents (feuilles de route,
-checklist, guides) : `git checkout docs-v1 -- docs/`.
+**Documentation** : [`docs/README.md`](docs/README.md), l'index d'une page. Pour comprendre la cellule, commencer par la
+[carte d'ensemble](docs/architecture/00-carte.md) : un schéma court par processus (préparer, voir, choisir, prendre, déposer,
+échanger avec Romo, données, tests sans le bras). La stratégie en une page : [docs/strategie.md](docs/strategie.md).
+L'historique est dans [CHANGELOG.md](CHANGELOG.md).
 
 **Règles de travail sur le dépôt** (agents IA et équipe) : [AGENTS.md](AGENTS.md).
 
@@ -51,7 +41,7 @@ calibrations versionnées dans [`calibration/`](calibration/).
 - [`docs/`](docs/) : documentation (français).
 - [`tests/`](tests/) : tests automatisés (sans matériel).
 - [`communication/`](communication/) : le protocole avec le robot Romo (`robot_control/link/`).
-- [`vision/`](vision/), [`sorting/`](sorting/) : à venir (YOLO, tri).
+- [`vision/`](vision/), [`sorting/`](sorting/) : dossiers réservés, un README seulement (la détection est dans `robot_control/target/`, sans YOLO).
 
 ## Modèle 3D du bras (jumeau, traducteur v3, v4)
 
@@ -73,54 +63,20 @@ autre PC n'a pas encore été essayée. MuJoCo est installé par `setup.ps1` (op
 ```
 
 
-## Réduire les secousses du modèle en mode automatique
+## Bruit du modèle et réglages pendant une session
 
-`so101 auto` garde l'inférence asynchrone et utilise un bruit légèrement réduit, **0,8**, par défaut.
-Le réglage 0,3 avait rendu le mouvement plus fluide mais moins précis selon les essais de l’équipe.
-Le régler avec `--noise-scale 0.5`, ou revenir au bruit habituel avec `--noise-scale 1`.
-Le réglage vaut aussi pour `--jumeau`. Les poids du modèle ne changent pas.
-Le modèle par défaut reste `reg_step2000` ; pour le modèle final analysé :
+`so101 auto` utilise l'inférence asynchrone et un bruit de **0,55** par défaut (`robot_control/auto/noise.py`), jugé
+nettement meilleur que 1 sur le bras le 16/11. Le changer : `--noise-scale 0.5` ou `0.6` ; revenir au bruit d'origine :
+`--noise-scale 1`. L'option expérimentale `--near-noise-scale 0.3` réduit le bruit près de la posture cible ; elle est
+désactivée par défaut et exige un modèle avec cible (10 valeurs). Modèle par défaut : `smolvla_formes_v2_cible_reg_step2000`,
+à nommer explicitement avec `--model` pour en essayer un autre. Les poids du modèle ne changent pas.
 
-```powershell
-so101 auto --model Wall-E-Romo/smolvla_formes_v2_cible_reg --noise-scale 0.3
-```
-
-Cette commande utilise le vrai bras après ses garde-fous et sa confirmation de mouvement.
-Les mesures hors matériel montrent moins de commandes irrégulières ; la réussite de prise reste
-à comparer sur le bras. Voir le rapport technique, section 9.2.
-
-
-La référence qui saisissait selon les sessions d’Arnaud est **step2000, asynchrone, bruit 1** :
-`--inference async --noise-scale 1`. Le synchrone est seulement un contrôle éventuel.
-L'option expérimentale `--noise-scale 1 --near-noise-scale 0.3` réduit progressivement le bruit près
-de la posture cible. Elle est désactivée par défaut, exige un modèle avec cible (10 valeurs) et ne
-garantit pas l'alignement au-dessus de la pièce. Comparer d'abord la prise à bruit 1 avant cet essai.
-Le protocole de comparaison est dans `docs/rapport-technique.md`, section 10. Pas d'essai matériel
-lancé par l'agent.
-
-
-Réglage du prochain essai : **menu 3 → 2 = step2000, asynchrone, bruit 0,8**, sans profil progressif.
-Pour revenir à la référence observée : `so101 auto --noise-scale 1`. Avant cet essai, remettre la
-caméra PC à sa place (menu 1), puis refaire la cellule vide sans câble (menu 3 → 1). Une photo vide
-ne corrige pas une caméra déplacée. Le filtre anti-câbles et l'exclusion temporaire des étoiles
-sont conservés ; 0,8 reste à valider sur les prises réelles.
-
-
-## Régler pendant une session, sans modifier le code
-
-Dans la page du **mode automatique (menu 3 → 2)**, le panneau **Réglages en direct** permet de
-préparer une référence (1), une réduction légère (0,8), une réduction à 0,5 ou une valeur au curseur,
-puis de cliquer **Appliquer les réglages**. Le hasard et les étapes de calcul s'appliquent au prochain
-calcul, le choix synchrone/asynchrone à la prochaine pièce. La page distingue la demande des valeurs
-utilisées par le dernier calcul. Les commandes déjà en file se terminent avec leur fondu habituel.
-Aucun rechargement du modèle, changement de code ou push nécessaire entre ces essais.
-
-Les réglages avancés proposent 5/10/20/30 étapes et le profil proche optionnel. Le panneau affiche le
-calculateur réellement utilisé, le temps du calcul, la préparation des images, la réserve de commandes
-et le rythme de la boucle. Ces mesures aident à identifier les retards ; elles ne prouvent pas une
-cause mécanique. Les changements restent dans `robot_control_data/auto/settings-history.jsonl`.
-Modifier les réglages ne lance pas le bras ; **Marche / Arrêter** restent séparés et les garde-fous
-initiaux sont conservés. Un changement de modèle exige toujours une nouvelle session.
+Dans la page du mode automatique (menu **1 Lancer la cellule**), le panneau **Réglages en direct** propose les bruits
+0,50 · 0,55 · 0,60 ou une valeur au curseur, puis **Appliquer les réglages**. Le bruit et les étapes de calcul s'appliquent au
+prochain calcul, le choix synchrone/asynchrone à la prochaine pièce. Modifier les réglages ne lance pas le bras : **Marche /
+Arrêter** restent séparés. Les changements sont notés dans `robot_control_data/auto/settings-history.jsonl`. Changer de
+modèle exige une nouvelle session. Le protocole de comparaison (une seule chose à la fois) est dans
+[docs/rapport-technique.md](docs/rapport-technique.md), section 10. Ce que chaque réglage touche : [schéma 4](docs/architecture/04-prendre.md).
 
 ### Comparaison visuelle Gemini (facultative)
 

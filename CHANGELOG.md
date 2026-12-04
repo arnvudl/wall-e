@@ -4,6 +4,26 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-04
+
+### Modifié
+- **Documentation rangée par processus** ([ADR-003](docs/adr/ADR-003-documentation-par-processus.md), validé par Arnaud) :
+  `docs/README.md` (index d'une page) et `docs/architecture/00-carte.md` à `08-tester-sans-bras.md`, un schéma Mermaid de
+  10 cases au plus par processus, écrit d'après le code, avec ses fichiers sources et ce qui n'est pas validé sur le bras.
+  Guides dans `docs/guides/` ; documents dépassés dans `docs/archive/` (`git mv`, rien de supprimé), dont `v1.md`,
+  `defi-3-singes.md`, `seance-2026-10-19.md` et `tableau/`, effacés par `2c9eb06` et restaurés depuis Git.
+  `strategie.md` réécrite en une page (l'ancienne est archivée) ; `rapport-technique.md` allégé et corrigé.
+- Contradictions retirées : zéro de Romo = **point rouge** (l'écart de 16 mm en Y avec `scene.json` reste non vérifié à
+  la règle) ; bruit par défaut **0,55** (README disait 0,8) ; angle hexagone/étoile lu sur tout le contour (le rapport
+  décrivait encore le comptage des coins) ; protocole JSON de novembre marqué « jamais codé ».
+- Règle ajoutée à `AGENTS.md` : un commit qui change un processus met à jour son fichier `docs/architecture/` dans le même commit.
+- Statut d'ADR-001 mis à jour (« en partie réalisé ») ; `historique-idees.md` : tri des non-conformes et côté plat de
+  l'hexagone codés.
+
+### Ajouté
+- `tests/test_doc_links.py` : `pytest` échoue si un lien vers un document du dépôt est mort (Markdown de `README.md`,
+  `AGENTS.md`, `CHANGELOG.md`, `communication/`, `docs/`, et chemins `docs/…` cités dans le code).
+
 ## 2026-12-03
 
 ### Ajouté

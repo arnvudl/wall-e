@@ -28,7 +28,7 @@ ENCODER_RESOLUTION = 4096
 @dataclass(frozen=True)
 class CheckConfig:
     """Guard-fou tolerances. Defaults are a starting point — tune them after
-    the first real runs at the lab, see docs/v1.md."""
+    the first real runs at the lab, see docs/archive/v1.md."""
 
     tolerance_ticks: int = 20
     sweep_step: int = 100

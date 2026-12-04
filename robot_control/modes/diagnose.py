@@ -6,7 +6,7 @@
   operator's, how much they differ between random starts of the flow matching (the "hasard"), and how
   rough they are (jerky). `scripts/diagnose_model.py` applies it to real checkpoints.
 
-A low validation loss does not guarantee success on the arm (docs/entrainement-runpod.md): these numbers
+A low validation loss does not guarantee success on the arm (docs/guides/entrainement-runpod.md): these numbers
 say where to look, the arm test decides.
 """
 
