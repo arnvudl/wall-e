@@ -11,6 +11,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 
 ### Corrigé
+- Romo : deux prises ratées = pièce absente. Le repos du bras n’est mesuré qu’un tour de boucle après le résultat ; ce décalage déclenchait `ABANDON_IA` au lieu de `FORME_ABSENTE@`. On attend maintenant jusqu’à 5 s le repos mesuré, bras verrouillé, puis `FORME_ABSENTE@` et attente d’une autre demande de Pierre. Tests logiciels seulement.
 - Romo : après une pièce réservée non retrouvée, observer six secondes au lieu d’abandonner immédiatement ; si indisponibilité persistante ou prises récupérables épuisées, `FORME_ABSENTE@` puis attente d’une autre demande, bras au repos confirmé. Messages caméra explicites en français.
 
 ### Ajouté

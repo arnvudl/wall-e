@@ -312,3 +312,32 @@ def test_reserved_triangle_stays_missing_notifies_pierre_after_grace(monkeypatch
     now[0] = 6.1
     auto.select([])
     assert link.sent == ['prise_ratee'] and not auto._faulted
+
+
+def test_second_missed_pick_waits_for_rest_then_reports_absent(monkeypatch):
+    # The control loop marks the arm at rest one tick after the result: never a fault for that instant.
+    now = [0.0]
+    monkeypatch.setattr('robot_control.link.automation.time.monotonic', lambda: now[0])
+    auto, link, running = setup()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    link.bridge.arm_at_rest = False
+    auto.completed(piece(), SimpleNamespace(success=False, stopped=False, retryable=True))
+    assert not link.sent and not auto._faulted
+    now[0] = 1.0
+    assert auto.select([piece()]) == (False, None)
+    assert not link.sent and link.bridge.motion_locked.is_set()
+    link.bridge.arm_at_rest = True
+    auto.select([piece()])
+    assert link.sent == ['prise_ratee'] and not auto._faulted and running[-1] is False
+
+
+def test_missed_pick_without_rest_after_grace_is_a_fault(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr('robot_control.link.automation.time.monotonic', lambda: now[0])
+    auto, link, _ = setup()
+    link.state = State(Phase.DEPOSE, 'TRIANGLE')
+    link.bridge.arm_at_rest = False
+    auto.completed(piece(), SimpleNamespace(success=False, stopped=False, retryable=True))
+    now[0] = 5.1
+    auto.select([piece()])
+    assert auto._faulted and link.sent == ['defaut']

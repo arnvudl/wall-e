@@ -22,6 +22,7 @@ class RomoAutomation:
         self._pending_case = None
         self._sent = None
         self._missing_since = None
+        self._absent = None                 # (reason, since): FORME_ABSENTE owed to Pierre once the arm is measured at rest
 
     def select(self, pieces):
         """Called only between runs, after a fresh observation. None means ordinary manual cell operation."""
@@ -30,14 +31,14 @@ class RomoAutomation:
             self._selection, self._handed = None, None
             self._faulted = False
             self._pending_case, self._sent, self._rest_since = None, None, None
-            self._missing_since = None
+            self._missing_since, self._absent = None, None
             return None
         connection = getattr(link, 'connection_id', '')
         if connection != self._connection:
             self._connection = connection
             self._selection, self._handed, self._faulted = None, None, False
             self._pending_case, self._sent, self._rest_since = None, None, None
-            self._missing_since = None
+            self._missing_since, self._absent = None, None
             self._next_measure = 0.0
         if self._faulted:
             self.state.set_run(False)
@@ -47,6 +48,9 @@ class RomoAutomation:
             self.state.set_run(False)
             return False, None
         phase = state.phase
+        if self._absent is not None:
+            self._unavailable(self._absent[0])
+            return False, None
         if self.awaiting():
             link.bridge.motion_locked.set()
             self.state.set_run(False)
@@ -123,8 +127,15 @@ class RomoAutomation:
         self.state.set_run(False)
         link.bridge.motion_locked.set()
         if not link.bridge.arm_at_rest:
-            self.fault('Retour du bras au repos non confirmé : impossible de terminer la demande.')
+            # The control loop marks the rest one tick after the result: wait a little, never move meanwhile.
+            if self._absent is None:
+                self._absent = (reason, time.monotonic())
+                link.log('Romo : prise abandonnée, attente du repos mesuré avant de prévenir Pierre (FORME_ABSENTE).')
+            elif time.monotonic() - self._absent[1] >= 5.0:
+                self._absent = None
+                self.fault('Retour du bras au repos non confirmé : impossible de terminer la demande.')
             return
+        self._absent = None
         link.log(f'Romo : {reason} FORME_ABSENTE envoyé à Pierre ; attente de sa prochaine demande, sans redémarrage.')
         done, why = link._send('prise_ratee', link.state.phase)
         if not done:
