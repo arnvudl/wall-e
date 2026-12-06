@@ -44,7 +44,7 @@ def _launch(controller: AutoController, state: AutoState, port: int, with_page: 
     server = None
     if with_page:
         try:
-            server = start_in_thread(state.folder, port, comparison=VisionComparison(state.folder, state.comparison_snapshot))
+            server = start_in_thread(state.folder, port, comparison=VisionComparison(state.folder, state.comparison_snapshot), journal=state.journal.since)
             url = f"http://127.0.0.1:{port}"
             print(f"Page : {url}  ({'en marche' if start else 'cliquer sur Marche pour démarrer'})")
             webbrowser.open(url)
@@ -108,7 +108,7 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
     if with_page:
         try:
             server = start_in_thread(state.folder, port, camera=getattr(bridge, "latest", None),
-                                     comparison=VisionComparison(state.folder, state.comparison_snapshot), romo=romo)
+                                     comparison=VisionComparison(state.folder, state.comparison_snapshot), romo=romo, journal=state.journal.since)
             url = f"http://127.0.0.1:{port}"
             print(f"Page : {url}  ({'en marche' if start else 'cliquer sur Marche pour démarrer'})")
             webbrowser.open(url)

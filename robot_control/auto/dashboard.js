@@ -1,4 +1,7 @@
 const $ = id => document.getElementById(id);
+// CPU: nothing polls while the tab is hidden (it resumes at once when shown), and the camera pictures only run on the Cellule page.
+const later = (fn, ms) => {if (document.hidden) document.addEventListener('visibilitychange', () => {if (!document.hidden) fn();}, {once: true}); else setTimeout(fn, ms);};
+const onCell = () => !window.WallEUI || window.WallEUI.route().split('/')[0] === 'cellule';
 const CASES = {case_1_1:'1-1 (haut gauche)', case_1_2:'1-2 (haut droite)', case_2_1:'2-1 (bas gauche)', case_2_2:'2-2 (bas droite)'};
 const CASE_IDS = {star:'caseStar', triangle:'caseTriangle', hexagon:'caseHexagon', circle:'caseCircle'};
 for (const id of Object.values(CASE_IDS)) $(id).innerHTML = Object.entries(CASES).map(([key, text]) => `<option value="${key}">${text}</option>`).join('');
@@ -157,9 +160,16 @@ function layout() {
 }
 for (const camera of OTHERS) {
   const img = picture($(camera.box), camera.alt);
-  const refresh = () => {if ($(camera.toggle).checked) img.src = camera.url + '?' + Date.now();};
-  img.onload = () => {img.classList.remove('off');setTimeout(refresh, 500);};
-  img.onerror = () => {img.classList.add('off');setTimeout(refresh, 1500);};          // no picture yet: a message, not a broken image
+  let timer = 0;
+  const schedule = ms => {clearTimeout(timer);timer = setTimeout(refresh, ms);};
+  function refresh() {
+    clearTimeout(timer);
+    if (!$(camera.toggle).checked) return;                       // off: nothing runs until it is switched on again
+    if (document.hidden || !onCell()) return schedule(1000);       // hidden tab or another page: no picture is fetched or encoded
+    img.src = camera.url + '?' + Date.now();
+  }
+  img.onload = () => {img.classList.remove('off');schedule(500);};
+  img.onerror = () => {img.classList.add('off');schedule(1500);};          // no picture yet: a message, not a broken image
   $(camera.toggle).checked = stored(camera.toggle, camera.fallback);
   $(camera.toggle).onchange = () => {remember(camera.toggle, $(camera.toggle).checked);layout();refresh();};
   refresh();
@@ -216,7 +226,7 @@ function showRomo(){
 async function pollRomo(){
   try{const result=await (await fetch('/romo',{cache:'no-store'})).json();if(!romoSending){romo=result.available?result:null;showRomo();}}
   catch(error){if(romo){romoError='Page déconnectée de la cellule.';showRomo();}}
-  setTimeout(pollRomo,700);
+  later(pollRomo,700);
 }
 pollRomo();
 // Cloud observation is manual and has its own image, status, budget and worker.
@@ -289,7 +299,7 @@ $('visionCancel').onclick=async()=>{
 async function visionTick(){
   try{await readVision();}
   catch(error){$('visionStatus').textContent=error.message;$('visionAnalyze').disabled=true;}
-  finally{setTimeout(visionTick,$('visionPanel').open?1500:5000);}
+  finally{later(visionTick,$('visionPanel').open?1500:5000);}
 }
 visionTick();
 $('recStart').onclick=()=>post('/record',{action:'start'});$('recStop').onclick=()=>post('/record',{action:'stop'});
@@ -311,8 +321,9 @@ async function tick(){
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
     $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');
+    if(window.WallEUI)window.WallEUI.onState(s);
     const out=s.rejected||[];$('rejectedBox').hidden=!out.length;$('rejected').textContent=out.map(r=>`(${r.x_mm}, ${r.y_mm}) mm : ${r.reason}`).join('\n');
-    if(s.updated!==lastImage){lastImage=s.updated;topView.src='/view.jpg?'+Math.floor(s.updated*10);}
+    if(s.updated!==lastImage&&onCell()){lastImage=s.updated;topView.src='/view.jpg?'+Math.floor(s.updated*10);}
     $('model').textContent=s.settings?.model||'Modèle en cours de chargement';
     $('device').textContent='Calculateur : '+(s.gpu_name||s.device||'en attente');
     const ready=!!(s.live_controls&&s.runtime);$('settingsFields').disabled=!ready;
@@ -345,6 +356,6 @@ async function tick(){
     $('lateTicks').textContent=t.late_ticks??'—';
     $('chunkCount').textContent=t.chunks_calculated??'—';$('waitCount').textContent=t.wait_ticks??'—';
   }catch(error){$('status').textContent='Connexion interrompue';$('dot').className='dot erreur';$('settingsFields').disabled=true;}
-  finally{setTimeout(tick,700);}
+  finally{later(tick,700);}
 }
 tick();

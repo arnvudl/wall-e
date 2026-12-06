@@ -25,6 +25,35 @@ GREEN, RED, YELLOW, GREY = (60, 200, 90), (230, 60, 60), (255, 220, 40), (150, 1
 WRITE_ATTEMPTS = 16
 
 
+class Journal:
+    """The arm's journal, append-only and numbered, kept in memory (no disk write): the page reads what it has not seen
+    with `since(n)`. A new `session` (start, or « Effacer ») tells every page to start again from nothing."""
+
+    MAX = 500
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._lines: list[tuple[int, str]] = []
+        self._next = 0
+        self.session = uuid.uuid4().hex[:8]
+
+    def append(self, text: str) -> int:
+        with self._lock:
+            number = self._next
+            self._next += 1
+            self._lines.append((number, text))
+            del self._lines[:-self.MAX]
+            return number
+
+    def reset(self) -> None:
+        with self._lock:
+            self._lines, self._next, self.session = [], 0, uuid.uuid4().hex[:8]
+
+    def since(self, number: int = 0) -> dict:
+        with self._lock:
+            return {"session": self.session, "next": self._next, "lines": [{"n": n, "text": t} for n, t in self._lines if n >= number]}
+
+
 def write_json(path: Path, data: dict) -> None:
     write_json_text(path, json.dumps(data, ensure_ascii=False))
 
@@ -90,6 +119,7 @@ class AutoState:
         self._comparison = None
         self.folder = Path(folder)
         self.keep_lines = keep_lines
+        self.journal = Journal()
         self.data = {"status": "arrêté", "message": "En attente.", "queue": [], "current": None,
                      "delivered": 0, "trashed": 0, "failed": 0, "log": [], "updated": 0.0, "mode": ""}
 
@@ -124,6 +154,7 @@ class AutoState:
     def clear_log(self) -> None:
         with self._lock:
             self.data["log"], self.data["message"] = [], ""
+            self.journal.reset()
             self.save()
 
     def wants_to_run(self) -> bool:
@@ -143,7 +174,9 @@ class AutoState:
 
     def log(self, line: str) -> None:
         with self._lock:
-            self.data["log"] = (self.data["log"] + [f"{time.strftime('%H:%M:%S')}  {line}"])[-self.keep_lines:]
+            stamped = f"{time.strftime('%H:%M:%S')}  {line}"
+            self.journal.append(stamped)
+            self.data["log"] = (self.data["log"] + [stamped])[-self.keep_lines:]
             self.data["message"] = line
             self.save()
 

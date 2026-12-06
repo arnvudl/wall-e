@@ -1,91 +1,32 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SO-101 · WALL-E</title><style>
-/* Rules: DESIGN.md at the root of the repository. Spacing scale: 4 8 12 16 24 32. */
-:root{--bg:#1c1915;--panel:#262219;--line:#3a3427;--text:#f1e8d0;--mute:#b3a88c;--accent:#f2b705;--on-accent:#1c1915;--rust:#c4622d;--eye:#6fd3ff;--ok:#8bc34a;--bad:#e5533d;
---sans:Bahnschrift,"Segoe UI",system-ui,sans-serif;--mono:Consolas,"Cascadia Mono",monospace}
-*{box-sizing:border-box}html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/20px var(--sans);overflow:hidden}
-/* No visible scroll bars: the panels still scroll with the wheel or the keyboard. */
-.hide-bars,.hide-bars *{scrollbar-width:none;-ms-overflow-style:none}.hide-bars::-webkit-scrollbar,.hide-bars *::-webkit-scrollbar{display:none}
-.app{height:100dvh;display:grid;grid-template-columns:280px minmax(0,1fr) 296px;gap:12px;padding:12px}
-.centre{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:12px}
-.block{background:var(--panel);border:1px solid var(--line);border-radius:8px}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 16px}
-.state{display:flex;align-items:center;gap:12px;min-width:0}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--mute);flex:none}
-.dot.marche{background:var(--eye);animation:pulse 1.6s ease-in-out infinite}.dot.erreur{background:var(--bad)}
-@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(111,211,255,.18)}}
-@media(prefers-reduced-motion:reduce){.dot.marche{animation:none}}
-#status{font-size:28px;line-height:32px;font-weight:600;text-transform:capitalize}
-.msg{flex:1 1 140px;min-width:0;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-button{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 16px;min-height:40px;cursor:pointer}
-button:hover{border-color:var(--mute)}button:disabled{opacity:.4;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.tip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}.primary:hover{filter:brightness(1.08);border-color:var(--accent)}
-.danger{border-color:var(--bad);color:var(--bad)}
-.actions{display:flex;align-items:center;flex:none;gap:8px;margin-left:auto}
-.power-state{color:var(--mute);white-space:nowrap}.power-state.on{color:var(--eye)}
-.power{min-width:176px;white-space:nowrap;font-weight:600;background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
-.power.on{background:transparent;border-color:var(--bad);color:var(--bad)}
-.take{display:flex;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}.take .lbl{color:var(--mute);margin-right:4px}
-.cams{display:grid;gap:8px;padding:8px;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-.cams.multi{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-.cam{position:relative;min-height:0;min-width:0;background:#000;border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.cam img{width:100%;height:100%;display:block;object-fit:contain}
-.cam img.off{visibility:hidden;position:absolute}.cam .empty{display:none;color:var(--mute);padding:16px;text-align:center}.cam img.off~.empty{display:block}
-.romo{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px}.romo[hidden],.romo-actions [hidden],.romo .pill[hidden],.romo-problem[hidden]{display:none}
-.romo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}.romo input{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:4px 8px;min-height:32px}
-.romo-problem{flex-basis:100%;margin:0;border:1px solid var(--bad);border-radius:4px;padding:4px 8px}
-.log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.log-head h2{margin:0}
-.rec{display:flex;align-items:center;gap:8px;margin-left:auto}.recbtn{min-height:32px;padding:4px 12px}
-#recStart{color:var(--bad);border-color:var(--bad)}#recStart.on{background:var(--bad);color:var(--text)}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:24px;max-width:420px}
-dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{margin:0 0 8px}dialog .actions{margin:16px 0 8px}
-.cam .tag{position:absolute;left:8px;top:8px;background:rgba(28,25,21,.8);padding:4px 8px;border-radius:4px;font-size:12px;line-height:16px}
-.side{display:grid;gap:8px;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr)}
-.switches{display:flex;gap:8px}
-.switch{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;user-select:none}
-.switch input{accent-color:var(--accent)}
-.right{min-height:0;display:flex;flex-direction:column;overflow:auto;padding:12px 16px;gap:16px}
-.counters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.counters b{display:block;font:600 28px/32px var(--mono)}.counters span{font-size:12px;color:var(--mute)}
-h2{margin:0 0 8px;font-size:20px;line-height:24px;font-weight:600}
-table{width:100%;border-collapse:collapse}td,th{padding:4px 8px 4px 0;text-align:left;font-size:14px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:400;font-size:12px}
-tr.cours td{color:var(--eye)}.mute{color:var(--mute)}
-.pill{padding:4px 8px;border-radius:99px;font-size:12px;line-height:16px;border:1px solid}.conform{color:var(--ok)}.non{color:var(--rust)}
-pre{margin:0;white-space:pre-wrap;font:12px/20px var(--mono);color:var(--mute)}
-.vision-image{display:block;width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:4px}.vision-image[hidden]{display:none}
-.vision-legend{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:12px}.vision-local{color:var(--eye)}.vision-cloud{color:var(--accent)}
-.vision-result{font-size:12px;line-height:20px;white-space:pre-line}.vision-link{color:var(--eye);text-underline-offset:3px}.vision-link:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.settings{min-height:0;display:flex;flex-direction:column}
-.settings .head{padding:12px 12px 8px}.settings .head h2{margin:0}.settings .head p{margin:0;color:var(--mute);font-size:12px;line-height:16px;overflow-wrap:anywhere}
-.scroll{flex:1;min-height:0;overflow:auto;padding:0 12px 8px}
-.foot{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
-.foot button{min-height:32px;padding:4px 12px}
-.foot .fb{flex-basis:100%;min-height:16px;font-size:12px;line-height:16px;color:var(--mute)}.error{color:var(--bad)!important}
-.group{margin:8px 0 12px}.group h3{margin:0 0 8px;font-size:12px;line-height:16px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
-.field{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;margin:0 0 8px}
-.field>label{display:flex;align-items:center;gap:8px;min-width:0}
-.field .wide{grid-column:1/-1}
-.row{display:flex;align-items:center;gap:4px}.unit{color:var(--mute);font-size:12px;min-width:16px}
-input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
-input[type=number],select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;min-height:32px}
-input[type=number]{width:72px}select{width:128px}
-.presets{display:flex;gap:8px;margin:0 0 8px}.presets button{min-height:32px;padding:4px 12px}
-.readout{font-size:12px;line-height:16px;color:var(--mute)}
-.tip{flex:none;width:20px;height:20px;line-height:18px;text-align:center;border:1px solid var(--mute);border-radius:50%;font-size:12px;color:var(--mute);cursor:help}
-.tip:hover,.tip:focus,label:hover .tip{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
-.tip::after{content:attr(data-tip);position:absolute;left:0;right:0;top:100%;z-index:5;margin-top:4px;padding:8px 12px;background:#000;border:1px solid var(--accent);border-radius:4px;color:var(--text);font-size:12px;line-height:16px;text-align:left;white-space:normal;display:none;pointer-events:none}
-.tip:hover::after,.tip:focus::after{display:block}
-details{margin:0 0 8px}summary{cursor:pointer;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600;min-height:32px;display:flex;align-items:center}
-.telemetry{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.telemetry dt{color:var(--mute);font-size:12px;line-height:16px}.telemetry dd{margin:0;font:14px/20px var(--mono)}
-.hint{font-size:12px;line-height:16px;color:var(--mute);margin:0 0 8px}
-fieldset{border:0;padding:0;margin:0;min-width:0}
-[hidden]{display:none!important}
-@media(max-width:1100px){body{overflow:auto}.app{height:auto;grid-template-columns:1fr}.centre{grid-template-rows:auto}.cams{height:60vh}.settings{max-height:80vh}}
-</style></head><body><div class="app">
-<aside class="block settings hide-bars" aria-labelledby="settingsTitle"><div class="head"><h2 id="settingsTitle">Réglages</h2><p id="model" class="mute">Chargement du modèle…</p></div>
-<form id="tuningForm" style="display:contents"><fieldset id="settingsFields" disabled style="display:contents"><div class="scroll hide-bars">
-<section class="group"><h3>Motion</h3>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050505"><meta name="color-scheme" content="dark">
+<title>SO-101 · WALL-E</title><link rel="stylesheet" href="/ui/ui.css"></head><body>
+<!-- Rules: DESIGN.md at the root of the repository. Pages are shown by ui.js from the #/route in the address. -->
+<div id="loader" role="status" aria-live="polite" aria-label="Démarrage de la cellule"><canvas id="loaderCanvas" aria-hidden="true"></canvas>
+<div class="loader-brand"><span class="loader-mark">WALL·E</span><span class="loader-sub">SO-101 · cellule de tri</span></div>
+<ol class="loader-steps" id="loaderSteps"></ol><div class="loader-foot"><span id="loaderCaption">Initialisation</span><b id="loaderPct">0%</b></div><div class="loader-bar"><i id="loaderBar"></i></div><button id="loaderSkip" class="loader-skip" hidden>Continuer</button></div>
+<div class="shell">
+<header class="top"><a class="logo" href="#/cellule" aria-label="Accueil"><span class="logo-mark"></span>WALL·E<small>SO-101</small></a>
+<div class="state"><span id="dot" class="dot"></span><span id="status">…</span></div><span id="msg" class="topmsg"></span>
+<div class="actions"><span id="powerState" class="power-state">Robot éteint</span><button id="power" class="power" aria-pressed="false">Activer le robot</button></div></header>
+<nav class="nav" aria-label="Pages"><a href="#/cellule" data-nav="cellule"><i class="ic ic-cell"></i><span>Cellule</span></a><a href="#/journal" data-nav="journal"><i class="ic ic-chat"></i><span>Journal</span></a><a href="#/reglages/motion" data-nav="reglages"><i class="ic ic-sliders"></i><span>Réglages</span></a><a href="#/romo" data-nav="romo"><i class="ic ic-link"></i><span>Romo</span></a><a href="#/vision" data-nav="vision"><i class="ic ic-eye"></i><span>Vision</span></a></nav>
+<main>
+<section class="page" data-route="cellule" aria-labelledby="h-cellule"><h1 id="h-cellule" class="sr">Cellule</h1>
+<div class="panel take"><span class="lbl" id="modeLabel">Activez le robot pour choisir un mode</span><div class="modes"><button id="go" class="need-on" title="Tout traiter : conformes à l'échange, non conformes à la poubelle">Auto</button><button class="want need-on" data-shape="star">Étoile</button><button class="want need-on" data-shape="triangle">Triangle</button><button class="want need-on" data-shape="hexagon">Hexagone</button><button class="want need-on" data-shape="circle">Cercle</button><button class="want need-on" data-shape="trash" title="Jeter les pièces non conformes, une après l'autre">Poubelle</button><button id="stop" class="need-on" title="Termine et revient au repos, le bras reste sous tension">Pause</button></div>
+<div class="rec"><button id="recStart" class="recbtn" title="Enregistrer ce que le bras voit et fait">● Rec</button><button id="recStop" class="recbtn" disabled>■ Stop</button><span id="recInfo" class="mute"></span></div></div>
+<div class="stage"><div class="panel cams" id="cams"><div class="cam" id="camTop"><span class="tag">Dessus</span></div>
+<div class="side" id="side" hidden><div class="cam" id="camLandscape" hidden><span class="tag">Paysage</span><span class="empty">En attente de la caméra…</span></div><div class="cam" id="camPc" hidden><span class="tag">PC</span><span class="empty">En attente de la caméra…</span></div></div></div>
+<div class="panel info"><div class="switches" role="group" aria-label="Caméras affichées"><label class="switch"><input type="checkbox" checked disabled>Dessus</label><label class="switch"><input id="showLandscape" type="checkbox">Paysage</label><label class="switch"><input id="showPc" type="checkbox">PC</label></div>
+<div class="counters"><div><b id="delivered">0</b><span>déposées</span></div><div><b id="trashed">0</b><span>jetées</span></div><div><b id="failed">0</b><span>échecs</span></div></div>
+<div class="queue"><h2>File d'attente</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>Pièce</th><th>Verdict</th><th>État</th></tr></thead><tbody id="queue"></tbody></table></div></div></div></div></section>
+<section class="page" data-route="journal" aria-labelledby="h-journal"><div class="page-head"><h1 id="h-journal">Journal</h1><button id="clearLog" class="recbtn" title="Efface le journal et redonne leur chance aux pièces mises de côté après trop d'échecs">Effacer</button></div>
+<div class="chat-wrap"><div id="chat" class="chat" role="log" aria-live="polite" aria-label="Conversation entre Romo et WALL-E"></div><button id="chatBottom" class="chat-bottom" hidden>↓ Derniers messages</button></div>
+<div id="rejectedBox" hidden><h2>Écartées</h2><pre id="rejected"></pre></div>
+<details class="rawlog"><summary>Journal brut</summary><pre id="log"></pre></details></section>
+<section class="page" data-route="reglages/*" aria-labelledby="h-settings"><div class="page-head"><h1 id="h-settings">Réglages</h1><p id="model" class="mute">Chargement du modèle…</p></div>
+<div class="subnav" role="tablist" aria-label="Groupes de réglages"><a href="#/reglages/motion" data-sub="reglages/motion">Motion</a><a href="#/reglages/grasp" data-sub="reglages/grasp">Grasp</a><a href="#/reglages/recognition" data-sub="reglages/recognition">Recognition</a><a href="#/reglages/model" data-sub="reglages/model">Model</a><a href="#/reglages/performance" data-sub="reglages/performance">Performance</a></div>
+<form id="tuningForm" class="settings"><fieldset id="settingsFields" disabled style="display:contents"><div class="groups">
+<section class="group" data-route="reglages/motion"><h3>Motion</h3>
 <div class="field"><label for="speed">Approach speed</label><div class="row"><input id="speed" type="number" min="0.4" max="1" step="0.1" value="1" required><span class="unit">×</span></div></div>
 <div class="field"><label for="exchangeSpeed">Exchange drop</label><div class="row"><input id="exchangeSpeed" type="number" min="0.3" max="1" step="0.1" value="0.6" required><span class="unit">×</span></div></div>
 <div class="field"><label for="dropDx">Décalage X</label><div class="row"><input id="dropDx" type="number" min="-10" max="10" step="1" value="0" required aria-describedby="dropOffsetHelp"><span class="unit">mm</span></div></div>
@@ -94,7 +35,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <p id="dropOffsetHelp" class="hint">Repère ArUco 0 : +X et +Y du tapis. Correction commune aux quatre cases, à la prochaine pièce après Appliquer.</p>
 <p id="activeDropOffset" class="hint" role="status">Décalage actif : en attente.</p>
 <div class="field"><label for="trashSpeed">Trash drop</label><div class="row"><input id="trashSpeed" type="number" min="0.3" max="1" step="0.1" value="0.7" required><span class="unit">×</span></div></div></section>
-<section class="group"><h3>Grasp</h3>
+<section class="group" data-route="reglages/grasp"><h3>Grasp</h3>
 <div class="field"><label for="maxAttempts">Max attempts</label><div class="row"><input id="maxAttempts" type="number" min="1" max="10" step="1" value="2"><span class="unit">×</span></div></div>
 <div class="field"><label for="gripperSpeed">Gripper speed</label><div class="row"><input id="gripperSpeed" type="number" min="0.2" max="1" step="0.1" value="1"><span class="unit">×</span></div></div>
 <div class="field"><label for="gripperForce">Gripper force</label><div class="row"><input id="gripperForce" type="number" min="20" max="100" step="5" value="100"><span class="unit">%</span></div></div>
@@ -109,7 +50,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="field"><label class="check" for="graspCheck"><input id="graspCheck" type="checkbox" checked>Camera grasp check</label></div>
 <div class="field"><label class="check" for="stiffArm"><input id="stiffArm" type="checkbox">Stiff arm (next launch)</label></div>
 <div class="field"><label for="finishGrasp">Finish grasp (v4)</label><select id="finishGrasp"><option value="off">off</option><option value="serrage" selected>firm grip</option><option value="geometrie">geometry + firm grip</option></select></div></section>
-<section class="group"><h3>Recognition</h3>
+<section class="group" data-route="reglages/recognition"><h3>Recognition</h3>
 <div class="field"><label for="tolerance">Size tolerance</label><div class="row"><input id="tolerance" type="number" min="5" max="40" step="1" value="20"><span class="unit">%</span></div><div id="tolReadout" class="readout wide"></div></div>
 <div class="field"><label class="check" for="triangleRoll"><input id="triangleRoll" type="checkbox">Triangle roll</label></div>
 <div class="field"><label class="check" for="stars"><input id="stars" type="checkbox" checked>Handle stars</label></div>
@@ -119,7 +60,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <p class="hint">Visée au centre, correction du poignet désactivée. Cliquez ensuite sur Appliquer.</p>
 <div class="field"><label for="caseStar">Star cell</label><select id="caseStar"></select></div><div class="field"><label for="caseTriangle">Triangle cell</label><select id="caseTriangle"></select></div>
 <div class="field"><label for="caseHexagon">Hexagon cell</label><select id="caseHexagon"></select></div><div class="field"><label for="caseCircle">Circle cell</label><select id="caseCircle"></select></div></section>
-<section class="group"><h3>Model</h3>
+<section class="group" data-route="reglages/model"><h3>Model</h3>
 <div class="field"><label for="noise">Noise</label><div class="row"><input id="noiseNumber" aria-label="Noise" type="number" min="0" max="1" step="0.01" value="0.55" required><span class="unit">×</span></div><input id="noise" class="wide" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="Noise slider"></div>
 <div class="presets" aria-label="Noise presets"><button type="button" data-noise="0.5">0.50</button><button type="button" data-noise="0.55">0.55</button><button type="button" data-noise="0.6">0.60</button></div>
 <div class="field"><label class="check" for="erase"><input id="erase" type="checkbox" checked>Erase other pieces</label></div>
@@ -128,27 +69,18 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <div class="field"><label for="horizon">Horizon</label><div class="row"><input id="horizon" type="number" min="10" max="50" step="5" value="50"><span class="unit">pas</span></div></div>
 <div class="field"><label for="threshold">Refill threshold</label><div class="row"><input id="threshold" type="number" min="0.5" max="0.9" step="0.05" value="0.7"><span class="unit">×</span></div></div>
 <div class="field"><label class="check" for="progressive"><input id="progressive" type="checkbox">Near-target noise</label></div><div id="nearField" class="field" hidden><label for="nearNoise">Near-target value</label><div class="row"><input id="nearNoise" type="number" min="0" max="1" step="0.05" value="0.3"><span class="unit">×</span></div></div><p id="targetSupport" class="hint"></p></section>
-<details><summary>Performance</summary><dl class="telemetry"><div><dt>Model compute</dt><dd id="calcTime">—</dd></div><div><dt>Command reserve</dt><dd id="queueTime">—</dd></div><div><dt>Image preparation</dt><dd id="prepTime">—</dd></div><div><dt>Loop rate</dt><dd id="loopRate">—</dd></div><div><dt>Chunks computed</dt><dd id="chunkCount">—</dd></div><div><dt>Ticks without order</dt><dd id="waitCount">—</dd></div><div><dt>Tick period p95 / max</dt><dd id="periodTime">—</dd></div><div><dt>Our step p95 / max</dt><dd id="stepTime">—</dd></div><div><dt>Late ticks (&gt; 40 ms)</dt><dd id="lateTicks">—</dd></div></dl><p id="device" class="hint">Calculateur : en attente.</p><div id="activeSettings" class="hint">Dernier calcul : en attente.</div><div id="activeMode" class="hint"></div></details>
+<section class="group" data-route="reglages/performance"><h3>Performance</h3><dl class="telemetry"><div><dt>Model compute</dt><dd id="calcTime">—</dd></div><div><dt>Command reserve</dt><dd id="queueTime">—</dd></div><div><dt>Image preparation</dt><dd id="prepTime">—</dd></div><div><dt>Loop rate</dt><dd id="loopRate">—</dd></div><div><dt>Chunks computed</dt><dd id="chunkCount">—</dd></div><div><dt>Ticks without order</dt><dd id="waitCount">—</dd></div><div><dt>Tick period p95 / max</dt><dd id="periodTime">—</dd></div><div><dt>Our step p95 / max</dt><dd id="stepTime">—</dd></div><div><dt>Late ticks (&gt; 40 ms)</dt><dd id="lateTicks">—</dd></div></dl><p id="device" class="hint">Calculateur : en attente.</p><div id="activeSettings" class="hint">Dernier calcul : en attente.</div><div id="activeMode" class="hint"></div></section>
 </div></fieldset>
-<div class="foot"><button id="applySettings" class="primary" type="submit">Appliquer</button><button id="reloadSettings" type="button">Relire</button><button id="keepSettings" type="button" title="Ces réglages seront ceux de chaque nouvelle session">Garder comme défaut</button><div id="settingsFeedback" class="fb" role="status" aria-live="polite">Les réglages seront disponibles quand le modèle sera chargé.</div></div></form></aside>
-<section class="centre">
-<header class="block bar"><div class="state"><span id="dot" class="dot"></span><span id="status">…</span></div><span id="msg" class="msg"></span>
-<div class="switches" role="group" aria-label="Caméras affichées"><label class="switch"><input type="checkbox" checked disabled>Dessus</label><label class="switch"><input id="showLandscape" type="checkbox">Paysage</label><label class="switch"><input id="showPc" type="checkbox">PC</label></div>
-<div class="actions"><span id="powerState" class="power-state">Robot éteint</span><button id="power" class="power" aria-pressed="false">Activer le robot</button></div></header>
-<div class="block take"><span class="lbl" id="modeLabel">Activez le robot pour choisir un mode</span><button id="go" class="need-on" title="Tout traiter : conformes à l'échange, non conformes à la poubelle">Auto</button><button class="want need-on" data-shape="star">Étoile</button><button class="want need-on" data-shape="triangle">Triangle</button><button class="want need-on" data-shape="hexagon">Hexagone</button><button class="want need-on" data-shape="circle">Cercle</button><button class="want need-on" data-shape="trash" title="Jeter les pièces non conformes, une après l'autre">Poubelle</button><button id="stop" class="need-on" title="Termine et revient au repos, le bras reste sous tension">Pause</button>
-<div class="rec"><button id="recStart" class="recbtn" title="Enregistrer ce que le bras voit et fait">● Rec</button><button id="recStop" class="recbtn" disabled>■ Stop</button><span id="recInfo" class="mute"></span></div>
-<div class="romo" id="romoBox" hidden><strong>Romo</strong><span id="romoZone" class="pill" hidden></span><span id="romoInfo" class="mute" role="status" aria-live="polite">éteint</span>
+<div class="foot"><button id="applySettings" class="primary" type="submit">Appliquer</button><button id="reloadSettings" type="button">Relire</button><button id="keepSettings" type="button" title="Ces réglages seront ceux de chaque nouvelle session">Garder comme défaut</button><div id="settingsFeedback" class="fb" role="status" aria-live="polite">Les réglages seront disponibles quand le modèle sera chargé.</div></div></form></section>
+<section class="page" data-route="romo" aria-labelledby="h-romo"><div class="page-head"><h1 id="h-romo">Romo</h1></div>
+<div class="panel"><div class="romo" id="romoBox" hidden><strong>Romo</strong><span id="romoZone" class="pill" hidden></span><span id="romoInfo" class="mute" role="status" aria-live="polite">éteint</span>
 <span class="romo-actions"><input id="romoHost" aria-label="Adresse Ethernet de ce PC" placeholder="Adresse de ce PC" size="14" hidden><input id="romoPort" aria-label="Port" placeholder="Port" size="5" inputmode="numeric" hidden>
 <button id="romoPrimary" class="recbtn primary" type="button" hidden></button><button id="romoSecondary" class="recbtn" type="button" hidden></button>
 <button id="romoFault" class="recbtn danger" type="button" title="Arrête le dialogue et prévient Romo. Ce n'est pas un arrêt d'urgence." hidden>Défaut</button>
 <button id="romoEdit" class="recbtn" type="button" hidden>Adresse</button><button id="romoPower" class="recbtn" type="button">Activer</button></span>
 <p id="romoProblem" class="romo-problem" role="alert" hidden></p></div>
-</div>
-<div class="block cams" id="cams"><div class="cam" id="camTop"><span class="tag">Dessus</span></div>
-<div class="side" id="side" hidden><div class="cam" id="camLandscape" hidden><span class="tag">Paysage</span><span class="empty">En attente de la caméra…</span></div><div class="cam" id="camPc" hidden><span class="tag">PC</span><span class="empty">En attente de la caméra…</span></div></div></div>
-</section>
-<aside class="block right hide-bars"><div class="counters"><div><b id="delivered">0</b><span>déposées</span></div><div><b id="trashed">0</b><span>jetées</span></div><div><b id="failed">0</b><span>échecs</span></div></div>
-<div><h2>File d'attente</h2><table><thead><tr><th>#</th><th>Pièce</th><th>Verdict</th><th>État</th></tr></thead><tbody id="queue"></tbody></table></div>
+<p id="romoNone" class="mute">Romo n’est pas disponible dans cette page (jumeau numérique ou mode sans liaison).</p></div></section>
+<section class="page" data-route="vision" aria-labelledby="h-vision"><div class="page-head"><h1 id="h-vision">Vision</h1></div><div class="panel">
 <details id="visionPanel"><summary>Comparaison Gemini</summary>
 <p class="hint">Un clic envoie la dernière image de détection à Google. Observation uniquement : aucune commande du bras.</p>
 <button id="visionAnalyze" type="button" disabled>Analyser avec Gemini</button>
@@ -162,9 +94,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 <p class="hint">Comparaison en pixels, sans correction automatique. L’orientation du triangle n’est pas utilisée. Budget local persistant : 0,50 $ de réserve majorée, distinct de la facture Google.</p>
 <p class="hint">Tout est gardé dans <code>robot_control_data\auto\gemini\</code> : <code>analyses.jsonl</code>, <code>budget.json</code> et les images (<code>images\</code>).</p>
 </details>
-<div id="rejectedBox" hidden><h2>Écartées</h2><pre id="rejected"></pre></div>
-<div><div class="log-head"><h2>Journal</h2><button id="clearLog" class="recbtn" title="Efface le journal et redonne leur chance aux pièces mises de côté après trop d'échecs">Effacer</button></div><pre id="log"></pre></div></aside>
-</div>
+</div></section>
+</main></div>
 <dialog id="keepDialog" aria-labelledby="keepTitle"><h2 id="keepTitle">Garder cet enregistrement ?</h2><p id="keepInfo" class="mute"></p>
 <div class="actions"><button id="keepYes" class="primary">Garder</button><button id="keepNo" class="danger">Supprimer</button></div><p class="hint">Supprimer envoie l'enregistrement à la corbeille.</p></dialog>
-<script src="/dashboard.js"></script></body></html>
+<script src="/ui/chat.js"></script><script src="/ui/loader.js"></script><script src="/ui/ui.js"></script><script src="/dashboard.js"></script></body></html>

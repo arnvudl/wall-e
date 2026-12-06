@@ -12,9 +12,14 @@ from urllib.parse import parse_qs, urlsplit
 from robot_control.auto.cells import SHAPES
 from robot_control.auto.state import AUTO_DIR, read_json, write_json
 from robot_control.auto.runtime import request_settings, save_current_settings, PIECE_FIELDS
+from robot_control.auto.ui_status import snapshot as status_snapshot
 from robot_control.link.panel import motion_allowed
 
 PAGE = Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
+CAMERAS = ('pc', 'paysage')                  # cameras the page may fetch besides the top view; add the 4th one here and in dashboard.js
+UI_DIR = Path(__file__).resolve().parents[1] / 'ui'
+UI_FILES = {'ui.css': 'text/css; charset=utf-8', 'ui.js': 'text/javascript; charset=utf-8', 'chat.js': 'text/javascript; charset=utf-8',
+            'loader.js': 'text/javascript; charset=utf-8'}
 
 
 def encode_camera(image, width: int = 640, quality: int = 70) -> bytes:
@@ -29,10 +34,23 @@ def encode_camera(image, width: int = 640, quality: int = 70) -> bytes:
     return data.tobytes() if ok else b''
 
 
-def make_handler(folder: Path, camera=None, comparison=None, romo=None):
-    """`camera(name)` returns the last RGB picture of 'pc' or 'paysage' (the arm's process), or None."""
+def make_handler(folder: Path, camera=None, comparison=None, romo=None, journal=None):
+    """`camera(name)` returns the last RGB picture of a camera in CAMERAS (the arm's process), or None.
+    `journal(since)` returns the arm's append-only journal after message number `since` (see state.Journal)."""
     folder = Path(folder)
     control_lock = threading.Lock()
+    encoded: dict[str, tuple[object, bytes]] = {}          # name -> (picture it came from, its JPEG): one encoding per new picture, whatever the number of pages
+    encode_lock = threading.Lock()
+
+    def jpeg_of(name):
+        image = camera(name)
+        if image is None:
+            return None
+        with encode_lock:
+            cached = encoded.get(name)
+            if cached is None or cached[0] is not image:
+                cached = encoded[name] = (image, encode_camera(image))
+            return cached[1]
     from robot_control.auto.vision_compare import VisionComparison
 
     comparison = comparison if comparison is not None else VisionComparison(folder, None)
@@ -68,6 +86,20 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None):
             route = self.path.split('?')[0]
             if route == '/':
                 self._send(200, PAGE.encode('utf-8'), 'text/html; charset=utf-8')
+            elif route == '/api/journal':
+                try:
+                    since = int(parse_qs(urlsplit(self.path).query).get('since', ['0'])[0])
+                except ValueError:
+                    since = 0
+                if journal is not None:
+                    self._json(200, journal(since))
+                else:                                   # no live journal (tests, page alone): the short log of state.json
+                    lines = read_json(folder / 'state.json', {}).get('log', [])
+                    self._json(200, {'session': 'file', 'next': len(lines), 'lines': [{'n': i, 'text': t} for i, t in enumerate(lines) if i >= since]})
+            elif route == '/api/status':
+                self._json(200, status_snapshot(read_json(folder / 'state.json', {})).as_json())
+            elif route.startswith('/ui/') and route[4:] in UI_FILES:
+                self._send(200, (UI_DIR / route[4:]).read_bytes(), UI_FILES[route[4:]])
             elif route == '/vision-compare':
                 self._json(200, comparison.status())
             elif route == '/vision-compare/image.jpg':
@@ -95,12 +127,12 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None):
                 self._json(200, state)
             elif route == '/view.jpg' and (folder / 'view.jpg').is_file():
                 self._send(200, (folder / 'view.jpg').read_bytes(), 'image/jpeg')
-            elif route in ('/cam/pc.jpg', '/cam/paysage.jpg') and camera is not None:
-                image = camera(route[5:-4])
-                if image is None:
+            elif route.startswith('/cam/') and route.endswith('.jpg') and route[5:-4] in CAMERAS and camera is not None:
+                data = jpeg_of(route[5:-4])
+                if data is None:
                     self._send(404, b'', 'text/plain')
                 else:
-                    self._send(200, encode_camera(image), 'image/jpeg')
+                    self._send(200, data, 'image/jpeg')
             else:
                 self._send(404, b'', 'text/plain')
 
@@ -186,11 +218,11 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None):
     return Handler
 
 
-def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, comparison, romo))
+def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None, journal=None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, comparison, romo, journal))
 
 
-def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None) -> ThreadingHTTPServer:
-    server = serve(folder, port, camera, comparison, romo)
+def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None, journal=None) -> ThreadingHTTPServer:
+    server = serve(folder, port, camera, comparison, romo, journal)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
