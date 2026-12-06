@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const ROUTES = ['cellule', 'journal', 'reglages/motion', 'reglages/grasp', 'reglages/recognition', 'reglages/model', 'reglages/performance', 'romo', 'vision'];
-  const TITLES = {cellule: 'Cellule', journal: 'Journal', reglages: 'Réglages', romo: 'Romo', vision: 'Vision'};
+  const ROUTES = ['cellule', 'journal', 'reglages/motion', 'reglages/grasp', 'reglages/recognition', 'reglages/model', 'reglages/performance', 'romo'];
+  const TITLES = {cellule: 'Cellule', journal: 'Journal', reglages: 'Réglages', romo: 'Romo'};
 
   const current = () => {
     const raw = (location.hash.replace(/^#\/?/, '') || 'cellule').replace(/\/$/, '');

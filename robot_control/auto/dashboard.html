@@ -9,7 +9,7 @@
 <header class="top"><a class="logo" href="#/cellule" aria-label="Accueil"><span class="logo-mark"></span>WALL·E<small>SO-101</small></a>
 <div class="state"><span id="dot" class="dot"></span><span id="status">…</span></div><span id="msg" class="topmsg"></span>
 <div class="actions"><span id="powerState" class="power-state">Robot éteint</span><button id="power" class="power" aria-pressed="false">Activer le robot</button></div></header>
-<nav class="nav" aria-label="Pages"><a href="#/cellule" data-nav="cellule"><i class="ic ic-cell"></i><span>Cellule</span></a><a href="#/journal" data-nav="journal"><i class="ic ic-chat"></i><span>Journal</span></a><a href="#/reglages/motion" data-nav="reglages"><i class="ic ic-sliders"></i><span>Réglages</span></a><a href="#/romo" data-nav="romo"><i class="ic ic-link"></i><span>Romo</span></a><a href="#/vision" data-nav="vision"><i class="ic ic-eye"></i><span>Vision</span></a></nav>
+<nav class="nav" aria-label="Pages"><a href="#/cellule" data-nav="cellule"><i class="ic ic-cell"></i><span>Cellule</span></a><a href="#/journal" data-nav="journal"><i class="ic ic-chat"></i><span>Journal</span></a><a href="#/reglages/motion" data-nav="reglages"><i class="ic ic-sliders"></i><span>Réglages</span></a><a href="#/romo" data-nav="romo"><i class="ic ic-link"></i><span>Romo</span></a></nav>
 <main>
 <section class="page" data-route="cellule" aria-labelledby="h-cellule"><h1 id="h-cellule" class="sr">Cellule</h1>
 <div class="panel take"><span class="lbl" id="modeLabel">Activez le robot pour choisir un mode</span><div class="modes"><button id="go" class="need-on" title="Tout traiter : conformes à l'échange, non conformes à la poubelle">Auto</button><button class="want need-on" data-shape="star">Étoile</button><button class="want need-on" data-shape="triangle">Triangle</button><button class="want need-on" data-shape="hexagon">Hexagone</button><button class="want need-on" data-shape="circle">Cercle</button><button class="want need-on" data-shape="trash" title="Jeter les pièces non conformes, une après l'autre">Poubelle</button><button id="stop" class="need-on" title="Termine et revient au repos, le bras reste sous tension">Pause</button></div>
@@ -80,21 +80,6 @@
 <button id="romoEdit" class="recbtn" type="button" hidden>Adresse</button><button id="romoPower" class="recbtn" type="button">Activer</button></span>
 <p id="romoProblem" class="romo-problem" role="alert" hidden></p></div>
 <p id="romoNone" class="mute">Romo n’est pas disponible dans cette page (jumeau numérique ou mode sans liaison).</p></div></section>
-<section class="page" data-route="vision" aria-labelledby="h-vision"><div class="page-head"><h1 id="h-vision">Vision</h1></div><div class="panel">
-<details id="visionPanel"><summary>Comparaison Gemini</summary>
-<p class="hint">Un clic envoie la dernière image de détection à Google. Observation uniquement : aucune commande du bras.</p>
-<button id="visionAnalyze" type="button" disabled>Analyser avec Gemini</button>
-<button id="visionCancel" type="button" hidden>Annuler</button>
-<p id="visionStatus" class="hint" role="status" aria-live="polite">Vérification de la disponibilité…</p>
-<div class="vision-legend"><span class="vision-local">Croix L : détection locale</span><span class="vision-cloud">Cercle G : Gemini</span></div>
-<img id="visionImage" class="vision-image" alt="Image figée : croix de la détection locale et cercles proposés par Gemini" hidden>
-<a id="visionOpen" class="vision-link" href="#" target="_blank" rel="noopener" hidden>Agrandir l’image figée</a>
-<div id="visionResults" class="vision-result"></div>
-<p id="visionCost" class="hint"></p>
-<p class="hint">Comparaison en pixels, sans correction automatique. L’orientation du triangle n’est pas utilisée. Budget local persistant : 0,50 $ de réserve majorée, distinct de la facture Google.</p>
-<p class="hint">Tout est gardé dans <code>robot_control_data\auto\gemini\</code> : <code>analyses.jsonl</code>, <code>budget.json</code> et les images (<code>images\</code>).</p>
-</details>
-</div></section>
 </main></div>
 <dialog id="keepDialog" aria-labelledby="keepTitle"><h2 id="keepTitle">Garder cet enregistrement ?</h2><p id="keepInfo" class="mute"></p>
 <div class="actions"><button id="keepYes" class="primary">Garder</button><button id="keepNo" class="danger">Supprimer</button></div><p class="hint">Supprimer envoie l'enregistrement à la corbeille.</p></dialog>

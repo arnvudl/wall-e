@@ -15,7 +15,7 @@ bras est écrit dans chaque fichier. L'historique de chaque changement est dans 
 | [architecture/05-deposer-verifier.md](architecture/05-deposer-verifier.md) | trajet rejoué, lâcher centré, mesure après dépose |
 | [architecture/06-echanger-romo.md](architecture/06-echanger-romo.md) | dialogue TCP avec Romo, repère du point rouge, angle envoyé |
 | [architecture/07-donnees-entrainement.md](architecture/07-donnees-entrainement.md) | enregistrer, préparer, entraîner, choisir le modèle |
-| [architecture/08-tester-sans-bras.md](architecture/08-tester-sans-bras.md) | jumeau, Rerun, Romo simulé, comparateur Gemini, tests |
+| [architecture/08-tester-sans-bras.md](architecture/08-tester-sans-bras.md) | jumeau, Rerun, Romo simulé, tests |
 
 **Règle** : tout commit qui change un processus met à jour son fichier `architecture/` dans le même commit
 ([AGENTS.md](../AGENTS.md)).

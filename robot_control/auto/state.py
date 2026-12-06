@@ -8,7 +8,6 @@ view.jpg      the top camera with every piece outlined (green: conform, red: not
 from __future__ import annotations
 
 import json
-import copy
 import os
 import time
 import threading
@@ -116,7 +115,6 @@ class AutoState:
         self._idle.set()
         self._writer: threading.Thread | None = None
         self.save_errors = 0                 # state.json writes refused by Windows (skipped, never fatal)
-        self._comparison = None
         self.folder = Path(folder)
         self.keep_lines = keep_lines
         self.journal = Journal()
@@ -241,27 +239,11 @@ class AutoState:
             self.data["last_delivery"] = event
             self.save()
 
-    def comparison_snapshot(self):
-        """A raw JPEG and its detections from the same observation; never read a newer live frame."""
-        with self._lock:
-            return copy.deepcopy(self._comparison)
-
-    def save_view(self, image_rgb: np.ndarray, raw_rgb: np.ndarray | None = None, pieces=None) -> None:
+    def save_view(self, image_rgb: np.ndarray, raw_rgb: np.ndarray | None = None) -> None:
         """The annotated picture for the page and, when given, the raw one (raw.jpg) to study a wrong detection afterwards."""
         self.folder.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(self.view_file), cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])
         if raw_rgb is not None:
             ok, data = cv2.imencode('.jpg', cv2.cvtColor(raw_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
             if ok:
-                jpeg = data.tobytes()
-                (self.folder / 'raw.jpg').write_bytes(jpeg)
-                local = []
-                for piece in (() if pieces is None else pieces):
-                    outline = np.asarray(piece.outline_px, np.float32).reshape(-1, 1, 2)
-                    moments = cv2.moments(outline)
-                    if piece.shape is None or moments['m00'] <= 0:
-                        continue
-                    local.append({'shape': piece.shape, 'center_xy': [moments['m10']/moments['m00'], moments['m01']/moments['m00']]})
-                with self._lock:
-                    self._comparison = {'image_id': uuid.uuid4().hex, 'captured_at': time.time(), 'jpeg': jpeg,
-                                        'width': raw_rgb.shape[1], 'height': raw_rgb.shape[0], 'local': local}
+                (self.folder / 'raw.jpg').write_bytes(data.tobytes())

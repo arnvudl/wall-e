@@ -34,7 +34,7 @@ def encode_camera(image, width: int = 640, quality: int = 70) -> bytes:
     return data.tobytes() if ok else b''
 
 
-def make_handler(folder: Path, camera=None, comparison=None, romo=None, journal=None):
+def make_handler(folder: Path, camera=None, romo=None, journal=None):
     """`camera(name)` returns the last RGB picture of a camera in CAMERAS (the arm's process), or None.
     `journal(since)` returns the arm's append-only journal after message number `since` (see state.Journal)."""
     folder = Path(folder)
@@ -51,9 +51,6 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None, journal=
             if cached is None or cached[0] is not image:
                 cached = encoded[name] = (image, encode_camera(image))
             return cached[1]
-    from robot_control.auto.vision_compare import VisionComparison
-
-    comparison = comparison if comparison is not None else VisionComparison(folder, None)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -100,15 +97,6 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None, journal=
                 self._json(200, status_snapshot(read_json(folder / 'state.json', {})).as_json())
             elif route.startswith('/ui/') and route[4:] in UI_FILES:
                 self._send(200, (UI_DIR / route[4:]).read_bytes(), UI_FILES[route[4:]])
-            elif route == '/vision-compare':
-                self._json(200, comparison.status())
-            elif route == '/vision-compare/image.jpg':
-                job = parse_qs(urlsplit(self.path).query).get('job', [''])[0]
-                image = comparison.image(job)
-                if image is None:
-                    self._send(404, b'', 'text/plain')
-                else:
-                    self._send(200, image, 'image/jpeg')
             elif route == '/romo':
                 self._json(200, {'available': False} if romo is None else romo.status())
             elif route == '/dashboard.js':
@@ -139,7 +127,7 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None, journal=
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/vision-compare', '/vision-compare/cancel', '/romo'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/romo'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -156,17 +144,6 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None, journal=
                 asked = {'/request': 'shape', '/off': 'off', '/control': 'run' if body.get('run') is True else ''}.get(self.path)
                 if asked and romo is not None and not motion_allowed(asked, romo.on):
                     return self._json(409, {'error': 'Romo est activé : éteignez-le (ligne Romo) pour bouger le bras.'})
-                if self.path in ('/vision-compare', '/vision-compare/cancel'):
-                    from robot_control.auto.vision_compare import ComparisonError
-
-                    if body or self.headers.get('Content-Type') != 'application/json':
-                        raise ValueError('La comparaison attend un objet JSON vide.')
-                    try:
-                        if self.path == '/vision-compare/cancel':
-                            return self._json(200, comparison.cancel())
-                        return self._json(202, comparison.start())
-                    except ComparisonError as error:
-                        return self._json(error.code, {'error': str(error)})
                 if self.path == '/control':
                     if set(body) != {'run'} or type(body['run']) is not bool:
                         raise ValueError('Marche ou Arrêter doit être explicite.')
@@ -218,11 +195,11 @@ def make_handler(folder: Path, camera=None, comparison=None, romo=None, journal=
     return Handler
 
 
-def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None, journal=None) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, comparison, romo, journal))
+def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, romo=None, journal=None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, romo, journal))
 
 
-def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, comparison=None, romo=None, journal=None) -> ThreadingHTTPServer:
-    server = serve(folder, port, camera, comparison, romo, journal)
+def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, romo=None, journal=None) -> ThreadingHTTPServer:
+    server = serve(folder, port, camera, romo, journal)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

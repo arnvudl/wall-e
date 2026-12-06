@@ -77,20 +77,3 @@ prochain calcul, le choix synchrone/asynchrone à la prochaine pièce. Modifier 
 Arrêter** restent séparés. Les changements sont notés dans `robot_control_data/auto/settings-history.jsonl`. Changer de
 modèle exige une nouvelle session. Le protocole de comparaison (une seule chose à la fois) est dans
 [docs/rapport-technique.md](docs/rapport-technique.md), section 10. Ce que chaque réglage touche : [schéma 4](docs/architecture/04-prendre.md).
-
-### Comparaison visuelle Gemini (facultative)
-
-Dans la page du mode automatique, ouvrir **Comparaison Gemini**, puis cliquer **Analyser avec Gemini**.
-Le programme envoie à Google la dernière image de détection, affiche les centres locaux et ceux proposés
-par Gemini sur une image figée et mesure leur écart en pixels. Ce bouton ne lance ni ne corrige le bras.
-Le traitement cloud tourne séparément ; une requête à la fois, jamais de déclenchement automatique.
-
-Configurer soi-même `GEMINI_API_KEY` dans l'environnement du PC qui lance `so101`, puis relancer ce
-processus. Aucun champ de clé dans la page, aucun secret à mettre dans le dépôt. Le compte facturé est
-celui du projet Google de la clé. Le plafond **local persistant de 0,50 $ de réserve majorée** n'est pas
-un plafond Google ni une facture : il inclut les réponses potentiellement facturées même si elles échouent.
-Pendant une analyse, **Annuler** libère la page (la demande déjà partie peut être facturée). Tout est gardé dans
-`robot_control_data\auto\gemini\` : `analyses.jsonl`, `budget.json` et les images envoyées et annotées (`images\`).
-Ce dossier peut être copié tel quel pour être relu ailleurs.
-
-Les détails et les limites sont en [section 8.1 du rapport](docs/rapport-technique.md#81-comparateur-gemini-hors-pilotage).

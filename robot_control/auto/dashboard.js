@@ -15,7 +15,7 @@ const TIPS = {
   closeS: 'Temps de fermeture lente, en secondes (0,2 à 3) : la pince ferme vite jusqu\'à la zone de contact, puis cette durée jusqu\'à fermé. 0,2 = la fermeture rapide d\'avant. Utile avec les doigts en V : la pièce a le temps de glisser et de se caler. Prochain essai ; la pince ne dit « pièce tenue » qu\'une fois fermée.',
   retreatLift: 'Montée de retrait, en cm (0 à 8) : après une prise ratée ou un arrêt, la pince monte d\'abord tout droit de cette hauteur, puis le bras rentre au repos par le haut (il ne balaie plus le tapis). 0 = retour direct, comme avant. Prochain essai.',
   oneGrip: 'Coché : une seule fermeture de pince par essai. Si le modèle ferme puis rouvre sans tenir la pièce, l\'essai est raté : le bras monte, rentre au repos, reprend une photo et réessaie au lieu de chercher sur place (ce qui poussait les pièces). Décoché : comportement d\'avant.',
-  graspCheck: 'Coché : pendant la dépose, quand la pince s\'est éloignée de 8 cm, la caméra du dessus vérifie que la pièce a quitté sa place. Si elle y est encore, la dépose est abandonnée et l\'essai compte comme raté. Gratuit, sans Gemini.',
+  graspCheck: 'Coché : pendant la dépose, quand la pince s\'est éloignée de 8 cm, la caméra du dessus vérifie que la pièce a quitté sa place. Si elle y est encore, la dépose est abandonnée et l\'essai compte comme raté. Gratuit.',
   finishGrasp: 'v4, non testé sur le bras. off : le modèle fait toute la prise (comme avant). firm grip : quand le modèle commence à fermer, il n\'est plus consulté ; le bras reste où il est et la pince se ferme franchement en 0,2 s. geometry : d\'abord la pince monte de 2 cm, va au-dessus de la posture calculée (traducteur v3) et redescend, puis le même serrage ; seulement au-delà de 200 mm de la base. Prochain essai.',
   stiffArm: 'Coché : gain P 48 au lieu de 16 sur l\'épaule et le coude, pour un bras qui suit mieux sa cible au loin (idée du dépôt so101-leap-teleop). Le modèle a appris avec 16 : à comparer sur 20 pièces. Pris en compte au PROCHAIN lancement : cochez, Appliquer, Garder comme défaut, puis relancez la cellule. Non testé sur le bras.',
   graspTimeout: 'Durée maximale, en secondes (10 à 90), laissée au modèle pour saisir. Passé ce délai le bras rentre au repos et compte un échec. Ce n\'est pas une vitesse : c\'est le temps avant d\'abandonner un essai.',
@@ -229,79 +229,6 @@ async function pollRomo(){
   later(pollRomo,700);
 }
 pollRomo();
-// Cloud observation is manual and has its own image, status, budget and worker.
-// Never route a proposal to /request, /control or /settings.
-let visionPosting=false, visionImageVersion='';
-const VISION_NAMES={triangle:'Triangle',circle:'Cercle',hexagon:'Hexagone',star:'Étoile'};
-function showVision(v){
-  const running=v.status==='running';
-  $('visionAnalyze').disabled=visionPosting||running||!v.configured||!v.source_available||!!v.budget_error||v.budget_remaining_usd<=0;
-  $('visionAnalyze').textContent=running?'Analyse en cours…':'Analyser avec Gemini';
-  $('visionCancel').hidden=!running;$('visionCancel').disabled=!running;
-  let message='Prêt. Comparer la dernière détection sur une image figée.';
-  if(!v.source_available)message='Comparaison indisponible dans cette page.';
-  if(!v.configured)message='Configurez GEMINI_API_KEY sur le PC du robot, puis relancez so101.';
-  if(v.budget_error)message=v.budget_error;
-  else if(v.budget_remaining_usd<=0)message='Budget local épuisé. Faites vérifier la consommation avant de le renouveler.';
-  if(running)message='Analyse de l’image figée… Le flux en direct reste indépendant.';
-  if(v.status==='done')message=`Terminé en ${fmt(v.latency_seconds)} s · image de détection datant de ${fmt(v.image_age_seconds)} s.`;
-  if(v.status==='error')message=v.error;
-  if(v.status==='cancelled')message='Analyse annulée. La demande déjà partie peut être facturée par Google ; sa réponse sera ignorée.';
-  $('visionStatus').textContent=message;
-  $('visionStatus').classList.toggle('error',v.status==='error'||!!v.budget_error);
-  if(v.job_id){
-    const version=v.job_id+'-'+v.status;
-    if(version!==visionImageVersion){
-      visionImageVersion=version;
-      const url='/vision-compare/image.jpg?job='+encodeURIComponent(v.job_id)+'&state='+encodeURIComponent(v.status);
-      $('visionImage').src=url;$('visionImage').hidden=false;$('visionOpen').href=url;$('visionOpen').hidden=false;
-    }
-  }
-  const rows=[];
-  if(v.status==='done'){
-    rows.push(`Local : ${v.local_count} pièce(s) · Gemini : ${v.gemini_count} pièce(s)`);
-    for(const m of v.matches||[])rows.push(`${VISION_NAMES[m.shape]||m.shape} : écart ${fmt(m.distance_px)} px`);
-    const matches=(v.matches||[]).length;
-    if(v.local_count>matches||v.gemini_count>matches)rows.push('Certaines détections n’ont pas de correspondance.');
-    const uncertainty={low:'faible',medium:'moyenne',high:'forte'};
-    for(const p of v.gemini||[])rows.push(`${VISION_NAMES[p.shape]||p.shape} · incertitude déclarée : ${uncertainty[p.uncertainty]||p.uncertainty}`);
-    rows.push('Un accord des deux méthodes ne garantit pas une position physique exacte.');
-    if(v.history_error)rows.push(v.history_error);
-  }
-  $('visionResults').textContent=rows.join('\n');
-  $('visionCost').textContent=`Réserve cumulée : ${(v.budget_reserved_usd??0).toFixed(3)} $ / ${(v.budget_limit_usd??.5).toFixed(2)} $`+
-    (v.estimated_cost_usd!=null?` · dernière estimation majorée : ${v.estimated_cost_usd.toFixed(4)} $`:'');
-}
-async function readVision(){
-  const response=await fetch('/vision-compare',{cache:'no-store'});
-  if(!response.ok)throw new Error('Comparaison indisponible. Vérifiez la connexion à la page.');
-  const value=await response.json();showVision(value);return value;
-}
-$('visionAnalyze').onclick=async()=>{
-  visionPosting=true;$('visionAnalyze').disabled=true;$('visionStatus').textContent='Préparation de l’image…';
-  try{
-    const response=await fetch('/vision-compare',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-    const value=await response.json();
-    if(!response.ok)throw new Error(value.error||'Analyse refusée.');
-    await readVision();
-  }catch(error){$('visionStatus').textContent=error.message;$('visionStatus').classList.add('error');}
-  finally{visionPosting=false;}
-};
-$('visionCancel').onclick=async()=>{
-  $('visionCancel').disabled=true;
-  try{
-    const response=await fetch('/vision-compare/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-    const value=await response.json();
-    if(!response.ok)throw new Error(value.error||'Annulation refusée.');
-    await readVision();
-  }catch(error){$('visionStatus').textContent=error.message;$('visionStatus').classList.add('error');}
-};
-async function visionTick(){
-  try{await readVision();}
-  catch(error){$('visionStatus').textContent=error.message;$('visionAnalyze').disabled=true;}
-  finally{later(visionTick,$('visionPanel').open?1500:5000);}
-}
-visionTick();
 $('recStart').onclick=()=>post('/record',{action:'start'});$('recStop').onclick=()=>post('/record',{action:'stop'});
 $('keepYes').onclick=()=>{post('/record',{action:'keep'});$('keepDialog').close();};
 $('keepNo').onclick=()=>{post('/record',{action:'delete'});$('keepDialog').close();};

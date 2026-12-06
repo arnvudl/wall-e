@@ -25,15 +25,14 @@ au doigt sur un iPad**. Elle reste **locale** (127.0.0.1) : l'iPad sert pour la 
 
 ## 3. Pages et navigation
 
-Une seule page HTML, plusieurs vues choisies par l'adresse (`#/cellule`, `#/journal`, `#/reglages/grasp`…). Pas de rechargement.
+Une seule page HTML, plusieurs vues choisies par l'adresse (`#/cellule`, `#/journal`, `#/reglages/grasp`, `#/romo`). Pas de rechargement.
 
 | Vue | Contenu |
 |---|---|
-| **Cellule** | modes (Auto, forme, Poubelle, Pause), Rec, caméras, compteurs, file d'attente |
+| **Cellule** | modes (Auto, forme, Poubelle, Pause), Rec, caméras, interrupteurs de caméras sur une ligne, compteurs, file d'attente |
 | **Journal** | la conversation Romo / WALL-E, « Effacer », journal brut replié |
 | **Réglages** | cinq sous-pages : Motion, Grasp, Recognition, Model, Performance. « Appliquer » reste collé en bas |
 | **Romo** | la ligne Romo (adresse, activer, mesurer, envoyer, défaut) |
-| **Vision** | comparaison Gemini (facultative) |
 
 - Barre du haut toujours visible : logo, état courant, message, Activer / Éteindre le robot.
 - **Grand écran (> 1100 px)** : rail de navigation à gauche. **iPad et plus étroit** : barre de navigation en bas, une colonne.
@@ -65,7 +64,7 @@ Au lancement (« 1 Lancer la cellule »), un plein écran noir reste affiché ta
 | Marge de la fenêtre | 16 px |
 | Entre deux groupes de réglages | 16 px |
 
-**Cibles tactiles : 44 px de haut au moins** (doigt sur iPad, mains occupées). Les cases à cocher font 22 px mais leur ligne en fait 44.
+**Cibles tactiles : 44 px de haut au moins** (doigt sur iPad, mains occupées). Exception voulue par Arnaud : les trois interrupteurs de caméras (Dessus, Paysage, PC) tiennent sur une ligne et font 40 px, pour laisser la place aux trois compteurs.
 
 ## 6. Couleurs (tokens)
 
@@ -114,7 +113,7 @@ Le journal parle comme une messagerie entre **Romo** (à gauche, bleu) et **WALL
 - L'infobulle s'ouvre au survol, **au focus clavier et au toucher**, avec un petit « i ». Elle dit : ce que ça fait, l'unité, la plage utile, quand ça s'applique.
 - Cinq sous-pages : **Motion** (vitesses, décalage de dépose), **Grasp** (essais, pince, délai), **Recognition** (tolérance, cases), **Model** (noise, mode, calcul), **Performance** (mesures).
 - Une unité toujours visible à côté du champ (`s`, `%`, `×`, `mm`).
-- Un bouton « Appliquer » collant en bas. Orange, seul bouton principal de la vue.
+- Les champs d'une sous-page prennent toute la largeur (deux colonnes quand la place le permet) et défilent dans leur zone ; la barre « Appliquer / Relire / Garder comme défaut » reste fixe en dessous, sur fond plein. Orange, seul bouton principal de la vue.
 - Dans Motion : « Décalage X » / « Décalage Y », en mm de -10 à +10, avec remise à zéro.
   L'aide indique le repère ArUco 0 et l'application à la prochaine pièce seulement. La valeur
   active est affichée à part de la valeur demandée ; un clic de réglage ne lance pas le bras.
@@ -136,17 +135,6 @@ Le journal parle comme une messagerie entre **Romo** (à gauche, bleu) et **WALL
 - Aucun sondage quand l'onglet est caché : le bras passe avant la page.
 - États vides parlants et courts : « Aucune pièce sur le tapis. »
 - Erreurs en une phrase qui dit quoi faire.
-
-### Comparaison visuelle facultative
-
-- La vue Vision contient le volet « Comparaison Gemini ». Un bouton
-  « Analyser avec Gemini », indépendant de l'alimentation et des modes du robot.
-- Avant le clic, indiquer qu'une image part vers Google et que le résultat reste une observation.
-- Afficher une image figée séparée du direct : croix bleue « L » pour les centres locaux,
-  cercle orange « G » pour Gemini. Lien pour agrandir, écarts en pixels, âge de l'image et durée.
-- Afficher réserve de budget et estimation majorée, sans les présenter comme une facture.
-  L'analyse est désactivée sans clé, pendant une requête ou si le budget est inutilisable.
-- Aucun réglage de prise n'est changé par ce volet ; aucune orientation de triangle n'en est déduite.
 
 ## 12. À vérifier avant de livrer
 

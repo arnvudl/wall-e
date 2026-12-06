@@ -79,9 +79,9 @@ def test_every_control_id_used_by_the_script_exists_in_the_page():
 
 def test_every_page_route_has_a_section_and_a_nav_entry():
     page = (ROOT / "robot_control/auto/dashboard.html").read_text(encoding="utf-8")
-    for route in ("cellule", "journal", "reglages/*", "romo", "vision", "reglages/motion", "reglages/grasp", "reglages/recognition", "reglages/model", "reglages/performance"):
+    for route in ("cellule", "journal", "reglages/*", "romo", "reglages/motion", "reglages/grasp", "reglages/recognition", "reglages/model", "reglages/performance"):
         assert f'data-route="{route}"' in page, route
-    for target in ("#/cellule", "#/journal", "#/reglages/motion", "#/romo", "#/vision"):
+    for target in ("#/cellule", "#/journal", "#/reglages/motion", "#/romo"):
         assert f'href="{target}"' in page
 
 
@@ -188,7 +188,7 @@ def test_each_new_camera_picture_is_encoded_once_for_all_pages(tmp_path, monkeyp
 def test_polling_stops_when_the_tab_is_hidden_and_cameras_only_run_on_the_cell_page():
     script = (ROOT / "robot_control/auto/dashboard.js").read_text(encoding="utf-8")
     assert "document.hidden" in script and "visibilitychange" in script
-    assert "setTimeout(tick" not in script and "setTimeout(pollRomo" not in script and "setTimeout(visionTick" not in script   # all go through later()
+    assert "setTimeout(tick" not in script and "setTimeout(pollRomo" not in script   # all go through later()
     assert "!onCell()" in script
 
 
@@ -197,3 +197,22 @@ def test_ui_script_shows_the_right_page_at_load_and_the_loader_never_indexes_a_n
     assert "  apply();" in ui                       # without this call every page is visible at once (seen in review)
     loader = (ROOT / "robot_control/ui/loader.js").read_text(encoding="utf-8")
     assert "Math.max(0, (now - started)" in loader
+
+
+def test_gemini_is_gone_from_the_page_and_the_server(served):
+    base, _ = served
+    for name in ("robot_control/auto/dashboard.html", "robot_control/auto/dashboard.js", "robot_control/auto/web.py", "robot_control/modes/auto_mode.py"):
+        text = (ROOT / name).read_text(encoding="utf-8").lower()
+        assert "gemini" not in text and "vision-compare" not in text and "visioncomparison" not in text, name
+    assert not (ROOT / "robot_control/auto/vision_compare.py").exists()
+    for route in ("/vision-compare", "/vision-compare/image.jpg"):
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(base + route)
+        assert error.value.code == 404
+
+
+def test_camera_switches_share_one_line_and_settings_use_the_whole_page():
+    css = (ROOT / "robot_control/ui/ui.css").read_text(encoding="utf-8")
+    assert "grid-template-columns:repeat(3,1fr)" in css.split(".switches{", 1)[1].split("}", 1)[0]          # Dessus | Paysage | PC on one row
+    assert "max-width:720px" not in css                                                                      # no empty right half on the settings pages
+    assert "background:var(--bg)" in css.split(".foot{", 1)[1].split("}", 1)[0]                              # the sticky Appliquer bar hides what scrolls under it

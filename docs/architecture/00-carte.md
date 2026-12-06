@@ -27,7 +27,7 @@ flowchart LR
 | [05-deposer-verifier.md](05-deposer-verifier.md) | trajet rejoué, lâcher centré, mesure après dépose |
 | [06-echanger-romo.md](06-echanger-romo.md) | dialogue TCP, repère du point rouge, angle envoyé |
 | [07-donnees-entrainement.md](07-donnees-entrainement.md) | enregistrer, préparer, entraîner sur Runpod, choisir le modèle |
-| [08-tester-sans-bras.md](08-tester-sans-bras.md) | jumeau MuJoCo, Rerun, simulation de Romo, comparateur Gemini |
+| [08-tester-sans-bras.md](08-tester-sans-bras.md) | jumeau MuJoCo, Rerun, simulation de Romo |
 
 **Un seul processus en séance.** Le menu « 1 Lancer la cellule » enchaîne 1, puis `so101 auto`, qui lance
 `scripts/rollout_v2.py --session`. Le modèle est chargé une fois. La boucle de LeRobot (30 Hz) et le contrôleur partagent

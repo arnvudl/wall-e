@@ -4,6 +4,34 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-07
+
+### Ajouté
+- **Nouvelle page du mode automatique** (demande d'Arnaud, moodboard Qintara / ChainGPT / ARC), toujours en local :
+  thème noir et orange, vues `#/cellule`, `#/journal`, `#/reglages/<groupe>` (cinq sous-pages), `#/romo`, navigation en barre
+  du bas sur iPad (cibles de 44 px, aucun défilement horizontal à 820 × 1180 et 1180 × 820). Fichiers : `robot_control/ui/`
+  (`ui.css`, `ui.js`, `chat.js`, `loader.js`), `dashboard.html` réécrit (tous les `id` conservés), `dashboard.js` (une ligne
+  ajoutée, sondages en pause quand l'onglet est caché). Règles dans `DESIGN.md`.
+- **Écran de chargement** : une main de robot et une main humaine en ASCII se tendent l'une vers l'autre ; l'écart se referme
+  avec le chargement. `GET /api/status` (`auto/ui_status.py`) dit quelles étapes sont faites ; sortie « Continuer » après 60 s.
+- **Journal en conversation Romo / WALL-E** : `GET /api/journal?since=N` (`state.Journal`, 500 messages numérotés en mémoire,
+  une nouvelle session à « Effacer » ou au redémarrage) ; `chat.js` traduit chaque message du dialogue en phrase.
+- `scripts/apercu_interface.py` : voir la page sans le bras, les caméras ni Romo (état simulé, serveur réel).
+- `tests/robot_control/test_ui.py` et `ui_chat_check.js` (journal, statut, un seul encodage JPEG par image, page, Gemini absent).
+
+### Modifié
+- **Caméras : une image n'est encodée qu'une fois** pour toutes les pages ; les images ne sont demandées que sur la vue
+  Cellule et onglet visible (économie de processeur pour la boucle à 30 Hz). `CAMERAS` (`auto/web.py`) liste les caméras
+  servies : y ajouter la 4ᵉ.
+- Réglages : chaque sous-page prend toute la largeur et défile au-dessus d'une barre « Appliquer » fixe ; les trois
+  interrupteurs de caméras tiennent sur une ligne.
+
+### Retiré
+- **Le comparateur Gemini** (inutile, demande d'Arnaud) : bouton et volet de la page, routes `/vision-compare*`,
+  `robot_control/auto/vision_compare.py`, ses tests, la section 8.1 du rapport et les mentions des guides. `save_view` n'envoie
+  plus de copie de l'image au comparateur (il écrit toujours `raw.jpg`). **Gardés, non touchés** : l'historique ci-dessous, les
+  documents d'archive et les données locales `robot_control_data/auto/gemini/` et `vision-comparisons.jsonl`.
+
 ## 2026-12-04
 
 ### Ajouté
