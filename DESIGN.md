@@ -1,6 +1,6 @@
 # DESIGN.md — la page du mode automatique
 
-Règles de la page locale (`robot_control/auto/dashboard.html` et `dashboard.js`). On les change ici d'abord, puis dans le code.
+Règles de la page locale (`robot_control/auto/dashboard.html`, `dashboard.js` et le dossier `robot_control/ui/`). On les change ici d'abord, puis dans le code.
 
 ## 1. Esprit : WALL-E, le film
 
@@ -13,84 +13,108 @@ Le projet s'appelle WALL-E exprès. Trois idées guident la page.
 - **L'humain.** L'IA a besoin d'humains qui l'aident et la comprennent. L'humain reste au centre de la page : il choisit la pièce,
   il règle, il arrête. Rien ne se fait sans qu'il puisse le voir et l'interrompre.
 
+Direction visuelle (moodboard d'Arnaud, 06/12) : **tout en noir**, filets fins, un seul accent orange, police technique,
+des schémas annotés, de l'ASCII pour l'écran de chargement. La page n'imite aucun site : elle garde ce vocabulaire.
+
 ## 2. Ce que la page est
 
-Un poste de contrôle posé à côté du bras, regardé de 60 cm, souvent pendant que les mains tiennent une pièce.
+Un poste de contrôle posé à côté du bras, regardé de 60 cm, souvent pendant que les mains tiennent une pièce, et **utilisable
+au doigt sur un iPad**. Elle reste **locale** (127.0.0.1) : l'iPad sert pour la mise en page, pas pour piloter par le réseau.
 **L'élément principal, ce sont les caméras** (toujours celle du dessus, plus la caméra PC et la caméra paysage au choix).
-La page **ne défile pas** : tout tient dans la fenêtre. Seul le panneau des réglages défile, à l'intérieur de lui-même.
+**L'arrêt d'urgence reste physique** : aucun bouton de la page n'en tient lieu.
 
-## 3. Mise en page
+## 3. Pages et navigation
 
-```
-+--------------------------------------------+------------------+
-| barre : état · Marche · Arrêter · pièces    |  RÉGLAGES        |
-+--------------------------------------------+  (défile seul)   |
-|                                            |  Motion          |
-|            CAMÉRAS (dessus + choix)        |  Grasp           |
-|                                            |  Recognition     |
-+--------------------------------------------+  Model           |
-| compteurs · file d'attente · journal       |  Performance     |
-+--------------------------------------------+------------------+
-```
+Une seule page HTML, plusieurs vues choisies par l'adresse (`#/cellule`, `#/journal`, `#/reglages/grasp`…). Pas de rechargement.
 
-- Grille en deux colonnes : la scène (souple) et les réglages (largeur fixe 360 px). Hauteur = la fenêtre (`100dvh`).
-- La scène a trois rangées : barre de commande (auto), caméras (reste de la place), bas de page (hauteur fixe 168 px, défile seul).
-- Sous 900 px de large : une seule colonne, les réglages passent sous un bouton « Réglages ».
+| Vue | Contenu |
+|---|---|
+| **Cellule** | modes (Auto, forme, Poubelle, Pause), Rec, caméras, compteurs, file d'attente |
+| **Journal** | la conversation Romo / WALL-E, « Effacer », journal brut replié |
+| **Réglages** | cinq sous-pages : Motion, Grasp, Recognition, Model, Performance. « Appliquer » reste collé en bas |
+| **Romo** | la ligne Romo (adresse, activer, mesurer, envoyer, défaut) |
+| **Vision** | comparaison Gemini (facultative) |
 
-## 4. Espacement
+- Barre du haut toujours visible : logo, état courant, message, Activer / Éteindre le robot.
+- **Grand écran (> 1100 px)** : rail de navigation à gauche. **iPad et plus étroit** : barre de navigation en bas, une colonne.
+- La page du haut ne défile pas ; chaque vue défile dans sa zone. Aucun défilement horizontal.
+
+## 4. Écran de chargement
+
+Au lancement (« 1 Lancer la cellule »), un plein écran noir reste affiché tant que `/api/status` n'annonce pas « prêt »
+(serveur, cellule, caméras, modèle).
+
+- Une main de robot et une main humaine, dessinées en caractères ASCII (demi-teintes), se tendent l'une vers l'autre autour d'un
+  noyau lumineux. **L'écart se referme avec le chargement ; les mains se touchent à 100 %.**
+- Titre WALL·E, une phrase (« L'humain tend la main. La machine répond. »), les quatre étapes, un pourcentage.
+- Durée minimale 1,8 s (pas de flash). Après 60 s sans fin : bouton « Continuer ».
+- **Coût processeur** : une petite toile, 24 images par seconde, supprimée dès que tout est prêt. Avec `prefers-reduced-motion`,
+  une image fixe.
+
+## 5. Espacement
 
 Échelle unique de **4 px** : 4, 8, 12, 16, 24, 32. Aucune autre valeur.
 
 | Usage | Valeur |
 |---|---|
 | Entre une étiquette et son champ | 4 px |
-| Entre deux champs d'un groupe | 12 px |
+| Entre deux champs d'un groupe | 4 px + filet |
 | Entre deux boutons | 8 px |
 | Intérieur d'un bloc | 16 px |
 | Entre deux blocs | 16 px |
 | Marge de la fenêtre | 16 px |
-| Entre deux groupes de réglages | 24 px |
+| Entre deux groupes de réglages | 16 px |
 
-Les boutons ont 40 px de haut au moins (mains occupées, souris imprécise). Les cibles cliquables des réglages font 32 px de haut.
+**Cibles tactiles : 44 px de haut au moins** (doigt sur iPad, mains occupées). Les cases à cocher font 22 px mais leur ligne en fait 44.
 
-## 5. Couleurs (tokens)
+## 6. Couleurs (tokens)
 
-Fond sombre : on regarde des caméras, l'atelier est éclairé, et le jaune de WALL-E ressort sur le métal.
+Fond noir : on regarde des caméras, et l'orange ressort.
 
 | Token | Valeur | Rôle |
 |---|---|---|
-| `--bg` | `#1c1915` | fond de page, métal sombre chaud |
-| `--panel` | `#262219` | blocs |
-| `--line` | `#3a3427` | filets |
-| `--text` | `#f1e8d0` | texte, sable clair |
-| `--mute` | `#b3a88c` | texte secondaire (contraste 7:1 sur `--panel`) |
-| `--accent` | `#f2b705` | jaune benne : l'action principale et le focus |
-| `--on-accent` | `#1c1915` | texte sur jaune |
-| `--rust` | `#c4622d` | rouille : avertissement, pièce non conforme |
-| `--eye` | `#6fd3ff` | l'œil d'EVE : le robot travaille, la pièce en cours |
-| `--ok` | `#8bc34a` | conforme, réussi |
-| `--bad` | `#e5533d` | arrêt, échec |
+| `--bg` | `#050505` | fond de page |
+| `--panel` | `#0e0e0e` | blocs |
+| `--raise` | `#161616` | bulles, éléments surélevés |
+| `--line` | `rgba(255,255,255,.14)` | filets |
+| `--text` | `#f2f2ee` | texte |
+| `--mute` | `#9a9a94` | texte secondaire |
+| `--accent` | `#ff6a1a` | orange : l'action principale, la page active, le focus, la voix de WALL-E |
+| `--on-accent` | `#050505` | texte sur orange |
+| `--eye` | `#6fd3ff` | l'œil d'EVE : le bras travaille ; la voix de Romo |
+| `--ok` | `#8bd450` | conforme, réussi, Activer |
+| `--rust` | `#ff9a5a` | pièce non conforme |
+| `--bad` | `#ff4d3d` | arrêt, échec |
 
-Règle : le jaune n'est utilisé que pour **une** action principale à la fois. Jamais de dégradé, jamais de violet, jamais de verre dépoli.
-L'état n'est jamais porté par la seule couleur : un mot ou une forme l'accompagne.
+Règle : l'orange n'est utilisé que pour **une** action principale à la fois. Pas de verre dépoli. Le violet n'existe que dans le
+noyau de l'écran de chargement. L'état n'est jamais porté par la seule couleur : un mot ou une forme l'accompagne.
 
-## 6. Typographie
+## 7. Typographie
 
 Polices du système uniquement (la page est servie sans accès extérieur).
 
-- Texte : `Bahnschrift`, `Segoe UI`, sans-serif. Bahnschrift est la police « industrielle » de Windows.
-- Chiffres et journal : `Consolas`, monospace, chiffres tabulaires.
-- Échelle (rapport ≥ 1,25 à chaque marche) : 12 · 14 · 16 · 20 · 28 px. 28 pour l'état courant et les compteurs, 20 pour les titres de
-  bloc, 16 pour les actions, 14 pour le texte, 12 pour les aides.
-- Titres de groupe de réglages en majuscules espacées, 12 px, `--mute`.
+- Texte : `Bahnschrift`, `SF Pro Display` / `-apple-system` (iPad), `Segoe UI`, sans-serif.
+- Étiquettes, chiffres, journal, écran de chargement : `ui-monospace`, `Cascadia Mono`, `Consolas`, chiffres tabulaires.
+- Échelle : 12 · 14 · 16 · 20 · 26 · 32 px. 32 pour les compteurs, 26 pour le titre de vue, 20 pour l'état courant.
+- Étiquettes de groupe et de tableau : majuscules espacées, 12 px, `--mute` (orange pour le groupe de réglages ouvert).
 
-## 7. Réglages
+## 8. Journal : une conversation
+
+Le journal parle comme une messagerie entre **Romo** (à gauche, bleu) et **WALL-E** (à droite, orange).
+
+- Un message du dialogue TCP devient une phrase (`DEMANDE,ETOILE` → « Je voudrais une étoile. »). Un appui sur la bulle montre le
+  message brut. Un message inconnu s'affiche tel quel, jamais caché.
+- Les lignes du bras (« Pièce 3 déposée. ») sont la voix de WALL-E ; les notes de liaison (« liaison rompue ») sont au centre, en pointillé.
+- Le serveur garde **500 messages numérotés** en mémoire ; la page ne demande que les nouveaux, et seulement quand elle est affichée.
+  « Effacer » et un redémarrage ouvrent une nouvelle session : la page repart de zéro.
+
+## 9. Réglages
 
 - **Nom du paramètre en anglais** (c'est le nom du code et de la documentation), **explication en infobulle**. Pas de phrase longue dans l'étiquette.
-- L'infobulle s'ouvre au survol **et au focus clavier**, avec un petit « i ». Elle dit : ce que ça fait, l'unité, la plage utile, quand ça s'applique.
-- Cinq groupes : **Motion** (vitesses), **Grasp** (essais, délai), **Recognition** (tolérance, cases), **Model** (noise, mode, calcul), **Performance** (mesures, repliées).
+- L'infobulle s'ouvre au survol, **au focus clavier et au toucher**, avec un petit « i ». Elle dit : ce que ça fait, l'unité, la plage utile, quand ça s'applique.
+- Cinq sous-pages : **Motion** (vitesses, décalage de dépose), **Grasp** (essais, pince, délai), **Recognition** (tolérance, cases), **Model** (noise, mode, calcul), **Performance** (mesures).
 - Une unité toujours visible à côté du champ (`s`, `%`, `×`, `mm`).
-- Un bouton « Appliquer » collant en bas du panneau. Il est jaune seulement quand quelque chose a changé.
+- Un bouton « Appliquer » collant en bas. Orange, seul bouton principal de la vue.
 - Dans Motion : « Décalage X » / « Décalage Y », en mm de -10 à +10, avec remise à zéro.
   L'aide indique le repère ArUco 0 et l'application à la prochaine pièce seulement. La valeur
   active est affichée à part de la valeur demandée ; un clic de réglage ne lance pas le bras.
@@ -98,32 +122,36 @@ Polices du système uniquement (la page est servie sans accès extérieur).
   hors service dans le formulaire ; « Appliquer » reste nécessaire. Les défauts enregistrés
   de l'équipe ne sont jamais écrasés silencieusement.
 
-## 8. Caméras
+## 10. Caméras
 
-- **Dessus** toujours affichée, grande, avec les contours des pièces. **PC** et **Paysage** s'ajoutent par interrupteur (comme un multiplex).
-- Une caméra qu'on n'affiche pas n'est pas encodée ni téléchargée (économie de processeur).
+- **Dessus** toujours affichée, grande, avec les contours des pièces. **PC** et **Paysage** s'ajoutent par interrupteur.
+- **Une caméra qu'on n'affiche pas n'est ni encodée ni téléchargée.** Les images ne sont demandées que sur la vue Cellule et que si l'onglet est visible.
+- Une image n'est encodée qu'une fois, quel que soit le nombre de pages ouvertes.
 - Rafraîchissement : dessus à chaque mise à jour du contrôleur, autres caméras 2 images par seconde.
+- Ajouter une caméra : son nom dans `CAMERAS` (`robot_control/auto/web.py`) et une ligne dans `OTHERS` (`dashboard.js`).
 
-## 9. États et mouvement
+## 11. États et mouvement
 
-- Pas d'animation décorative. Seul mouvement : l'œil bleu qui pulse doucement quand le bras travaille (respect de `prefers-reduced-motion`).
+- Peu d'animation, jamais décorative : l'écran de chargement, la pastille bleue qui pulse quand le bras travaille, l'arrivée d'une bulle (respect de `prefers-reduced-motion`).
+- Aucun sondage quand l'onglet est caché : le bras passe avant la page.
 - États vides parlants et courts : « Aucune pièce sur le tapis. »
 - Erreurs en une phrase qui dit quoi faire.
 
 ### Comparaison visuelle facultative
 
-- Un volet « Comparaison Gemini » dans la colonne de droite, fermé au départ. Un bouton
+- La vue Vision contient le volet « Comparaison Gemini ». Un bouton
   « Analyser avec Gemini », indépendant de l'alimentation et des modes du robot.
 - Avant le clic, indiquer qu'une image part vers Google et que le résultat reste une observation.
 - Afficher une image figée séparée du direct : croix bleue « L » pour les centres locaux,
-  cercle jaune « G » pour Gemini. Lien pour agrandir, écarts en pixels, âge de l'image et durée.
+  cercle orange « G » pour Gemini. Lien pour agrandir, écarts en pixels, âge de l'image et durée.
 - Afficher réserve de budget et estimation majorée, sans les présenter comme une facture.
   L'analyse est désactivée sans clé, pendant une requête ou si le budget est inutilisable.
 - Aucun réglage de prise n'est changé par ce volet ; aucune orientation de triangle n'en est déduite.
 
-## 10. À vérifier avant de livrer
+## 12. À vérifier avant de livrer
 
-- Aucun défilement de la page à 1366 × 768 et à 1920 × 1080.
-- Contraste ≥ 4,5:1 pour tout texte, ≥ 3:1 pour les éléments d'interface.
-- Tout se manipule au clavier, focus visible (anneau jaune de 3 px).
+- Aucun défilement horizontal à 820 × 1180 et 1180 × 820 (iPad) ni à 1366 × 768 et 1920 × 1080.
+- Cibles tactiles ≥ 44 px ; contraste ≥ 4,5:1 pour tout texte, ≥ 3:1 pour les éléments d'interface.
+- Tout se manipule au clavier, focus visible (anneau orange de 3 px).
 - Toutes les marges sont des multiples de 4 px.
+- Voir la page sans le bras : `.venv\Scripts\python.exe scripts\apercu_interface.py`.

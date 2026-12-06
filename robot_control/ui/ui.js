@@ -77,7 +77,9 @@
   const onJournal = () => current() === 'journal';
   document.addEventListener('DOMContentLoaded', () => { chat().addEventListener('scroll', () => { $('chatBottom').hidden = atBottom(); }, {passive: true}); $('chatBottom').onclick = () => scrollChat(true); });
 
-  window.WallEUI = Object.freeze({onState() { if (onJournal()) pull(); }, route: current});
+  // The bar's one-line message says the same thing as the conversation: « Je voudrais une étoile. », not the raw frame.
+  const say = state => { const last = state.log && state.log[state.log.length - 1]; if (last && window.WallEChat) $('msg').textContent = window.WallEChat.parseLine(last).text; };
+  window.WallEUI = Object.freeze({onState(state) { say(state); if (onJournal()) pull(); }, route: current});
   window.addEventListener('hashchange', () => { if (onJournal()) pull(); });
   apply();
   if (onJournal()) pull();

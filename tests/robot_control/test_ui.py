@@ -196,4 +196,4 @@ def test_ui_script_shows_the_right_page_at_load_and_the_loader_never_indexes_a_n
     ui = (ROOT / "robot_control/ui/ui.js").read_text(encoding="utf-8")
     assert "  apply();" in ui                       # without this call every page is visible at once (seen in review)
     loader = (ROOT / "robot_control/ui/loader.js").read_text(encoding="utf-8")
-    assert "Math.max(0, t)" in loader
+    assert "Math.max(0, (now - started)" in loader

@@ -1,91 +1,132 @@
-/* Start-up screen: a canvas that cycles three short scenes (particle ring, arm schematic, detection scan) over a dotted
-   terrain, while /api/status says what is still loading. Light on purpose: one 2D canvas, 30 images/s, and it is
-   destroyed as soon as the cell is ready, so the arm's CPU is never shared with it for long. */
+/* Start-up screen: a robot hand and a human hand, drawn in ASCII characters, reach toward each other around a glowing
+   core. The gap closes as the cell loads (the hands touch at 100 %). /api/status says what is still loading.
+   Light on purpose: one small mask canvas, 24 images/s, destroyed as soon as the cell is ready, so the arm's CPU is
+   never shared with it for long. */
 (function () {
   'use strict';
-  const ACCENT = '255,106,26', SCENE_S = 3.6, FRAME_MS = 1000 / 30, MIN_SHOWN_MS = 1800, SKIP_AFTER_MS = 60000;
+  const FRAME_MS = 1000 / 24, MIN_SHOWN_MS = 1800, SKIP_AFTER_MS = 60000, HOLD_MS = 1100;
+  const RAMP = ' .·:-=+*xX#%@';
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const root = document.getElementById('loader'), canvas = document.getElementById('loaderCanvas');
   if (!root || !canvas) return;
   const g = canvas.getContext('2d');
-  let w = 0, h = 0, dpr = 1;
+  const mask = document.createElement('canvas'), m = mask.getContext('2d', {willReadFrequently: true});
+  let w = 0, h = 0, cw = 7, ch = 12, cols = 0, rows = 0, fs = 12;
+
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     w = window.innerWidth; h = window.innerHeight;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);   // (this resets the context: set it up after)
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fs = Math.max(8, Math.min(12, Math.round(w / 125)));
+    g.font = `${fs}px ui-monospace,"Cascadia Mono",Consolas,monospace`; g.textBaseline = 'top';
+    cw = g.measureText('M').width; ch = fs;
+    cols = Math.ceil(w / cw); rows = Math.ceil(h / ch);
+    mask.width = cols; mask.height = rows;
   }
   resize(); window.addEventListener('resize', resize);
 
-  // Deterministic pseudo-random numbers: the same picture every start, no per-frame allocation.
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const RING = Array.from({length: 2200}, () => ({a: rnd() * 6.2832, r: (rnd() + rnd() + rnd() - 1.5) * 0.09, s: 0.5 + rnd(), k: rnd()}));
-  const dot = (x, y, s, a, c) => { g.fillStyle = `rgba(${c},${a})`; g.fillRect(x - s / 2, y - s / 2, s, s); };
+  // Colours by density bucket: robot (cold grey), human (warm), core (violet to orange).
+  const ROBOT = Array.from({length: 8}, (_, i) => { const l = 90 + i * 24; return `rgb(${l},${l},${l + 6})`; });
+  const HUMAN = Array.from({length: 8}, (_, i) => `rgb(${150 + i * 14},${95 + i * 12},${70 + i * 9})`);
+  const CORE = Array.from({length: 12}, (_, i) => `rgb(${Math.round(150 + i * 9)},${Math.round(90 + i * 4)},${Math.round(255 - i * 17)})`);
 
-  function terrain(t) {                       // orange dotted landscape, perspective, bottom third
-    const rows = 22, cols = 70, horizon = h * 0.66;
-    for (let j = 0; j < rows; j++) {
-      const z = (j + (t * 0.6) % 1) / rows, y = horizon + (h - horizon) * z * z;
-      for (let i = 0; i < cols; i++) {
-        const x = w * 0.5 + (i / cols - 0.5) * w * (0.35 + 2.1 * z);
-        const lift = Math.sin(i * 0.55 + t * 0.9 + j * 0.3) * 14 * z + Math.sin(i * 0.17 - t * 0.5) * 22 * z;
-        dot(x, y - lift, 1 + 1.6 * z, 0.15 + 0.55 * z, ACCENT);
-      }
-    }
-  }
-  function ring(t, a) {
-    const cx = w / 2, cy = h * 0.42, R = Math.min(w, h) * 0.22;
-    for (const p of RING) {
-      const ang = p.a + t * 0.25 * p.s, rad = R * (1 + p.r * 2.4 * (0.6 + 0.4 * Math.sin(t + p.k * 9)));
-      dot(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.96, 1.5 + p.k * 1.6, a * (0.45 + 0.55 * p.k), '255,255,255');
-    }
-  }
-  function arm(t, a) {                        // planar 3-link arm drawn as a technical schematic with leader labels
-    const cx = w / 2 - Math.min(w, h) * 0.05, cy = h * 0.58, L = Math.min(w, h) * 0.2;
-    const a1 = -1.15 + Math.sin(t * 0.9) * 0.35, a2 = 1.3 + Math.sin(t * 1.3) * 0.4, a3 = 0.4 + Math.sin(t * 1.7) * 0.5;
-    const p1 = [cx + Math.cos(a1) * L, cy + Math.sin(a1) * L], p2 = [p1[0] + Math.cos(a1 + a2) * L * 0.9, p1[1] + Math.sin(a1 + a2) * L * 0.9];
-    const p3 = [p2[0] + Math.cos(a1 + a2 + a3) * L * 0.45, p2[1] + Math.sin(a1 + a2 + a3) * L * 0.45];
-    g.lineCap = 'round'; g.strokeStyle = `rgba(255,255,255,${a * 0.9})`; g.lineWidth = 2;
-    g.strokeRect(cx - L * 0.4, cy, L * 0.8, 10); g.strokeRect(cx - L * 0.18, cy - 14, L * 0.36, 14);
-    g.beginPath(); g.moveTo(cx, cy - 14); g.lineTo(...p1); g.lineTo(...p2); g.lineTo(...p3); g.stroke();
-    g.lineWidth = 1;
-    for (const [i, [x, y]] of [[0, [cx, cy - 14]], [1, p1], [2, p2], [3, p3]]) { g.beginPath(); g.arc(x, y, 7 - i, 0, 6.2832); g.stroke(); }
-    const tag = (p, dx, dy, text) => {
-      g.strokeStyle = `rgba(${ACCENT},${a})`; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + dx, p[1] + dy); g.lineTo(p[0] + dx + Math.sign(dx) * 28, p[1] + dy); g.stroke();
-      g.fillStyle = `rgba(255,255,255,${a})`; g.font = '11px ui-monospace,Consolas,monospace'; g.textAlign = dx > 0 ? 'left' : 'right';
-      g.fillText(text, p[0] + dx + Math.sign(dx) * 34, p[1] + dy + 4);
-    };
-    tag(p1, -60, -34, 'SHOULDER'); tag(p2, 70, -50, 'ELBOW'); tag(p3, 80, 30, 'GRIPPER');
-  }
-  function scan(t, a) {                       // dot grid, a hidden star, a bracket that closes on it: "the film looking for the piece"
-    const cols = 34, rows = 20, gap = Math.min(w / 56, h / 34), gw = (cols - 1) * gap, gh = (rows - 1) * gap, ox = w / 2 - gw / 2, oy = h * 0.42 - gh / 2;
-    const star = (x, y) => { const dx = x - 0.5, dy = y - 0.5, r = Math.hypot(dx, dy), th = Math.atan2(dy, dx); return r < 0.2 + 0.1 * Math.cos(5 * (th + 1.5708)); };
-    const sweep = (t % SCENE_S) / SCENE_S, close = Math.min(1, Math.max(0, (sweep - 0.25) / 0.45));
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const u = i / (cols - 1), v = j / (rows - 1), lit = star(u, v) && close > 0.5, near = Math.abs(u - sweep * 1.3 + 0.1) < 0.04;
-      dot(ox + i * gap, oy + j * gap, lit ? 4 : 2, a * (lit ? 0.95 : near ? 0.8 : 0.3), lit || near ? ACCENT : '255,255,255');
-    }
-    const e = 1 - close, bx = ox + gw * 0.3 - e * gw * 0.3, by = oy + gh * 0.28 - e * gh * 0.28, bw = gw * 0.4 + e * gw * 0.6, bh = gh * 0.44 + e * gh * 0.56, c = 14;
-    g.strokeStyle = `rgba(${ACCENT},${a})`; g.lineWidth = 2; g.beginPath();
-    for (const [x, y, sx, sy] of [[bx, by, 1, 1], [bx + bw, by, -1, 1], [bx, by + bh, 1, -1], [bx + bw, by + bh, -1, -1]]) { g.moveTo(x + sx * c, y); g.lineTo(x, y); g.lineTo(x, y + sy * c); }
-    g.stroke();
-    g.fillStyle = `rgba(${ACCENT},${a})`; g.font = '12px ui-monospace,Consolas,monospace'; g.textAlign = 'left';
-    g.fillText(close > 0.9 ? 'DETECTED · ÉTOILE · 98 %' : 'SCANNING…', bx, by - 8);
-  }
-  const SCENES = [ring, arm, scan];
+  // --- the hands, in unit coordinates (1 = S, wrist at the origin, fingers toward +x) -----------------------------------
+  const FINGERS = [   // base, length, first angle, bends of the next two joints: index points at the other hand, the rest curl
+    {x: 0.50, y: -0.15, len: 0.62, a: -0.06, b: [0.04, 0.04]},
+    {x: 0.52, y: -0.05, len: 0.64, a: 0.05, b: [0.30, 0.45]},
+    {x: 0.50, y: 0.05, len: 0.58, a: 0.16, b: [0.45, 0.55]},
+    {x: 0.46, y: 0.15, len: 0.46, a: 0.28, b: [0.50, 0.60]}];
+  const HUMAN_CURL = [[-0.04, 0.03, 0.03], [0.05, 0.16, 0.20], [0.14, 0.24, 0.26], [0.24, 0.30, 0.30]];   // a hand that relaxes more
+  const SPLIT = [0.45, 0.30, 0.25];
 
-  function frame(t) {
+  function chain(ctx, base, len, a0, bends, width, robot) {
+    let [x, y] = base, a = a0;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) {
+      const l = len * SPLIT[i], nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l;
+      ctx.lineWidth = width * (1 - i * 0.12);
+      ctx.beginPath();
+      if (robot) { const gap = 0.018; ctx.moveTo(x + Math.cos(a) * gap, y + Math.sin(a) * gap); ctx.lineTo(nx - Math.cos(a) * gap, ny - Math.sin(a) * gap); }   // a gap at each joint: it looks jointed
+      else { ctx.moveTo(x, y); ctx.lineTo(nx, ny); }
+      ctx.stroke();
+      x = nx; y = ny; a += bends[i] ?? 0;
+    }
+  }
+
+  function hand(color, ox, oy, dir, flip, rot, S, t, robot) {
+    m.save();
+    m.translate(ox, oy); m.rotate(rot); m.scale(dir * S, flip * S);
+    const grad = m.createLinearGradient(-0.9, 0, 1.1, 0);                       // dark at the wrist, bright at the fingertips
+    for (const [at, level] of [[0, 55], [0.5, 150], [1, 255]]) grad.addColorStop(at, `rgb(${color === 'r' ? level : 0},${color === 'g' ? level : 0},0)`);
+    m.strokeStyle = m.fillStyle = grad;
+    const wob = Math.sin(t * 1.7 + (robot ? 0 : 2)) * 0.03, w1 = robot ? 0.058 : 0.066;
+    // forearm and palm
+    m.lineCap = 'round'; m.lineWidth = robot ? 0.2 : 0.23; m.beginPath(); m.moveTo(-0.9, 0); m.lineTo(-0.02, 0); m.stroke();
+    m.beginPath(); m.moveTo(0, -0.16); m.lineTo(0.5, -0.19); m.lineTo(0.5, 0.17); m.lineTo(0.05, 0.18); m.closePath(); m.fill();
+    if (robot) { m.lineWidth = 0.012; m.strokeStyle = '#000'; m.beginPath(); m.moveTo(0.05, -0.04); m.lineTo(0.5, -0.05); m.moveTo(0.06, 0.07); m.lineTo(0.5, 0.06); m.stroke(); m.strokeStyle = grad; }
+    FINGERS.forEach((f, i) => {
+      const curl = robot ? [f.a, f.b[0], f.b[1]] : HUMAN_CURL[i];
+      chain(m, [f.x, f.y], f.len, curl[0] + (i ? wob * (i + 1) : wob * 0.4), [curl[1], curl[2]], w1, robot);
+    });
+    chain(m, [0.16, 0.16], 0.36, 0.95 + wob, [-0.35, -0.2], w1 * 1.1, robot);   // thumb
+    m.restore();
+  }
+
+  function core(cx, cy, r, t, burst) {
+    const spin = t * 0.9, tilt = 0.6 + Math.sin(t * 0.5) * 0.25;
+    const V = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      let a = x * Math.cos(spin) + z * Math.sin(spin), b = -x * Math.sin(spin) + z * Math.cos(spin);
+      V.push([cx + a * r, cy + (y * Math.cos(tilt) - b * Math.sin(tilt)) * r]);
+    }
+    m.save(); m.strokeStyle = '#00f'; m.fillStyle = '#00f'; m.lineCap = 'round'; m.lineWidth = Math.max(1.5, r * 0.09);
+    m.beginPath();
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) { m.moveTo(V[i][0], V[i][1]); m.lineTo(V[i | bit][0], V[i | bit][1]); }
+    m.stroke();
+    m.beginPath(); m.arc(cx, cy, r * (0.2 + 0.07 * Math.sin(t * 5)), 0, 6.2832); m.fill();              // the pulsing heart
+    if (burst > 0) { m.lineWidth = Math.max(2, r * 0.2) * (1 - burst * 0.6); m.beginPath(); m.arc(cx, cy, r * (1.2 + burst * 4), 0, 6.2832); m.stroke(); }
+    m.restore();
+  }
+
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  function frame(t, progress, burst) {
+    const S = Math.min(w * 0.36, h * 0.34), cx = w / 2, cy = h * 0.5;
+    const ease = 1 - Math.pow(1 - Math.min(1, progress), 2), gap = S * (0.95 - 0.81 * ease);        // half-gap between the two fingertips
+    const tip = 1.18 * S;                                                                          // wrist to fingertip
+    m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, cols, rows);
+    m.setTransform(1 / cw, 0, 0, 1 / ch, 0, 0); m.globalCompositeOperation = 'lighter';
+    hand('r', cx - gap - tip, cy - 0.10 * S + Math.sin(t) * 0.01 * S, 1, 1, 0.10, S, t, true);
+    hand('g', cx + gap + tip, cy + 0.10 * S + Math.sin(t + 1) * 0.01 * S, -1, -1, 0.10, S, t, false);
+    core(cx, cy, S * 0.17 * (0.75 + 0.25 * ease), t, burst);
+    m.globalCompositeOperation = 'source-over';
+    const data = m.getImageData(0, 0, cols, rows).data;
+
     g.clearRect(0, 0, w, h);
-    t = Math.max(0, t);                          // the first animation frame can be stamped just before `started`
-    const k = Math.floor(t / SCENE_S) % SCENES.length, local = t % SCENE_S;
-    const alpha = Math.max(0, Math.min(1, local / 0.5, (SCENE_S - local) / 0.5));
-    terrain(t); SCENES[k](t, alpha);
+    const glow = g.createRadialGradient(cx, cy, 0, cx, cy, S * (0.5 + 0.9 * burst));
+    glow.addColorStop(0, `rgba(190,110,255,${0.16 + 0.28 * ease + 0.4 * burst})`); glow.addColorStop(0.5, `rgba(255,106,26,${0.05 + 0.1 * ease + 0.2 * burst})`); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, w, h);
+    let last = '';
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const k = (j * cols + i) * 4, r = data[k], gr = data[k + 1], b = data[k + 2], d = Math.max(r, gr, b);
+      if (d < 24) continue;
+      let idx = Math.min(RAMP.length - 1, Math.max(1, Math.floor(d / 256 * RAMP.length + BAYER[(i & 3) + ((j & 3) << 2)] - 0.5)));   // ordered dither: the gradient reads as halftone
+      if (rnd() < 0.012) idx = Math.max(1, Math.min(RAMP.length - 1, idx + (rnd() < 0.5 ? -2 : 2)));     // shimmer: some characters flicker
+      let colour;
+      if (b >= r && b >= gr) colour = CORE[Math.min(11, Math.floor(((i / cols) * 6 + (j / rows) * 6 + t * 2) % 12))];
+      else if (r >= gr) colour = ROBOT[Math.min(7, Math.floor(d / 33))];
+      else colour = HUMAN[Math.min(7, Math.floor(d / 33))];
+      if (colour !== last) { g.fillStyle = colour; last = colour; }
+      g.fillText(RAMP[idx], i * cw, j * ch);
+    }
   }
 
   // --- progress ----------------------------------------------------------------------------------------------------
   const list = document.getElementById('loaderSteps'), bar = document.getElementById('loaderBar'), pct = document.getElementById('loaderPct'), cap = document.getElementById('loaderCaption');
+  const skip = document.getElementById('loaderSkip');
   const started = performance.now();
-  let shown = 0, target = 0, raf = 0, last = 0, finished = false, timer = 0;
+  let shown = 0, target = 0, raf = 0, last = 0, finished = false, timer = 0, touchAt = 0;
   function paintSteps(steps) {
     if (!steps.length) return;
     const firstOpen = steps.findIndex(s => !s.done);
@@ -95,20 +136,23 @@
     }));
     target = Math.round(100 * steps.filter(s => s.done).length / steps.length);
     cap.textContent = firstOpen < 0 ? 'Prêt' : 'Chargement : ' + steps[firstOpen].label.toLowerCase();
+    if (reduced) { shown = target; paintPct(); frame(1.5, shown / 100, 0); }
   }
   function paintPct() { bar.style.width = shown + '%'; pct.textContent = Math.round(shown) + '%'; }
   function loop(now) {
     raf = requestAnimationFrame(loop);
     if (now - last < FRAME_MS) return;
-    last = now; shown += (target - shown) * 0.12; paintPct(); frame((now - started) / 1000);
+    last = now; shown += (target - shown) * 0.1; if (finished) shown = 100; paintPct();
+    const burst = touchAt ? Math.min(1, (now - touchAt) / HOLD_MS) : 0;
+    frame(Math.max(0, (now - started) / 1000), shown / 100, burst);
   }
   function finish() {
     if (finished) return; finished = true; clearTimeout(timer);
-    shown = 100; paintPct(); cap.textContent = 'Prêt';
-    root.classList.add('done');
-    setTimeout(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); root.remove(); document.body.classList.add('ready'); }, 700);
+    target = shown = 100; paintPct(); cap.textContent = 'Prêt'; touchAt = performance.now();
+    if (reduced) frame(1.5, 1, 0.5);
+    setTimeout(() => root.classList.add('done'), HOLD_MS * 0.7);
+    setTimeout(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); root.remove(); document.body.classList.add('ready'); }, HOLD_MS * 0.7 + 700);
   }
-  const skip = document.getElementById('loaderSkip');
   if (skip) { skip.onclick = finish; setTimeout(() => { if (!finished) { skip.hidden = false; cap.textContent = 'Le chargement est long : le modèle ne démarre peut-être pas.'; } }, SKIP_AFTER_MS); }
   async function poll() {
     let status = null;
@@ -120,7 +164,7 @@
     timer = setTimeout(poll, 600);
   }
   document.body.classList.add('loading');
-  if (reduced) { frame(1.5); paintPct(); } else raf = requestAnimationFrame(loop);
+  if (reduced) frame(1.5, 0.3, 0); else raf = requestAnimationFrame(loop);
   poll();
   window.WallELoader = Object.freeze({finish});
 })();
