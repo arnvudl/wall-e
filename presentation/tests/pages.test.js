@@ -1,0 +1,80 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const pages = ['index.html', 'projet.html', 'technique.html', 'equipe.html'];
+const read = (f) => readFileSync(f, 'utf8');
+
+describe('the three pages', () => {
+  it.each(pages)('%s has a language, a title, a description, one h1 and a skip link', (f) => {
+    const html = read(f);
+    expect(html).toMatch(/<html lang="fr"/);
+    expect(html).toMatch(/<title>[^<]{10,}<\/title>/);
+    expect(html).toMatch(/<meta name="description" content="[^"]{40,}"/);
+    expect((html.match(/<h1[ >]/g) ?? []).length).toBe(1);
+    expect(html).toContain('class="skip"');
+    expect(html).toContain('id="contenu"');
+  });
+
+  it.each(pages)('%s links the other two pages', (f) => {
+    const html = read(f);
+    for (const p of pages) expect(html).toContain(`href="./${p}"`);
+  });
+
+  it('every in-page anchor has a target', () => {
+    for (const f of pages) {
+      const html = read(f);
+      for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) expect(html, `${f} #${id}`).toContain(`id="${id}"`);
+    }
+  });
+
+  it('loads no external script, font or stylesheet (works offline)', () => {
+    for (const f of pages) expect(/<(script|link)[^>]+(src|href)="https?:/.test(read(f)), f).toBe(false);
+  });
+
+  it('external links open safely; the team page links the two people and their sites', () => {
+    const links = (f) => [...read(f).matchAll(/<a [^>]*href="(https?:[^"]+)"[^>]*>/g)];
+    expect(links('equipe.html').map((m) => m[1]).sort()).toEqual([
+      'https://techbusiness.be/', 'https://www.linkedin.com/in/arnaudleroyit/', 'https://www.linkedin.com/in/tdelhez/', 'https://www.onyl.be/',
+    ]);
+    for (const f of pages) for (const [tag] of links(f)) expect(tag, f).toMatch(/target="_blank" rel="noopener noreferrer"/);
+    for (const f of ['index.html', 'projet.html']) expect(links(f).length, f).toBe(0);
+  });
+
+  it('the team page presents two students, not a company', () => {
+    const html = read('equipe.html');
+    expect(html).toContain('Étudiant en intelligence artificielle');
+    expect(/SRL|studio web|Digital Studio|société|entreprise/i.test(html)).toBe(false);
+  });
+
+  it('the project page offers a way to the technical page', () => {
+    expect(read('projet.html')).toContain('href="./technique.html"');
+    expect(read('projet.html')).toContain('Plus en détail');
+  });
+
+  it('the technical page covers the whole chain from the environment to Romo, with sources', () => {
+    const html = read('technique.html');
+    for (const word of ['environnement', 'sténopé', 'backproject_to_plane', 'Fourier', 'formes_v2', 'flow matching', '442 ms', 'ramp_merge', 'ZONE_OK', 'point rouge', 'ArUco', 'arxiv.org/abs/2506.01844']) {
+      expect(html.toLowerCase(), word).toContain(word.toLowerCase());
+    }
+    expect(html).toContain('Aucun taux de réussite n’est encore mesuré');
+  });
+
+  it('the pages that show the scene have a canvas, a caption and a text fallback', () => {
+    for (const f of ['index.html', 'projet.html']) {
+      const html = read(f);
+      expect(html).toContain('data-stage');
+      expect(html).toMatch(/<canvas role="img" aria-label="[^"]{20,}"/);
+      expect(html).toContain('class="fallback"');
+    }
+  });
+
+  it('claims no success rate (the project has not measured one)', () => {
+    for (const f of ['index.html', 'projet.html', 'equipe.html']) expect(/\b\d+\s?%/.test(read(f)), f).toBe(false);
+    expect(/taux de réussite (de|est de|atteint)\s*\d/i.test(read('technique.html'))).toBe(false);
+  });
+
+  it('shows the real state: prototype, nothing measured on the arm', () => {
+    expect(read('projet.html')).toContain('Aucun taux de réussite n’est encore mesuré');
+    expect(read('index.html')).toContain('Démonstrateur');
+  });
+});

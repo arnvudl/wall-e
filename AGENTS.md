@@ -50,7 +50,9 @@ de l'équipe suivent les mêmes règles.
 
 ## 4. Après la modification : commit, puis push avec approbation
 
-1. Tests verts ; `CHANGELOG.md` et la doc à jour.
+1. Tests verts ; `CHANGELOG.md` et la doc à jour. **Si le commit touche `presentation/`** (site de présentation, Node) :
+   `npm test` puis `npm run build` dans ce dossier, sans erreur. Pas de CI GitHub pour l'instant (décision d'Arnaud) : c'est une règle écrite.
+   `so101` et le bras ne dépendent jamais de Node.
 2. Commit avec un message clair : quoi et pourquoi.
 3. **Demander l'approbation explicite d'un humain avant tout `git push`**, en montrant les commits
    concernés (`git log origin/main..HEAD --oneline`). Pas d'approbation, pas de push.

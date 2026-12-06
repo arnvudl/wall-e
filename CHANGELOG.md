@@ -4,6 +4,18 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-07 (site de présentation)
+
+### Ajouté
+- **Site de présentation** dans `presentation/` (Vite + Three.js, hors du programme du bras) : trois pages, **Accueil** (la chaîne
+  présentée comme une solution), **Projet** (contexte, étapes, matériel, sécurité, état d'avancement) et **Équipe** (Arnaud et Tim,
+  liens vers onyl.be et techbusiness.be). Scène 3D : pièces sur un tapis roulant, détection en zone de recherche, SO-101 qui prend la
+  pièce, zone d'échange, Romo (Stäubli) qui la reprend, poubelle pour une pièce non conforme. Noir par défaut, version claire au bouton.
+  La scène est une fonction pure du temps (`frame(t)`), pour le futur rendu Remotion (reporté). Point d'entrée : `createPresentation()`.
+  Modèle du bras **simplifié** (proportions de l'URDF, pinces agrandies) ; le modèle 3D réel et les poses d'un épisode enregistré restent à faire.
+  Tests : `cd presentation && npm test` (49) ; ticket : `docs/adr/TICKET-lot2-presentation-3d.md`.
+- Règle écrite dans `AGENTS.md` : avant un commit touchant `presentation/`, `npm test` puis `npm run build`.
+
 ## 2026-12-07
 
 ### Ajouté

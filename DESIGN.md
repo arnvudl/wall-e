@@ -143,3 +143,13 @@ Le journal parle comme une messagerie entre **Romo** (à gauche, bleu) et **WALL
 - Tout se manipule au clavier, focus visible (anneau orange de 3 px).
 - Toutes les marges sont des multiples de 4 px.
 - Voir la page sans le bras : `.venv\Scripts\python.exe scripts\apercu_interface.py`.
+
+## 13. Site de présentation (`presentation/`)
+
+Trois pages : Accueil (on vend la chaîne comme une solution), Projet (toutes les explications), Équipe (Arnaud, Tim).
+Mêmes jetons de couleur que la page du bras (noir par défaut, orange), plus une **version claire** au bouton (`data-theme`).
+
+- La scène 3D est `frame(t)` : une fonction pure du temps, sans horloge ni hasard, état gelé. Aucune requête réseau, aucune police ou script externe.
+- Contenu : **aucun taux de réussite** tant qu'il n'est pas mesuré ; l'état réel (prototype) est écrit sur la page. Le texte des biographies reprend ce que chacun publie sur son site.
+- Sans WebGL : un texte qui décrit le principe remplace la scène. `prefers-reduced-motion` : image fixe, lecture au bouton.
+- Avant un commit : `npm test` puis `npm run build` dans `presentation/` (pas de CI).

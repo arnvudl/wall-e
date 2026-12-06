@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plus en détail · la technique de A à Z · WALL·E</title>
+<meta name="description" content="La technique du projet de A à Z : environnement, caméras et géométrie, détection, jeu de données, entraînement de SmolVLA, temps réel, prise, dépose et dialogue TCP avec le robot Stäubli.">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="./src/site/site.css">
+<script type="module" src="./src/site/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./index.html"><i aria-hidden="true"></i>WALL·E <small>SO-101</small></a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./index.html">Accueil</a><a href="./projet.html">Projet</a><a href="./technique.html">Technique</a><a href="./equipe.html">Équipe</a>
+  </nav>
+  <button class="btn" type="button" data-theme-toggle aria-pressed="false">Version claire</button>
+</div></header>
+
+<main id="contenu">
+<header class="page-head"><div class="wrap">
+  <p class="eyebrow">Plus en détail</p>
+  <h1>La technique, de A à Z.</h1>
+  <p class="lead">De l’environnement à la liaison avec Romo : ce qu’on a construit, comment ça marche, avec les chiffres mesurés et ce qui reste à prouver. Niveau ingénieur, appliqué à l’IA.</p>
+  <p><a class="btn" href="./projet.html">← Retour au projet</a></p>
+</div></header>
+<nav class="toc" aria-label="Sommaire"><div class="wrap"><a href="#a">A · L’environnement</a><a href="#b">B · Ce que voient les caméras</a><a href="#c">C · La détection</a><a href="#d">D · De la position au geste</a><a href="#e">E · Le jeu de données</a><a href="#f">F · L’entraînement</a><a href="#g">G · Le temps réel</a><a href="#h">H · La prise</a><a href="#i">I · La dépose</a><a href="#j">J · La communication avec Romo</a><a href="#k">K · Page de contrôle et sécurité</a><a href="#l">L · Mesures et limites</a><a href="#m">M · Références</a></div></nav>
+
+<section class="block" id="a" aria-labelledby="t-a"><div class="wrap">
+  <p class="eyebrow">A · L’environnement</p>
+  <h2 id="t-a">De quoi est faite la cellule.</h2>
+  
+<p>La cellule trie quatre pièces colorées posées sur un tapis. Un bras <b>SO-101</b> (six moteurs Feetech, bibliothèque <b>LeRobot 0.6.1</b>) les prend ; un second bras SO-101, le <i>leader</i>, ne sert qu’à enregistrer des démonstrations. Un PC Windows avec une carte graphique NVIDIA fait tourner le tout, y compris le modèle.</p>
+<table class="spec"><tbody>
+<tr><th scope="row">Caméras</th><td>Trois caméras USB en 640 × 360 (16:9), 30 images par seconde, MJPG : <b>dessus</b>, <b>paysage</b> (vue de côté) et <b>pc</b>.</td></tr>
+<tr><th scope="row">Repère</th><td>Quatre marqueurs ArUco 4 × 4 de 48 mm aux angles du tapis. Origine au centre du marqueur 0, x vers la droite et y vers le haut (vue du dessus), z vers le haut, tapis à z = 0.</td></tr>
+<tr><th scope="row">Pied du bras</th><td>En (0,270 ; 0,035) m, orienté à −96,5°, mesuré sur 363 points avec une erreur quadratique de 9,9 mm.</td></tr>
+<tr><th scope="row">Zones</th><td>Alimentation : carré de 15 cm. Échange : carré de 10 cm divisé en 2 × 2 cases. Poubelle : boîte de 6 cm de haut.</td></tr>
+<tr><th scope="row">Pièces</th><td>Cercle orange (Ø 29,1 mm), hexagone jaune (rayon 13,1 mm), étoile verte à cinq branches (rayon 15,9 mm), triangle rouge isocèle. Hauteur 13,4 mm. Une pièce est non conforme si sa taille, sa forme ou sa couleur s’écarte.</td></tr>
+</tbody></table>
+<p class="mute">Au lancement, la cellule recale chaque caméra sur son image de référence, photographie le tapis vide (qui sert de fond à la détection) puis démarre un seul processus qui regroupe contrôle, modèle, détection et page locale.</p>
+</div></section>
+
+<section class="block band" id="b" aria-labelledby="t-b"><div class="wrap">
+  <p class="eyebrow">B · Ce que voient les caméras</p>
+  <h2 id="t-b">Un modèle de caméra, et le tapis comme plan de référence.</h2>
+  
+<p>Chaque caméra est décrite par un <b>modèle sténopé</b> avec une distorsion radiale à un coefficient : une focale <i>f</i>, un coefficient <i>k</i>₁, une rotation et une translation. Les poses sont enregistrées une fois (<code>calibration/twin/cameras.json</code>) puis recalées avant chaque séance sur des images de référence.</p>
+<pre class="code">x = X_cam / Z_cam      y = Y_cam / Z_cam      r² = x² + y²
+u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
+<p><b>De l’image au tapis.</b> Pour une pièce, on connaît la hauteur de son dessus (13,5 mm). La fonction <code>backproject_to_plane</code> envoie, depuis le centre de la caméra C, le rayon qui passe par le pixel (direction d) et le coupe avec le plan horizontal z = 13,5 mm :</p>
+<pre class="code">t = (13,5 − C_z) / d_z          P = C + t · d          → position (x, y) en mètres</pre>
+<p><b>Le mot « triangulation », précisément.</b> La position d’une pièce vient d’une <i>seule</i> vue (le dessus) combinée à un plan connu : c’est une intersection rayon-plan, pas une triangulation stéréo. La deuxième vue sert à <b>confirmer</b> : le centre 3D de la pièce, à mi-hauteur (7 mm), est <i>projeté</i> dans la caméra paysage ; on compte les pixels de la bonne teinte dans un cercle de 22 pixels. Des pièces réelles donnent 154 à 654 pixels, un endroit vide 0 à 40, le seuil est de 90. Une pièce vue d’un seul côté (câble, ombre) est écartée.</p>
+</div></section>
+
+<section class="block" id="c" aria-labelledby="t-c"><div class="wrap">
+  <p class="eyebrow">C · La détection</p>
+  <h2 id="t-c">Des filtres classiques : la forme décide si c’est une pièce, la couleur dit laquelle.</h2>
+  
+<p>Aucun réseau de neurones ne détecte les pièces. La chaîne OpenCV travaille sur la <b>médiane des sept dernières images</b> du dessus, ce qui supprime bruit et scintillement.</p>
+<div class="flow">
+<div><b>0 · LUMIÈRE</b>correction d’éclairage (rapport image / fond vide)</div><span aria-hidden="true">→</span>
+<div><b>1 · CHANGEMENT</b>différence au fond, seuil 25, ouverture 3×3, fermeture 5×5</div><span aria-hidden="true">→</span>
+<div><b>2 · COULEUR</b>HSV : orange 14, jaune 28, vert 82, rouge 0 (± 9)</div><span aria-hidden="true">→</span>
+<div><b>3 · FILTRES</b>surface, allongement, solidité, zone</div><span aria-hidden="true">→</span>
+<div><b>4 · VERDICT</b>forme, taille, conformité</div></div>
+<h3>Correction d’éclairage</h3>
+<p>Le rapport image / photo du tapis vide est, loin des pièces, l’éclairage. On l’estime sur une image huit fois plus petite avec une médiane de 9 pixels (plus large qu’une pièce, donc l’ombre du bras n’est pas prise pour de la lumière), puis on divise l’image par cette carte, canal par canal. Résultat mesuré : 25 pièces sur 25 reconnues avec la même lumière, ×0,6, ×0,75, un dégradé et un éclairage froid ; 24 sur 25 avec une lampe chaude ; 19 sur 25 à ×1,3 et 20 sur 25 avec un spot (pixels saturés : l’information est perdue).</p>
+<h3>Identité et verdict</h3>
+<table class="spec"><tbody>
+<tr><th scope="row">Cercle, hexagone</th><td>« Rond » : solidité ≥ 0,88 et remplissage ≥ 0,65. Cercle : remplissage ≥ 0,83 ; hexagone : ≤ 0,86 (mesuré 0,82 à 0,84).</td></tr>
+<tr><th scope="row">Triangle</th><td>Pas rond (remplissage &lt; 0,65), solidité ≥ 0,80, au plus 4 coins à 4 % du périmètre (<code>approxPolyDP</code>).</td></tr>
+<tr><th scope="row">Étoile</th><td>Signature radiale (distance centre-contour selon l’angle, 90 secteurs) puis <b>descripteur de Fourier</b> : harmonique 5 ≥ 0,06 du rayon moyen (mesuré 0,094 à 0,141 ; les autres formes ≤ 0,03).</td></tr>
+<tr><th scope="row">Taille</th><td>Surface comparée à la référence de la forme (cercle 527 mm², hexagone 458, étoile 332, triangle 322), tolérance réglable (défaut 20 %).</td></tr>
+</tbody></table>
+<p class="mute">Le vert est le cas difficile : le tapis est vert aussi. Une pièce verte doit avoir une forme d’étoile <i>et</i> se détacher du tapis en rapport (luminosité ≥ 1,10 fois, saturation ≥ 1,35 fois celles d’un anneau de tapis autour d’elle), ce qui reste vrai à +30 % de lumière. Le triangle a un autre piège : sa base et ses côtés ne diffèrent que de 3 mm, soit 2,4 pixels ; la caméra seule ne suffit pas à reconnaître sa pointe, et quand elle hésite la visée reste au centre.</p>
+</div></section>
+
+<section class="block band" id="d" aria-labelledby="t-d"><div class="wrap">
+  <p class="eyebrow">D · De la position au geste</p>
+  <h2 id="t-d">Le traducteur : où se trouve la pièce, donc quelle posture le bras aura à la saisie.</h2>
+  
+<p>Le modèle appris ne sait pas, seul, où sont nos pièces. On lui donne en plus de son état une <b>posture cible</b> : quatre angles (<code>shoulder_pan</code>, <code>shoulder_lift</code>, <code>elbow_flex</code>, <code>wrist_flex</code>) que le bras aura au moment de saisir la pièce désignée. Son état passe ainsi de 6 à <b>10 valeurs</b>.</p>
+<p>Le <b>traducteur</b> calcule cette posture à partir de la position (x, y) de la pièce avec un <b>polynôme de degré 2</b>, ajusté par moindres carrés régularisés (crête 10⁻³) sur <b>294 postures de saisie</b> extraites des démonstrations. Erreur mesurée sur des zones jamais vues : 1,65° à la base, 5,25° à l’épaule, 7,92° au coude, 7,81° au poignet. Le roulis du poignet est laissé de côté : il dépend de l’orientation, pas de la position.</p>
+<p>Enfin, les <b>autres pièces sont effacées</b> des trois images : remplacées par la photo du tapis vide, dans la boîte englobante de chaque pièce, en gardant les pixels qui ont changé (le bras qui passe). Dans les vues de côté, le contour est projeté à hauteur de pièce par les caméras calibrées.</p>
+</div></section>
+
+<section class="block" id="e" aria-labelledby="t-e"><div class="wrap">
+  <p class="eyebrow">E · Le jeu de données</p>
+  <h2 id="t-e">Enregistrer des démonstrations, les nettoyer, les couper.</h2>
+  
+<div class="flow">
+<div><b>REC</b>démonstrations au bras leader</div><span aria-hidden="true">→</span>
+<div><b>PUSH</b>Hugging Face, dépôts privés</div><span aria-hidden="true">→</span>
+<div><b>PREPARE</b>un jeu + un épisode sur dix en test</div><span aria-hidden="true">→</span>
+<div><b>CIBLE</b>épisodes coupés, état à 10 valeurs</div><span aria-hidden="true">→</span>
+<div><b>EFFACER</b>copies sans les autres pièces</div></div>
+<p>Un opérateur téléopère le bras follower avec le bras leader ; l’état, les ordres et les trois caméras sont enregistrés au format LeRobot. On enregistre une pièce seule par forme, la poubelle, et quatre jeux à plusieurs pièces (<code>MULTI_*</code>).</p>
+<table class="spec"><tbody>
+<tr><th scope="row">Fusion <code>formes_v2</code></th><td>326 épisodes : 294 pour l’entraînement, 32 pour le test, jamais vus à l’entraînement.</td></tr>
+<tr><th scope="row"><code>formes_v2_cible</code></th><td>Épisodes coupés juste après la prise, état à 10 valeurs : 51 352 images d’entraînement. 74 épisodes sur 294 reçoivent la posture du traducteur ; les autres reçoivent la vraie posture lue sur le moteur de la pince au moment de la prise.</td></tr>
+<tr><th scope="row">Instructions</th><td>Une phrase par forme (« Pick the green star »…) et « Trash the defective piece » pour une pièce non conforme.</td></tr>
+</tbody></table>
+<p class="mute">Les données et les modèles n’entrent jamais dans Git. Le bouton Rec de la page enregistre aussi de bonnes prises en séance, avec « Garder » ou « Supprimer » choisi par un humain ; elles ne sont pas encore converties en jeu d’entraînement.</p>
+</div></section>
+
+<section class="block band" id="f" aria-labelledby="t-f"><div class="wrap">
+  <p class="eyebrow">F · L’entraînement</p>
+  <h2 id="t-f">SmolVLA, affiné par imitation.</h2>
+  
+<p><b>SmolVLA</b> est un modèle vision-langage-action d’environ 450 millions de paramètres. Sa partie visuelle est gelée pendant l’affinage. Entrées : trois images, l’état et une instruction. Sortie : un <b>paquet de 50 ordres</b> de six angles de moteurs, soit 1,67 s de mouvement à 30 Hz.</p>
+<p>La génération est un <b>flow matching</b> : on part d’un bruit et on le transforme en gestes en <code>num_steps</code> étapes (10 à l’entraînement). Le bruit de départ est multiplié par un facteur ; 1 est le comportement d’entraînement, et <b>0,55</b> est la valeur retenue, jugée nettement meilleure par l’opérateur le 16 novembre.</p>
+<table class="spec"><tbody>
+<tr><th scope="row">Où</th><td>Un pod GPU sur Runpod. La commande est produite par <code>so101 train-commands</code> ; son journal est rapatrié dans <code>entrainements/</code>.</td></tr>
+<tr><th scope="row">Recette « régularisée »</th><td>Tous les épisodes appris (<code>eval_split</code> à 0), weight decay de 0,01, et sauvegarde choisie sur <b>notre</b> jeu de test avec <code>eval_checkpoints.py</code>.</td></tr>
+<tr><th scope="row">Modèle utilisé</th><td><code>smolvla_formes_v2_cible_reg_step2000</code> (organisation Hugging Face <code>Wall-E-Romo</code>).</td></tr>
+</tbody></table>
+<p class="mute">Une perte de validation basse ne garantit pas la réussite sur le bras. Aucun réentraînement sur les prises gardées n’a encore été fait.</p>
+</div></section>
+
+<section class="block" id="g" aria-labelledby="t-g"><div class="wrap">
+  <p class="eyebrow">G · Le temps réel</p>
+  <h2 id="t-g">Une boucle à 30 Hz et un modèle plus lent qu’elle.</h2>
+  
+<p>La boucle de contrôle de LeRobot tourne à <b>30 Hz</b>. Mais le modèle met environ <b>442 ms</b> (médiane ; 496 ms au 95<sup>e</sup> centile ; RTX 4070 portable, 8 Go) pour un paquet de 50 ordres. On ne peut donc pas calculer à chaque pas : en mode <b>asynchrone</b>, un fil calcule le paquet suivant pendant que le bras joue le courant.</p>
+<ul class="facts">
+<li><span><b>Redemande à 70 %.</b> Quand il reste 70 % des ordres du paquet, un nouveau calcul démarre.</span></li>
+<li><span><b>Fondu des paquets.</b> L’ancien et le nouveau sont fondus (<code>ramp_merge</code>) pour éviter un saut au raccord, problème connu des politiques à paquets d’actions.</span></li>
+<li><span><b>Quatre fils partagent un objet <code>Bridge</code> :</b> boucle de contrôle, modèle, contrôleur (regarde le tapis, choisit la pièce) et page locale.</span></li>
+<li><span><b>La page ne ralentit pas le bras.</b> Une image n’est encodée qu’une fois et seulement si on l’affiche.</span></li>
+</ul>
+</div></section>
+
+<section class="block band" id="h" aria-labelledby="t-h"><div class="wrap">
+  <p class="eyebrow">H · La prise</p>
+  <h2 id="t-h">Le modèle approche et saisit ; un calcul décide quand c’est fini.</h2>
+  
+<p>Le modèle gère l’approche et la fermeture. Une règle calculée décide qu’une pièce est tenue : pendant <b>6 pas consécutifs</b> (0,2 s), l’ouverture mesurée de la pince est entre 5 et 20, l’ordre de pince sous 10, l’ouverture dépasse l’ordre de plus de 3 (la pièce bloque la pince) et ne varie pas de plus de 0,5 sur 4 pas. Le modèle est alors coupé. Une prise <b>vide</b> est déclarée si, la pince ouverte, elle reste sous 3 pendant 12 pas.</p>
+<p>Après un raté, le bras monte à la verticale et revient au repos, le programme attend des images neuves, puis cherche la même pièce à moins de 6 cm de l’ancienne position. S’il n’y a pas exactement un candidat, le mode s’arrête : un doute arrête, il ne devine pas. La version « v4 » ferme franchement la pince dès que le modèle commence à fermer ; elle est réglée par défaut mais <b>jamais essayée en séance</b>.</p>
+</div></section>
+
+<section class="block" id="i" aria-labelledby="t-i"><div class="wrap">
+  <p class="eyebrow">I · La dépose</p>
+  <h2 id="t-i">Un trajet enregistré, rejoué.</h2>
+  
+<p>Une fois la pièce tenue, le modèle n’intervient plus. Un trajet par case et pour la poubelle, extrait des démonstrations (108 à 144 ordres à 30 par seconde), la porte à destination. Il part de la posture où le bras tient la pièce, avec un décalage estompé sur 15 pas.</p>
+<ul class="facts">
+<li><span><b>Hauteur de transport.</b> La pince est montée de 0 à 6 cm (3 par défaut) en changeant ensemble <code>shoulder_lift</code> et <code>elbow_flex</code>, avec un jacobien par différences finies (système 2 × 2) pour monter sans déplacement latéral.</span></li>
+<li><span><b>Centrage du lâcher.</b> À la pose de lâcher, les trois premiers axes sont corrigés pour amener la pince au centre de la case par cinématique directe : au plus 8° par axe et 30 mm.</span></li>
+<li><span><b>Vérification.</b> Avant la prise, la case doit être libre. Après, le programme cherche exactement une pièce conforme de la bonne forme dans la case et note l’écart au centre.</span></li>
+</ul>
+</div></section>
+
+<section class="block band" id="j" aria-labelledby="t-j"><div class="wrap">
+  <p class="eyebrow">J · La communication avec Romo</p>
+  <h2 id="t-j">Un protocole texte en TCP et une machine à états.</h2>
+  
+<p>Romo, le bras Stäubli du pôle Robotique, dialogue avec nous en <b>TCP</b>, avec un protocole texte : des messages ASCII terminés par <code>@</code>. Un seul robot est dans la zone d’échange à la fois.</p>
+<table class="spec"><tbody>
+<tr><th scope="row"><code>DEMANDE,forme</code></th><td>Romo demande une forme. Elle attend la fin de la pièce en cours.</td></tr>
+<tr><th scope="row"><code>FORME_ABSENTE</code></th><td>Aucune pièce conforme de cette forme sur le tapis.</td></tr>
+<tr><th scope="row"><code>RESERVE_ZONE</code> / <code>ZONE_OK</code></th><td>Notre bras pose la forme seulement après <code>ZONE_OK</code>, et le bras est ensuite verrouillé.</td></tr>
+<tr><th scope="row"><code>FORME_PRESENTE,forme,x,y,angle</code></th><td>La pièce posée est mesurée par la caméra, puis envoyée <b>après le clic d’un humain</b>.</td></tr>
+<tr><th scope="row"><code>ZONE_LIBRE</code> / <code>ACK</code></th><td>Romo a repris la pièce et libère la zone.</td></tr>
+<tr><th scope="row"><code>ABANDON_IA</code></th><td>Tout doute : envoyé une seule fois, la zone devient « inconnue », un humain vérifie avant de relancer.</td></tr>
+</tbody></table>
+<h3>La mesure envoyée</h3>
+<p>Sept images neuves sont prises. Sur chacune, la pose de la caméra est recalée sur trois repères ArUco au moins. Le centre doit être vu sur les 7 images à 2 mm près ; un angle sur 5 images au moins, concordant à 5°. Les coordonnées de Romo ont pour origine le <b>point rouge</b> (438,8 ; −172,8) mm dans le repère du tapis, en millimètres entiers, angle de −180 à 179°. Au clic, la pièce est mesurée une seconde fois : si elle a bougé de plus de 2 mm ou 5°, rien n’est envoyé.</p>
+<table class="spec"><tbody>
+<tr><th scope="row">Hexagone</th><td>Un côté plat (modulo 60°) : phase des 6 bosses de la distance au centre sur le contour entier, puis +30°.</td></tr>
+<tr><th scope="row">Étoile</th><td>Une pointe (modulo 72°) : phase des 5 bosses du contour.</td></tr>
+<tr><th scope="row">Triangle</th><td>Direction du centre vers la pointe principale ; si la pointe est ambiguë, pas d’angle.</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="block" id="k" aria-labelledby="t-k"><div class="wrap">
+  <p class="eyebrow">K · Page de contrôle et sécurité</p>
+  <h2 id="t-k">L’humain voit tout et peut tout arrêter.</h2>
+  
+<ul class="facts">
+<li><span><b>Page locale seulement</b> (127.0.0.1, contrôle de l’hôte et de l’origine, politique de sécurité de contenu). Elle règle en direct le bruit, les étapes de calcul, l’horizon, les vitesses, la force de pince, la tolérance de taille et les cases.</span></li>
+<li><span><b>L’arrêt d’urgence reste physique.</b> OFF et Pause ramènent le bras au repos sans le mettre hors tension.</span></li>
+<li><span><b>Les réglages sont validés</b> (révision et identifiant de session) et écrits dans un historique ; « Garder comme défaut » les conserve.</span></li>
+<li><span><b>Rien ne bouge sans accord d’un humain :</b> pas de recalibration, pas de remplacement d’images de référence ; les suppressions vont à la corbeille. Tant que la liaison Romo est allumée, aucun bouton de la page ne fait bouger le bras.</span></li>
+</ul>
+</div></section>
+
+<section class="block band" id="l" aria-labelledby="t-l"><div class="wrap">
+  <p class="eyebrow">L · Mesures et limites</p>
+  <h2 id="t-l">Ce qui est mesuré, et ce qui ne l’est pas.</h2>
+  
+<table class="spec"><tbody>
+<tr><th scope="row">Détection</th><td>25 pièces conformes sur 25 reconnues (même lumière) ; étoiles 13 sur 13 ; contrôle paysage 154 à 654 pixels contre 0 à 40.</td></tr>
+<tr><th scope="row">Traducteur</th><td>1,65° / 5,25° / 7,92° / 7,81° sur zones jamais vues.</td></tr>
+<tr><th scope="row">Calcul du modèle</th><td>442 ms (médiane) pour 50 ordres, hors matériel.</td></tr>
+<tr><th scope="row">Image entière analysée</th><td>110 ms avant, 53 ms après optimisation (scène synthétique, PC de Tim, hors boucle du bras).</td></tr>
+</tbody></table>
+<div class="limits"><p><b>Aucun taux de réussite n’est encore mesuré sur le bras.</b> Les mesures ci-dessus portent sur la détection, les trajets et le calcul. La prise du triangle est la plus difficile (pointe ambiguë) ; la force et la vitesse de pince, la hauteur de transport et le contrôle paysage n’ont pas été essayés sur le bras ; le tri orchestré par Romo n’est validé qu’en simulation ; la précision de la dépose centrée n’est pas mesurée sur le bras. Le modèle voit l’image brute : la correction d’éclairage protège la détection, pas la prise.</p></div>
+<p class="mute">Méthode d’essai : changer une seule chose à la fois, avec les mêmes pièces aux mêmes positions, et donner un taux de réussite avec son intervalle de confiance de Wilson.</p>
+</div></section>
+
+<section class="block" id="m" aria-labelledby="t-m"><div class="wrap">
+  <p class="eyebrow">M · Références</p>
+  <h2 id="t-m">Les travaux sur lesquels on s’appuie.</h2>
+  
+<ul class="facts">
+<li><span>Shukor, Cadene <i>et al.</i> <b>SmolVLA</b> : a Vision-Language-Action Model for Affordable and Efficient Robotics. <a href="https://arxiv.org/abs/2506.01844" target="_blank" rel="noopener noreferrer">arXiv:2506.01844</a>, 2025.</span></li>
+<li><span>Cadene <i>et al.</i> <b>LeRobot</b> : State-of-the-art Machine Learning for Real-World Robotics in PyTorch. <a href="https://github.com/huggingface/lerobot" target="_blank" rel="noopener noreferrer">github.com/huggingface/lerobot</a>.</span></li>
+<li><span>Lipman <i>et al.</i> <b>Flow Matching</b> for Generative Modeling. <a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noopener noreferrer">arXiv:2210.02747</a>, ICLR 2023.</span></li>
+<li><span>Black, Galliker, Levine. Real-Time Execution of Action Chunking Flow Policies. <a href="https://arxiv.org/abs/2506.07339" target="_blank" rel="noopener noreferrer">arXiv:2506.07339</a>, NeurIPS 2025.</span></li>
+<li><span>Zhao <i>et al.</i> Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (<b>ACT</b>). <a href="https://arxiv.org/abs/2304.13705" target="_blank" rel="noopener noreferrer">arXiv:2304.13705</a>, RSS 2023.</span></li>
+</ul>
+</div></section>
+
+<section class="block cta"><div class="wrap"><h2>Voir la cellule en mouvement.</h2><div class="actions"><a class="btn primary" href="./projet.html#cellule">La cellule en 3D</a><a class="btn" href="./equipe.html">L’équipe</a></div></div></section>
+</main>
+<footer><div class="wrap">
+  <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>
+  <span><a href="./projet.html">Le projet</a> · <a href="./technique.html">La technique</a> · <a href="./equipe.html">L’équipe</a></span>
+</div></footer>
+</body>
+</html>

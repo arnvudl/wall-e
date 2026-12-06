@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le projet · WALL·E</title>
+<meta name="description" content="Le projet de bout en bout : contexte, cellule, les huit étapes, matériel, données, sécurité et état d’avancement.">
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="./src/site/site.css">
+<script type="module" src="./src/site/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./index.html"><i aria-hidden="true"></i>WALL·E <small>SO-101</small></a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./index.html">Accueil</a><a href="./projet.html">Projet</a><a href="./technique.html">Technique</a><a href="./equipe.html">Équipe</a>
+  </nav>
+  <button class="btn" type="button" data-theme-toggle aria-pressed="false">Version claire</button>
+</div></header>
+<main id="contenu">
+
+<header class="page-head"><div class="wrap">
+  <p class="eyebrow">Le projet</p>
+  <h1>De la pièce posée sur le tapis à la pièce reprise par Romo.</h1>
+  <p class="lead">Tout ce qu’il faut savoir sur la cellule : pourquoi elle existe, comment elle fonctionne, avec quoi, et où on en est.</p>
+  <p><a class="btn primary" href="./technique.html">Plus en détail : la technique de A à Z</a></p>
+</div></header>
+<nav class="toc" aria-label="Sommaire"><div class="wrap">
+  <a href="#contexte">Contexte</a><a href="#cellule">La cellule</a><a href="#etapes">Les étapes</a><a href="#architecture">Architecture</a><a href="#materiel">Matériel et logiciel</a><a href="#securite">Sécurité</a><a href="#statut">Où on en est</a>
+</div></nav>
+
+<section class="block" id="contexte" aria-labelledby="t-contexte"><div class="wrap two">
+  <div><p class="eyebrow">Contexte</p><h2 id="t-contexte">Deux robots, un seul geste à réussir.</h2></div>
+  <div>
+    <p>Le projet « Intégration Robotique & IA » est mené à HELMo, en Bac 3 Intelligence artificielle. Notre pôle IA construit une cellule de conditionnement : un bras SO-101 trie des pièces colorées.</p>
+    <p>Il travaille avec le pôle Robotique (P-Robo), dont le bras Stäubli, que nous appelons Romo, vient reprendre les pièces dans une zone d’échange.</p>
+    <p class="mute">L’enjeu n’est pas qu’un bras sache prendre une pièce, mais que deux machines différentes se passent le relais de façon sûre.</p>
+  </div>
+</div></section>
+
+<section class="block band" id="cellule" aria-labelledby="t-cellule"><div class="wrap">
+  <p class="eyebrow">La cellule</p>
+  <h2 id="t-cellule">Le principe, en mouvement.</h2>
+  <p class="lead">Une pièce arrive, la caméra la cherche, SO-101 la prend et la dépose, Romo la reprend. Une pièce non conforme part à la poubelle.</p>
+  <div class="stage demo" data-stage>
+      <canvas role="img" aria-label="Illustration 3D : des pièces sur un tapis roulant, un bras SO-101 qui les prend, un bras Stäubli qui les reprend."></canvas>
+      <p class="fallback">Votre navigateur n’affiche pas la 3D. Le principe : des pièces arrivent sur un tapis, une caméra repère la pièce et sa forme, le bras SO-101 la prend et la dépose dans une zone d’échange, puis le bras Stäubli (Romo) la reprend. Une pièce non conforme part à la poubelle.</p>
+      <div class="caption"><b data-caption-title>Les pièces arrivent</b><span data-caption-text>Le tapis amène les pièces, une par une.</span></div>
+      <div class="controls"><button type="button" data-chapter="arrive">Arrivée</button><button type="button" data-chapter="see">Détection</button><button type="button" data-chapter="take">Prise</button><button type="button" data-chapter="place">Dépose</button><button type="button" data-chapter="romo">Romo</button><button type="button" data-play aria-pressed="false">Pause</button></div>
+    </div>
+  <p class="mute mono" style="font-size:13px;margin-top:12px">Illustration : les proportions du SO-101 viennent de son modèle ; le tapis, les pièces et le bras Stäubli sont simplifiés.</p>
+</div></section>
+
+<section class="block" id="etapes" aria-labelledby="t-etapes"><div class="wrap">
+  <p class="eyebrow">Les étapes</p>
+  <h2 id="t-etapes">Huit processus, chacun avec son rôle.</h2>
+  <p class="lead">Chaque étape fait une seule chose et se teste seule.</p>
+  <div class="proc"><span class="no">01</span><div><h3>Préparer la séance</h3><p>Les caméras sont recalées, une photo du tapis vide sert de référence, et le bras passe un test avant de travailler.</p></div></div>
+<div class="proc"><span class="no">02</span><div><h3>Voir les pièces</h3><p>À partir de l’image du dessus, le programme trouve chaque pièce, sa forme, sa position et dit si elle est conforme. Ce sont des filtres d’image classiques (OpenCV), sans réseau de neurones de détection.</p></div></div>
+<div class="proc"><span class="no">03</span><div><h3>Choisir la pièce</h3><p>Une file d’attente ordonne les pièces. On choisit un mode : tout trier, une seule forme, la poubelle, ou pause. Chaque forme a sa case dans la zone d’échange.</p></div></div>
+<div class="proc"><span class="no">04</span><div><h3>Prendre</h3><p>Le programme calcule la posture cible du bras à partir de l’image. Le modèle SmolVLA, affiné par imitation sur nos démonstrations, décide comment saisir. Dès qu’il commence à fermer, la pince serre franchement.</p></div></div>
+<div class="proc"><span class="no">05</span><div><h3>Déposer et vérifier</h3><p>Une fois la pièce tenue, un trajet enregistré la porte à destination, toujours le même, donc précis. La pièce est lâchée au centre de la case, puis mesurée.</p></div></div>
+<div class="proc"><span class="no">06</span><div><h3>Échanger avec Romo</h3><p>Romo (bras Stäubli) demande une forme par un dialogue réseau. Le SO-101 la pose, la caméra mesure où elle est et l’envoie après le clic d’un humain. Un seul robot est dans la zone à la fois.</p></div></div>
+<div class="proc"><span class="no">07</span><div><h3>Données et entraînement</h3><p>On enregistre des démonstrations, on les prépare, on entraîne sur un serveur GPU (Runpod) et on choisit le modèle à utiliser en séance.</p></div></div>
+<div class="proc"><span class="no">08</span><div><h3>Tester sans le bras</h3><p>Un jumeau numérique (MuJoCo), un visualiseur (Rerun) et une simulation de Romo permettent de vérifier le code avant de faire bouger le matériel.</p></div></div>
+</div></section>
+
+<section class="block band" id="architecture" aria-labelledby="t-archi"><div class="wrap">
+  <p class="eyebrow">Architecture</p>
+  <h2 id="t-archi">Qui décide quoi.</h2>
+  <div class="flow" role="img" aria-label="Les caméras alimentent la vision, qui alimente le choix, puis la prise, la dépose et l’échange avec Romo.">
+    <div><b>CAMÉRAS</b>3 points de vue</div><span aria-hidden="true">→</span>
+    <div><b>VOIR</b>quelle pièce, où, conforme ?</div><span aria-hidden="true">→</span>
+    <div><b>CHOISIR</b>file d’attente, modes</div><span aria-hidden="true">→</span>
+    <div><b>PRENDRE</b>modèle appris, SmolVLA</div><span aria-hidden="true">→</span>
+    <div><b>DÉPOSER</b>trajet rejoué, mesure</div><span aria-hidden="true">→</span>
+    <div><b>ROMO</b>dialogue réseau</div>
+  </div>
+  <p class="mute">Un seul programme tourne en séance. La boucle de commande du bras fonctionne à 30 Hz ; une page locale montre l’état et permet de régler en direct.</p>
+</div></section>
+
+<section class="block" id="materiel" aria-labelledby="t-mat"><div class="wrap two">
+  <div><p class="eyebrow">Matériel et logiciel</p><h2 id="t-mat">Ce qu’il y a dans la cellule.</h2><p class="lead">Du matériel ouvert, des briques standard, et peu de magie.</p></div>
+  <table class="spec"><tbody>
+    <tr><th scope="row">Bras</th><td>SO-101, issu du projet libre SO-ARM100 (licence Apache 2.0), avec des pinces agrandies</td></tr>
+    <tr><th scope="row">Partenaire</th><td>Romo, bras Stäubli du pôle Robotique</td></tr>
+    <tr><th scope="row">Caméras</th><td>Trois points de vue : dessus, paysage et poste de contrôle</td></tr>
+    <tr><th scope="row">Vision</th><td>OpenCV : filtres classiques sur l’image du dessus</td></tr>
+    <tr><th scope="row">Apprentissage</th><td>SmolVLA (LeRobot), affiné par imitation sur nos démonstrations</td></tr>
+    <tr><th scope="row">Simulation</th><td>Jumeau numérique MuJoCo, visualisation Rerun</td></tr>
+    <tr><th scope="row">Entraînement</th><td>Serveur GPU Runpod</td></tr>
+    <tr><th scope="row">Liaison</th><td>Dialogue TCP entre notre programme et Romo</td></tr>
+    <tr><th scope="row">Interface</th><td>Page locale, lisible sur ordinateur et sur tablette</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="block band" id="securite" aria-labelledby="t-secu"><div class="wrap two">
+  <div><p class="eyebrow">Sécurité</p><h2 id="t-secu">L’humain reste au centre.</h2></div>
+  <ul class="facts">
+    <li><span><b>L’arrêt d’urgence est physique.</b> Aucun bouton de la page n’en tient lieu.</span></li>
+    <li><span><b>Un doute arrête.</b> Le système ne devine pas une position et n’en invente pas.</span></li>
+    <li><span><b>Un seul robot dans la zone d’échange.</b> Romo n’agit que lorsque le SO-101 a fini.</span></li>
+    <li><span><b>On teste sans le bras d’abord.</b> Et on ne change qu’une chose à la fois sur le bras.</span></li>
+    <li><span><b>La page reste locale.</b> Elle ne commande pas le bras par le réseau.</span></li>
+  </ul>
+</div></section>
+
+<section class="block" id="statut" aria-labelledby="t-statut"><div class="wrap two">
+  <div><p class="eyebrow">Où on en est</p><h2 id="t-statut">Un démonstrateur, présenté tel qu’il est.</h2></div>
+  <div class="limits">
+    <p>Le tri complet tourne dans un seul programme, avec une page de réglages en direct.</p>
+    <p><b>Aucun taux de réussite n’est encore mesuré sur le bras.</b> La prise reste la partie difficile ; une nouvelle façon de serrer la pièce est prête mais pas encore essayée en séance.</p>
+    <p>Le tri orchestré par Romo n’est validé qu’en simulation, pas encore avec les deux robots réels.</p>
+    <p class="mute">Une caméra dédiée à la mesure de la pièce déposée est à l’étude ; rien n’est décidé à ce jour.</p>
+  </div>
+</div></section>
+
+<section class="block band cta"><div class="wrap">
+  <h2>Envie d’aller dans la technique ?</h2><p class="mute">Environnement, géométrie des caméras, détection, jeu de données, entraînement, temps réel, dialogue avec Romo.</p><div class="actions"><a class="btn primary" href="./technique.html">Plus en détail</a><a class="btn" href="./equipe.html">Rencontrer l’équipe</a><a class="btn" href="./index.html">Retour à l’accueil</a></div>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>
+  <span><a href="./projet.html">Le projet</a> · <a href="./technique.html">La technique</a> · <a href="./equipe.html">L’équipe</a></span>
+</div></footer>
+</body>
+</html>
