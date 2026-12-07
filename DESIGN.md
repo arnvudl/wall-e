@@ -160,6 +160,9 @@ Repris : navigation en pilule flottante, hero en cadre arrondi, règle de chapit
 Règles du Notion Manifest.AI appliquées : 60/30/10 de couleur avec un seul accent, contraste 4,5:1 (rouge `#ef2b2d` sur noir : 4,8 ; texte blanc sur bouton `#d8232a` : 5,0), cibles 44 px, `prefers-reduced-motion` respecté, animations de 150 à 250 ms en `ease-out` pour les interactions. Ne s'appliquent pas (site local, jamais publié) : SEO, légal, cookies, analytics, HTTPS.
 Non fait : arborescence et wireframes validés avant code (Gate 1) ; GSAP + ScrollTrigger pour piloter le replay.
 
+### 13.3 Périmètre fermé du site (branche `feat/presentation`)
+Voir [presentation/GATE1.md](presentation/GATE1.md) : 8 sections, 5 animations (apparition, perception, décision, vue éclatée du SO-101, jumeau → photo), liste des affirmations avec leur source, lots 0 à 5. Rien d'autre n'est fait dans cette branche.
+
 ### 13.1 Direction visuelle du site (décembre 2026)
 - **Direction rouge** (décembre 2026, décision d'Arnaud : la palette orange + violet est abandonnée) : accent rouge `#ef2b2d` (secondaire `#ff6b5e`), fond noir uniquement (plus de thème clair). Scène 3D aux vraies couleurs : SO-101 blanc et noir, Romo jaune-orangé comme le Stäubli, pince rouge. Polices Inter et Inter Tight (kit Onyl, `presentation/public/fonts/`). Photos réelles de la cellule dans `presentation/public/cell/`.
 - Mouvement : apparitions au défilement, compteurs, replay piloté par le scroll (ralenti sur la prise). Tout respecte `prefers-reduced-motion`.
