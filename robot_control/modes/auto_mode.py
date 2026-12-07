@@ -142,7 +142,7 @@ def serve_session(controller: AutoController, state: AutoState, bridge, port: in
 def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, model: str, port: int, with_page: bool,
                   start: bool, once: bool, tolerance: float | None, inference: str = "async", call=None,
                   noise_scale: float = DEFAULT_AUTO_NOISE, near_noise_scale: float | None = None,
-                  with_stars: bool = False) -> int:
+                  with_stars: bool = False, compare_dji: str | None = None) -> int:
     """One process for the whole session (scripts/rollout_v2.py --session): the model is loaded once, the pieces follow each other."""
     import subprocess
     import sys
@@ -178,6 +178,8 @@ def run_auto_real(follower_port: str, follower_id: str, cameras: dict, backend, 
     if near_noise_scale is not None:
         argv += ["--near-noise-scale", str(near_noise_scale)]
     argv += ["--no-page"] * (not with_page) + ["--start"] * start + ["--once"] * once
+    if compare_dji:
+        argv += ["--compare-dji", str(compare_dji)]
     if with_stars:
         argv.append("--etoiles")
     if tolerance is not None:

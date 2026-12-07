@@ -19,6 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
+  JOUE -- "comparatif DJI : deux lots frais,<br/>sans TCP, puis pause" --> JOURNAL
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
@@ -47,3 +48,37 @@ Une dépose non confirmée par la vision augmente seulement le compteur `unconfi
 En démo locale, les trajets terminés sont comptés comme déposes exécutées sans mesure métrologique après chaque pièce (`status=demo_executed`, `measurement_valid=false`). La zone est toujours observée pour vérifier sa case habituelle avant la prise ; aucun envoi à Romo.
 
 Les compteurs déposées/jetées suivent le trajet terminé signalé par le runner, sans dépendre de la caméra. Hors Romo, une mesure refusée reste un diagnostic et ne coupe plus le tri. Un trajet interrompu ou raté n’est pas compté comme terminé.
+
+### Comparatif DJI après dépose (sans Pierre)
+
+`so101 auto --compare-dji CONFIG` conserve prise et trajet normaux. Après un trajet conforme réussi,
+le contrôleur passe en pause, exige le repos mesuré pendant une seconde et lance en parallèle deux
+lots de sept images fraîches : dessus (Bridge existant) et DJI USB nommée `OsmoAction6`.
+Chaque caméra utilise le détecteur et les règles de `link/camera_pose.py`, sur le carré complet de Pierre.
+La mesure de l’autre caméra est tentée même si l’une échoue. Pas de nouvelle tentative cachée :
+un lot refusé reste refusé dans le bilan. Détection correcte sur 7 images et mesure complète sont
+comptées séparément. Le mode comparatif n’instancie ni `RomoLink` ni coordinateur TCP.
+Il ne remplace pas une mesure absente par la cible et ne commande pas la prise suivante.
+
+La référence vide et la calibration DJI sont préparées séparément avec
+`python scripts/dji_compare.py prepare --height-cm 63`, après confirmation `VIDE`.
+Chaque préparation crée un nouveau dossier ignoré sous `robot_control_data/dji-comparison/`.
+Seules les bandes noires de transport sont retirées ; les pixels du portrait restent à leur taille native.
+Le modèle expérimental DJI ajuste focale, distorsion radiale et pose sur les quatre ArUco connus et
+la hauteur verticale mesurée. La projection utilise le dessus de pièce à 13,4 mm. La calibration des
+caméras actuelles et celle du bras ne changent pas. Une modification du cadrage impose une nouvelle préparation.
+
+Chaque dépose conserve images brutes, résultats indépendants, raisons de refus et écart X/Y/angle
+(modulo 72° étoile, 60° hexagone, 360° triangle ; sans angle cercle). Les fichiers `results.jsonl`
+et `summary.json` se trouvent dans le dossier `runs/session` annoncé dans le journal ; bilan lisible
+avec `python scripts/dji_compare.py report DOSSIER_SESSION`.
+Seuils de comparaison : 3 mm et 5° ; il s’agit d’un accord entre caméras, jamais d’une preuve d’exactitude.
+Les échecs de prise restent dans les compteurs normaux et ne sont pas des tentatives de mesure.
+
+**Essai matériel non terminé :** les premières images DJI réelles en portrait montrent une reconnaissance
+instable du triangle (découpage en deux objets ou confusion avec un cercle), malgré le repérage de sa couleur.
+La calibration estimée à 63 cm reprojette les marqueurs à environ 0,53 px ; cela ne valide pas les coordonnées
+ni l’angle de la pièce. Aucun mouvement ni envoi à Pierre n’a été exécuté pour préparer ce mode.
+
+Sources supplémentaires : `robot_control/auto/camera_comparison.py`, `scripts/dji_compare.py`,
+`scripts/rollout_v2.py` (`run_session`), `robot_control/modes/auto_mode.py`.

@@ -63,6 +63,7 @@ class AutoController:
         self._manual_pending = {}
         self._demo_id, self._demo_until = None, None
         self.coordinator = None                 # optional Romo scheduler, called only at task boundaries
+        self.delivery_comparison = None         # optional local experiment; never connected to Romo
 
     def _report_delivery(self, target, case: str) -> bool:
         """Read a new observation after the runner returns; never replace a missing measurement by the target."""
@@ -411,6 +412,16 @@ class AutoController:
             else:
                 self.trashed += 1
             self.state.set(delivered=self.delivered, trashed=self.trashed)
+            if target.conform and self.delivery_comparison is not None:
+                # Pause before observing: the next piece must never move during the comparison.
+                self.state.set_run(False)
+                try:
+                    self.delivery_comparison(target, case)
+                except Exception as error:
+                    self.state.log(f"Comparatif caméra interrompu : {error}. Essai à vérifier ; aucune mesure envoyée.")
+                self.state.set_run(False)
+                self.state.set(status="arrêté", message="Comparatif terminé. Retirez la pièce déposée avant de relancer.")
+                return "ran"
             if target.conform and not self._report_delivery(target, case):
                 if self.coordinator is None or not self.coordinator.awaiting():
                     self.unconfirmed += 1

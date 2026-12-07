@@ -4,6 +4,11 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-07 — comparatif DJI
+
+### Ajouté
+- Mode explicite `so101 auto --compare-dji CONFIG` : prise/dépose normale puis deux mesures indépendantes au repos, sans lien TCP ni envoi à Pierre, et pause. Référence/calibration DJI séparées à hauteur mesurée ; images, refus, bilan et écarts X/Y/angle conservés hors Git. Préparation et bilan via `scripts/dji_compare.py`. Validation logicielle et caméra seule ; cycle robot non essayé. Premier triangle DJI refusé par le vrai détecteur, malgré le repérage rouge stable : amélioration non démontrée.
+
 ## 2026-12-07 — corrections cellule
 
 ### Corrigé

@@ -601,3 +601,34 @@ coordonnées ni confirmation de qualité n’est prétendue. Le compteur « dép
 exécutés ; le journal des essais garde `demo=true` et le verdict automatique initial. Aucun label d’opérateur ou
 apprentissage en ligne n’est créé. Interface : durée, démarrage, arrêt et temps restant ; arrêt effectif après la
 pièce en cours. Validation sans matériel : échéance, attente sans pièce, cases libres, limite d’essais et refus Romo.
+
+### Comparaison DJI en condition de dépose (7 décembre)
+
+Option `so101 auto --compare-dji CONFIG`, jamais activée implicitement. Le processus conserve les trois
+caméras et les entrées SmolVLA, remplace uniquement l’étape de contrôle après dépose conforme par une
+comparaison indépendante, puis force la pause. `run_session` n’instancie aucun lien Romo dans ce mode.
+Les acquisitions dessus/DJI démarrent en parallèle après 1 s de repos mesuré ; la DJI est ouverte par son
+nom DirectShow dans un sous-processus limité à 15 s pour qu’un blocage du pilote ne bloque pas la session.
+Les sept images et les règles de validation sont celles de `camera_pose`, sans relâcher les exigences
+quand une caméra refuse. Chaque caméra a sa propre référence vide et ses propres paramètres optiques.
+
+La préparation DJI est expérimentale : quatre ArUco du tapis (géométrie déjà connue), hauteur verticale
+63 cm fournie par Tim, ajustement focale/distorsion radiale/pose. La hauteur du dessus des pièces à
+13,4 mm est prise en compte par le détecteur existant. Flux USB observé : 1920 × 1088 avec portrait utile
+608 × 1080 ; retrait des seules bandes noires, aucun agrandissement artificiel. Erreur de reprojection
+sur la nouvelle référence : environ 0,53 px. Le centre principal est supposé au milieu du cadrage utile ;
+ce modèle n’est pas une calibration métrologique indépendante sur mire, et les côtés visibles d’une pièce
+peuvent encore biaiser le contour. Aucune calibration existante n’est remplacée.
+
+Le bilan compte chaque dépose testée une fois : reconnaissance correcte sur 7 images, mesure complète,
+paires comparables, médiane/max de l’écart XY et nombre de paires à moins de 3 mm et 5°. Les angles sont
+comparés selon leur symétrie (étoile 72°, hexagone 60°, triangle 360° ; cercle sans angle). Les refus sont
+conservés, pas remplacés par des coordonnées théoriques. Les images et le journal JSONL hors Git permettent
+une reprise hors matériel. Les déposes où une seule caméra réussit restent dans le dénominateur mais ne
+permettent pas de conclure sur l’erreur de coordonnées. `accuracy_validated=false` reste explicite.
+
+Premiers tests caméra seule : le simple seuil rouge était stable mais le détecteur complet DJI refuse le
+triangle (double objet sur un lot, confusion cercle sur un autre ; ce dernier ne reconnaît correctement
+la forme que sur 1/7 images). Le mode comparatif sert justement à mesurer cette limite. Pas de promesse
+de 100 % ni de précision absolue à ce stade. Le test complet avec prise/dépose et positions connues reste
+à effectuer par les opérateurs. Sources : modules et commandes listés dans le [processus 5](architecture/05-deposer-verifier.md).

@@ -19,7 +19,7 @@ flowchart TD
   ALIGN --> VIDE["Photo du tapis vide<br/>robot_control_data/vide/"]
   VIDE --> GARDE{"3 caméras, photo vide,<br/>carte graphique ?"}
   GARDE -- non --> REFUS["Refus de démarrer"]
-  GARDE -- oui --> AUTO["so101 auto<br/>(voir 0 · carte)"]
+  GARDE -- oui --> AUTO["so101 auto<br/>ou --compare-dji CONFIG<br/>sans lien Romo"]
   TEST["Plus → 4 · moteurs<br/>et garde-fou check"] -. "si doute" .-> MENU
   CALIB["Calibrations versionnées<br/>twin/ · link/romo_frame.json"] -.-> AUTO
   class GARDE,REFUS guard
@@ -36,3 +36,5 @@ flowchart TD
 **Non validé** : l'installation complète sur un autre PC que celui d'Arnaud n'a pas été essayée. Le zéro de Romo
 (point rouge) est à remesurer si le tapis ou le ruban bouge ; son écart de 16 mm en Y avec l'origine de
 `calibration/twin/scene.json` n'est **pas vérifié à la règle** (voir [6](06-echanger-romo.md)).
+
+Le mode explicite `--compare-dji CONFIG` utilise une référence DJI séparée préparée par `scripts/dji_compare.py`. Il refuse une préparation manquante, désactive le lien Romo et conserve la confirmation de mouvement habituelle. Il ne fonctionne pas dans le jumeau. Le détail de l’essai est dans [5](05-deposer-verifier.md).

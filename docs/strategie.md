@@ -50,3 +50,8 @@ Les prises ratées et les déposes non confirmées par la caméra sont comptées
 Une démo locale (2 min, 5 min, continu) permet d’enchaîner le tri Auto habituel : conformes à leur case et non-conformes à la poubelle ni calcul de coordonnées après dépose. Romo doit être éteint ; la démo attend si la zone est pleine et termine la pièce en cours avant l’arrêt chronométré.
 
 Les compteurs suivent les trajets terminés, pas la reconnaissance caméra après dépose. Le contrôle des coordonnées pour Pierre reste indépendant.
+
+Le test DJI est un comparatif local explicite après dépose, sans Pierre : deux caméras observent la même pièce
+au repos puis le bras attend. On mesure le taux de reconnaissance, le taux de mesures complètes et l’accord
+X/Y/angle, sans éliminer les refus. La DJI ne remplace pas encore la caméra actuelle : les premiers essais
+portrait reconnaissent mal le triangle. Un accord entre caméras devra être recoupé avec des positions connues.

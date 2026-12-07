@@ -43,3 +43,9 @@ robot_control.cli <commande>` ou, si le programme est installé, `so101 <command
 ## Mode automatique sur le vrai robot
 
 `so101 auto` (menu 1). Avant : `so101 vide` (menu 2 → 2), photo de la cellule vide, sans pièce, caméras là où elles resteront.
+
+
+Comparatif local DJI après dépose, sans Pierre : `python scripts/dji_compare.py prepare --height-cm 63`
+(tapis vide confirmé), puis `so101 auto --compare-dji CONFIG`. Une pause est imposée après chaque dépose
+conforme mesurée. Bilan : `python scripts/dji_compare.py report DOSSIER_SESSION`.
+Détail et limites : [processus de dépose](../architecture/05-deposer-verifier.md).

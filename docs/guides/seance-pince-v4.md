@@ -118,3 +118,21 @@ La fermeture lente n'a été testée que sans le bras (tests automatiques).
 
 - [x] Correctif logiciel : tri démo aux cases habituelles, compteur au trajet terminé et bouton de conformité visible.
 - [ ] Valider sur le bras : conforme par forme, non-conforme poubelle, compteurs exacts et durée démo.
+
+
+### Comparatif DJI, sans Pierre — 7 décembre
+
+- [x] Connexion webcam DJI en portrait et capture sans robot ; hauteur annoncée : 63 cm.
+- [x] Référence DJI séparée, tapis vide confirmé ; références existantes intactes.
+- [x] Tests logiciels du comparatif, acquisitions indépendantes et absence de lien Romo dans ce mode.
+- [ ] Fermer la session normale. Lancer `so101 auto --compare-dji CONFIG` avec le fichier annoncé lors de la préparation ; garder Pierre immobile/hors de l’échange.
+- [ ] Premier cycle : une pièce conforme dans la prise, choisir sa forme. Après dépose, lire les deux résultats dans Journal. Le programme force la pause ; retirer la pièce seulement bras au repos, avant le prochain cycle.
+- [ ] Couvrir les quatre cases : régler la case de la forme dans Réglages, cliquer Appliquer avant l’essai. Ne mettre qu’une pièce dans l’échange.
+- [ ] Pour chaque case : cercle une pose ; triangle trois orientations différentes (par exemple 0/90/180°), étoile trois (0/24/48°), hexagone trois (0/20/40°). Total : 40 déposes si chaque combinaison est essayée une fois. Noter les angles réels ; les angles de prise peuvent changer pendant le transport.
+- [ ] Ajouter des positions près des bords et refaire les cas refusés en conservant les premiers échecs dans le bilan.
+- [ ] Vérifier quelques positions/angles connus à la règle ou sur gabarit : deux caméras d’accord ne prouvent pas l’exactitude.
+- [ ] Comparer les résultats `results.jsonl` et `summary.json` du dossier annoncé, avec `python scripts/dji_compare.py report DOSSIER_SESSION`. Ne pas conclure 100 % à partir du seul triangle ou des seules paires qui réussissent.
+
+Premier lot réel avec le nouveau fond : triangle reconnu correctement sur 1/7 images, mesure complète refusée.
+Le test du cycle robot n’a pas été lancé par l’agent. Pour revenir au fonctionnement normal : quitter puis relancer
+`so101 auto` sans l’option comparatif.
