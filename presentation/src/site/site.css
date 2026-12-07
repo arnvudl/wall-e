@@ -219,3 +219,19 @@ html[data-theme="light"] .replay .vig{background:linear-gradient(0deg,rgba(244,2
   .replay{height:480vh}.replay .shot{bottom:96px}.replay .tc b{font-size:20px}
 }
 @media (prefers-reduced-motion:reduce){.rise,.rv{opacity:1;transform:none;animation:none;transition:none}.grad,.marquee div,.dash,.pulse,.replay .rec i{animation:none}}
+
+/* Duality, kept subtle: no blended gradients. Orange leads; violet only in details (rules, brackets, alternate numbers, hover rings). */
+.grad{background:none;color:var(--accent);-webkit-background-clip:border-box;background-clip:border-box;animation:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:none}
+html[data-theme="dark"] .btn.primary{color:#0a0a0c}
+.btn.primary:hover{background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent2) 55%,transparent);filter:none}
+.who.violet .btn.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+.who.violet .btn.primary:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}
+.eyebrow::before{width:28px;height:2px;background:linear-gradient(90deg,var(--accent) 0 50%,var(--accent2) 50% 100%)}
+.stats strong{background:none;color:var(--accent);-webkit-background-clip:border-box;background-clip:border-box}
+.stats div:nth-child(even) strong{color:var(--accent2)}
+.card .n{background:none;color:var(--accent);-webkit-background-clip:border-box;background-clip:border-box}
+.card:nth-child(even) .n{color:var(--accent2)}
+.card::before{background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--accent2) 14%,transparent),transparent 65%)}
+.progress{background:var(--accent)}
+.replay .bar i{background:var(--accent)}
