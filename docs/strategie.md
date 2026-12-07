@@ -55,3 +55,5 @@ Le test DJI est un comparatif local explicite après dépose, sans Pierre : deux
 au repos puis le bras attend. On mesure le taux de reconnaissance, le taux de mesures complètes et l’accord
 X/Y/angle, sans éliminer les refus. La DJI ne remplace pas encore la caméra actuelle : les premiers essais
 portrait reconnaissent mal le triangle. Un accord entre caméras devra être recoupé avec des positions connues.
+
+Le comparatif attend le repos mesuré avant de juger les caméras : une acquisition non lancée est distinguée d’une vraie mesure refusée.

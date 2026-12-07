@@ -19,7 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "comparatif DJI : deux lots frais,<br/>sans TCP, puis pause" --> JOURNAL
+  JOUE -- "comparatif DJI : attente repos ≤5 s,<br/>deux lots frais, sans TCP, pause" --> JOURNAL
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
@@ -82,3 +82,11 @@ ni l’angle de la pièce. Aucun mouvement ni envoi à Pierre n’a été exécu
 
 Sources supplémentaires : `robot_control/auto/camera_comparison.py`, `scripts/dji_compare.py`,
 `scripts/rollout_v2.py` (`run_session`), `robot_control/modes/auto_mode.py`.
+
+
+Correction de synchronisation du comparatif : le signal de fin du trajet précède d’un tour de contrôle
+la mise à jour du repos mesuré. Le comparatif attend désormais jusqu’à 5 s pour obtenir 1 s de repos
+continu avant l’acquisition. Un délai dépassé conserve l’événement avec `attempted=false` et augmente
+`not_acquired`, sans augmenter le nombre `camera_attempts` utilisé comme dénominateur des succès caméra.
+Les vrais refus de détection/orientation restent des échecs de mesure. Le contrôleur ne commande aucun
+mouvement supplémentaire pour atteindre ce repos. Correction vérifiée sans matériel ; nouveau cycle réel à tester.

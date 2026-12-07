@@ -86,3 +86,25 @@ def test_cli_forwards_comparison_without_executing_robot(monkeypatch):
         call=lambda argv:(calls.append(argv) or 0))
     assert result==0
     assert calls[0][calls[0].index('--compare-dji')+1]=='test-config.json'
+
+
+def test_comparison_waits_for_next_control_tick_then_one_second_of_rest(tmp_path):
+    now=[0.];calls=[]
+    def wait(seconds):now[0]+=seconds
+    def rest():return now[0]>=.1
+    def measure(shape,folder):
+        calls.append(now[0]);return {'ok':True,'pose':[20,30,0]}
+    comparison=Comparison(tmp_path,measure,measure,rest=rest,wait=wait)
+    result=comparison.run('circle','case_1_1')
+    assert result['top']['ok'] and result['dji']['ok']
+    assert len(calls)==2 and min(calls)>=1.1
+
+
+def test_missing_rest_is_not_a_camera_failure(tmp_path):
+    calls=[]
+    comparison=Comparison(tmp_path,lambda *a:calls.append('top'),lambda *a:calls.append('dji'),
+                          rest=lambda:False,wait=lambda seconds:None)
+    result=comparison.run('circle','case_1_1')
+    assert not calls and result['attempted'] is False
+    assert comparison.summary()['camera_attempts']==0
+    assert comparison.summary()['not_acquired']==1

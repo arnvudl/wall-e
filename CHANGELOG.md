@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07 — comparatif DJI
 
+### Corrigé
+- Synchronisation après dépose : le comparatif attend le prochain état de repos mesuré et 1 s stable, pendant 5 s au plus. Un repos non confirmé devient « non acquis » et ne compte plus comme échec des deux caméras. Régression reproduite et corrigée sans matériel ; cycle réel à retester.
+
+
 ### Hors dépôt
 - Branchement DJI sur le PC de Tim : indice 2 désormais OsmoAction6, caméra PC réidentifiée à 3 (dessus 1, paysage 0). Correspondance confirmée aux trois références et flux 640 × 360 ; configuration locale corrigée, sans toucher aux références ni au bras. Le cycle robot reste à relancer par les opérateurs.
 

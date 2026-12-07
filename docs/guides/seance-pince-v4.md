@@ -136,3 +136,6 @@ La fermeture lente n'a été testée que sans le bras (tests automatiques).
 Premier lot réel avec le nouveau fond : triangle reconnu correctement sur 1/7 images, mesure complète refusée.
 Le test du cycle robot n’a pas été lancé par l’agent. Pour revenir au fonctionnement normal : quitter puis relancer
 `so101 auto` sans l’option comparatif.
+
+- [x] Corriger la course entre fin de dépose et repos mesuré : attente bornée 5 s, puis 1 s stable ; « non acquis » séparé des échecs caméra.
+- [ ] Relancer un cycle comparatif après ce correctif et vérifier que les deux acquisitions démarrent réellement.

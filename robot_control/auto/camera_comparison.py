@@ -148,7 +148,8 @@ def compare_poses(top, dji, shape):
 
 def summarize(events):
     pairs = [e['delta'] for e in events if e.get('delta') is not None]
-    return {'total':len(events), 'top_success':sum(bool(e['top'].get('ok')) for e in events),
+    return {'total':len(events), 'camera_attempts':sum(e.get('attempted',True) for e in events),
+            'not_acquired':sum(not e.get('attempted',True) for e in events), 'top_success':sum(bool(e['top'].get('ok')) for e in events),
             'dji_success':sum(bool(e['dji'].get('ok')) for e in events), 'paired':len(pairs),
             'top_detected':sum(e['top'].get('detected_frames',0)==camera_pose.PICTURES for e in events),
             'dji_detected':sum(e['dji'].get('detected_frames',0)==camera_pose.PICTURES for e in events),
@@ -180,21 +181,24 @@ class Comparison:
                 return measure(shape,folder/name)
             except Exception as error:
                 return {'ok':False,'reason':str(error)}
-        if self.rest():
-            stable=True
-            for _ in range(20):
-                self.wait(.05)
-                stable = stable and self.rest()
-            if stable:
-                with ThreadPoolExecutor(max_workers=2) as pool:
-                    a,b = pool.submit(guarded,self.top,'top'),pool.submit(guarded,self.dji,'dji')
-                    event['top'],event['dji'] = a.result(),b.result()
-                if not self.rest():
-                    event['top']=event['dji']={'ok':False,'reason':'repos perdu pendant les acquisitions'}
-            else:
-                event['top']=event['dji']={'ok':False,'reason':'bras plus au repos après stabilisation'}
+        # Trial completion is published one control tick before the idle rest flag.
+        # Allow settling, requiring a full second of uninterrupted measured rest.
+        stable_samples = 0
+        for _ in range(100):
+            at_rest = self.rest()
+            self.wait(.05)
+            stable_samples = stable_samples + 1 if at_rest and self.rest() else 0
+            if stable_samples >= 20:
+                break
+        event['attempted'] = stable_samples >= 20
+        if event['attempted']:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                a,b = pool.submit(guarded,self.top,'top'),pool.submit(guarded,self.dji,'dji')
+                event['top'],event['dji'] = a.result(),b.result()
+            if not self.rest():
+                event['top']=event['dji']={'ok':False,'reason':'repos perdu pendant les acquisitions'}
         else:
-            event['top']=event['dji']={'ok':False,'reason':'repos mesuré du bras non confirmé'}
+            event['top']=event['dji']={'ok':False,'reason':'Mesure non lancée : repos mesuré continu non confirmé après 5 s. Vérifiez le bras ; aucune caméra testée.'}
         event['delta'] = compare_poses(event['top'],event['dji'],shape)
         self.events.append(event)
         with (self.folder/'results.jsonl').open('a',encoding='utf-8') as stream:
@@ -230,7 +234,7 @@ def for_session(config_file, bridge, state):
     comparison = Comparison(session,top,lambda shape,folder:measure_dji(shape,folder,config),
                             rest=lambda:bool(bridge.arm_at_rest))
     def after_drop(target,case):
-        state.log('Comparatif DJI : repos + stabilisation 1 s, deux lots frais ; aucun envoi à Pierre.')
+        state.log('Comparatif DJI : attente du repos (5 s max) + stabilisation 1 s, deux lots frais ; aucun envoi à Pierre.')
         result = comparison.run(target.shape,case)
         for key,label in [('top','Dessus'),('dji','DJI')]:
             measure = result[key]
@@ -240,7 +244,7 @@ def for_session(config_file, bridge, state):
             state.log(f"Comparatif : écart XY={delta['distance_mm']:.1f} mm ; angle={delta['angle_delta_deg']}°. Accord entre caméras, précision absolue non validée.")
         total=comparison.summary()
         state.set(camera_comparison={**total,'last':result,'folder':str(session)})
-        state.log(f"Bilan comparatif : dessus {total['top_success']}/{total['total']}, DJI {total['dji_success']}/{total['total']}, comparables {total['paired']}. Pause : retirez la pièce avant le prochain essai.")
+        state.log(f"Bilan comparatif : dessus {total['top_success']}/{total['camera_attempts']}, DJI {total['dji_success']}/{total['camera_attempts']}, comparables {total['paired']}, non acquis {total['not_acquired']}. Pause : retirez la pièce avant le prochain essai.")
     return after_drop
 
 

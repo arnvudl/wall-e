@@ -632,3 +632,11 @@ triangle (double objet sur un lot, confusion cercle sur un autre ; ce dernier ne
 la forme que sur 1/7 images). Le mode comparatif sert justement à mesurer cette limite. Pas de promesse
 de 100 % ni de précision absolue à ce stade. Le test complet avec prise/dépose et positions connues reste
 à effectuer par les opérateurs. Sources : modules et commandes listés dans le [processus 5](architecture/05-deposer-verifier.md).
+
+
+Correction de synchronisation du comparatif : le signal de fin du trajet précède d’un tour de contrôle
+la mise à jour du repos mesuré. Le comparatif attend désormais jusqu’à 5 s pour obtenir 1 s de repos
+continu avant l’acquisition. Un délai dépassé conserve l’événement avec `attempted=false` et augmente
+`not_acquired`, sans augmenter le nombre `camera_attempts` utilisé comme dénominateur des succès caméra.
+Les vrais refus de détection/orientation restent des échecs de mesure. Le contrôleur ne commande aucun
+mouvement supplémentaire pour atteindre ce repos. Correction vérifiée sans matériel ; nouveau cycle réel à tester.
