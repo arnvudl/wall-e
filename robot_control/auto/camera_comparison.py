@@ -76,8 +76,13 @@ def capture_worker(folder):
 
 
 def capture_dji(folder):
-    subprocess.run([sys.executable, '-m', 'robot_control.auto.camera_comparison', 'capture', str(folder)],
-                   cwd=ROOT, check=True, timeout=15, capture_output=True)
+    try:
+        subprocess.run([sys.executable, '-m', 'robot_control.auto.camera_comparison', 'capture', str(folder)],
+                       cwd=ROOT, check=True, timeout=15, capture_output=True)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError('DJI sans réponse après 15 s : vérifier USB, mode webcam et autres aperçus caméra. Aucun envoi à Pierre.') from error
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError('Capture DJI impossible : vérifier USB, mode webcam OsmoAction6 et fermer les autres aperçus. Aucun envoi à Pierre.') from error
     images = [cv2.imread(str(p)) for p in sorted(Path(folder).glob('[0-9][0-9].png'))]
     if len(images) != camera_pose.PICTURES or any(i is None for i in images):
         raise ValueError('La DJI ne fournit pas sept images lisibles.')
@@ -122,6 +127,8 @@ def measure_dji(shape, folder, config):
     result=measure_images(shape, cropped,
                           cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector)
     result['detector']='geometry_topface_v1' if detector else 'colour_baseline'
+    result['transport_size']=[images[0].shape[1],images[0].shape[0]]
+    result['active_size']=[cropped[0].shape[1],cropped[0].shape[0]]
     if registration is not None:
         result['registration']=registration
     return result

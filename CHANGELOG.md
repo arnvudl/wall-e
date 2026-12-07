@@ -9,6 +9,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Corrigé : secours Logitech complet en comparatif lorsque la DJI refuse la reconnaissance, sans masquer les défauts de calibration ni les objets multiples. Coordonnées candidates explicitement non envoyées ; coordonnées réelles journalisées après écriture TCP, avec unités et origine. — comparatif DJI
 
 ### Ajouté
+- Diagnostic DJI seul `dji_compare.py measure CONFIG --shape ...` : aucun moteur/TCP, sept captures, profil et SHA-256, dimensions réellement lues, mesure/refus persistés. Guide PIA 26 cm (1920 × 1088 transport, 608 × 1080 utile), repère et sources exacts ; preuves locales hors Git. Deuxième série réelle : Logitech 6/10, DJI 9/10, combinaison 10/10 après dépose, sans certification de précision absolue.
+- Refus DJI sans réponse explicite après 15 s ; production Romo toujours sur Logitech, aucune intégration TCP DJI revendiquée.
 - Référence DJI de remise en place et guide caméra seul `dji_compare.py align CONFIG` : photo calibrée, contours superposés, écarts et contrôle strict, sans moteurs. Proposition combinée de test : X/Y natifs quand valides, angle DJI et repli explicite, sans moyenne ni envoi à Pierre.
 
 ### Corrigé

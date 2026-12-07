@@ -32,6 +32,7 @@ bras est écrit dans chaque fichier. L'historique de chaque changement est dans 
 
 - [guides/entrainement-runpod.md](guides/entrainement-runpod.md) : entraîner sur Runpod sans refaire nos erreurs.
 - [guides/outils.md](guides/outils.md) : les outils d'analyse et de données hors du menu.
+- [DJI à 26 cm : activation, profil et mesure bras immobiles](guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia), avec résolution effective et exemples pour les livrables PIA.
 - [guides/seance-pince-v4.md](guides/seance-pince-v4.md) : la séance de comparaison de la pince v4 sur le PC de Tim.
 
 ## Archive

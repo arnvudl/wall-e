@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import uuid
@@ -9,6 +10,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+
+
+def static_measure(config_file, shape, folder):
+    """One camera-only batch. Never connect motors or instantiate a TCP service."""
+    from robot_control.auto.camera_comparison import measure_dji
+    config_file=Path(config_file).resolve()
+    raw=config_file.read_bytes()
+    config=json.loads(raw)
+    folder=Path(folder).resolve()
+    folder.mkdir(parents=True,exist_ok=False)
+    x0,y0,x1,y1=config['crop']
+    try:
+        measured=measure_dji(shape,folder/'capture',config)
+    except Exception as error:
+        measured={'ok':False,'reason':str(error)}
+    result={'config':str(config_file),'config_sha256':hashlib.sha256(raw).hexdigest(),
+            'camera':'OsmoAction6','height_cm':config['height_cm'],'mode':config.get('mode'),
+            'expected_transport_size':config['transport_size'],'active_size':[x1-x0,y1-y0],
+            'frame_id':'romo_red_dot','units':{'xy':'mm','angle':'deg'},
+            'shape':shape,'sent_to_romo':False,'measurement':measured}
+    (folder/'measurement.json').write_text(json.dumps(result,indent=2,ensure_ascii=False),encoding='utf-8')
+    return result
 
 
 def main():
@@ -34,7 +57,18 @@ def main():
     save.add_argument('config',type=Path)
     align=commands.add_parser('align',help='DJI seule : guides superposés pour retrouver sa position')
     align.add_argument('config',type=Path)
+    measure=commands.add_parser('measure',help='DJI seule, bras immobiles : un lot de mesure sans moteurs ni TCP')
+    measure.add_argument('config',type=Path)
+    measure.add_argument('--shape',choices=['triangle','circle','hexagon','star'],required=True)
+    measure.add_argument('--folder',type=Path,help='nouveau dossier de résultat ; créé automatiquement si omis')
     args=parser.parse_args()
+    if args.command=='measure':
+        print('DJI SEULE : garder les deux bras immobiles et hors tension ; aucun moteur ni TCP ouvert.')
+        folder=args.folder or DEFAULT_FOLDER/'static'/uuid.uuid4().hex
+        result=static_measure(args.config,args.shape,folder)
+        print(json.dumps(result,indent=2,ensure_ascii=False))
+        print(f'Résultat et captures : {folder.resolve()}')
+        return 0 if result['measurement']['ok'] else 2
     if args.command=='save-reference':
         from robot_control.auto.dji_alignment import save_reference
         print(save_reference(args.config))

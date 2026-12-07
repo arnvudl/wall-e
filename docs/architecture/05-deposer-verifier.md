@@ -51,6 +51,12 @@ Les compteurs déposées/jetées suivent le trajet terminé signalé par le runn
 
 ### Comparatif DJI après dépose (sans Pierre)
 
+**État validé en séance le 7 décembre :** dernière série neuve de dix déposes, Logitech 6/10,
+DJI 9/10, propositions sélectionnées 10/10. Ce sont des mesures disponibles après dépose,
+pas un taux de réussite des prises ni une certification de précision absolue.
+L’essai immobile DJI seul utilise `python scripts/dji_compare.py measure CONFIG --shape triangle` ;
+voir [les commandes et le profil exacts](../guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).
+
 `so101 auto --compare-dji CONFIG` conserve prise et trajet normaux. Après un trajet conforme réussi,
 le contrôleur passe en pause, exige le repos mesuré pendant une seconde et lance en parallèle deux
 lots de sept images fraîches : dessus (Bridge existant) et DJI USB nommée `OsmoAction6`.
@@ -111,6 +117,7 @@ La caméra actuelle et les règles de production Romo restent inchangées.
 Les premières images réelles à 26 cm passent le contrôle du repère fixe, mais le détecteur couleur
 compte encore plusieurs parties du triangle (surface orange et flancs rouges). Le lot est refusé :
 ce nouveau repère ne prouve donc pas encore la réussite de la reconnaissance ni la précision X/Y/angle.
+Cette observation initiale précède les corrections géométriques et les séries réelles ci-dessous.
 Sources : `robot_control/auto/dji_fixed_square.py`, `camera_comparison.py`, `scripts/dji_compare.py`.
 
 
@@ -200,3 +207,30 @@ Cinq paires de positions valides ont des écarts entre 0,47 et 2,45 mm. Les imag
 corriger la méthode : la prochaine série de dix cas doit confirmer ce résultat indépendamment.
 
 Le comparatif accepte aussi une mesure complète Logitech seule lorsque la DJI refuse de reconnaître la forme (forme inconnue ou aucune pièce reconnue). Les défauts techniques/calibration, objets multiples et désaccords restent refusés. Le journal « Pour Pierre — TEST NON ENVOYÉ » donne X/Y en mm, angle, origine point rouge et sources ; aucun TCP en comparatif.
+
+### Origine, source et défaillance : comportement réellement codé
+
+- Production Romo normale : X, Y **et** angle viennent de la Logitech du dessus, via
+  `link/service.py:camera_measure`. La DJI n’est pas branchée à ce chemin de production.
+- Comparatif : X/Y Logitech s’ils sont valides et confirmés par la position DJI ; angle DJI si
+  lisible, sinon angle Logitech valide. DJI seule si la Logitech n’a pas de position valide.
+  Une mesure Logitech complète est aussi admise si la DJI ne reconnaît aucune pièce ou une forme
+  inconnue. Ce secours ne s’applique pas à une autre forme reconnue, plusieurs objets, une résolution
+  changée, un défaut de calibration ou une panne de capture. Aucun envoi TCP, quelle que soit la source.
+- Les pixels sont projetés dans le plan du dessus de pièce (**Z=0,0135 m dans le code**), puis
+  les coordonnées tapis en mm deviennent `X_Romo=X_tapis−438,8`, `Y_Romo=Y_tapis−(−172,8)`.
+  L’origine est le point rouge au coin intérieur bas gauche du carré ; +X droite, +Y haut sur
+  la vue du dessus. Domaine 0–100 mm, arrondi à l’entier pour le protocole. Ce n’est pas le repère
+  articulaire du bras, et l’angle n’est pas une conversion Euler/RX universelle.
+- Angle : cercle 0°, étoile une pointe modulo 72°, hexagone un côté plat modulo 60°,
+  triangle pointe principale de l’isocèle (−180 à 179°). Sept positions stables et au moins cinq
+  angles cohérents sont nécessaires, sauf cercle. Si aucun angle valide n’existe, pas de pose complète ;
+  des X/Y seuls peuvent rester disponibles comme diagnostic. En production, la mesure reste en attente
+  et est retentée toutes les deux secondes, sans annoncer une pose à Pierre.
+- Une DJI sans réponse interrompt sa capture après 15 s et produit un refus explicite. Le comparatif
+  garde l’autre résultat mais ne fabrique pas une proposition à partir d’une panne technique ; il
+  reste en pause, sans nouvelle prise. La production Logitech actuelle n’utilise pas la DJI.
+
+La dernière série réelle a sept paires XY à **0,1–2,2 mm** d’écart et quatre paires d’angles non
+circulaires à **1–2°**. La case cercle est comptée dans `paired` mais n’a pas d’orientation à comparer.
+Ces écarts sont des accords entre capteurs ; ils ne sont pas des erreurs mesurées à une vérité terrain.

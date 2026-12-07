@@ -22,7 +22,7 @@ flowchart TD
   GARDE -- oui --> AUTO["so101 auto<br/>ou --compare-dji CONFIG<br/>sans lien Romo"]
   TEST["Plus → 4 · moteurs<br/>et garde-fou check"] -. "si doute" .-> MENU
   CALIB["Calibrations versionnées<br/>twin/ · link/romo_frame.json"] -.-> AUTO
-  DJI["DJI seule : dji_compare.py align CONFIG<br/>photo + guides, sans moteurs"] -. "fermer le guide avant" .-> AUTO
+  DJI["DJI seule : align / measure CONFIG<br/>guides ou lot statique, sans moteurs/TCP"] -. "fermer le guide avant" .-> AUTO
   class GARDE,REFUS guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
 ```
@@ -57,3 +57,8 @@ ni TCP et ne change jamais l’étalonnage. Fermer le guide avant le comparatif 
 Conserver le même mode webcam, portrait et champ/zoom ; recaler par l’image et le marqueur, pas
 seulement par la hauteur approximative du pied. Si le vert ne peut pas être retrouvé, une nouvelle
 préparation DJI séparée sera nécessaire. Code : `robot_control/auto/dji_alignment.py`.
+
+La commande `python scripts/dji_compare.py measure CONFIG --shape triangle` acquiert seulement
+un lot DJI, bras maintenus immobiles/hors tension par l’opérateur : aucun port série ni TCP.
+Sept PNG originaux et un JSON (profil, empreinte, résolution, mesure/refus) restent hors Git.
+Les étapes exactes à 26 cm sont dans [le guide des outils](../guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).

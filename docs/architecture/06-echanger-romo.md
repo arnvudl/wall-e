@@ -5,6 +5,11 @@ terminés par `@`, détaillés dans [communication/README.md](../../communicatio
 (`REQUEST`/`READY`…) imaginé en novembre n'a jamais été codé ; il est [archivé](../archive/depose-orientee-et-tcp-ip.md).
 On ne garde qu'un seul robot dans la zone à la fois.
 
+**DJI, état au 7 décembre :** la source du dialogue de production reste la Logitech du dessus pour
+X/Y et angle. `--compare-dji CONFIG` produit seulement une proposition de test, sans service TCP.
+Une réussite du comparatif n’est donc pas une validation d’envoi DJI à Romo. Voir les sources,
+le repère et les refus dans [le processus de mesure](05-deposer-verifier.md#origine-source-et-défaillance--comportement-réellement-codé).
+
 La ligne Romo s'allume sur la page, avec l'adresse et le port, demandés une fois par PC. Tant qu'elle est allumée,
 aucun bouton de la page ne fait bouger le bras.
 

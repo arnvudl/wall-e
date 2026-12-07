@@ -1,6 +1,6 @@
 # Stratégie : la version simple
 
-Pôle IA, état au 4 décembre 2026. Ce qu'on construit et pourquoi, sans jargon. Le « comment » est dans les
+Pôle IA, état au 7 décembre 2026. Ce qu'on construit et pourquoi, sans jargon. Le « comment » est dans les
 [schémas par processus](architecture/00-carte.md). Le détail et les mesures sont dans [rapport-technique.md](rapport-technique.md).
 L'ancienne version longue, celle d'octobre, est [archivée](archive/strategie-2026-10.md).
 
@@ -23,11 +23,11 @@ Le modèle ne sait pas, seul, où sont nos pièces : il imite des gestes. Lui do
 autres pièces des images lui retire le plus dur. Le reste (quoi prendre, où poser, quoi dire à Romo) est du calcul
 vérifiable, qu'on peut tester sans le bras.
 
-## Où on en est (04/12)
+## Où on en est
 
 - Le tri complet tourne dans un seul programme (`so101 auto`), avec une page de réglages en direct.
-- **Rien n'est encore mesuré en taux de réussite sur le bras.** Le 23/11 : 3 prises sur 17 approches. La piste en cours
-  est le serrage v4, réglé par défaut mais jamais essayé en séance.
+- Les séances réelles incluent désormais le serrage v4 et le comparatif DJI ; les taux ci-dessous
+  concernent la mesure après dépose. Le journal conserve les prises ratées séparément.
 - Le tri orchestré par Romo et l'angle lu sur tout le contour ne sont validés qu'en simulation.
 
 ## Les règles qui ne bougent pas
@@ -51,27 +51,23 @@ Une démo locale (2 min, 5 min, continu) permet d’enchaîner le tri Auto habit
 
 Les compteurs suivent les trajets terminés, pas la reconnaissance caméra après dépose. Le contrôle des coordonnées pour Pierre reste indépendant.
 
-Le test DJI est un comparatif local explicite après dépose, sans Pierre : deux caméras observent la même pièce
-au repos puis le bras attend. On mesure le taux de reconnaissance, le taux de mesures complètes et l’accord
-X/Y/angle, sans éliminer les refus. La DJI ne remplace pas encore la caméra actuelle : les premiers essais
-portrait reconnaissent mal le triangle. Un accord entre caméras devra être recoupé avec des positions connues.
+## DJI : gain observé et limite actuelle (7 décembre)
 
-Le comparatif attend le repos mesuré avant de juger les caméras : une acquisition non lancée est distinguée d’une vraie mesure refusée.
+La DJI Osmo Action 6, à 26 cm, filme seulement le carré de Pierre. Elle est lue en USB Webcam
+1920 × 1088, dont 608 × 1080 pixels utiles en portrait. Sa calibration est séparée : carré
+100 × 100 mm et un marqueur, hauteur mesurée ; précision absolue non certifiée.
 
-À 26 cm, si la DJI ne voit qu’un marqueur, le comparatif peut utiliser le carré de dépôt mesuré
-100 × 100 mm et ce marqueur. La caméra doit rester fixe ; tout changement visible du repère fait
-refuser la mesure. La vue rapprochée améliore le nombre de pixels, et le découpage couleur est remplacé par une mesure géométrique de la face supérieure dans le comparatif DJI. Trois poses du triangle et un nouveau lot direct passent ; précision absolue et gain global à confirmer.
+Le mode comparatif ne communique pas avec Pierre : position Logitech quand valide, angle DJI
+quand valide, DJI seule si besoin, et Logitech complète si la DJI ne reconnaît pas la forme.
+Un désaccord ou une panne technique n’est pas masqué. En production, la Logitech fournit
+encore X/Y et angle à Romo ; le branchement de la sélection combinée à ce dialogue reste à faire.
 
-Les X/Y stables sont comparés même lorsque la pointe du triangle manque sur la caméra actuelle ; un angle absent reste absent et ne produit aucun envoi à Pierre.
+Deux séries réelles de dix déposes : première Logitech 6/10, DJI 8/10 ; deuxième Logitech 6/10,
+DJI 9/10 et combinaison 10/10. C’est un gain de disponibilité après dépose, pas une preuve
+que toutes les prises réussissent ou que toutes les coordonnées sont justes. La deuxième
+série donne 0,1–2,2 mm d’accord entre caméras ; la règle et le rapporteur doivent encore servir
+de référence indépendante.
 
-Le contrôle du marqueur DJI utilise un déplacement médian borné et un contrôle de déformation, pour ne pas refuser un lot sur un seul coin à 3,003 px. La calibration reste figée ; aucune correction automatique n’est déduite d’une seule paire de coordonnées.
-
-Le premier essai des quatre formes donne 3/4 mesures DJI contre 1/4 avec la caméra actuelle. Après correction du cercle et du contrôle des reflets, les quatre lots enregistrés passent ; ce rejeu doit être confirmé en direct. Les écarts XY restent de 2 à 4 mm sur trois paires : pas de compensation automatique sans positions connues.
-
-Le comparatif peut maintenant proposer X/Y de la caméra actuelle et angle DJI, avec repli DJI,
-sans moyenne ni envoi à Pierre. Les petites translations stables de l’image sont compensées par
-le marqueur, pas par l’écart entre les deux mesures. La référence DJI et son guide sont sauvegardés
-pour la remettre en place avant la séance suivante. Le rejeu des huit lots passe ; une série neuve
-de dix déposes et des positions mesurées doivent encore confirmer fiabilité et exactitude.
-
-Comparatif DJI : une mesure complète Logitech sert de secours si la reconnaissance DJI refuse la forme. Un défaut de calibration ou des objets multiples ne sont pas masqués. La série réelle du 7 décembre donne Logitech 6/10, DJI 8/10 ; au moins une caméra fournit une mesure complète sur chacun des dix essais, ce qui ne valide pas la précision absolue.
+La commande de mesure DJI seule, sans connecter les bras, et le profil exact sont dans
+[le guide](guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).
+La référence vide et les guides de superposition permettent de retrouver son montage le lendemain.

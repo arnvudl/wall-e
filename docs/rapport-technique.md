@@ -793,3 +793,119 @@ n’est proposée par le guide. La référence et un aperçu ont été enregistr
 recalage manuel réel du lendemain reste à vérifier par les opérateurs.
 
 Série réelle du 7 décembre (journal utilisateur 17:17–17:18) : Logitech 6/10 mesures complètes, DJI 8/10, dont triangles 2/4 contre 4/4. Les six paires de positions diffèrent de 0,3 à 2,5 mm ; les trois paires d’angles non circulaires de 1 à 3°. Les deux refus DJI (forme inconnue sur étoile et cercle) ont une mesure Logitech complète. Le secours Logitech couvre ces refus de reconnaissance dans le comparatif, mais ne couvre pas défaut technique, calibration ou objets multiples. La couverture rétrospective est 10/10 ; la nouvelle sélection reste à confirmer en direct. Le comparatif journalise une proposition non envoyée ; le transport réel journalise les coordonnées uniquement après sendall réussi, sans prétendre à un accusé de réception.
+
+
+## DJI Osmo Action 6 — preuve PIA du 7 décembre 2026
+
+### Ce qui est livré et ce qui ne l’est pas
+
+La DJI est une caméra de mesure supplémentaire, montée à 26 cm (objectif/tapis), en portrait,
+USB Webcam `OsmoAction6`. Son ajout ne change pas les trois images de SmolVLA. Les commandes
+exactes de préparation, remise en place et mesure sans bras sont dans
+[le guide des outils](guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).
+La commande `measure CONFIG --shape triangle` acquiert un seul lot de sept images, ne connecte
+ni bras ni TCP et conserve le résultat dans un nouveau dossier ignoré. Une mesure valide sort
+avec le code 0, un refus avec le code 2. Les erreurs de capture restent des refus, pas des coordonnées.
+
+La production Romo utilise toujours **la Logitech du dessus pour X, Y et angle**. Le chemin DJI
+est pour l’instant un comparatif sans TCP, après dépose, et un diagnostic statique caméra seule.
+Le comparatif sélectionne des sources indépendantes : X/Y Logitech si valides, angle DJI si valide,
+sinon angle Logitech valide ; DJI seule si la position Logitech manque. La Logitech complète peut
+servir seule en cas de non-reconnaissance DJI (forme inconnue ou absence), mais ne masque pas un
+problème technique/calibration ou plusieurs objets. Deux positions présentes doivent s’accorder
+à 3 mm et deux angles à 5 degrés selon la symétrie. Rien n’est moyenné pour cacher un désaccord.
+
+### Flux et étalonnage vérifiables
+
+Demande DirectShow : 1920 × 1080, 30 images/s. Résolution effectivement décodée et enregistrée :
+**1920 × 1088**. Recadrage sauvegardé `[656,0,1264,1080]` : **608 × 1080** pixels utiles.
+Le JSON distingue les dimensions attendues du profil des dimensions réellement reçues sur un lot valide.
+Profil local : `robot_control_data/dji-comparison/f8427a683f2947fcbffb25ecf9acd6ce/config.json`.
+SHA-256 du profil au moment de ce relevé :
+`f14cae8532e885e0f0f979aa9b4b528f553dc020dff4867160e92be1ddd43400`.
+
+Ce profil expérimental `fixed_square` contient sa propre focale (437,078 px), distorsion radiale
+(k1 = −0,04048), pose et référence vide. Le carré intérieur de 100 × 100 mm, l’ArUco 1 (48 mm)
+et la hauteur de 26 cm servent à ajuster le modèle. Résidu de reprojection : 0,584 px ; cela ne
+certifie pas l’exactitude physique. Le champ `calibration_validated=false` reste correct.
+Les sept observations du marqueur permettent une translation d’image bornée : maximum 6 px,
+variation inter-images ≤ 0,75 px, déformation ≤ 1 px. Les images originales restent intactes.
+Ce réglage n’utilise pas un décalage choisi à partir de la Logitech. Le carré n’est pas obligé
+d’être entièrement découvert après dépose ; sa géométrie est établie sur la scène vide.
+
+La projection se fait dans le plan du dessus de pièce à Z = 0,0135 m, puis en millimètres du tapis.
+Conversion de la position vers le repère Romo :
+`X_Romo = X_tapis − 438,8` et `Y_Romo = Y_tapis + 172,8`.
+Zéro au point rouge (coin intérieur bas gauche du carré), +X droite, +Y haut sur la vue du dessus.
+Le protocole utilise des millimètres entiers dans [0,100]. Pour l’exemple [63,83,161], X/Y sont
+la position du centre et 161° la direction de la pointe principale, pas les angles articulaires du SO-101.
+Triangle : −180..179° ; étoile : une pointe modulo 72° ; hexagone : un côté modulo 60° ; cercle : 0°.
+
+### Mesure illisible, panne et journal
+
+Sept positions stables et cinq angles cohérents sur sept sont requis (cercle excepté).
+Un angle illisible peut laisser des X/Y valides, mais aucune pose complète n’est inventée.
+En comparatif, l’autre angle valide peut compléter la position ; sinon le refus est conservé,
+le bras reste en pause et rien n’est transmis. En production Logitech, un refus reste en attente
+et déclenche une nouvelle mesure après deux secondes, sans nouvelle prise.
+Une capture DJI bloquée est interrompue au bout de 15 s. Le message indique USB/mode Webcam/aperçus
+à vérifier ; ce défaut technique ne déclenche pas le secours de reconnaissance Logitech.
+La production actuelle Logitech reste indépendante de la connexion DJI.
+
+Exemple réel de la deuxième série, première dépose :
+
+```text
+Comparatif Dessus : X=63 Y=81 mm, angle=163°
+Comparatif DJI : X=63 Y=83 mm, angle=161°
+Pour Pierre — TEST NON ENVOYÉ : X=63 mm, Y=81 mm, angle=161° ; origine=point rouge ; position=dessus, angle=dji.
+```
+
+Exemple de refus :
+
+```text
+DJI sans réponse après 15 s : vérifier USB, mode webcam et autres aperçus caméra. Aucun envoi à Pierre.
+```
+
+En production, un journal `Coordonnées transmises à Pierre` est écrit seulement après l’écriture
+TCP `FORME_PRESENTE,<forme>,<x>,<y>,<angle>@` réussie. Cela atteste l’écriture, pas un accusé
+indépendant de réception de Pierre. Le comparatif dit toujours TEST NON ENVOYÉ.
+
+### Résultats réels et pièces jointes
+
+| Série réelle du 7 décembre | Logitech complète | DJI complète | Proposition combinée |
+|---|---:|---:|---:|
+| Première série, avant secours Logitech | 6/10 | 8/10 | 8/10 en direct ; 10/10 en rejeu après ajout du secours |
+| Deuxième série neuve, après secours | 6/10 | 9/10 | **10/10 en direct** |
+
+La deuxième série contient sept paires XY à 0,1–2,2 mm d’écart et quatre paires d’angles non
+circulaires à 1–2°. Le compteur `paired=5` inclut un cercle dont l’angle n’est pas comparable.
+Cinq tentatives de prise vide figurent aussi au journal : **10/10 est la disponibilité de mesure
+après dépose**, pas une réussite de prise sur chaque tentative. Échantillon limité, poses surtout
+regroupées près des cases habituelles ; pas une couverture exhaustive du carré ni un taux garanti.
+La précision absolue reste à mesurer avec un gabarit et un rapporteur indépendants.
+
+Preuves locales réunies dans `outputs/pia-dji-2026-12-07.zip` : `carre-vide.png` (608 × 1080),
+`triangle-mesure.png` (transport original 1920 × 1088), profil, journal JSON des dix cas,
+manifest des sources et SHA-256, notice. Ces photos/données restent **hors Git**, conformément
+à AGENTS.md ; l’archive est à joindre séparément aux livrables PIA.
+Source de la deuxième série : profil ci-dessus, sous-dossier
+`runs/65163c0c2b8844728be752e9fecacdd7/results.jsonl`.
+Triangle illustré : événement `843b5b6c473b4616b800e028f71899f5` ; DJI mesurée [63,83,161],
+Logitech mesurée [63,81,163], proposition [63,81,161] non envoyée.
+**Aucune photo retrouvée ne possède une pose indépendamment connue.** Cette capture montre une pose
+mesurée, pas une vérité terrain. Le prochain essai statique doit enregistrer aussi les cotes et
+l’orientation au rapporteur pour certifier l’exactitude ; elles ne sont pas déduites des caméras.
+
+### Validation logicielle de ce commit
+
+Les tests de `test_dji_static_measure.py` ont d’abord échoué (commande absente, puis délai non traduit),
+puis passé : persistance du profil/pose, conservation d’un refus et absence de réponse après 15 s.
+Tests ciblés : `python -m pytest -q tests/robot_control/test_dji_static_measure.py tests/robot_control/test_camera_comparison.py`
+(22 tests). L’aide réelle `python scripts/dji_compare.py measure --help` a été exécutée avec succès.
+Suite complète exécutée : `.venv\Scripts\python.exe -m pytest -q`, **1 065 tests réussis,
+9 ignorés**, code de sortie 0. Le rejeu CLI du lot triangle enregistré retrouve [63,83,161],
+avec sept images reconnues et variation interne de 0,087 mm / 0,397° ; ce n’est pas une
+précision absolue. La commande statique a été testée avec acquisition simulée, pas en live.
+Le SHA du commit est fourni avec la livraison ; `git show --stat <SHA>` retrouve les sources.
+Aucun bras ni caméra live n’a été commandé lors de cette préparation de commit ; les séries réelles
+ci-dessus ont été exécutées auparavant par les opérateurs et les images enregistrées ont été inspectées.
