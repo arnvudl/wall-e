@@ -175,3 +175,20 @@ def test_hybrid_never_invents_missing_orientation_or_dji_confirmation():
     position={'ok':False,'position_ok':True,'position_mm':[20,30]}
     assert not hybrid_proposal(position,position,'triangle')['valid']
     assert not hybrid_proposal({'ok':True,'pose':[20,30,30]},{'ok':False},'triangle')['valid']
+
+
+@pytest.mark.parametrize("shape", ["star", "circle"])
+def test_native_fallback_when_dji_cannot_recognize_shape(shape):
+    from robot_control.auto.camera_comparison import hybrid_proposal
+    top={'ok':True,'position_ok':True,'position_mm':[19.2,72.4],'pose':[19,72,4]}
+    dji={'ok':False,'reason':'La forme reconnue dans le carré est inconnue, mais Pierre attend étoile (image 1).'}
+    result=hybrid_proposal(top,dji,shape)
+    assert result['valid'] and result['position_source']=='dessus'
+    assert result['pose']==[19,72,0 if shape=='circle' else 4]
+    assert result['sent_to_romo'] is False
+
+
+def test_native_fallback_does_not_hide_dji_registration_failure():
+    from robot_control.auto.camera_comparison import hybrid_proposal
+    top={'ok':True,'pose':[20,30,30]}
+    assert not hybrid_proposal(top,{'ok':False,'reason':'Cadrage DJI déplacé de 12 px'},'triangle')['valid']

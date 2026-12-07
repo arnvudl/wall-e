@@ -188,6 +188,17 @@ def hybrid_proposal(top,dji,shape):
     """Shadow-only selection of validated sources, never an average or a network command."""
     result={'valid':False,'sent_to_romo':False,'reason':'position DJI non confirmée'}
     if not (dji.get('position_ok') or dji.get('ok')):
+        # A recognition refusal can use the independently complete native pose.
+        # Technical/calibration failures and ambiguous multiple objects stay explicit.
+        recognition_refused=dji.get('reason','').startswith((
+            'La forme reconnue dans le carré est inconnue',
+            'Aucune pièce reconnue dans le carré'))
+        if top.get('ok') and recognition_refused:
+            xy=top['position_mm'] if top.get('position_ok') else top['pose'][:2]
+            angle=0 if shape=='circle' else top['pose'][2]
+            return {**result,'valid':True,'reason':'secours Logitech : reconnaissance DJI refusée',
+                    'pose':[round(xy[0]),round(xy[1]),angle],'position_mm':list(xy),
+                    'position_source':'dessus','angle_source':'sans orientation' if shape=='circle' else 'dessus'}
         return result
     delta=compare_positions(top,dji)
     if delta is not None and delta['distance_mm']>3:
@@ -328,7 +339,7 @@ def for_session(config_file, bridge, state):
         hybrid=result['hybrid']
         if hybrid['valid']:
             x,y,angle=hybrid['pose']
-            state.log(f"Proposition combinée (test, sans envoi) : X={x}, Y={y} mm, angle={angle}° ; "
+            state.log(f"Pour Pierre — TEST NON ENVOYÉ : X={x} mm, Y={y} mm, angle={angle}° ; origine=point rouge ; "
                       f"position={hybrid['position_source']}, angle={hybrid['angle_source']}.")
         else:
             state.log(f"Proposition combinée non disponible : {hybrid['reason']}.")

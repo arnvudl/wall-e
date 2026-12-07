@@ -26,7 +26,7 @@ flowchart TD
   DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : prise et dépose<br/>ou absence après 6 s<br/>puis bras verrouillé"]
   POSE --> MES["Repos + stabilisation 1 s<br/>mesure du carré complet<br/>refus dès image invalide"]
   MES --> CLIC{"2 lots frais cohérents ?"}
-  CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle<br/>compteur déjà incrémenté"]
+  CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle<br/>coordonnées journalisées après TCP<br/>compteur déjà incrémenté"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
   ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>ZONE_LIBRE → ACK"]
   RZ -- "PIECE_NON_DETECTEE<br/>(sans bouger notre bras)" --> MES
@@ -82,3 +82,5 @@ Une image contenant zéro, plusieurs pièces ou une mauvaise forme suffit déjà
 Une observation manquante après une prise ratée ne déclenche plus de défaut immédiat. Le bras se verrouille pendant six secondes d’observations ; si la pièce redevient conforme, la reprise est autorisée sur ses coordonnées actuelles. Si elle reste absente/non conforme/écartée, `FORME_ABSENTE@` est envoyé uniquement bras au repos, puis phase `ATTENTE_DEMANDE` sans mouvement. Après le maximum de prises récupérables ratées, même notification. Pierre doit accepter ce message après `ZONE_OK` et envoyer une nouvelle demande. Le repos est attendu jusqu’à 5 s, bras verrouillé (il n’est mesuré qu’un tour après le résultat de la prise). Les défauts matériels, arrêts et retour au repos non confirmé après ce délai restent terminaux. Les messages caméra décrivent désormais la cause : objet absent, objets multiples et positions locales, position ou orientation instable, pointe/côtés illisibles, repères masqués.
 
 Le trajet terminé est déjà compté avant la mesure : `FORME_PRESENTE` ne réincrémente pas les compteurs. Mesure et autorisation d’envoi restent indépendantes des statistiques.
+
+Après une écriture TCP réussie de FORME_PRESENTE, le journal affiche la forme, X/Y en mm, angle et origine point rouge. Ce message décrit une écriture réussie, pas un accusé de réception de Pierre. Le journal brut du protocole est conservé.

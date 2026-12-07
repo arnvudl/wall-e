@@ -4,7 +4,9 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
-## 2026-12-07 — comparatif DJI
+## 2026-12-07
+
+- Corrigé : secours Logitech complet en comparatif lorsque la DJI refuse la reconnaissance, sans masquer les défauts de calibration ni les objets multiples. Coordonnées candidates explicitement non envoyées ; coordonnées réelles journalisées après écriture TCP, avec unités et origine. — comparatif DJI
 
 ### Ajouté
 - Référence DJI de remise en place et guide caméra seul `dji_compare.py align CONFIG` : photo calibrée, contours superposés, écarts et contrôle strict, sans moteurs. Proposition combinée de test : X/Y natifs quand valides, angle DJI et repli explicite, sans moyenne ni envoi à Pierre.

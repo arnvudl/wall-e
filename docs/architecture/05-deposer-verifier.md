@@ -19,7 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe possible,<br/>deux lots frais, sans TCP, pause" --> JOURNAL
+  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe possible,<br/>deux lots frais + secours Logitech, sans TCP, pause" --> JOURNAL
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
@@ -198,3 +198,5 @@ ne masque un désaccord. Le journal enregistre les sources ; `sent_to_romo=false
 Rejeu de deux séries de quatre déposes : huit lots DJI complets et huit propositions combinées.
 Cinq paires de positions valides ont des écarts entre 0,47 et 2,45 mm. Les images ont servi à
 corriger la méthode : la prochaine série de dix cas doit confirmer ce résultat indépendamment.
+
+Le comparatif accepte aussi une mesure complète Logitech seule lorsque la DJI refuse de reconnaître la forme (forme inconnue ou aucune pièce reconnue). Les défauts techniques/calibration, objets multiples et désaccords restent refusés. Le journal « Pour Pierre — TEST NON ENVOYÉ » donne X/Y en mm, angle, origine point rouge et sources ; aucun TCP en comparatif.

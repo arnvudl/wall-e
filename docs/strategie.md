@@ -34,7 +34,7 @@ vérifiable, qu'on peut tester sans le bras.
 
 - On teste sans le bras d'abord ([08-tester-sans-bras](architecture/08-tester-sans-bras.md)). On change une seule chose à
   la fois sur le bras.
-- Un doute arrête, il ne devine pas : pas de coordonnées inventées, pas de mesure de secours.
+- Un doute arrête, il ne devine pas : pas de coordonnées inventées. En production, pas de mesure de secours ; le comparatif sans TCP peut sélectionner une mesure complète indépendante de l’autre caméra.
 - Le repère de Romo est le point rouge ([06-echanger-romo](architecture/06-echanger-romo.md)).
 
 Après dépose Romo, un refus caméra entraîne une nouvelle mesure deux secondes plus tard, sans abandon ni nouvelle prise. Les mesures cessent après l’envoi ; le bras reste verrouillé pour laisser la zone à Romo.
@@ -73,3 +73,5 @@ sans moyenne ni envoi à Pierre. Les petites translations stables de l’image s
 le marqueur, pas par l’écart entre les deux mesures. La référence DJI et son guide sont sauvegardés
 pour la remettre en place avant la séance suivante. Le rejeu des huit lots passe ; une série neuve
 de dix déposes et des positions mesurées doivent encore confirmer fiabilité et exactitude.
+
+Comparatif DJI : une mesure complète Logitech sert de secours si la reconnaissance DJI refuse la forme. Un défaut de calibration ou des objets multiples ne sont pas masqués. La série réelle du 7 décembre donne Logitech 6/10, DJI 8/10 ; au moins une caméra fournit une mesure complète sur chacun des dix essais, ce qui ne valide pas la précision absolue.

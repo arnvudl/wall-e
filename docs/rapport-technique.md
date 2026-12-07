@@ -791,3 +791,5 @@ DJI avec contours magenta/mélange/direct, écarts dx/dy/rotation/échelle et co
 Vert : ≤ 2 px, ≤ 0,4°, ≤ 1 % et garde métrique valide. Aucune sauvegarde de nouvelle calibration
 n’est proposée par le guide. La référence et un aperçu ont été enregistrés et inspectés ; le
 recalage manuel réel du lendemain reste à vérifier par les opérateurs.
+
+Série réelle du 7 décembre (journal utilisateur 17:17–17:18) : Logitech 6/10 mesures complètes, DJI 8/10, dont triangles 2/4 contre 4/4. Les six paires de positions diffèrent de 0,3 à 2,5 mm ; les trois paires d’angles non circulaires de 1 à 3°. Les deux refus DJI (forme inconnue sur étoile et cercle) ont une mesure Logitech complète. Le secours Logitech couvre ces refus de reconnaissance dans le comparatif, mais ne couvre pas défaut technique, calibration ou objets multiples. La couverture rétrospective est 10/10 ; la nouvelle sélection reste à confirmer en direct. Le comparatif journalise une proposition non envoyée ; le transport réel journalise les coordonnées uniquement après sendall réussi, sans prétendre à un accusé de réception.

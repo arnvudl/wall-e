@@ -84,6 +84,11 @@ def run_session(connection: socket.socket, commands: queue.Queue[str] | None = N
             try:
                 connection.sendall(f"{message}@".encode("ascii"))
                 log(f"envoyé : {message}@")
+                if message.startswith('FORME_PRESENTE,'):
+                    _, shape, x, y, angle = message.split(',')
+                    log(f"Coordonnées transmises à Pierre : {shape}, X={x} mm, Y={y} mm, angle={angle}° ; "
+                        "origine=point rouge (coin intérieur bas gauche), +X droite, +Y haut. "
+                        "Écriture TCP réussie ; réception par Pierre non confirmée par ce journal.")
             except OSError as error:
                 log(f"envoi impossible de {message}@ ({error})")
                 if state.phase is not Phase.DEFAUT:      # the other side did not get it: the dialogue is broken
