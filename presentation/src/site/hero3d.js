@@ -1,18 +1,21 @@
-// Gate 3: the SO-101 as the hero of the home page, in real time (Three.js). The real GLB, the V gripper of the team, a studio environment, ACES.
+// Gate 3: the SO-101 as the hero of the home page, in real time (Three.js). The real GLB, the V gripper of the team, the real mat of the twin,
+// a studio HDRI (Poly Haven, CC0, public/env/NOTICE.txt) for the light, ACES.
 // It follows the cursor, then the scroll plays its grasp, the arm fades out and its head (wrist and gripper) comes apart with short labels.
 // Loaded only on the home page, when the visitor is about to reach the section. With reduced motion (or no WebGL) it draws one still frame.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { forward } from '../scene/so101-real.js';
-import { buildGesture, stateAt, cameraAt, clamp, smooth, ZONES, STAR_H, HERO_POSE, HEAD_POSE } from './hero-motion.js';
+import { buildGesture, stateAt, cameraAt, clamp, smooth, ZONES, STAR_H, HEAD_POSE, TWIN_BASE, twinToArm } from './hero-motion.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const WHITE = 0xe2dfd7; const DARK = 0x0b0b0e; const BLACK = 0x060607; const GREEN = 0x1d6a47; const SALMON = 0xffc3a3; const MAT_GREEN = 0x0e3a2c;
-const HEAD_MESHES = ['wrist_link_v0', 'wrist_link_v1', 'gripper_link_v0', 'gripper_link_v1'];
+const HEAD_MESHES = ['wrist_link_v0', 'wrist_link_v1', 'gripper_link_v0'];
+const STOCK_JAW = 'gripper_link_v1';                          // the stock fixed jaw (wrist_roll_follower): the V gripper of the team replaces it, both would overlap
 // V gripper mounting, ESTIMATED on photos (same numbers as tools/render-cell.py): tip of the fixed jaw on the tool point, jaw slanted by 36.5 degrees.
 const E_F = new THREE.Vector3(0.1796, 0, 0.004); const T_TOOL = new THREE.Vector3(-0.0079, 0, -0.088); const ALPHA = THREE.MathUtils.degToRad(36.5);
 // the labels of the taken-apart head: node, text, offset along the tool axis (a) and across the arm plane (s), in metres
@@ -20,7 +23,6 @@ const EXPLODE = [
   { id: 'wrist_link_v0', text: 'Moteur du poignet', a: -0.075, s: 0.085 },
   { id: 'wrist_link_v1', text: 'Support du poignet', a: -0.085, s: -0.02 },
   { id: 'gripper_link_v0', text: 'Moteur de la pince', a: -0.02, s: -0.085 },
-  { id: 'gripper_link_v1', text: 'Pièce de liaison', a: -0.01, s: 0.035 },
   { id: 'support_fixe', text: 'Pince : support fixe', a: 0.075, s: 0.075 },
   { id: 'embout_fixe', text: 'Embout fixe, en V', a: 0.12, s: 0.07 },
   { id: 'support_mobile', text: 'Pince : support mobile', a: 0.075, s: -0.075 },
@@ -28,19 +30,11 @@ const EXPLODE = [
 ];
 
 const EXPLODE_SCALE = 0.85;
+const PUPPY = { k: 16, c: 4.2 };                              // spring stiffness and damping of the cursor follower (damping ratio about 0.52)
 export class HeroUnavailable extends Error {}
 
-function matCanvasTexture() {                                    // the cutting mat: dark green, thin 1 cm grid, major lines every 5 cm, two white zones
-  const [w, h] = [920, 800]; const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-  g.fillStyle = '#0e3a2c'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i <= 46; i += 1) { g.strokeStyle = i % 5 === 0 ? 'rgba(190,225,205,.34)' : 'rgba(190,225,205,.13)'; g.lineWidth = i % 5 === 0 ? 2 : 1; g.beginPath(); g.moveTo(i * 20, 0); g.lineTo(i * 20, h); g.stroke(); }
-  for (let j = 0; j <= 40; j += 1) { g.strokeStyle = j % 5 === 0 ? 'rgba(190,225,205,.34)' : 'rgba(190,225,205,.13)'; g.lineWidth = j % 5 === 0 ? 2 : 1; g.beginPath(); g.moveTo(0, j * 20); g.lineTo(w, j * 20); g.stroke(); }
-  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 7;
-  const zone = ([x, y], size) => { const cx = (x - MAT.x0) * 2000; const cy = (y - MAT.y0) * 2000; g.strokeRect(cx - size * 1000, cy - size * 1000, size * 2000, size * 2000); };
-  zone(ZONES.star, 0.13); zone(ZONES.exchange, 0.1);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-const MAT = { x0: -0.06, x1: 0.4, y0: -0.21, y1: 0.19 };         // the mat in the arm frame (metres)
+// The printed mat: crop of mat_top_view.png of the twin (1 px = 1 mm), with its ArUco markers, tapes and protractors. Twin frame, metres.
+const MAT = { x0: -0.049, x1: 0.577, y0: -0.408, y1: 0.049 };
 
 function starGeometry() {
   const r = 0.0159; const k = 0.382; const s = new THREE.Shape();
@@ -58,8 +52,12 @@ export async function mountHero(section, { reduced = false } = {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer); const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;   // studio light, built in code: nothing to download
-  scene.environment = env; scene.environmentIntensity = 0.75; pmrem.dispose();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environmentIntensity = 0.9;
+  const hdr = await new HDRLoader().loadAsync(String(new URL('env/studio_small_09_1k.hdr', document.baseURI))).catch(() => null);   // real studio light (CC0)
+  if (hdr) { hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pmrem.fromEquirectangular(hdr).texture; hdr.dispose(); }
+  else { scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.75; }                 // fallback: studio built in code
+  pmrem.dispose();
   const key = new THREE.DirectionalLight(0xfff4e6, 2.6); key.position.set(0.5, 1.1, 0.7); key.castShadow = true;
   Object.assign(key.shadow.camera, { left: -0.5, right: 0.5, top: 0.5, bottom: -0.5, near: 0.2, far: 3 }); key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.004;
   const rim = new THREE.DirectionalLight(SALMON, 1.6); rim.position.set(-0.6, 0.5, -0.9);
@@ -70,7 +68,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   const std = (color, rough, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: 0, ...extra });
   const M = {
     whiteArm: std(WHITE, 0.6), darkArm: std(DARK, 0.5), whiteHead: std(WHITE, 0.6), darkHead: std(DARK, 0.5), black: std(BLACK, 0.45, { clearcoat: 0.2, clearcoatRoughness: 0.5 }),
-    wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ map: matCanvasTexture(), roughness: 0.9, color: 0x7d8c84 }),
+    wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, color: 0xc9d3cd }),
     star: std(GREEN, 0.5), ring: new THREE.MeshBasicMaterial({ color: SALMON, transparent: true }),
     shadow: new THREE.ShadowMaterial({ opacity: 0.5 }),
   };
@@ -79,7 +77,9 @@ export async function mountHero(section, { reduced = false } = {}) {
 
   // --- the arm
   const load = new GLTFLoader();
-  const [armGltf, gripGltf] = await Promise.all([load.loadAsync(String(new URL('so101.glb', document.baseURI))), load.loadAsync(String(new URL('pince-v90.glb', document.baseURI)))]);
+  const [armGltf, gripGltf, matTex] = await Promise.all([load.loadAsync(String(new URL('so101.glb', document.baseURI))), load.loadAsync(String(new URL('pince-v90.glb', document.baseURI))),
+    new THREE.TextureLoader().loadAsync(String(new URL('cell/tapis.png', document.baseURI)))]);
+  matTex.colorSpace = THREE.SRGBColorSpace; matTex.anisotropy = 8; M.matt.map = matTex;
   const urdf = armGltf.scene.getObjectByName('so101_urdf');
   const holder = new THREE.Group(); holder.rotation.x = -Math.PI / 2; holder.add(urdf);          // URDF z up -> scene y up
   const world = new THREE.Group(); scene.add(world); world.add(holder);
@@ -87,7 +87,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   urdf.traverse((o) => {
     if (!o.isMesh) return;
     const part = o.material?.name ?? ''; const isHead = HEAD_MESHES.includes(o.name);
-    if (/moving_jaw/.test(part)) { o.visible = false; o.userData.jaw = true; return; }            // the V gripper replaces the stock moving jaw
+    if (/moving_jaw/.test(part) || o.name === STOCK_JAW) { o.visible = false; o.userData.jaw = true; return; }            // the V gripper replaces the stock jaws
     const dark = /sts3215/.test(part);
     o.material = isHead ? (dark ? M.darkHead : M.whiteHead) : (dark ? M.darkArm : M.whiteArm);
     o.castShadow = true; o.receiveShadow = true; o.geometry.computeVertexNormals();
@@ -111,8 +111,9 @@ export async function mountHero(section, { reduced = false } = {}) {
   const toWorld = (u) => holder.localToWorld(new THREE.Vector3(u[0], u[1], u[2]));
 
   // --- table, mat, shadow, star
-  const mat = new THREE.Mesh(new THREE.PlaneGeometry(MAT.x1 - MAT.x0, MAT.y1 - MAT.y0), M.matt); mat.rotation.x = -Math.PI / 2; mat.receiveShadow = true;
-  mat.position.set((MAT.x0 + MAT.x1) / 2, 0.0004, -(MAT.y0 + MAT.y1) / 2); world.add(mat);
+  const mat = new THREE.Group(); const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(MAT.x1 - MAT.x0, MAT.y1 - MAT.y0), M.matt);
+  matPlane.rotation.x = -Math.PI / 2; matPlane.receiveShadow = true; matPlane.position.set((MAT.x0 + MAT.x1) / 2, 0, -(MAT.y0 + MAT.y1) / 2); mat.add(matPlane);
+  const [ox, oy] = twinToArm([0, 0]); mat.position.set(ox, 0.0004, -oy); mat.rotation.y = -TWIN_BASE.yaw; world.add(mat);       // twin frame -> arm frame
   const ground = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), M.shadow); ground.rotation.x = -Math.PI / 2; ground.position.y = 0.0002; ground.receiveShadow = true; world.add(ground);
   const star = new THREE.Mesh(starGeometry(), M.star); star.castShadow = true; star.receiveShadow = true; world.add(star);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0285, 0.0007, 8, 64), M.ring); ring.rotation.x = Math.PI / 2; world.add(ring);
@@ -141,16 +142,16 @@ export async function mountHero(section, { reduced = false } = {}) {
   const fh = forward(HEAD_POSE); const headMid = [(fh.tip[0] + fh.wrist[0]) / 2, (fh.tip[1] + fh.wrist[1]) / 2, (fh.tip[2] + fh.wrist[2]) / 2];
   const wa3 = (u) => toWorld(u).toArray();
   const camKeys = [
-    { p: 0, pos: wa3([0.3, -0.75, floorZ + 0.3]), target: wa3([0.03, 0, floorZ + 0.14]), fov: 28 },
-    { p: 0.14, pos: wa3([0.3, -0.75, floorZ + 0.3]), target: wa3([0.03, 0, floorZ + 0.14]), fov: 28 },
-    { p: 0.3, pos: wa3([0.28, -0.98, floorZ + 0.42]), target: wa3([0.07, -0.03, floorZ + 0.1]), fov: 28 },
-    { p: 0.58, pos: wa3([0.28, -0.98, floorZ + 0.42]), target: wa3([0.07, -0.03, floorZ + 0.1]), fov: 28 },
+    { p: 0, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
+    { p: 0.14, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
+    { p: 0.3, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
+    { p: 0.58, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
     { p: 0.72, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
     { p: 1, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
   ];
 
   // --- state, loop, quality
-  const mouse = [0, 0]; const mouseTo = [0, 0]; let target = 0; let shown = 0; let visible = false; let raf = 0; let last = 0; let still = 0;
+  const mouse = [0, 0]; const mouseTo = [0, 0]; const mouseV = [0, 0]; let target = 0; let shown = 0; let visible = false; let raf = 0; let last = 0; let still = 0;
   const frames = []; let level = 0;
   const LEVELS = [{ dpr: 2, shadow: 2048, on: true }, { dpr: 1.25, shadow: 1024, on: true }, { dpr: 1, shadow: 0, on: false }];
   function applyLevel(n) {
@@ -199,10 +200,11 @@ export async function mountHero(section, { reduced = false } = {}) {
     // captions and labels
     caps.forEach((c) => { const [a, b] = [Number(c.dataset.from), Number(c.dataset.to)]; const k = Math.min(a <= 0 ? 1 : smooth(a, a + 0.04, p), 1 - smooth(b - 0.04, b, p)); c.style.opacity = k.toFixed(3); c.style.transform = `translateY(${((1 - k) * 18).toFixed(1)}px)`; c.style.visibility = k < 0.01 ? 'hidden' : 'visible'; });
     const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
-    tags.forEach((t) => {
-      if (ex < 0.55) { t.el.style.opacity = '0'; return; }
+    tags.forEach((t, i) => {                                                  // the labels come one after the other, not all at once
+      const from = 0.5 + i * 0.06; const k = smooth(from, from + 0.1, ex);
+      if (k < 0.01) { t.el.style.opacity = '0'; return; }
       box.setFromObject(t.part).getCenter(tmp); tmp.project(camera);
-      t.el.style.opacity = String(smooth(0.55, 0.95, ex)); t.el.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * cw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * ch).toFixed(1)}px)`;
+      t.el.style.opacity = String(k); t.el.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * cw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * ch).toFixed(1)}px)`;
     });
   }
 
@@ -211,14 +213,15 @@ export async function mountHero(section, { reduced = false } = {}) {
     raf = 0; if (!visible) return;
     ticks += 1;
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
-    mouse[0] += (mouseTo[0] - mouse[0]) * (1 - Math.exp(-dt * 5)); mouse[1] += (mouseTo[1] - mouse[1]) * (1 - Math.exp(-dt * 5));
+    // the gripper follows the cursor like a puppy: a spring that is a little slow and overshoots, then settles
+    for (let i = 0; i < 2; i += 1) { mouseV[i] += ((mouseTo[i] - mouse[i]) * PUPPY.k - mouseV[i] * PUPPY.c) * dt; mouse[i] += mouseV[i] * dt; }
     shown += (target - shown) * (1 - Math.exp(-dt * 7));
     const c0 = performance.now(); frame(shown, mouse[0], mouse[1]); cpu.push(performance.now() - c0); if (cpu.length > 120) cpu.shift();
     if (window.__heroGpu) { renderer.getContext().finish(); gpu.push(performance.now() - c0); if (gpu.length > 120) gpu.shift(); }
     // adaptive quality: 30 slow frames in a row (over 24 ms between two frames) -> one level lower
     if (dt > 0) { frames.push(dt * 1000); if (frames.length > 60) frames.shift(); }
     if (frames.length >= 30 && level < LEVELS.length - 1 && frames.slice(-30).every((f) => f > 24)) { applyLevel(level + 1); frames.length = 0; }
-    const moving = Math.abs(target - shown) > 1e-4 || Math.abs(mouseTo[0] - mouse[0]) > 5e-4 || Math.abs(mouseTo[1] - mouse[1]) > 5e-4;
+    const moving = Math.abs(target - shown) > 1e-4 || Math.abs(mouseTo[0] - mouse[0]) > 5e-4 || Math.abs(mouseTo[1] - mouse[1]) > 5e-4 || Math.abs(mouseV[0]) > 2e-3 || Math.abs(mouseV[1]) > 2e-3;
     still = moving ? 0 : still + 1;
     if (still < 3) raf = requestAnimationFrame(tick);                         // at rest nothing is drawn: no battery spent
   }

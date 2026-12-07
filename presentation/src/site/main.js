@@ -25,6 +25,12 @@ if (robot) {
   const near = new IntersectionObserver((entries) => { if (!entries.some((e) => e.isIntersecting)) return; near.disconnect(); build(); }, { rootMargin: '1400px 0px' });
   near.observe(robot);
 }
+// "Notre histoire": steps that light up one at a time, and a small gripper that follows the cursor (only with a mouse)
+const story = document.querySelector('.story');
+if (story && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  import('./story.js').then(({ mountStory }) => mountStory(story));
+  import('./puppy.js').then(({ mountPuppy }) => mountPuppy(story.closest('section')));
+}
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
 // scroll animations (GSAP ScrollTrigger), loaded once; with reduced motion nothing moves and everything is visible at once
@@ -34,3 +40,14 @@ else import('./scroll.js').then(({ mountScroll }) => mountScroll());
 // current page in the menu
 const here = location.pathname.split('/').pop() || 'index.html';
 document.querySelectorAll('.nav a').forEach((a) => { if (a.getAttribute('href').replace('./', '') === here) a.setAttribute('aria-current', 'page'); });
+
+// the floating menu steps aside when the visitor reads on, and comes back as soon as they scroll up
+const bar = document.querySelector('.top');
+if (bar) {
+  let y = scrollY;
+  addEventListener('scroll', () => {
+    const d = scrollY - y; y = scrollY;
+    if (scrollY < 120 || d < -4) bar.classList.remove('away'); else if (d > 4 && !bar.contains(document.activeElement)) bar.classList.add('away');
+  }, { passive: true });
+  bar.addEventListener('focusin', () => bar.classList.remove('away'));
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E · Le jeu de données · WALL·E</title>
+<meta name="description" content="Module E de la technique : Le jeu de données. Pour qu’un bras apprenne, il faut lui montrer.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./src/site/site.css">
+<script type="module" src="./src/site/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./index.html" aria-label="WALL·E, accueil"><img src="./logo.svg" width="44" height="17" alt=""><b>WALL·E</b></a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./index.html">Accueil</a><a href="./projet.html">Projet</a><a href="./technique.html">Technique</a><a href="./equipe.html">Équipe</a>
+  </nav>
+</div></header>
+
+<main id="contenu">
+<section class="block sub" id="e" aria-labelledby="t-e"><div class="wrap">
+  <p class="eyebrow">E · Le jeu de données</p>
+  <h1 id="t-e">Enregistrer des démonstrations, les nettoyer, les couper.</h1>
+  <div class="clair rv"><b>En clair</b><p>Pour qu’un bras apprenne, il faut lui montrer. Un humain guide un premier bras, la machine enregistre le geste, puis on trie et on nettoie ces enregistrements.</p></div>
+<figure class="dg rv" data-diagram data-diagram-part="e"><svg viewBox="0 0 720 176" role="img" aria-label="Schéma : cinq étapes, de l’enregistrement à l’effacement des autres pièces."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="68.0" y="85.0" text-anchor="middle">REC</text><text class="t2" x="68.0" y="103.0" text-anchor="middle">démonstrations au bras leader</text></g><g data-at="0.95" data-fx="pop" data-dur="0.5"><rect class="bx" x="154.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="214.0" y="85.0" text-anchor="middle">PUSH</text><text class="t2" x="214.0" y="103.0" text-anchor="middle">Hugging Face, dépôts privés</text></g><path class="ar" data-at="0.6" data-fx="draw" data-dur="0.3" pathLength="1" d="M131.0 88.0 L151.0 88.0"/><polygon class="ah" data-at="0.9" data-fx="fade" data-dur="0.15" points="151.0,88.0 140.9,91.9 140.9,84.1"/><g data-at="1.9" data-fx="pop" data-dur="0.5"><rect class="bx" x="300.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="360.0" y="85.0" text-anchor="middle">PREPARE</text><text class="t2" x="360.0" y="103.0" text-anchor="middle">un épisode sur dix en test</text></g><path class="ar" data-at="1.55" data-fx="draw" data-dur="0.3" pathLength="1" d="M277.0 88.0 L297.0 88.0"/><polygon class="ah" data-at="1.85" data-fx="fade" data-dur="0.15" points="297.0,88.0 286.9,91.9 286.9,84.1"/><g data-at="2.85" data-fx="pop" data-dur="0.5"><rect class="bx" x="446.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="506.0" y="85.0" text-anchor="middle">CIBLE</text><text class="t2" x="506.0" y="103.0" text-anchor="middle">épisodes coupés, état à 10 valeurs</text></g><path class="ar" data-at="2.5" data-fx="draw" data-dur="0.3" pathLength="1" d="M423.0 88.0 L443.0 88.0"/><polygon class="ah" data-at="2.8" data-fx="fade" data-dur="0.15" points="443.0,88.0 432.9,91.9 432.9,84.1"/><g data-at="3.8" data-fx="pop" data-dur="0.5"><rect class="bx" x="592.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="652.0" y="85.0" text-anchor="middle">EFFACER</text><text class="t2" x="652.0" y="103.0" text-anchor="middle">copies sans les autres pièces</text></g><path class="ar" data-at="3.45" data-fx="draw" data-dur="0.3" pathLength="1" d="M569.0 88.0 L589.0 88.0"/><polygon class="ah" data-at="3.75" data-fx="fade" data-dur="0.15" points="589.0,88.0 578.9,91.9 578.9,84.1"/></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Un humain guide le bras leader : on enregistre.</li><li data-at="0.95"><b>2</b> Les données partent sur des dépôts privés.</li><li data-at="1.9"><b>3</b> On prépare le jeu, un épisode sur dix pour tester.</li><li data-at="2.85"><b>4</b> On coupe juste après la prise.</li><li data-at="3.8"><b>5</b> On efface les autres pièces des images.</li></ol><figcaption>La fabrication du jeu de données, étape par étape.</figcaption></figure>
+  
+<div class="flow">
+<div><b>REC</b>démonstrations au bras leader</div><span aria-hidden="true">→</span>
+<div><b>PUSH</b>Hugging Face, dépôts privés</div><span aria-hidden="true">→</span>
+<div><b>PREPARE</b>un jeu + un épisode sur dix en test</div><span aria-hidden="true">→</span>
+<div><b>CIBLE</b>épisodes coupés, état à 10 valeurs</div><span aria-hidden="true">→</span>
+<div><b>EFFACER</b>copies sans les autres pièces</div></div>
+<p>Un opérateur téléopère le bras follower avec le bras leader ; l’état, les ordres et les trois caméras sont enregistrés au format LeRobot. On enregistre une pièce seule par forme, la poubelle, et quatre jeux à plusieurs pièces (<code>MULTI_*</code>).</p>
+<table class="spec"><tbody>
+<tr><th scope="row">Fusion <code>formes_v2</code></th><td>326 épisodes : 294 pour l’entraînement, 32 pour le test, jamais vus à l’entraînement.</td></tr>
+<tr><th scope="row"><code>formes_v2_cible</code></th><td>Épisodes coupés juste après la prise, état à 10 valeurs : 51 352 images d’entraînement. 74 épisodes sur 294 reçoivent la posture du traducteur ; les autres reçoivent la vraie posture lue sur le moteur de la pince au moment de la prise.</td></tr>
+<tr><th scope="row">Instructions</th><td>Une phrase par forme (« Pick the green star »…) et « Trash the defective piece » pour une pièce non conforme.</td></tr>
+</tbody></table>
+<p class="mute">Les données et les modèles n’entrent jamais dans Git. Le bouton Rec de la page enregistre aussi de bonnes prises en séance, avec « Garder » ou « Supprimer » choisi par un humain ; elles ne sont pas encore converties en jeu d’entraînement.</p>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-d.html"><span aria-hidden="true">← </span>D · De la position au geste</a><a href="./technique.html">Tous les modules</a><a href="./technique-f.html">F · L’entraînement<span aria-hidden="true"> →</span></a></div></nav>
+</main>
+<footer><div class="wrap">
+  <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>
+  <span><a href="./projet.html">Le projet</a> · <a href="./technique.html">La technique</a> · <a href="./equipe.html">L’équipe</a></span>
+</div></footer>
+</body>
+</html>

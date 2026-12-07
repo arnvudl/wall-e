@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const pages = ['index.html', 'projet.html', 'technique.html', 'equipe.html'];
+const modules = [...'abcdefghijklm'].map((k) => `technique-${k}.html`);        // the technique is a grid of modules, one page each
+const core = ['index.html', 'projet.html', 'technique.html', 'equipe.html'];
+const pages = [...core, ...modules];
 const read = (f) => readFileSync(f, 'utf8');
+const technique = () => ['technique.html', ...modules].map(read).join(' ');
 
 describe('the three pages', () => {
   it.each(pages)('%s has a language, a title, a description, one h1 and a skip link', (f) => {
@@ -17,7 +20,7 @@ describe('the three pages', () => {
 
   it.each(pages)('%s links the other two pages', (f) => {
     const html = read(f);
-    for (const p of pages) expect(html).toContain(`href="./${p}"`);
+    for (const p of core) expect(html).toContain(`href="./${p}"`);
   });
 
   it('every in-page anchor has a target', () => {
@@ -52,25 +55,39 @@ describe('the three pages', () => {
   });
 
   it('the technical page covers the whole chain from the environment to Romo, with sources', () => {
-    const html = read('technique.html');
+    const html = technique();
     for (const word of ['environnement', 'sténopé', 'backproject_to_plane', 'Fourier', 'formes_v2', 'flow matching', '442 ms', 'ramp_merge', 'ZONE_OK', 'point rouge', 'ArUco', 'arxiv.org/abs/2506.01844']) {
       expect(html.toLowerCase(), word).toContain(word.toLowerCase());
     }
     expect(html).toContain('Aucun taux de réussite n’est encore mesuré');
   });
 
-  it('the project page shows the scene with a canvas and a text fallback (home: reserved frame until the render exists)', () => {
-    for (const f of ['projet.html']) {
-      const html = read(f);
-      expect(html).toContain('data-stage');
-      expect(html).toMatch(/<canvas role="img" aria-label="[^"]{20,}"/);
-      expect(html).toContain('class="fallback"');
-    }
+  it('the project page shows the Blender render of the cell, not the old low-poly scene', () => {
+    const html = read('projet.html');
+    expect(html).toMatch(/<img class="render" src="\.\/cell\/cellule-rendu\.jpg"[^>]+alt="[^"]{40,}"/);
+    expect(html).not.toContain('data-stage');
+    expect(html).not.toContain('<canvas');
+  });
+
+  it('the technique hub offers the thirteen modules as a grid, each a page of its own with a way to the neighbours', () => {
+    const hub = read('technique.html');
+    for (const m of modules) expect(hub).toContain(`href="./${m}"`);
+    expect(hub).not.toContain('data-replay');
+    modules.forEach((m, i) => {
+      const html = read(m);
+      expect(html, m).toContain('href="./technique.html"');
+      if (i < 12) expect(html, m).toContain(`href="./${modules[i + 1]}"`);
+      if (i > 0) expect(html, m).toContain(`href="./${modules[i - 1]}"`);
+    });
+  });
+
+  it('the project page and the pages of the technique keep no sticky summary bar', () => {
+    expect(readFileSync('src/site/site.css', 'utf8')).not.toMatch(/\.toc\s*\{[^}]*sticky/);
   });
 
   it('claims no success rate (the project has not measured one)', () => {
     for (const f of ['index.html', 'projet.html', 'equipe.html']) expect(/\b\d+\s?%/.test(read(f)), f).toBe(false);
-    expect(/taux de réussite (de|est de|atteint)\s*\d/i.test(read('technique.html'))).toBe(false);
+    expect(/taux de réussite (de|est de|atteint)\s*\d/i.test(technique())).toBe(false);
   });
 
   it('shows the real state: prototype, nothing measured on the arm', () => {

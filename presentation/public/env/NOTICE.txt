@@ -1,0 +1,3 @@
+studio_small_09_1k.hdr — "Studio Small 09", HDRI by Sergej Majboroda, from Poly Haven (https://polyhaven.com/a/studio_small_09).
+Licence: CC0 1.0 (public domain), see https://polyhaven.com/license . No credit required; given here anyway.
+Used only as the lighting (reflections and ambient light) of the 3D hero. Downloaded 2026-12-07.

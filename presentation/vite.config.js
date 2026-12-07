@@ -10,6 +10,7 @@ export default defineConfig({
         projet: resolve(import.meta.dirname, 'projet.html'),
         technique: resolve(import.meta.dirname, 'technique.html'),
         equipe: resolve(import.meta.dirname, 'equipe.html'),
+        ...Object.fromEntries('abcdefghijklm'.split('').map((k) => [`technique-${k}`, resolve(import.meta.dirname, `technique-${k}.html`)])),
       },
     },
   },

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D · De la position au geste · WALL·E</title>
+<meta name="description" content="Module D de la technique : De la position au geste. Le programme sait où est la pièce.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./src/site/site.css">
+<script type="module" src="./src/site/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./index.html" aria-label="WALL·E, accueil"><img src="./logo.svg" width="44" height="17" alt=""><b>WALL·E</b></a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./index.html">Accueil</a><a href="./projet.html">Projet</a><a href="./technique.html">Technique</a><a href="./equipe.html">Équipe</a>
+  </nav>
+</div></header>
+
+<main id="contenu">
+<section class="block sub" id="d" aria-labelledby="t-d"><div class="wrap">
+  <p class="eyebrow">D · De la position au geste</p>
+  <h1 id="t-d">Le traducteur : où se trouve la pièce, donc quelle posture le bras aura à la saisie.</h1>
+  <div class="clair rv"><b>En clair</b><p>Le programme sait où est la pièce. Il reste à deviner comment le bras doit se plier pour l’atteindre. Un petit traducteur, calibré sur 294 postures, s’en charge.</p></div>
+<figure class="dg rv" data-diagram data-diagram-part="d"><svg viewBox="0 0 720 170" role="img" aria-label="Schéma : la position de la pièce devient une posture cible donnée au modèle."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="86.25" y="82.0" text-anchor="middle">Position (x, y)</text><text class="t2" x="86.25" y="100.0" text-anchor="middle">de la pièce sur le tapis</text></g><g data-at="1.15" data-fx="pop" data-dur="0.5"><rect class="bx" x="190.5" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="268.75" y="82.0" text-anchor="middle">Traducteur</text><text class="t2" x="268.75" y="100.0" text-anchor="middle">polynôme de degré 2</text></g><path class="ar" data-at="0.8" data-fx="draw" data-dur="0.3" pathLength="1" d="M167.5 85.0 L187.5 85.0"/><polygon class="ah" data-at="1.1" data-fx="fade" data-dur="0.15" points="187.5,85.0 177.4,88.9 177.4,81.1"/><g data-at="2.3" data-fx="pop" data-dur="0.5"><rect class="bx" x="373.0" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="451.25" y="82.0" text-anchor="middle">Posture cible</text><text class="t2" x="451.25" y="100.0" text-anchor="middle">quatre angles</text></g><path class="ar" data-at="1.95" data-fx="draw" data-dur="0.3" pathLength="1" d="M350.0 85.0 L370.0 85.0"/><polygon class="ah" data-at="2.25" data-fx="fade" data-dur="0.15" points="370.0,85.0 359.9,88.9 359.9,81.1"/><g data-at="3.45" data-fx="pop" data-dur="0.5"><rect class="bx" x="555.5" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="633.75" y="82.0" text-anchor="middle">Modèle appris</text><text class="t2" x="633.75" y="100.0" text-anchor="middle">état : 6 → 10 valeurs</text></g><path class="ar" data-at="3.1" data-fx="draw" data-dur="0.3" pathLength="1" d="M532.5 85.0 L552.5 85.0"/><polygon class="ah" data-at="3.4" data-fx="fade" data-dur="0.15" points="552.5,85.0 542.4,88.9 542.4,81.1"/></svg><ol class="dg-steps"><li data-at="0"><b>1</b> La vision donne la position de la pièce.</li><li data-at="1.15"><b>2</b> Le traducteur calcule la posture à la saisie.</li><li data-at="2.3"><b>3</b> Résultat : quatre angles du bras.</li><li data-at="3.45"><b>4</b> Le modèle les reçoit en plus de son état (6 → 10 valeurs).</li></ol><figcaption>Du « où est la pièce » au « comment plier le bras ».</figcaption></figure>
+  
+<p>Le modèle appris ne sait pas, seul, où sont nos pièces. On lui donne en plus de son état une <b>posture cible</b> : quatre angles (<code>shoulder_pan</code>, <code>shoulder_lift</code>, <code>elbow_flex</code>, <code>wrist_flex</code>) que le bras aura au moment de saisir la pièce désignée. Son état passe ainsi de 6 à <b>10 valeurs</b>.</p>
+<p>Le <b>traducteur</b> calcule cette posture à partir de la position (x, y) de la pièce avec un <b>polynôme de degré 2</b>, ajusté par moindres carrés régularisés (crête 10⁻³) sur <b>294 postures de saisie</b> extraites des démonstrations. Erreur mesurée sur des zones jamais vues : 1,65° à la base, 5,25° à l’épaule, 7,92° au coude, 7,81° au poignet. Le roulis du poignet est laissé de côté : il dépend de l’orientation, pas de la position.</p>
+<p>Enfin, les <b>autres pièces sont effacées</b> des trois images : remplacées par la photo du tapis vide, dans la boîte englobante de chaque pièce, en gardant les pixels qui ont changé (le bras qui passe). Dans les vues de côté, le contour est projeté à hauteur de pièce par les caméras calibrées.</p>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-c.html"><span aria-hidden="true">← </span>C · La détection</a><a href="./technique.html">Tous les modules</a><a href="./technique-e.html">E · Le jeu de données<span aria-hidden="true"> →</span></a></div></nav>
+</main>
+<footer><div class="wrap">
+  <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>
+  <span><a href="./projet.html">Le projet</a> · <a href="./technique.html">La technique</a> · <a href="./equipe.html">L’équipe</a></span>
+</div></footer>
+</body>
+</html>

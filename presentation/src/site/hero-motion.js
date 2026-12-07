@@ -17,7 +17,14 @@ export const HERO_POSE = Object.freeze({ shoulder_pan: 0, shoulder_lift: -0.75, 
 /** Pose of the close-up: the tool points sideways, in the plane facing the camera, so the head can be taken apart. */
 export const HEAD_POSE = Object.freeze({ shoulder_pan: 0.0, shoulder_lift: -0.1, elbow_flex: 0.75, wrist_flex: -0.75, wrist_roll: 0 });
 
-export const ZONES = Object.freeze({ star: [0.17, 0.085], exchange: [0.15, -0.15] });     // metres, arm frame (x, y)
+// Twin frame (calibration/twin: origin = ArUco 0, x right, y up on the top view) -> arm frame (x forward, y left), from arm_base.json.
+export const TWIN_BASE = Object.freeze({ x: 0.2702, y: 0.0353, yaw: (-96.52 * Math.PI) / 180 });
+export const twinToArm = ([x, y]) => {
+  const [dx, dy] = [x - TWIN_BASE.x, y - TWIN_BASE.y]; const [c, s] = [Math.cos(-TWIN_BASE.yaw), Math.sin(-TWIN_BASE.yaw)];
+  return [c * dx - s * dy, s * dx + c * dy];
+};
+// Centres of the two squares taped on the real mat (calibration/twin/scene.json, zones.pick and zones.exchange), in the arm frame (metres).
+export const ZONES = Object.freeze({ star: twinToArm([0.1125, -0.1635]), exchange: twinToArm([0.4875, -0.1385]) });
 export const STAR_H = 0.0134;                                                       // height of a printed piece (scene.json)
 
 const limit = (name, v) => clamp(v, LIMITS[name][0] + 0.05, LIMITS[name][1] - 0.05);
@@ -43,12 +50,12 @@ export function buildGesture(floorZ = 0) {
   const [s, e] = [ZONES.star, ZONES.exchange];
   return Object.freeze([
     { u: 0, q: HERO_POSE, error: 0, grip: 0.8, carry: false },
-    pt(s, 0.1, 0.2, 1, false),
-    pt(s, STAR_H * 1.1, 0.38, 1, false),
-    pt(s, STAR_H * 1.1, 0.46, 0, true),                 // the jaw closes: the star leaves with the tool
-    pt(s, 0.1, 0.6, 0, true),
-    pt(e, 0.1, 0.82, 0, true),
-    pt(e, STAR_H * 1.1, 0.93, 0, true),
+    pt(s, 0.1, 0.18, 1, false),
+    pt(s, STAR_H * 1.1, 0.34, 1, false),
+    pt(s, STAR_H * 1.1, 0.41, 0, true),                 // the jaw closes: the star leaves with the tool
+    pt(s, 0.1, 0.52, 0, true),
+    pt(e, 0.1, 0.84, 0, true),
+    pt(e, STAR_H * 1.1, 0.94, 0, true),
     pt(e, STAR_H * 1.1, 1, 1, false),                   // released in the exchange zone
   ]);
 }

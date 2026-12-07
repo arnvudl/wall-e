@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · Ce que voient les caméras · WALL·E</title>
+<meta name="description" content="Module B de la technique : Ce que voient les caméras. Une caméra ne voit qu’une image plate.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./src/site/site.css">
+<script type="module" src="./src/site/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./index.html" aria-label="WALL·E, accueil"><img src="./logo.svg" width="44" height="17" alt=""><b>WALL·E</b></a>
+  <nav class="nav" aria-label="Pages">
+    <a href="./index.html">Accueil</a><a href="./projet.html">Projet</a><a href="./technique.html">Technique</a><a href="./equipe.html">Équipe</a>
+  </nav>
+</div></header>
+
+<main id="contenu">
+<section class="block sub" id="b" aria-labelledby="t-b"><div class="wrap">
+  <p class="eyebrow">B · Ce que voient les caméras</p>
+  <h1 id="t-b">Un modèle de caméra, et le tapis comme plan de référence.</h1>
+  <div class="clair rv"><b>En clair</b><p>Une caméra ne voit qu’une image plate. Mais on sait à quelle hauteur est le dessus d’une pièce posée sur le tapis (13,5 mm) : on trace la ligne qui part de la caméra, passe par la pièce sur l’image, et on regarde où elle coupe ce niveau. Elle le coupe en un seul point, et c’est là que se trouve la pièce.</p></div>
+<figure class="diagram dgb rv" aria-labelledby="fig-tri" data-diagram data-diagram-part="b">
+<svg viewBox="0 0 720 300" role="img" aria-label="Schéma : un rayon part de la caméra, passe par la pièce et touche le tapis en un point ; une deuxième caméra confirme.">
+  <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ef2b2d"/><stop offset="1" stop-color="#ff6b5e"/></linearGradient></defs>
+  <rect x="40" y="232" width="640" height="14" rx="4" fill="currentColor" opacity=".18"/>
+  <text x="48" y="266" fill="currentColor" opacity=".6" font-family="ui-monospace,monospace" font-size="12">niveau du dessus de la pièce · z = 13,5 mm</text>
+  <g fill="currentColor" data-at="0" data-fx="pop"><rect x="160" y="30" width="46" height="26" rx="5" opacity=".85"/><circle cx="183" cy="43" r="7" fill="#07080a"/></g>
+  <text x="120" y="76" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12">caméra du dessus</text>
+  <g data-at="3" data-fx="pop"><rect x="520" y="60" width="46" height="26" rx="5" fill="currentColor" opacity=".85"/><circle cx="543" cy="73" r="7" fill="#07080a"/></g>
+  <text x="470" y="106" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12">caméra de côté</text>
+  <line data-at="0.8" data-fx="draw" data-dur="1" pathLength="1" x1="183" y1="56" x2="330" y2="226" stroke="url(#g1)" stroke-width="3"/>
+  <line data-at="3.4" data-fx="draw" data-dur="0.9" pathLength="1" x1="543" y1="86" x2="330" y2="226" stroke="#ff6b5e" stroke-width="2" opacity=".8"/>
+  <g data-at="1.9" data-fx="pop"><circle cx="330" cy="226" r="8" fill="#ef2b2d"/><circle class="pulse" cx="330" cy="226" r="8" fill="none" stroke="#ef2b2d" stroke-width="2"/></g>
+  <text x="344" y="214" fill="currentColor" font-family="ui-monospace,monospace" font-size="13">la pièce est ici</text>
+  <text x="230" y="140" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12" transform="rotate(49 230 140)">rayon de la caméra</text>
+</svg>
+<ol class="dg-steps"><li data-at="0.8"><b>1</b> La caméra du dessus voit la pièce sur l’image : on trace le rayon.</li><li data-at="1.9"><b>2</b> Il coupe le niveau du dessus de la pièce (13,5 mm) en un seul point.</li><li data-at="3"><b>3</b> La caméra de côté ne mesure pas : elle confirme.</li></ol>
+<figcaption id="fig-tri">Le rayon de la caméra du dessus coupe le niveau de la pièce : c’est sa position. La caméra de côté ne mesure pas : elle confirme seulement qu’une pièce de la bonne couleur est bien là (seuil : 90 pixels).</figcaption>
+</figure>
+  
+<p>Chaque caméra est décrite par un <b>modèle sténopé</b> avec une distorsion radiale à un coefficient : une focale <i>f</i>, un coefficient <i>k</i>₁, une rotation et une translation. Les poses sont enregistrées une fois (<code>calibration/twin/cameras.json</code>) puis recalées avant chaque séance sur des images de référence.</p>
+<pre class="code">x = X_cam / Z_cam      y = Y_cam / Z_cam      r² = x² + y²
+u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
+<p><b>De l’image au tapis.</b> Pour une pièce, on connaît la hauteur de son dessus (13,5 mm). La fonction <code>backproject_to_plane</code> envoie, depuis le centre de la caméra C, le rayon qui passe par le pixel (direction d) et le coupe avec le plan horizontal z = 13,5 mm :</p>
+<pre class="code">t = (13,5 − C_z) / d_z          P = C + t · d          → position (x, y) en mètres</pre>
+<p><b>Le mot « triangulation », précisément.</b> La position d’une pièce vient d’une <i>seule</i> vue (le dessus) combinée à un plan connu : c’est une intersection rayon-plan, pas une triangulation stéréo. La deuxième vue sert à <b>confirmer</b> : le centre 3D de la pièce, à mi-hauteur (7 mm), est <i>projeté</i> dans la caméra paysage ; on compte les pixels de la bonne teinte dans un cercle de 22 pixels. Des pièces réelles donnent 154 à 654 pixels, un endroit vide 0 à 40, le seuil est de 90. Une pièce vue d’un seul côté (câble, ombre) est écartée.</p>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-a.html"><span aria-hidden="true">← </span>A · L’environnement</a><a href="./technique.html">Tous les modules</a><a href="./technique-c.html">C · La détection<span aria-hidden="true"> →</span></a></div></nav>
+</main>
+<footer><div class="wrap">
+  <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>
+  <span><a href="./projet.html">Le projet</a> · <a href="./technique.html">La technique</a> · <a href="./equipe.html">L’équipe</a></span>
+</div></footer>
+</body>
+</html>
