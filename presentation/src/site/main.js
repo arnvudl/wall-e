@@ -49,18 +49,6 @@ document.querySelectorAll('[data-tour]').forEach((tour) => {
   tour.addEventListener('focusout', () => set(null));
 });
 
-// words rise out of a mask on section titles (only plain-text titles, so nothing inside them is broken)
-document.querySelectorAll('h2.rv').forEach((h) => {
-  if (h.children.length || reduceMotion) return;
-  const words = h.textContent.trim().split(/\s+/);
-  h.textContent = '';
-  words.forEach((word, i) => {
-    const outer = document.createElement('span'); outer.className = 'w';
-    const inner = document.createElement('span'); inner.textContent = word; inner.style.setProperty('--i', String(i));
-    outer.append(inner); h.append(outer, ' ');
-  });
-});
-
 // ruler rail: one tick scale on the left, one chapter per section marked data-rail
 const railSections = [...document.querySelectorAll('[data-rail]')];
 if (railSections.length > 2) {

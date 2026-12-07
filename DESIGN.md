@@ -222,3 +222,7 @@ Cette section remplace la passe « verre » du lot 8 : le verre, les halos et le
 - **Photos** : les portraits sont tramés en points au repos et se révèlent au survol.
 - **La cellule 3D** devient le deuxième écran, avec le sélecteur de vue.
 - **À ne pas faire** : prétendre que le dessin est une capture réelle ; il est dit « Dessin : La Création d'Adam, Michel-Ange (domaine public) ».
+
+### 13.11 Sections sous l'accueil (lot 10)
+
+Même langage que l'accueil : traits fins, étiquettes `[ 02 ] TEXTE` numérotées par CSS, titres en graisse 500 (plus de gros gras), chiffres en graisse 300 dans une fiche à 4 cases, lignes de constat en tableau à traits fins, cadres sans arrondi avec un angle repère, photos en gris (seuls les repères et le rouge restent en couleur), scène 3D en gris, repère de chapitres en points à droite. Bandeau défilant et mots qui montent supprimés : trop « jouet ».
