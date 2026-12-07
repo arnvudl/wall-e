@@ -104,9 +104,7 @@ class AutoController:
                            f"Y={local['y_mm']:.1f} mm, angle={angle}. "
                            f"{event['orientation_reason']}.")
             return True
-        self.state.set_run(False)
-        self.state.set(status="arrêté")
-        self.state.log(f"Dépose non confirmée ({case}) : {event['reason']}. Aucune reprise automatique ; vérifier la case.")
+        self.state.log(f"Trajet compté ({case}) ; mesure caméra indisponible : {event['reason']}. Le tri continue.")
         return False
 
     def _cross_checked(self, pieces: list, rejected: list | None = None) -> list:
@@ -242,7 +240,7 @@ class AutoController:
             self._demo_id = command['id']
             self._demo_until = now + command['seconds'] if command['seconds'] else None
             self.retry_target, self.retry_count = None, 0
-            self.state.log('Démo démarrée : toutes les formes reconnues vers les cases libres, sans tri de conformité.')
+            self.state.log('Démo démarrée : tri Auto continu, cases habituelles et non-conformes à la poubelle.')
         if self._demo_until is not None and now >= self._demo_until:
             self.state.set_run(False)
             self.state.set(demo={'active': False})
@@ -292,20 +290,13 @@ class AutoController:
             self.state.set(status="en attente", current=None, queue=[],
                            delivered=self.delivered, trashed=self.trashed, failed=self.failed, unconfirmed=self.unconfirmed)
             return "stopped"
-        image, pieces = self.look(all_shapes=True) if demo else self.look()
+        image, pieces = self.look()
         pieces = self._manual_conformity(pieces)
+        queue_pieces = pieces
         if demo:
-            accepted = []
-            for piece in pieces:
-                if piece.shape in ('circle', 'triangle', 'hexagon', 'star'):
-                    candidate = copy.copy(piece)
-                    candidate.demo, candidate.demo_original_conform = True, piece.conform
-                    candidate.conform, candidate.reasons = True, []
-                    accepted.append(candidate)
-            # Keep all detections for checking deposit occupancy, even an unknown object.
-            queue_pieces = accepted
-        else:
-            queue_pieces = pieces
+            queue_pieces = [copy.copy(p) for p in pieces]
+            for candidate in queue_pieces:
+                candidate.demo = True
         queue = self.queue_of(queue_pieces)
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
@@ -356,12 +347,9 @@ class AutoController:
             self.state.set(status="arrêté")
             return "stopped"
         case = (self.shape_cases or {}).get(target.shape) or self.cases[self.case_index % len(self.cases)]
-        if demo:
-            free = [name for name in self.cases if not pieces_in_cell(pieces, self.scene, name)]
-            if not free:
-                self.state.set(status="en attente", message="Démo : zone de dépôt pleine. Pause pour libérer les cases, puis relancez la démo.")
-                return "idle"
-            case = free[0]
+        if demo and target.conform and pieces_in_cell(pieces, self.scene, case):
+            self.state.set(status="en attente", message=f"Démo : {case} occupée. Pause pour libérer la case de cette forme.")
+            return "idle"
         where = "poubelle" if not target.conform else case
         if target.conform and not demo and self.measure_deliveries and pieces_in_cell(pieces, self.scene, case):
             if self.coordinator is not None:
@@ -382,7 +370,7 @@ class AutoController:
                 pending.update(drop_offset_mm={'x':dx,'y':dy}, commanded_target_mm={
                     'x':round(pending['target_mm']['x']+dx,1), 'y':round(pending['target_mm']['y']+dy,1)})
             self.state.set(last_delivery=pending)
-        self.state.log(f"Pièce {target.number} ({target.label}) : {'démo : conformité ignorée' if demo else 'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
+        self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
         self.state.log(f"Prise détectée (repère ArUco 0) : X={target.centre_m[0]*1000:.1f} mm, Y={target.centre_m[1]*1000:.1f} mm.")
         if target.conform:
             centre = cell_centres(self.scene['zones']['exchange'], 2, 2)[case]
@@ -416,6 +404,13 @@ class AutoController:
         self._record_attempt(target, case, attempt, result)
         if result.success:
             self.retry_target, self.retry_count = None, 0
+            # Count the completed route once, independently of camera metrology.
+            if target.conform:
+                self.delivered += 1
+                self.case_index += 1
+            else:
+                self.trashed += 1
+            self.state.set(delivered=self.delivered, trashed=self.trashed)
             if target.conform and not self._report_delivery(target, case):
                 if self.coordinator is None or not self.coordinator.awaiting():
                     self.unconfirmed += 1
@@ -423,11 +418,6 @@ class AutoController:
                 if self.coordinator is not None:
                     self.coordinator.completed(target, result, False)
                 return "ran"
-            if target.conform:
-                self.delivered += 1
-                self.case_index += 1
-            else:
-                self.trashed += 1
             self.state.log(f"Pièce {target.number} : fait en {result.seconds:.0f} s. {result.note}".strip())
         elif result.stopped:
             if self.measure_deliveries and self.state.data.get('last_delivery'):

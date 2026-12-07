@@ -7,7 +7,7 @@ remet dans la file. Après un raté, le bras ne reprend que la même pièce, ret
 demande de vérifier le tapis.
 
 Façons de choisir la cible :
-- **démo locale** : toutes les formes reconnues vers une case libre, sans tri de conformité, pendant 2 minutes, 5 minutes ou en continu (Romo éteint) ;
+- **démo locale** : tri Auto continu, chaque forme conforme à sa case habituelle et les non-conformes à la poubelle, pendant 2 minutes, 5 minutes ou en continu (Romo éteint) ;
 - **normal** : la première de la file ;
 - **une forme demandée** sur la page : seulement une pièce conforme de cette forme ;
 - **poubelle** : les non-conformes, l'une après l'autre.
@@ -21,7 +21,7 @@ flowchart TD
   ATTENTE -- non --> PIECES["Pièces vues (2)"]
   PIECES --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
   FILE --> MODE{"Qui choisit ?<br/>démo ou validation possibles"}
-  MODE -- "page : normal, forme, poubelle" --> MIS
+  MODE -- "page : Auto, démo, forme, poubelle" --> MIS
   MODE -- "Romo actif" --> ROMO["LIBRE → poubelle<br/>DEPOSE → forme demandée<br/>absente : observer 6 s<br/>sinon : on attend"]
   MIS{"Mise de côté ?<br/>essais max atteints"}
   ROMO --> MIS
@@ -52,4 +52,4 @@ Une ligne non conforme, de forme connue et en attente propose « Valider conform
 
 ### Démo locale
 
-La page Cellule propose une durée et « Lancer la démo ». Le temps commence au premier tour du contrôleur ; l’échéance est vérifiée entre deux pièces, jamais en coupant un trajet. Les formes reconnues (rond, triangle, hexagone, étoile) vont vers la première des quatre cases libres, y compris si leur conformité automatique est refusée. Les objets inconnus ne sont pas pris. Les verdicts d’origine restent dans le journal des essais avec `demo=true` ; aucune validation humaine ou apprentissage n’est simulé. Le contrôle des places libres reste actif. Sans pièce ou avec zone pleine, la démo attend ; la durée continue à s’écouler. Pause annule la démo ; utiliser Pause avant d’intervenir dans la cellule. À la limite des essais, la pièce est écartée et la démo continue. Romo actif refuse et annule ce mode.
+La page Cellule propose une durée et « Lancer la démo ». Le temps commence au premier tour du contrôleur ; l’échéance est vérifiée entre deux pièces, jamais en coupant un trajet. Les verdicts et réglages Auto restent inchangés : chaque forme conforme va à sa case habituelle, les non-conformes à la poubelle. Le journal des essais indique `demo=true`. Le contrôle des places libres reste actif. Sans pièce ou avec la case de la forme occupée, la démo attend ; la durée continue à s’écouler. Pause annule la démo ; utiliser Pause avant d’intervenir dans la cellule. À la limite des essais, la pièce est écartée et la démo continue. Romo actif refuse et annule ce mode.

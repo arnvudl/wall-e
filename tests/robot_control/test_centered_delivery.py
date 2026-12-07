@@ -101,7 +101,7 @@ def test_real_controller_stops_for_occupied_cell_or_unconfirmed_deposit(tmp_path
     state.set_run(True)
     loop.turn()
     assert not state.data['last_delivery']['measurement_valid']
-    assert not state.wants_to_run() and loop.delivered==0
+    assert state.wants_to_run() and loop.delivered==1
     assert loop.failed == 0 and loop.unconfirmed == 1
     assert state.data['unconfirmed'] == 1
 

@@ -5,9 +5,10 @@ from robot_control.auto.controller import RunResult
 from tests.robot_control.test_auto import controller, piece
 
 
-def test_demo_takes_all_known_shapes_including_refused_ones(tmp_path, monkeypatch):
+def test_demo_preserves_conformity_and_configured_shape_cells(tmp_path, monkeypatch):
     world = [piece(1, (.10, -.10), conform=False, shape='triangle'), piece(2, (.15, -.10), shape='circle')]
     cell, runner, state = controller(tmp_path, monkeypatch, world)
+    cell.shape_cases = {'circle': 'case_1_2', 'triangle': 'case_1_1'}
     def run(target, case):
         runner.calls.append((target.tag, case))
         world[:] = [p for p in world if p.tag != target.tag]
@@ -16,7 +17,9 @@ def test_demo_takes_all_known_shapes_including_refused_ones(tmp_path, monkeypatc
     state.request_demo(0)
     cell.turn()
     cell.turn()
-    assert len(runner.calls) == 2 and all(case != 'poubelle' for _, case in runner.calls)
+    assert len(runner.calls) == 2
+    assert (cell.delivered, cell.trashed) == (1, 1)
+    assert dict(runner.calls)[2] == 'case_1_2'
     assert state.wants_to_run()
     cell.turn()
     assert state.wants_to_run()  # stays ready for replenishment
@@ -46,7 +49,7 @@ def test_demo_waits_for_free_deposit_cell_without_stacking(tmp_path, monkeypatch
     state.request_demo(300)
     cell.turn()
     assert not runner.calls and state.wants_to_run()
-    assert 'pleine' in state.data['message']
+    assert 'occupée' in state.data['message']
 
 
 def test_demo_is_cancelled_when_romo_is_enabled(tmp_path, monkeypatch):
@@ -57,14 +60,15 @@ def test_demo_is_cancelled_when_romo_is_enabled(tmp_path, monkeypatch):
     assert not runner.calls and not state.wants_to_run()
 
 
-def test_demo_uses_another_free_case_and_keeps_unknown_objects_out(tmp_path, monkeypatch):
+def test_demo_waits_for_its_normal_cell_instead_of_changing_destination(tmp_path, monkeypatch):
     world=[piece(1,(.10,-.10)),piece(2,(.15,-.10),shape=None)]
     cell,runner,state=controller(tmp_path,monkeypatch,world)
     monkeypatch.setattr('robot_control.auto.controller.pieces_in_cell',lambda pieces,scene,case:case=='case_1_1')
     runner.run=lambda target,case:(runner.calls.append((target.tag,case)),RunResult(True))[1]
     state.request_demo(0)
     cell.turn()
-    assert runner.calls==[(1,'case_1_2')]
+    assert runner.calls==[]
+    assert state.wants_to_run()
 
 
 def test_demo_continues_after_attempt_limit_without_infinite_retries(tmp_path,monkeypatch):

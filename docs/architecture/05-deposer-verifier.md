@@ -17,12 +17,12 @@ flowchart TD
   OCC -- non --> STOP["Arrêt · défaut si Romo"]
   OCC -- oui --> PLAN["Trajet de la case :<br/>centré, + décalage X/Y,<br/>atteignable ?"]
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
-  TENUE --> JOUE["Trajet raccordé<br/>et rejoué, retour au repos"]
+  TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
-  MESURE -- non --> NON["À vérifier :<br/>pas une prise ratée"]
+  MESURE -- non --> NON["À vérifier :<br/>tri maintenu, compteur inchangé"]
   class OCC,MESURE,STOP guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
 ```
@@ -42,6 +42,8 @@ X/Y n'a pas été calé en séance.
 
 Hors Romo, une validation opérateur de la prise reste reconnue lors du contrôle de cette dépose : une seule pièce de la forme attendue doit être identifiée dans la case. Une mauvaise forme ou plusieurs pièces restent refusées. L’événement de dépose indique `operator_validated`.
 
-Une dépose non confirmée par la vision augmente seulement le compteur `unconfirmed` affiché « à vérifier », pas `failed`. « Prises ratées » compte uniquement les essais dont le runner signale un échec. Une dépose confirmée reste comptée dans `delivered` ; une mesure manquante ne devient jamais une confirmation fictive. La remise à zéro efface également le compteur à vérifier.
+Une dépose non confirmée par la vision augmente seulement le compteur `unconfirmed` affiché « à vérifier », pas `failed`. « Prises ratées » compte uniquement les essais dont le runner signale un échec. Chaque trajet conforme terminé est compté une seule fois dans `delivered`, avant toute mesure, y compris avec Romo ; une mesure manquante ne devient jamais une confirmation fictive. La remise à zéro efface également le compteur à vérifier.
 
-En démo locale, les trajets terminés sont comptés comme déposes exécutées sans mesure métrologique après chaque pièce (`status=demo_executed`, `measurement_valid=false`). La zone est toujours observée pour choisir une case libre avant la prise ; aucun envoi à Romo.
+En démo locale, les trajets terminés sont comptés comme déposes exécutées sans mesure métrologique après chaque pièce (`status=demo_executed`, `measurement_valid=false`). La zone est toujours observée pour vérifier sa case habituelle avant la prise ; aucun envoi à Romo.
+
+Les compteurs déposées/jetées suivent le trajet terminé signalé par le runner, sans dépendre de la caméra. Hors Romo, une mesure refusée reste un diagnostic et ne coupe plus le tri. Un trajet interrompu ou raté n’est pas compté comme terminé.

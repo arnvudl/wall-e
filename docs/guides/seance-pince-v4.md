@@ -115,3 +115,6 @@ La fermeture lente n'a été testée que sans le bras (tests automatiques).
 - [x] Choix de durée, arrêt après pièce et attente des cases libres : tests logiciels sans mouvement.
 - [ ] Après arrêt coordonné puis redémarrage, Romo éteint : sélectionner 2 min et lancer la démo, contrôler l’enchaînement.
 - [ ] Tester Pause avant de libérer la zone ; ne pas intervenir dans le passage du bras pendant la marche.
+
+- [x] Correctif logiciel : tri démo aux cases habituelles, compteur au trajet terminé et bouton de conformité visible.
+- [ ] Valider sur le bras : conforme par forme, non-conforme poubelle, compteurs exacts et durée démo.

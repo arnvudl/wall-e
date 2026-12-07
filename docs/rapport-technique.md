@@ -520,7 +520,7 @@ Ce dernier réutilise la seconde acquisition fraîche, les seuils de cohérence 
 Les sept images de chaque lot et les contraintes de forme/angle restent inchangées. Un refus est journalisé,
 puis le prochain essai commence au moins deux secondes après la fin du précédent. Aucun clic en mode automatique.
 `_sent`, la phase du dialogue et la demande empêchent une répétition ; la correction explicite de Romo autorise
-une nouvelle mesure. Le compteur de déposes est incrémenté après notification réussie, une seule fois.
+une nouvelle mesure. Le compteur de déposes est incrémenté après trajet réussi, une seule fois ; la notification ne le réincrémente pas.
 Les échecs de prise, erreurs matérielles et ruptures de liaison restent distincts des refus temporaires de vision.
 Validation : tests de temps simulé, contrôleur complet et TCP local ; aucune validation matérielle par l'agent.
 
@@ -581,7 +581,7 @@ La validation de la prise est également portée au contrôle de sa dépose hors
 
 ### Compteurs de prise et de confirmation (7 décembre)
 
-Quand le runner réussit mais `_report_delivery` refuse la confirmation hors attente Romo, `AutoController` incrémente `unconfirmed`, sans incrémenter `failed`. L’interface affiche « prises ratées » et une indication séparée des déposes à vérifier. `delivered` conserve son sens de dépose confirmée. Aucune mesure, coordonnée ou confirmation Romo n’est inventée. Les quatre compteurs sont réinitialisés ensemble. Régression testée sur une dépose exécutée mais non reconnue par la caméra.
+Quand le runner réussit mais `_report_delivery` refuse la confirmation hors attente Romo, `AutoController` incrémente `unconfirmed`, sans incrémenter `failed`. L’interface affiche « prises ratées » et une indication séparée des déposes à vérifier. `delivered` compte les trajets conformes terminés, avant toute confirmation caméra ; une mesure refusée hors Romo ne coupe pas le tri. Aucune mesure, coordonnée ou confirmation Romo n’est inventée. Les quatre compteurs sont réinitialisés ensemble. Régression testée sur une dépose exécutée mais non reconnue par la caméra.
 
 
 ### Démonstration locale chronométrée (7 décembre)
@@ -591,11 +591,10 @@ Le point d’entrée est soumis au même refus de mouvement quand Romo est actif
 monotone à la première observation de la commande et la vérifie entre essais bloquants ; le trajet en cours finit
 avant tout arrêt chronométré. Une commande Pause, mode normal ou OFF remplace la commande et annule la démo.
 Les quatre formes reconnues sont prises indépendamment de leur verdict de conformité, sur une copie de la détection.
-Les formes ignorées par le réglage ordinaire sont incluses pour la démo, sans modifier ce réglage. Les détections
-originales, dont les objets inconnus, servent à vérifier l’occupation de chaque case. Les cases reconnues libres
-sont choisies parmi les quatre trajets existants, sans inventer de position. Absence de pièce, zone pleine ou toutes
-les pièces écartées : attente sans arrêter la durée ; limite de tentatives conservée par pièce. Une reprise ambiguë
-revient à une sélection fraîche, jamais aux anciennes coordonnées. La démo ne communique pas avec Romo.
+La démo conserve les réglages et verdicts Auto : les conformes vont à leur case de forme habituelle,
+les non-conformes à la poubelle. Elle attend si la case visée est occupée, sans changer de destination.
+La limite de tentatives reste active. Une reprise ambiguë revient à une observation fraîche.
+La démo ne communique pas avec Romo.
 
 Après un trajet réussi, l’événement de dépose est `demo_executed` et non une mesure confirmée : aucune mesure de
 coordonnées ni confirmation de qualité n’est prétendue. Le compteur « déposées » compte dans ce mode les trajets

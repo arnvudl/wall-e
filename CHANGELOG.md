@@ -4,6 +4,11 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-07 — corrections cellule
+
+### Corrigé
+- Démo : tri Auto continu avec cases de forme habituelles et non-conformes à la poubelle, sans forcer la conformité. Compteurs de trajets terminés indépendants des mesures caméra, sans double comptage Romo. Bouton « Valider conforme » visible dans la file étroite. Validation logicielle uniquement, essai matériel restant à faire.
+
 ## 2026-12-07 (site de présentation)
 
 - **Performance du replay + vrai Stäubli** : modèle SO-101 allégé (375 → 230 Ko, 87 k → 54 k triangles), pixel ratio plafonné à 1,5, qualité adaptative (ombres coupées après 8 images lentes), replay construit seulement à l'approche, plus de flou en direct sur les canvas. Mesure : rendu médian 2,8 ms, p95 4,2 ms (`?perf=1`). Romo : le TX2-40 n'a aucun modèle libre ; le site utilise les maillages TX2-60/TX60 de ROS-Industrial (Apache-2.0) mis à l'échelle 515/670 avec les limites d'axes du TX2-40 (`tools/make-romo.mjs`, `public/romo.glb`, **approximation** notée dans `public/romo-NOTICE.txt`). Solveur d'IK commun aux deux bras : `chain-ik.js`. Tests : 73.
