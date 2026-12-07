@@ -1,0 +1,93 @@
+// The signature of the site: the two hands of "La Création d'Adam" (Michelangelo, public domain) drawn as a dot matrix.
+// Left hand = the robot (cold grey), right hand = the person (warm). Between the fingertips, one red dot: the relay.
+// The map (public/art/hands-map.png) is a 240-column brightness grid, already cut out of the painting.
+// Plain canvas, one pass per frame, 30 images/s, stopped when off screen, one still frame with reduced motion.
+const GAP_COL = 80.4;                // column of the gap between the fingertips in the map
+const GAP_ROW = 43.5;
+const FRAME_MS = 1000 / 30;
+
+export function mountAdam(canvas) {
+  const hero = canvas.parentElement;
+  const g = canvas.getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cols = 0, rows = 0, map = null, w = 0, h = 0, pitch = 8, running = false, visible = true, t0 = 0, last = 0, raf = 0;
+
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = new URL('art/hands-map.png', document.baseURI).href;
+  const ready = img.decode().then(() => {
+    cols = img.naturalWidth; rows = img.naturalHeight;
+    const c = document.createElement('canvas'); c.width = cols; c.height = rows;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+    const px = x.getImageData(0, 0, cols, rows).data;
+    map = new Float32Array(cols * rows);
+    for (let i = 0; i < map.length; i++) map[i] = px[i * 4] / 255;
+  });
+
+  function size() {
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    w = hero.clientWidth; h = hero.clientHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pitch = w < 700 ? w / 60 : Math.max(4.5, Math.min(9.5, w / 190));
+  }
+
+  const ease = (k) => 1 - (1 - k) ** 3;
+
+  function draw(now) {
+    if (!map) return;
+    const t = (now - t0) / 1000;
+    const k = reduced ? 1 : Math.min(1, t / 2.6);
+    const open = (1 - ease(k)) * 16 + (reduced ? 0 : Math.sin(t * 0.9) * 0.45);   // columns the hands are still apart; a small breath after
+    const gx = w / 2, gy = h * (w < 900 ? 0.62 : 0.74);
+    const scan = reduced ? -9999 : (((t * 0.16) % 1.5) - 0.25) * w;                // a detection line crosses the picture
+    g.clearRect(0, 0, w, h);
+
+    const halo = g.createRadialGradient(gx, gy, 0, gx, gy, pitch * 16);
+    const pulse = reduced ? 0.8 : 0.65 + 0.35 * Math.sin(t * 2.2);
+    halo.addColorStop(0, `rgba(239,43,45,${0.5 * pulse * (0.4 + 0.6 * k)})`);
+    halo.addColorStop(1, 'rgba(239,43,45,0)');
+    g.fillStyle = halo; g.fillRect(gx - pitch * 16, gy - pitch * 16, pitch * 32, pitch * 32);
+
+    const robot = new Path2D(), human = new Path2D(), hot = new Path2D();
+    for (let j = 0; j < rows; j++) {
+      const y = gy + (j - GAP_ROW) * pitch;
+      if (y < -pitch || y > h + pitch) continue;
+      for (let i = 0; i < cols; i++) {
+        const v = map[j * cols + i];
+        if (v < 0.05) continue;
+        const left = i < GAP_COL;
+        const x = gx + (i - GAP_COL + (left ? -open : open)) * pitch;
+        if (x < -pitch || x > w + pitch) continue;
+        let r = pitch * 0.5 * Math.pow(v, 0.85);
+        if (!reduced) r *= 0.9 + 0.1 * Math.sin(t * 1.7 + i * 0.37 + j * 0.61);
+        const near = Math.abs(x - scan);
+        const path = near < pitch * 3 ? hot : left ? robot : human;
+        if (near < pitch * 3) r *= 1.25;
+        if (r < 0.4) continue;
+        path.moveTo(x + r, y); path.arc(x, y, r, 0, 6.2832);
+      }
+    }
+    g.fillStyle = '#c3c9d6'; g.fill(robot);
+    g.fillStyle = '#ffc3a3'; g.fill(human);
+    g.fillStyle = '#ffffff'; g.fill(hot);
+
+    g.beginPath(); g.arc(gx, gy, pitch * (0.5 + 0.18 * pulse), 0, 6.2832); g.fillStyle = '#ef2b2d'; g.fill();
+    g.beginPath(); g.arc(gx, gy, pitch * (1.4 + 0.5 * pulse), 0, 6.2832); g.strokeStyle = `rgba(239,43,45,${0.55 * pulse})`; g.lineWidth = 1; g.stroke();
+  }
+
+  function loop(now) {
+    raf = 0;
+    if (!running || !visible) return;
+    if (now - last >= FRAME_MS) { last = now; draw(now); }
+    raf = requestAnimationFrame(loop);
+  }
+  function start() { if (reduced || running) return; running = true; if (!raf) raf = requestAnimationFrame(loop); }
+
+  size();
+  ready.then(() => { t0 = performance.now(); draw(t0); start(); });
+  new ResizeObserver(() => { size(); draw(performance.now()); }).observe(hero);
+  new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }, { threshold: 0 }).observe(hero);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; if (visible && running && !raf) raf = requestAnimationFrame(loop); });
+}

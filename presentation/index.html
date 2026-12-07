@@ -6,20 +6,33 @@
 <title>WALL·E · deux robots qui se passent le relais</title>
 <meta name="description" content="Deux robots qui se passent le relais : un petit bras SO-101 repère et prend les pièces, un grand bras Stäubli les reprend. Une cellule de tri pilotée par la vision et l’apprentissage.">
 <meta name="color-scheme" content="dark">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
 <header class="top"><div class="wrap">
-  <a class="brand" href="./index.html"><i aria-hidden="true"></i>WALL·E <small>SO-101</small></a>
+  <a class="brand" href="./index.html"><img src="./logo.svg" width="44" height="17" alt=""><b>WALL·E</b></a>
   <nav class="nav" aria-label="Pages">
     <a href="./index.html">Accueil</a><a href="./projet.html">Projet</a><a href="./technique.html">Technique</a><a href="./equipe.html">Équipe</a>
   </nav>
 </div></header>
 <main id="contenu">
 
-<section class="hero" aria-labelledby="titre" data-rail="Accueil">
+<section class="hero adam" aria-labelledby="titre" data-rail="Accueil">
+  <canvas class="adam-art" data-adam role="img" aria-label="Illustration en points : la main d’un robot et une main humaine se tendent l’une vers l’autre, comme dans La Création d’Adam de Michel-Ange. Entre les doigts, un point rouge : le relais."></canvas>
+  <div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="reticle" aria-hidden="true"><span>RELAIS · SO-101 → ROMO</span></div>
+  <div class="wrap"><div class="copy">
+    <p class="eyebrow rise" style="--d:80">Cellule de tri robotisée · HELMo</p>
+    <h1 id="titre" class="rise" style="--d:180">Deux robots qui <span class="grad">se passent le relais.</span></h1>
+    <div class="actions rise" style="--d:460"><a class="btn primary" href="#replay">Voir le replay</a><a class="btn" href="./projet.html">Comment ça marche</a></div>
+  </div></div>
+  <p class="status rise" style="--d:600"><i aria-hidden="true"></i>Démonstrateur · on le règle encore sur le vrai bras<span class="credit">Dessin : La Création d’Adam, Michel-Ange (domaine public)</span></p>
+</section>
+
+<section class="hero cell3d" aria-labelledby="cell3d" data-rail="La cellule 3D">
   <div class="stage" data-stage data-shift="0.1">
       <canvas role="img" aria-label="Illustration 3D : des pièces sur un tapis, le petit bras SO-101 qui les prend, le grand bras Stäubli qui les reprend."></canvas>
       <p class="fallback">Votre navigateur n’affiche pas la 3D. Le principe : une pièce arrive sur un tapis, une caméra la repère, le petit bras SO-101 la prend et la dépose dans une zone d’échange, puis le grand bras Stäubli (Romo) la reprend. Une pièce abîmée part à la poubelle.</p>
@@ -29,13 +42,8 @@
   <div class="shade"></div>
   <div class="marks" aria-hidden="true"><i>cam 01 · dessus</i><i>so-101 · 6 axes</i><i>zone d’échange</i><i>romo · stäubli</i></div>
   <div class="views" role="group" aria-label="Changer de vue"><button type="button" data-view="ensemble" aria-pressed="true">Vue d’ensemble</button><button type="button" data-view="so101" aria-pressed="false">SO-101</button><button type="button" data-view="romo" aria-pressed="false">Romo</button></div>
-    <div class="wrap"><div class="copy">
-    <p class="eyebrow rise" style="--d:80">Cellule de tri robotisée · HELMo</p>
-    <h1 id="titre" class="rise" style="--d:180">Deux robots qui <span class="grad">se passent le relais.</span></h1>
-    <p class="lead rise" style="--d:320">Une pièce arrive sur le tapis. Notre petit bras la repère, la prend et la dépose. Puis le grand bras industriel la reprend. Personne n’a rien à toucher.</p>
-    <div class="actions rise" style="--d:460"><a class="btn primary" href="#replay">Voir le replay</a><a class="btn" href="./projet.html">Comment ça marche</a></div>
-    <p class="status rise" style="--d:600"><i aria-hidden="true"></i>Démonstrateur · on le règle encore sur le vrai bras</p>
-  </div></div>
+  <div class="wrap"><div class="copy"><p class="eyebrow">[ 01 ] La cellule en 3D</p><h2 id="cell3d" class="plain">Le tapis, le petit bras, le grand bras.</h2>
+    <p class="lead">Une pièce arrive sur le tapis. Notre petit bras la repère, la prend et la dépose. Puis le grand bras industriel la reprend. Personne n’a rien à toucher.</p></div></div>
 </section>
 
 <div class="marquee" aria-hidden="true"><div>

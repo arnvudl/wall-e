@@ -1,4 +1,6 @@
 import('./hero-intro.js').then(({ heroIntro }) => heroIntro());
+const adam = document.querySelector('[data-adam]');
+if (adam) import('./adam.js').then(({ mountAdam }) => mountAdam(adam));
 const html = document.documentElement;
 const theme = () => 'dark';                                              // black only: no light version
 html.dataset.theme = 'dark';

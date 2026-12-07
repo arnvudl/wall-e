@@ -209,13 +209,16 @@ Inter (texte), Inter Tight 700 (titres), mono système (étiquettes). Titres en 
 `npm test`, `npm run build`, puis contrôle visuel de chaque écran à 1440 px et 390 px, clavier, mouvement réduit.
 
 
-### 13.10 Passe « high-end » (lot 8, skill high-end-visual-design)
+### 13.10 Identité du site (lot 9) — « HUD de métrologie » et points
 
-- Police : Geist et Geist Mono, hébergées dans `public/fonts` (Inter interdite par le skill).
-- Fond noir `#050505`, deux halos rouges flous fixes, grain léger. Rouge `#ef2b2d` seul accent.
-- Navigation : îlot de verre flottant, détaché du haut. Boutons : pilule avec rond-flèche imbriqué. Étiquettes : pastilles.
-- Cadres (schémas, figures, portraits) : double liseré (anneau extérieur + reflet intérieur).
-- Apparition : montée de 54 px avec léger flou, courbe `cubic-bezier(.32,.72,0,1)`.
-- Accueil : une seule scène plein cadre (3D réelle), étiquettes inclinées, sélecteur de vue Ensemble / SO-101 / Romo.
-- Crédibilité : l’équipe (portraits) juste après l’accueil.
-- Médias : tous rendus depuis nos propres modèles et photos ; aucun faux média, les illustrations sont dites illustrations.
+Cette section remplace la passe « verre » du lot 8 : le verre, les halos et les pilules venaient des sites de référence, pas du projet.
+
+- **Moodboard d'Arnaud** : Qintara (deux mains en points, une lumière entre elles) et ChainGPT (traits fins, étiquettes mono, coins). Idée : une œuvre très connue en art ASCII/points comme direction artistique globale.
+- **Œuvre** : *La Création d'Adam* (Michel-Ange, domaine public, Wikimédia). Les deux mains deviennent la main du robot (gris froid) et la main humaine (chair). Entre les doigts, un point rouge : le relais. Image source découpée en grille de 240 colonnes (`public/art/hands-map.png`), dessinée par `src/site/adam.js`.
+- **Logo** : deux triangles de points (robot gris, humain chair) qui se font face autour d'un point rouge. `public/logo.svg`, favicon `public/favicon.svg`. Mot-symbole WALL·E en Geist 600.
+- **Couleurs** : noir `#050505`, robot `#c3c9d6`, humain `#ffc3a3`, rouge `#ef2b2d` réservé au relais, à la détection et à l'arrêt. Dégradé de titre argent → chair.
+- **Écriture graphique** : traits fins 1 px, angles droits, coins en équerre, boutons biseautés, étiquettes `[ 01 ] TEXTE` en Geist Mono capitales, quadrillage discret. Pas de verre, pas de halo.
+- **Mouvement** : les mains se rejoignent à l'ouverture, légère respiration, une ligne de détection balaie l'image. Image fixe si le mouvement réduit est demandé. 30 images par seconde, arrêt hors écran.
+- **Photos** : les portraits sont tramés en points au repos et se révèlent au survol.
+- **La cellule 3D** devient le deuxième écran, avec le sélecteur de vue.
+- **À ne pas faire** : prétendre que le dessin est une capture réelle ; il est dit « Dessin : La Création d'Adam, Michel-Ange (domaine public) ».
