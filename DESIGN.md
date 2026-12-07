@@ -155,6 +155,6 @@ Mêmes jetons de couleur que la page du bras (noir par défaut, orange), plus un
 - Avant un commit : `npm test` puis `npm run build` dans `presentation/` (pas de CI).
 
 ### 13.1 Direction visuelle du site (décembre 2026)
-- Deux couleurs de marque : **orange** (`#ff6b00`, Tim / TechBusiness) et **violet** (`#6440e8` / `#8b6cff`, Arnaud / Onyl), en dégradé sur les mots clés. Fond noir par défaut, variante claire papier (`#f4f3ef`) comme onyl.be. Polices Inter et Inter Tight (kit de marque Onyl, copiées dans `presentation/public/fonts/`).
+- **Direction rouge** (décembre 2026, décision d'Arnaud : la palette orange + violet est abandonnée) : accent rouge `#ef2b2d` (secondaire `#ff6b5e`), fond noir uniquement (plus de thème clair). Scène 3D aux vraies couleurs : SO-101 blanc et noir, Romo jaune-orangé comme le Stäubli, pince rouge. Polices Inter et Inter Tight (kit Onyl, `presentation/public/fonts/`). Photos réelles de la cellule dans `presentation/public/cell/`.
 - Mouvement : apparitions au défilement, compteurs, replay piloté par le scroll (ralenti sur la prise). Tout respecte `prefers-reduced-motion`.
 - Ton : « on » et « notre », phrases courtes, aucune valeur inventée. Chaque partie technique commence par un bloc « En clair ».

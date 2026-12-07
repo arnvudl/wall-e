@@ -3,7 +3,7 @@ const freeze = (o) => Object.freeze(o);
 
 export const THEMES = freeze({
   dark: freeze({ name: 'dark', bg: '#07080a', floor: '#101216', grid: '#1f2329', belt: '#232830', beltStripe: '#3a414c', rail: '#3a4049',
-    arm: '#d9dde3', armDark: '#8d949e', romo: '#ece9f7', romoDark: '#7a5cf0', jaw: '#ff6b00', accent: '#ff6b00', eye: '#a78bff',
+    arm: '#ecebe7', armDark: '#26282c', romo: '#f2a41c', romoDark: '#c9ccd2', jaw: '#ef2b2d', accent: '#ef2b2d', eye: '#ff5a4d',
     bin: '#23272e', cell: '#2b3038', text: '#f2f2ee', mute: '#9a9a94' }),
 });
 

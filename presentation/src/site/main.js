@@ -36,3 +36,12 @@ const counters = new IntersectionObserver((entries) => entries.forEach((e) => {
 document.querySelectorAll('[data-count]').forEach((el) => counters.observe(el));
 const here = location.pathname.split('/').pop() || 'index.html';
 document.querySelectorAll('.nav a').forEach((a) => { if (a.getAttribute('href').replace('./', '') === here) a.setAttribute('aria-current', 'page'); });
+
+// the real cell: hovering a pin or a list line lights up its counterpart
+document.querySelectorAll('[data-tour]').forEach((tour) => {
+  const set = (id) => { if (id) tour.dataset.active = id; else delete tour.dataset.active; tour.querySelectorAll('[data-pin]').forEach((e) => e.classList.toggle('on', e.dataset.pin === id)); };
+  tour.addEventListener('pointerover', (ev) => { const e = ev.target.closest('[data-pin]'); if (e) set(e.dataset.pin); });
+  tour.addEventListener('pointerleave', () => set(null));
+  tour.addEventListener('focusin', (ev) => { const e = ev.target.closest('[data-pin]'); if (e) set(e.dataset.pin); });
+  tour.addEventListener('focusout', () => set(null));
+});
