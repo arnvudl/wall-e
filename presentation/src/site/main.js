@@ -25,10 +25,11 @@ if (robot) {
   const near = new IntersectionObserver((entries) => { if (!entries.some((e) => e.isIntersecting)) return; near.disconnect(); build(); }, { rootMargin: '1400px 0px' });
   near.observe(robot);
 }
-// "Notre histoire": steps that light up one at a time
+// "Notre histoire": the S timeline (drawn at once with reduced motion)
 const story = document.querySelector('.story');
-if (story && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  import('./story.js').then(({ mountStory }) => mountStory(story));
+if (story) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  import('./story.js').then(({ mountStory }) => mountStory(story, { reduced }));
 }
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 

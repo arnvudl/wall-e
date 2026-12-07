@@ -48,6 +48,8 @@
 
   /* strokes and corners */
   --stroke: 1px;
+  --route-color: var(--salmon);            /* the S of "Notre histoire": colour and thickness of the line that draws itself */
+  --route-width: 1.5px;
   --stroke-bold: 2px;                     /* underline of the active tab, outline of the chosen piece */
   --radius: 2px;
   --radius-pill: 999px;                   /* floating menu only */

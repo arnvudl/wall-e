@@ -84,13 +84,23 @@ h3 { font-size: var(--fs-h3); font-weight: var(--fw-medium); line-height: 1.25; 
 .story p { margin: 0 0 var(--s-3); color: var(--text-2); }
 .story .fix { color: var(--text); }
 .story .n { display: block; margin-bottom: var(--s-3); font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--text-3); }
-.story.live { grid-template-columns: minmax(0, 34rem); gap: 0; }
-.story.live article { min-height: 46svh; border-top: 0; opacity: 0.2; transition: opacity var(--dur-3, 0.6s) var(--ease); }
-.story.live article.seen { opacity: 0.4; }
-.story.live article.on { opacity: 1; }
-.story.live .fix { opacity: 0; transform: translateY(var(--s-3)); transition: opacity var(--dur-3, 0.6s) var(--ease), transform var(--dur-3, 0.6s) var(--ease); }
-.story.live article.seen .fix { opacity: 1; transform: none; }
-.story.live article.on .fix { transition-delay: 0.9s; }
+/* the S timeline: one row per step, cards alternate left and right on the outer thirds, the line crosses the middle (src/site/story.js draws it) */
+.story.live { position: relative; display: grid; grid-template-columns: 27% 1fr 27%; grid-auto-rows: minmax(32svh, auto); gap: 0; margin: var(--s-7) var(--gutter) 0; padding: var(--s-7) 0 var(--s-9); }
+.story.live article { position: relative; z-index: 1; align-self: center; border-top: 0; padding-top: 0; opacity: 0; transform: translateY(var(--s-4)); transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
+.story.live article:nth-of-type(odd) { grid-column: 1; }
+.story.live article:nth-of-type(even) { grid-column: 3; }
+.story.live article:nth-of-type(1) { grid-row: 1; } .story.live article:nth-of-type(2) { grid-row: 2; } .story.live article:nth-of-type(3) { grid-row: 3; }
+.story.live article:nth-of-type(4) { grid-row: 4; } .story.live article:nth-of-type(5) { grid-row: 5; } .story.live article:nth-of-type(6) { grid-row: 6; }
+.story.live article.seen { opacity: 1; transform: none; }
+.story.live h3 { font-size: var(--fs-h3); }
+.story.live .fix { opacity: 0; transform: translateY(var(--s-3)); transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
+.story.live article.done .fix { opacity: 1; transform: none; }
+.story svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+.story svg path { fill: none; stroke-linecap: round; }
+.story svg .track { stroke: var(--line); stroke-width: var(--stroke); }
+.story svg .route { stroke: var(--route-color); stroke-width: var(--route-width); }
+.story svg .dot { fill: var(--ink-0); stroke: var(--route-color); stroke-width: var(--route-width); transition: fill var(--dur-2) var(--ease); }
+.story svg .dot.on { fill: var(--route-color); }
 .story .fix::before { content: "Notre réponse · "; font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--salmon); }
 .rule { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-6); list-style: none; margin: var(--s-7) 0 0; padding: 0; counter-reset: step; }
 .rule li { counter-increment: step; padding-top: var(--s-4); border-top: var(--stroke) solid var(--line-strong); color: var(--text-2); }
@@ -226,7 +236,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 }
 
 /* narrow desktop windows only (the site targets 16:9 and 21:9 computer screens; no phone layout) */
-@media (max-width: 1100px) { .story, .rule { grid-template-columns: 1fr 1fr; } .two, .people, .next { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .story:not(.live), .rule { grid-template-columns: 1fr 1fr; } .two, .people, .next { grid-template-columns: 1fr; } }
 
 .render { display: block; width: 100%; height: auto; }
 .note { margin: 0; padding: var(--s-3) var(--s-4); font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text-3); border-top: var(--stroke) solid var(--line); }
@@ -274,4 +284,4 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .pager a { color: var(--text-2); text-decoration: none; }
 .pager a:hover { color: var(--text); }
 @media (max-width: 1100px) { .mods { grid-template-columns: 1fr 1fr; } }
-@media (prefers-reduced-motion: reduce) { .top, .who .portrait { transition: none; } .story.live .fix, .story.live article { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .top, .who .portrait { transition: none; } .story.live .fix, .story.live article, .story svg .dot { transition: none; } }
