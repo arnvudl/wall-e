@@ -33,6 +33,7 @@ renderer.setPixelRatio(ratio);
   const cell = buildCell(theme);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
   let lastT = 0;
+  let camNow = { pos: [0, 0, 0], target: [0, 0, 0] };
   let lost = false;
   let shift = 0;                                                                         // fraction of the width the picture is pushed right (room for text)
   let size = [options.width ?? (canvas.clientWidth || 800), options.height ?? (canvas.clientHeight || 450)];
@@ -62,6 +63,7 @@ renderer.setPixelRatio(ratio);
     const [px, py, pz] = options.view || options.camera === 'cinematic' ? base : [base[0] + k * 1.2, base[1] + k * 1.6, base[2] + k * 2.4];
     camera.position.set(target[0] + (px - target[0]) * f, target[1] + (py - target[1]) * f, target[2] + (pz - target[2]) * f);
     camera.lookAt(target[0], target[1], target[2]);
+    camNow = { pos: [camera.position.x, camera.position.y, camera.position.z], target: [target[0], target[1], target[2]] };
     if (!lost) renderer.render(cell.scene, camera);
     return state;
   }
@@ -86,6 +88,9 @@ renderer.setPixelRatio(ratio);
     },
     render(t) { lastT = t; return draw(t); },
     resize(w, h) { size = [Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h))]; fit(); draw(lastT); },
+    /** Camera override ({pos, target}) or null to give the camera back to the director. */
+    setView(v) { options.view = v; draw(lastT); },
+    cameraNow: () => camNow,
     setShift(fraction) { shift = clampShift(fraction); fit(); draw(lastT); },
     setTheme(name) { theme = themeByName(name); cell.setTheme(theme); draw(lastT); },
     dispose() {

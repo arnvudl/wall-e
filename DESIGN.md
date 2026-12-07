@@ -207,3 +207,15 @@ Inter (texte), Inter Tight 700 (titres), mono système (étiquettes). Titres en 
 
 ### 13.9. Avant livraison
 `npm test`, `npm run build`, puis contrôle visuel de chaque écran à 1440 px et 390 px, clavier, mouvement réduit.
+
+
+### 13.10 Passe « high-end » (lot 8, skill high-end-visual-design)
+
+- Police : Geist et Geist Mono, hébergées dans `public/fonts` (Inter interdite par le skill).
+- Fond noir `#050505`, deux halos rouges flous fixes, grain léger. Rouge `#ef2b2d` seul accent.
+- Navigation : îlot de verre flottant, détaché du haut. Boutons : pilule avec rond-flèche imbriqué. Étiquettes : pastilles.
+- Cadres (schémas, figures, portraits) : double liseré (anneau extérieur + reflet intérieur).
+- Apparition : montée de 54 px avec léger flou, courbe `cubic-bezier(.32,.72,0,1)`.
+- Accueil : une seule scène plein cadre (3D réelle), étiquettes inclinées, sélecteur de vue Ensemble / SO-101 / Romo.
+- Crédibilité : l’équipe (portraits) juste après l’accueil.
+- Médias : tous rendus depuis nos propres modèles et photos ; aucun faux média, les illustrations sont dites illustrations.

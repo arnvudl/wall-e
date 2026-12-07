@@ -1,4 +1,5 @@
 // The page player: calls createPresentation(...).render(t) from one animation loop. Remotion will call it frame by frame instead.
+import { gsap } from 'gsap';
 import { createPresentation, WebGLUnavailable } from '../scene/create.js';
 import { CHAPTERS, CYCLE } from '../scene/timeline.js';
 
@@ -72,5 +73,23 @@ export function mountStage(root, getTheme) {
   document.addEventListener('visibilitychange', wake);
   setPlaying(playing);
   draw();
+  // hero view switcher: the camera glides from where it is to the chosen view; "ensemble" gives it back to the director
+  const viewBtns = [...(root.closest('section')||document).querySelectorAll('[data-view]')];
+  if (viewBtns.length) {
+    const cur = { pos: [0, 0, 0], target: [0, 0, 0] };
+    let tween = null;
+    viewBtns.forEach((b) => b.addEventListener('click', () => {
+      const name = b.dataset.view; const goal = VIEWS[name];
+      viewBtns.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      if (tween) tween.kill();
+      if (!goal) { scene.setView(null); draw(); return; }
+      const from = scene.cameraNow(); cur.pos = [...from.pos]; cur.target = [...from.target];
+      scene.setView(cur);
+      const k = { u: 0 };
+      tween = gsap.to(k, { u: 1, duration: reduced() ? 0 : 1.4, ease: 'power3.inOut', onUpdate: () => {
+        cur.pos = from.pos.map((v, i) => v + (goal.pos[i] - v) * k.u); cur.target = from.target.map((v, i) => v + (goal.target[i] - v) * k.u); scene.setView(cur);
+      } });
+    }));
+  }
   return { setTheme(name) { scene.setTheme(name); }, dispose() { cancelAnimationFrame(raf); scene.dispose(); } };
 }
