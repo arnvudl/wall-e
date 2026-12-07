@@ -363,3 +363,18 @@ section.block{counter-increment:sec}
 .verif-col li::before{content:"";position:absolute;left:0;top:.6em;width:10px;height:10px;border-radius:50%;background:#7ddc9c}
 .verif-col.todo li::before{background:transparent;border:2px solid var(--accent2)}
 @media(max-width:900px){.verif{grid-template-columns:1fr}}
+
+/* technical figures (tools/make-diagrams.py) */
+.dg text{font-family:var(--sans)}
+.dg .bx{fill:#101216;stroke:var(--line);stroke-width:1.5}.dg .bx.hot{stroke:#ef2b2d}.dg .bx.dashed{fill:none;stroke:#8b8f98;stroke-dasharray:6 5}
+.dg .t1{font:600 14px var(--sans);fill:#f2f2ef}.dg .t2{font:12px var(--sans);fill:#b9bcc4}.dg .t2.dim{fill:#9a9ea8}
+.dg .ar{fill:none;stroke:#ef2b2d;stroke-width:2.5}.dg .ah{fill:#ef2b2d}
+.dg .axis,.dg .life{stroke:#3a3d45;stroke-width:2}.dg .life{stroke-dasharray:4 5}
+.dg .bar{fill:none;stroke:#ecebe7;stroke-width:14;stroke-linecap:round}.dg .bar.warm{stroke:#ff6b5e}
+.dg .tick{stroke:#ef2b2d;stroke-width:2;stroke-dasharray:4 4}.dg .merge{fill:rgba(239,43,45,.25);stroke:#ef2b2d}
+.dg .band2{fill:#16181d;stroke:#ef2b2d;stroke-dasharray:4 4}
+.dg .stop{fill:#d8232a;stroke:#fff;stroke-width:3}
+.diagram[data-diagram]{position:relative}
+.diagram .dg-steps{margin:12px 8px 0}
+.diagram .dg-ctl{top:8px;right:8px}
+.dg svg{max-width:880px;margin-inline:auto}

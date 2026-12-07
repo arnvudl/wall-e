@@ -7,6 +7,7 @@
 import { gsap } from 'gsap';
 
 export const MAX_LOOP = 6;
+gsap.ticker.lagSmoothing(0);                                   // a slow frame (heavy 3D on the page) must not stretch a figure's loop
 
 function build(fig) {
   const tl = gsap.timeline({ repeat: -1, repeatDelay: 1.2, defaults: { ease: 'power2.out' }, paused: true });
