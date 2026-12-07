@@ -48,7 +48,7 @@ Les pages **Projet**, **Technique** et **Équipe** restent. Elles reprennent le 
 | 4 formes reconnues par la couleur et la forme | `docs/architecture/02-voir-pieces.md` | vérifié |
 | Boucle de commande à 30 Hz | `docs/architecture/00-carte.md` ligne 33 | vérifié |
 | Aucun taux de réussite mesuré sur le bras | `docs/strategie.md` ligne 29 | vérifié |
-| Mesure du 23/11 : 3 prises sur 17 approches | `docs/historique-idees.md` ligne 18 | vérifié, **à décider** : l'afficher ou non |
+| Mesure du 23/11 : 3 prises sur 17 approches | `docs/historique-idees.md` ligne 18 | vérifié, **non affiché** (décision d'Arnaud) |
 | Jumeau numérique pour tester sans le bras | `docs/architecture/08-tester-sans-bras.md` | à relire avant d'écrire |
 | Le geste de prise est appris (SmolVLA) | `docs/architecture/04-prendre.md`, ADR | à relire avant d'écrire |
 | Un doute arrête, pas de coordonnée inventée | `docs/architecture/` | à relire avant d'écrire |
@@ -65,10 +65,38 @@ Interdit : « autonomie », « adaptation », taux de réussite, applications in
 3. A3 + A5 (décision, jumeau → photo calibré).
 4. A4 (vue éclatée SO-101, pinces V90 alignées sur le bras).
 5. Sections Ingénierie et Validation, puis QA du Notion (clavier, contraste, mouvement réduit, iPad).
+6. Page Technique : 13 schémas dynamiques (§6).
 
 ## 5. Points ouverts
 
-- **Largeur de l'embout V90 : 25 ou 36 mm** ? Arnaud a répondu « v90 » sans la largeur.
+- **Embout monté : V90, 25 mm** (réponse d'Arnaud). Fichiers : `EmboutFixe_V90_25` et `EmboutMobile_V90_25` (STL déjà convertis).
 - **Alignement des pinces** : se fait au lot 4, en posant les pièces sur le repère du lien de la pince du SO-101 puis en vérifiant par superposition avec la photo.
 - **Romo** : les photos servent de référence de couleur et de proportions, pas de géométrie. Le modèle exact demande le STEP MyStäubli. Le bras reste donc approximatif, ce que la page dit.
-- Afficher ou non « 3 prises sur 17 » (§3).
+- Décidé par Arnaud : section Validation **qualitative**, on n'affiche pas « 3 prises sur 17 ».
+
+## 6. « Plus en détail » : la page Technique (les 13 parties A à M, gardées)
+
+Le site **présente avant de vendre**. L'accueil donne l'essentiel ; un bouton **« Plus en détail »** (déjà là sous « Comment ça marche » et dans le menu Technique) mène à la page Technique, qui est l'exposé de l'examen : **les 13 parties A à M restent**, avec leur bloc « En clair ». Seule la partie B a aujourd'hui un schéma. Chaque partie reçoit **un schéma dynamique** (liste fermée, un par partie) :
+
+| Partie | Schéma dynamique |
+|---|---|
+| A De quoi est faite la cellule | plan du dessus : tapis, SO-101, carré d'échange, Romo, caméras apparaissent un à un |
+| B Modèle de caméra | existant : le rayon se trace de la caméra jusqu'au tapis |
+| C Filtres classiques | image → masque → contour → forme et couleur, étape par étape |
+| D Le traducteur | pixel → millimètres sur le tapis → angles du bras |
+| E Démonstrations | enregistrer → nettoyer → couper en épisodes (ligne de temps) |
+| F SmolVLA | démonstrations → affinage → modèle (flux) |
+| G Boucle à 30 Hz | chronogramme : la boucle tourne, le modèle plus lent livre des paquets d'actions |
+| H Fin de prise | approche → fermeture → le calcul décide que c'est fini |
+| I Trajet enregistré | tracé du trajet puis rejeu |
+| J Protocole TCP | échange de messages et machine à états |
+| K L'humain garde la main | page de contrôle et arrêt |
+| L Mesuré / non mesuré | liste qui sépare ce qui est testé de ce qui ne l'est pas, sans chiffre de réussite |
+| M Travaux d'appui | carte des références |
+
+**Comment les faire : en SVG animé avec GSAP, dans la page, pas avec Remotion.**
+- Le site est en Vite + JavaScript : un schéma SVG se déclenche au défilement, se met en pause, respecte le mouvement réduit et reste net à toutes les tailles. Il pèse quelques Ko.
+- Remotion produit des **vidéos** (React, rendu en MP4). Utile si tu veux un fichier vidéo à projeter ou à envoyer, mais plus lourd, non interactif, et il ajoute React au projet. Selon des sites tiers (non vérifié sur le site officiel de Remotion), il est gratuit pour un particulier ; ton Notion demande de vérifier la licence.
+- Les deux se rejoignent : le même découpage image par image peut servir plus tard à exporter une vidéo. Décision à prendre au lot 6, pas avant.
+
+**Garde-fou de périmètre :** chaque schéma = une boucle de 6 secondes au plus, faite avec un même composant, construit après les 5 animations de l'accueil. Les textes des 13 parties ne changent pas de sens.
