@@ -226,3 +226,9 @@ Cette section remplace la passe « verre » du lot 8 : le verre, les halos et le
 ### 13.11 Sections sous l'accueil (lot 10)
 
 Même langage que l'accueil : traits fins, étiquettes `[ 02 ] TEXTE` numérotées par CSS, titres en graisse 500 (plus de gros gras), chiffres en graisse 300 dans une fiche à 4 cases, lignes de constat en tableau à traits fins, cadres sans arrondi avec un angle repère, photos en gris (seuls les repères et le rouge restent en couleur), scène 3D en gris, repère de chapitres en points à droite. Bandeau défilant et mots qui montent supprimés : trop « jouet ».
+
+### 13.12 Gate 1 : remise à plat du style (ADR-007)
+- Variables dans `presentation/src/site/tokens.css` (couleurs, polices, espacements, traits, durées) ; `site.css` réécrite sans couleur propre ni forcing de priorité (testé dans `tests/style.test.js`).
+- Menu flottant en pilule détachée du bord, onglets en texte avec soulignement fin, pas de repère rouge, pas de portrait plein écran (petits portraits sur la page Équipe).
+- Le rouge est réservé à la pièce choisie ou rejetée du schéma « Décider » ; libellés mono en graisse normale.
+- Accueil : mains en points + cadre réservé pour le futur rendu Blender (issu du jumeau) + schéma « Décider ». Les autres sections attendent la validation d'Arnaud.

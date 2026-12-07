@@ -1,0 +1,61 @@
+/* Style variables of the whole site. The only place where a colour, a size, a font or a stroke width is written.
+   site.css uses these variables and nothing else (a test checks it: no hex colour, no !important there). */
+:root {
+  /* colour: near-black surfaces, one white, two greys. Red (--signal) is reserved for the piece the arm chooses or rejects. */
+  --ink-0: #08090a;                       /* page */
+  --ink-1: #0e1012;                       /* raised surface */
+  --ink-2: #15181b;                       /* hover surface */
+  --text: #ecedee;                        /* 16.3:1 on --ink-0 */
+  --text-2: #a4a9af;                      /* 8.0:1 */
+  --text-3: #7e848b;                      /* 5.0:1: smallest labels */
+  --line: rgb(255 255 255 / 0.10);        /* hairline */
+  --line-strong: rgb(255 255 255 / 0.24);
+  --signal: #ef2b2d;                      /* 5.0:1 on --ink-0; also used with a text label, never alone */
+  --scrim: rgb(8 9 10 / 0.72);            /* floating menu background */
+  /* the two halves of the hero drawing (public domain painting, redrawn in dots) */
+  --robot: #c3c9d6;
+  --human: #ffc3a3;
+
+  /* type */
+  --font-sans: Geist, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --fs-label: 0.8125rem;                  /* 13 px mono labels: regular weight, never bold */
+  --fs-body: 1rem;
+  --fs-lead: clamp(1.0625rem, 1.3vw, 1.25rem);
+  --fs-h3: clamp(1.25rem, 1.8vw, 1.5rem);
+  --fs-h2: clamp(1.875rem, 3.6vw, 3.25rem);
+  --fs-h1: clamp(2.5rem, 5.6vw, 5.25rem);
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --track-tight: -0.04em;
+  --track-label: 0.04em;
+
+  /* space (4 px base) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
+  --s-9: 120px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --page: 1200px;
+  --measure: 62ch;
+
+  /* strokes and corners */
+  --stroke: 1px;
+  --stroke-bold: 2px;                     /* underline of the active tab, outline of the chosen piece */
+  --radius: 2px;
+  --radius-pill: 999px;                   /* floating menu only */
+  --target: 44px;                         /* minimum height of anything you can press */
+
+  /* motion: 150 to 250 ms, ease-out */
+  --dur-1: 150ms;
+  --dur-2: 250ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  color-scheme: dark;
+}

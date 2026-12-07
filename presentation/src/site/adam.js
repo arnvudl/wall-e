@@ -30,7 +30,7 @@ export function mountAdam(canvas) {
     w = hero.clientWidth; h = hero.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    pitch = w < 700 ? w / 60 : Math.max(4.5, Math.min(9.5, w / 190));
+    pitch = Math.min(w < 700 ? w / 60 : Math.max(4.5, Math.min(9.5, w / 190)), h / 68);   // the drawing must fit the box it lives in
   }
 
   const ease = (k) => 1 - (1 - k) ** 3;
@@ -40,7 +40,7 @@ export function mountAdam(canvas) {
     const t = (now - t0) / 1000;
     const k = reduced ? 1 : Math.min(1, t / 2.6);
     const open = (1 - ease(k)) * 16 + (reduced ? 0 : Math.sin(t * 0.9) * 0.45);   // columns the hands are still apart; a small breath after
-    const gx = w / 2, gy = h * (w < 900 ? 0.62 : 0.74);
+    const gx = w / 2, gy = h * 0.55;
     const scan = reduced ? -9999 : (((t * 0.16) % 1.5) - 0.25) * w;                // a detection line crosses the picture
     g.clearRect(0, 0, w, h);
 

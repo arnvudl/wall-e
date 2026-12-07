@@ -59,8 +59,8 @@ describe('the three pages', () => {
     expect(html).toContain('Aucun taux de réussite n’est encore mesuré');
   });
 
-  it('the pages that show the scene have a canvas, a caption and a text fallback', () => {
-    for (const f of ['index.html', 'projet.html']) {
+  it('the project page shows the scene with a canvas and a text fallback (home: reserved frame until the render exists)', () => {
+    for (const f of ['projet.html']) {
       const html = read(f);
       expect(html).toContain('data-stage');
       expect(html).toMatch(/<canvas role="img" aria-label="[^"]{20,}"/);
