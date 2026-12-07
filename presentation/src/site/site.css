@@ -45,7 +45,7 @@ p{margin:0 0 16px}.mute{color:var(--mute)}
 /* stage (the 3D scene) */
 .stage{position:relative;background:var(--bg)}
 .stage canvas{display:block;width:100%;height:100%}
-.stage .caption{position:absolute;left:24px;bottom:20px;max-width:min(420px,calc(100% - 48px));padding:12px 16px;background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px)}
+.stage .caption{position:absolute;left:24px;bottom:20px;max-width:min(420px,calc(100% - 48px));padding:12px 16px;background:color-mix(in srgb,var(--bg) 90%,transparent);border:1px solid var(--line);border-radius:10px}
 .stage .caption b{display:block;font-size:16px}.stage .caption span{display:block;font-size:14px;color:var(--mute)}
 .stage .controls{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px)}
 .stage .controls button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--text);font:13px var(--mono);cursor:pointer}
@@ -235,3 +235,8 @@ html[data-theme="dark"] .btn.primary{color:#0a0a0c}
 .card::before{background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--accent2) 14%,transparent),transparent 65%)}
 .progress{background:var(--accent)}
 .replay .bar i{background:var(--accent)}
+
+/* performance: no live blur over animated canvases; isolate the pinned stage so scrolling does not repaint the page */
+.replay-pin{contain:layout paint size}.hero .stage,.replay .stage{contain:strict}
+.stage .controls button{backdrop-filter:none}
+.replay-pin .hud{will-change:auto}

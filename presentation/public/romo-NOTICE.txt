@@ -1,0 +1,3 @@
+romo.glb est dérivé de ros-industrial/staubli_experimental (Apache 2.0, texte joint), maillages du TX2-60 (links 1 à 4) et du TX60 (links 5 et 6).
+Modifications : maillages simplifiés, mis à l'échelle 515/670 pour approcher la portée du TX2-40, limites d'axes du TX2-40.
+APPROXIMATION : ce n'est pas le modèle officiel du TX2-40 (STEP disponible sur le portail MyStäubli).

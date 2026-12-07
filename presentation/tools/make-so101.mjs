@@ -8,7 +8,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 const SRC = resolve(process.argv[2] ?? '../robot_control_data/so101_model_src/SO-ARM100/Simulation/SO101');
 const URDF = join(SRC, 'so101_new_calib.urdf');
 if (!existsSync(URDF)) { console.error(`Source introuvable : ${URDF}\nLe site garde alors le bras simplifié.`); process.exit(1); }
-const TARGET_TRIS = 2500;            // per unique part, then the error bound decides
+const TARGET_TRIS = 1400;            // per unique part, then the error bound decides
 
 const xml = readFileSync(URDF, 'utf8');
 const attr = (s, k) => (s.match(new RegExp(`${k}="([^"]*)"`)) ?? [])[1];

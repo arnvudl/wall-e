@@ -11,7 +11,15 @@ const stages = [];
 if (stageEls.length) {                                                  // the team page has no scene: it never loads Three.js
   import('./player.js').then(({ mountStage }) => stageEls.forEach((el) => stages.push(mountStage(el, theme))));
 }
-if (replayEls.length) import('./replay.js').then(({ mountReplay }) => replayEls.forEach((el) => stages.push(mountReplay(el, theme))));
+// The replay is heavy (its own WebGL context and model): build it only when the visitor is about to reach it.
+if (replayEls.length) {
+  const near = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    near.unobserve(e.target);
+    import('./replay.js').then(({ mountReplay }) => stages.push(mountReplay(e.target, theme)));
+  }), { rootMargin: '900px 0px' });
+  replayEls.forEach((el) => near.observe(el));
+}
 
 // motion: reading progress, reveal on scroll, glow that follows the pointer, counters
 const bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden', 'true'); document.body.prepend(bar);
