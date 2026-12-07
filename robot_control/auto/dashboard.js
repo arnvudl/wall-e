@@ -254,6 +254,7 @@ async function tick(){
     showRecording(s.recording);
     if(s.status==='marche'&&!powerOn)setPower(true);          // the arm is working: the page must not say OFF
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
+    $('unconfirmed').hidden=!(s.unconfirmed>0);$('unconfirmed').textContent=`${s.unconfirmed||0} dépose(s) exécutée(s), à vérifier par la caméra — pas une prise ratée.`;
     $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.manual?'validée opérateur':p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}${!p.conform&&p.shape&&p.observation_id&&p.etat==='attend'?`<button class="validate-piece" data-validate="${p.n}" data-observation="${encodeURIComponent(p.observation_id)}" title="Confirmer cette pièce conforme pour sa prochaine prise, sans démarrer le bras.">Valider conforme</button>`:''}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');
     if(window.WallEUI)window.WallEUI.onState(s);

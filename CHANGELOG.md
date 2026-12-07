@@ -24,6 +24,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07
 
+### Corrigé
+- Compteurs : une dépose non confirmée visuellement ne compte plus comme une prise ratée ; état « à vérifier » séparé, également remis à zéro par le bouton des compteurs.
+
 ### Ajouté
 - **Nouvelle page du mode automatique** (demande d'Arnaud, moodboard Qintara / ChainGPT / ARC), toujours en local :
   thème noir et orange, vues `#/cellule`, `#/journal`, `#/reglages/<groupe>` (cinq sous-pages), `#/romo`, navigation en barre

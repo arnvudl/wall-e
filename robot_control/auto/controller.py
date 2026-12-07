@@ -46,7 +46,7 @@ class AutoController:
         self.ignore_shapes, self.shape_cases = ignore_shapes, shape_cases
         self.live_settings = None        # callable -> the page's live settings (tries per piece)
         self.attempts = Attempts()
-        self.delivered = self.trashed = self.failed = 0
+        self.delivered = self.trashed = self.failed = self.unconfirmed = 0
         self.case_index = 0
         self.retry_target = None
         self.retry_count = 0
@@ -216,13 +216,13 @@ class AutoController:
                                "etat": "abandonnée" if p.number in abandoned else ("en cours" if current and p.number == current.number else "attend")}
                               for p in queue],
                        current=None if current is None else current.number, rejected=getattr(self, "rejected", []),
-                       delivered=self.delivered, trashed=self.trashed, failed=self.failed)
+                       delivered=self.delivered, trashed=self.trashed, failed=self.failed, unconfirmed=self.unconfirmed)
 
     def turn(self) -> str:
         """One decision. Returns "idle" (nothing to take), "ran" or "stopped"."""
         if self.state.take_stats_reset():
-            self.delivered, self.trashed, self.failed = 0, 0, 0
-            self.state.set(delivered=0, trashed=0, failed=0)
+            self.delivered, self.trashed, self.failed, self.unconfirmed = 0, 0, 0, 0
+            self.state.set(delivered=0, trashed=0, failed=0, unconfirmed=0)
             self.state.log("Compteurs remis à zéro : déposées, jetées et échecs.")
         if self.state.take_clear():                         # « Effacer le journal » on the page: set-aside pieces are tried again
             self.attempts = Attempts(self.attempts.maximum)
@@ -254,7 +254,7 @@ class AutoController:
             image = self.source.snapshot()
             self.state.save_view(image, image)
             self.state.set(status="en attente", current=None, queue=[],
-                           delivered=self.delivered, trashed=self.trashed, failed=self.failed)
+                           delivered=self.delivered, trashed=self.trashed, failed=self.failed, unconfirmed=self.unconfirmed)
             return "stopped"
         image, pieces = self.look()
         pieces = self._manual_conformity(pieces)
@@ -360,7 +360,8 @@ class AutoController:
             self.retry_target, self.retry_count = None, 0
             if target.conform and not self._report_delivery(target, case):
                 if self.coordinator is None or not self.coordinator.awaiting():
-                    self.failed += 1
+                    self.unconfirmed += 1
+                    self.state.set(unconfirmed=self.unconfirmed)
                 if self.coordinator is not None:
                     self.coordinator.completed(target, result, False)
                 return "ran"

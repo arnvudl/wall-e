@@ -44,3 +44,5 @@ Pour limiter les calculs, la vision de prise est suspendue pendant la mesure de 
 Une pièce réservée perdue par la vision est recherchée pendant six secondes avant d’être signalée indisponible à Pierre, sans abandonner la session. Le bouton de remise à zéro des compteurs est indépendant du journal et des limites de tentatives.
 
 Un opérateur peut valider une pièce refusée pour sa prochaine prise. L’image et le verdict initial sont gardés comme exemples ; les critères automatiques ne changent pas et aucun réentraînement ne se déclenche.
+
+Les prises ratées et les déposes non confirmées par la caméra sont comptées séparément : un trajet terminé avec une mesure refusée est « à vérifier », pas un échec de prise.

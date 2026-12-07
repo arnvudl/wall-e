@@ -578,3 +578,7 @@ et ne force ni portée, ni nombre d’essais, ni réservation Romo. Ces exemples
 aucun apprentissage en ligne ou entraînement SmolVLA n’est ajouté. Tests sans matériel seulement.
 
 La validation de la prise est également portée au contrôle de sa dépose hors Romo : la conformité manuelle dispense seulement de rejuger le même verdict, jamais de retrouver une unique pièce de la bonne forme dans la case. L’événement conserve `operator_validated`.
+
+### Compteurs de prise et de confirmation (7 décembre)
+
+Quand le runner réussit mais `_report_delivery` refuse la confirmation hors attente Romo, `AutoController` incrémente `unconfirmed`, sans incrémenter `failed`. L’interface affiche « prises ratées » et une indication séparée des déposes à vérifier. `delivered` conserve son sens de dépose confirmée. Aucune mesure, coordonnée ou confirmation Romo n’est inventée. Les quatre compteurs sont réinitialisés ensemble. Régression testée sur une dépose exécutée mais non reconnue par la caméra.

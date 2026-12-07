@@ -122,7 +122,7 @@ class AutoState:
         self.keep_lines = keep_lines
         self.journal = Journal()
         self.data = {"status": "arrêté", "message": "En attente.", "queue": [], "current": None,
-                     "delivered": 0, "trashed": 0, "failed": 0, "log": [], "updated": 0.0, "mode": ""}
+                     "delivered": 0, "trashed": 0, "failed": 0, "unconfirmed": 0, "log": [], "updated": 0.0, "mode": ""}
 
     @property
     def state_file(self) -> Path:

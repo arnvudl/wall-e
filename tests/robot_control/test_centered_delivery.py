@@ -102,6 +102,8 @@ def test_real_controller_stops_for_occupied_cell_or_unconfirmed_deposit(tmp_path
     loop.turn()
     assert not state.data['last_delivery']['measurement_valid']
     assert not state.wants_to_run() and loop.delivered==0
+    assert loop.failed == 0 and loop.unconfirmed == 1
+    assert state.data['unconfirmed'] == 1
 
 
 def test_camera_report_uses_geometric_centroid_not_the_mean_of_contour_samples():
