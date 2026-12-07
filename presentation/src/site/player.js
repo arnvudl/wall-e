@@ -2,6 +2,8 @@
 import { createPresentation, WebGLUnavailable } from '../scene/create.js';
 import { CHAPTERS, CYCLE } from '../scene/timeline.js';
 
+// Close-up views for checking the models: projet.html?vue=so101 (not linked from the pages).
+const VIEWS = { so101: { target: [0, 1.0, 1.2], pos: [6.5, 5.0, 9.5] }, romo: { target: [4.4, 1.2, 3.6], pos: [8.2, 4.6, 8.4] } };
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function mountStage(root, getTheme) {
@@ -13,7 +15,7 @@ export function mountStage(root, getTheme) {
 
   let scene;
   try {
-    scene = createPresentation(canvas, { theme: getTheme(), pixelRatio: window.devicePixelRatio, width: canvas.clientWidth || 800, height: canvas.clientHeight || 450 });
+    scene = createPresentation(canvas, { theme: getTheme(), view: VIEWS[new URLSearchParams(location.search).get('vue')], pixelRatio: window.devicePixelRatio, width: canvas.clientWidth || 800, height: canvas.clientHeight || 450 });
   } catch (error) {
     if (!(error instanceof WebGLUnavailable)) throw error;
     root.classList.add('no-webgl');

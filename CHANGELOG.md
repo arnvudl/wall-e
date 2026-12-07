@@ -6,6 +6,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07 (site de présentation)
 
+- **Vrai SO-101 en 3D** : `presentation/tools/make-so101.mjs` convertit l'URDF + STL de SO-ARM100 (Apache-2.0, licence jointe) en `public/so101.glb` (≈ 375 Ko, maillages simplifiés, un nœud par articulation) et en table d'articulations `src/scene/so101-chain.js`. Le bras suit sa vraie chaîne (cinématique inverse numérique, outil vers le bas, limites respectées). Si le fichier manque, le bras simplifié reste. Pince **standard** : les pinces agrandies ne sont pas modélisées (fichiers à fournir). Romo (Stäubli) reste simplifié. Poses de repos et hauteurs de survol du SO-101 abaissées pour rester atteignables par le vrai bras. Vue rapprochée de contrôle : `projet.html?vue=so101`.
+
 ### Ajouté
 - **Site de présentation** dans `presentation/` (Vite + Three.js, hors du programme du bras) : trois pages, **Accueil** (la chaîne
   présentée comme une solution), **Projet** (contexte, étapes, matériel, sécurité, état d'avancement) et **Équipe** (Arnaud et Tim,

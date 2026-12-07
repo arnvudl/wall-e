@@ -25,7 +25,7 @@ export const conformOf = (n) => n % 5 !== 4;                 // one piece in fiv
 const pt = (t, p) => ({ t, p });
 const val = (t, v) => ({ t, v });
 
-export const SO101_REST = Object.freeze([-0.1, 1.5, 1.5]);
+export const SO101_REST = Object.freeze([1.0, 0.65, 1.35]);
 export const ROMO_REST = Object.freeze([4.9, 1.7, 4.9]);
 
 /** SO-101 gripper-tip path, in seconds since the piece reached the pick point's loop start. */
@@ -33,9 +33,9 @@ export function so101Path(conform) {
   const dest = conform ? CELL : TRASH;
   const low = conform ? 0.34 : 0.9;
   return [
-    pt(3.0, SO101_REST), pt(4.4, [PICK_X, 1.0, 0]), pt(5.0, [PICK_X, 0.07, 0]), pt(5.4, [PICK_X, 0.07, 0]),
-    pt(6.0, [PICK_X, 1.0, 0]), pt(7.6, [dest[0], 1.0, dest[2]]), pt(8.2, [dest[0], low, dest[2]]), pt(8.5, [dest[0], low, dest[2]]),
-    pt(9.1, [dest[0], 1.0, dest[2]]), pt(10.5, SO101_REST),
+    pt(3.0, SO101_REST), pt(4.4, [PICK_X, 0.65, 0]), pt(5.0, [PICK_X, 0.07, 0]), pt(5.4, [PICK_X, 0.07, 0]),
+    pt(6.0, [PICK_X, 0.65, 0]), pt(7.6, [dest[0], 0.65, dest[2]]), pt(8.2, [dest[0], low, dest[2]]), pt(8.5, [dest[0], low, dest[2]]),
+    pt(9.1, [dest[0], 0.65, dest[2]]), pt(10.5, SO101_REST),
   ];
 }
 export const so101Grip = [val(0, 1), val(5.0, 1), val(5.4, 0.35), val(8.2, 0.35), val(8.5, 1)];

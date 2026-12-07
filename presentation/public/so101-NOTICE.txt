@@ -1,0 +1,3 @@
+so101.glb est dérivé du projet SO-ARM100 (TheRobotStudio / HuggingFace, licence Apache 2.0, texte joint).
+Modifications : maillages STL simplifiés et réunis dans un fichier glTF binaire, arbre articulaire repris de so101_new_calib.urdf.
+Les pinces agrandies de notre matériel ne sont pas dans ce modèle : c'est la pince standard.

@@ -117,6 +117,7 @@ export function buildCell(theme) {
   mat('floor', theme.floor, { roughness: 0.95, metalness: 0 });
   mat('rail', theme.rail); mat('bin', theme.bin); mat('cell', theme.cell, { roughness: 0.8 });
   mat('so101', theme.arm); mat('so101Dark', theme.armDark); mat('so101Jaw', theme.jaw, { roughness: 0.4 });
+  for (const [k, c] of [['realBody', theme.arm], ['realDark', theme.armDark], ['realJaw', theme.jaw]]) mat(k, c, { flatShading: true });
   mat('romo', theme.romo); mat('romoDark', theme.romoDark); mat('romoJaw', theme.armDark);
   mat('accent', theme.accent, { emissive: theme.accent, emissiveIntensity: 0.6 });
   mat('eye', theme.eye, { emissive: theme.eye, emissiveIntensity: 1.2 });
@@ -166,6 +167,7 @@ export function buildCell(theme) {
   const so = makeArm(SO101, { body: mats.so101, dark: mats.so101Dark, jaw: mats.so101Jaw }, { thick: 1, jawLen: 0.5, jawW: 1.15 });   // enlarged jaws, like the real printed ones
   const romo = makeArm(ROMO, { body: mats.romo, dark: mats.romoDark, jaw: mats.romoJaw }, { thick: 1.15, jawLen: 0.5, jawW: 1.3 });
   scene.add(so.root, romo.root);
+  let real = null;                                                       // the real SO-101 replaces the simplified one once loaded
 
   // pieces
   const pools = {};
@@ -214,7 +216,8 @@ export function buildCell(theme) {
         m.visible = true; m.position.set(p.pos[0], p.pos[1], p.pos[2]); m.rotation.y = p.rotY; m.scale.setScalar(p.scale);
         m.material.color.set(p.conform ? KIND_COLOR[p.kind] : tmp.set(KIND_COLOR[p.kind]).lerp(new THREE.Color('#222'), 0.35));
       }
-      so.update(state.so101); romo.update(state.romo);
+      if (real) real.update(state.so101); else so.update(state.so101);
+      romo.update(state.romo);
       const s = state.scan;
       scanMat.opacity = s.opacity * 0.55; sweepMat.opacity = s.opacity * (s.sweep > 0 && s.sweep < 1 ? 0.9 : 0);
       sweep.position.x = -zoneW / 2 + zoneW * s.sweep;
@@ -226,10 +229,12 @@ export function buildCell(theme) {
       label.material.opacity = s.label ? s.opacity : 0;
       void frameMats;
     },
+    realMaterials: () => ({ body: mats.realBody, dark: mats.realDark, jaw: mats.realJaw }),
+    useRealSo101(ctrl) { real = ctrl; scene.remove(so.root); scene.add(ctrl.root); },
     setTheme(t) {
       scene.background.set(t.bg); scene.fog.color.set(t.bg);
       const set = (key, c) => mats[key].color.set(c);
-      set('floor', t.floor); set('rail', t.rail); set('bin', t.bin); set('cell', t.cell); set('so101', t.arm); set('so101Dark', t.armDark); set('so101Jaw', t.jaw);
+      set('floor', t.floor); set('rail', t.rail); set('bin', t.bin); set('cell', t.cell); set('so101', t.arm); set('so101Dark', t.armDark); set('so101Jaw', t.jaw); set('realBody', t.arm); set('realDark', t.armDark); set('realJaw', t.jaw);
       set('romo', t.romo); set('romoDark', t.romoDark); set('romoJaw', t.armDark); set('pole', t.rail);
       mats.accent.color.set(t.accent); mats.accent.emissive.set(t.accent); mats.eye.color.set(t.eye); mats.eye.emissive.set(t.eye);
       grid.material.color.set(t.grid); scanMat.color.set(t.eye); sweepMat.color.set(t.eye); cone.material.color.set(t.eye); rim.color.set(t.accent);
