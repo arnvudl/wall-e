@@ -352,3 +352,14 @@ section.block{counter-increment:sec}
 .note{margin-top:16px;color:var(--mute);font-size:13px}
 .pince.no-webgl .pince-view::after{content:"La 3D n’est pas disponible sur cet appareil.";position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
 @media(max-width:900px){.pince{grid-template-columns:1fr}}
+
+/* validation */
+.verif{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:36px}
+.verif-col{padding:24px 26px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.verif-col h3{margin:0 0 14px;font:600 13px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.verif-col.ok h3{color:#7ddc9c}.verif-col.todo h3{color:var(--accent2)}
+.verif-col ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.verif-col li{position:relative;padding-left:22px;color:var(--text);font-size:16px;line-height:1.5}
+.verif-col li::before{content:"";position:absolute;left:0;top:.6em;width:10px;height:10px;border-radius:50%;background:#7ddc9c}
+.verif-col.todo li::before{background:transparent;border:2px solid var(--accent2)}
+@media(max-width:900px){.verif{grid-template-columns:1fr}}
