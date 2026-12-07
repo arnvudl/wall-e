@@ -13,6 +13,12 @@ from robot_control.target.conformity import PIECE_TOP_Z, contour_features
 
 
 def _top_face(image, body):
+    hsv=cv2.cvtColor(image,cv2.COLOR_BGR2HSV)
+    green=(hsv[:,:,0]>42)&(hsv[:,:,0]<110)&(hsv[:,:,1]>60)
+    if float(np.mean(green[body>0]))>.75:
+        # Green foreground is already selected by saturation/contrast against a
+        # grid-free background. A second brightness split would cut off star tips.
+        return body
     lab=cv2.cvtColor(image,cv2.COLOR_BGR2LAB).astype(float)
     samples=lab[body>0]
     split=float(np.mean(np.percentile(samples[:,0],[10,90])))
@@ -121,10 +127,13 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
     empty_hsv=cv2.cvtColor(empty_rgb,cv2.COLOR_RGB2HSV)
     chroma=rgb/np.maximum(rgb.sum(2,keepdims=True),1)
     background=empty/np.maximum(empty.sum(2,keepdims=True),1)
-    changed=np.linalg.norm(chroma-background,axis=2)>.10
+    chroma_change=np.linalg.norm(chroma-background,axis=2)
+    changed=chroma_change>.10
     warm=((hsv[:,:,0]<=42)|(hsv[:,:,0]>=168))&(hsv[:,:,1]>35)&(hsv[:,:,2]>45)
-    green=(hsv[:,:,0]>42)&(hsv[:,:,0]<110)&(hsv[:,:,1]>60)&(hsv[:,:,2]>1.08*empty_hsv[:,:,2])
-    mask=(changed&(warm|green)).astype(np.uint8)
+    background_v=cv2.medianBlur(empty_hsv[:,:,2],7)
+    background_s=cv2.medianBlur(empty_hsv[:,:,1],7)
+    green=(hsv[:,:,0]>42)&(hsv[:,:,0]<110)&(hsv[:,:,1]>60)&(hsv[:,:,1]>1.2*background_s)&(hsv[:,:,2]>.75*background_v)
+    mask=((changed&warm)|((chroma_change>.07)&green)).astype(np.uint8)
     origin=np.asarray(origin_mm,float)
     low,high=(origin-5)/1000,(origin+105)/1000
     square=np.array([[low[0],low[1]],[high[0],low[1]],[high[0],high[1]],[low[0],high[1]]])

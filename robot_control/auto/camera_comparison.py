@@ -107,18 +107,23 @@ def measure_dji(shape, folder, config):
     layout = {int(k):v for k,v in config['layout'].items()}
     camera_for_picture=None
     detector=None
+    registration=None
     cropped=[image[y0:y1,x0:x1] for image in images]
     if config.get('mode')=='fixed_square':
-        from robot_control.auto.dji_fixed_square import fixed_batch_camera
+        from robot_control.auto.dji_fixed_square import register_fixed_batch
         from robot_control.auto.dji_measure import detect_dji_pieces
         if not np.allclose(config['origin_mat_mm'],camera_pose.load_origin(),atol=.01,rtol=0):
             raise ValueError('Origine Romo modifiée depuis la préparation DJI fixe.')
-        checked_camera=fixed_batch_camera(cropped,config)
-        camera_for_picture=lambda image:checked_camera
+        cropped,registration=register_fixed_batch(cropped,config)
+        # The occupied piece can hide the tape. Its geometry was established at
+        # empty-scene preparation; every current fiducial is checked by registration.
+        camera_for_picture=lambda image:nominal
         detector=detect_dji_pieces
     result=measure_images(shape, cropped,
                           cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector)
     result['detector']='geometry_topface_v1' if detector else 'colour_baseline'
+    if registration is not None:
+        result['registration']=registration
     return result
 
 
@@ -179,11 +184,39 @@ def compare_poses(top, dji, shape):
             'distance_mm':round(float(np.linalg.norm(delta)),3), 'angle_delta_deg':angle}
 
 
+def hybrid_proposal(top,dji,shape):
+    """Shadow-only selection of validated sources, never an average or a network command."""
+    result={'valid':False,'sent_to_romo':False,'reason':'position DJI non confirmée'}
+    if not (dji.get('position_ok') or dji.get('ok')):
+        return result
+    delta=compare_positions(top,dji)
+    if delta is not None and delta['distance_mm']>3:
+        return {**result,'reason':f"positions en désaccord de {delta['distance_mm']:.2f} mm (maximum 3)"}
+    poses=compare_poses(top,dji,shape)
+    if poses and poses['angle_delta_deg'] is not None and poses['angle_delta_deg']>5:
+        return {**result,'reason':f"angles en désaccord de {poses['angle_delta_deg']:.1f}° (maximum 5)"}
+    position_source='dessus' if top.get('position_ok') or top.get('ok') else 'dji'
+    position=top if position_source=='dessus' else dji
+    xy=position['position_mm'] if position.get('position_ok') else position['pose'][:2]
+    if shape=='circle':
+        angle,angle_source=0,'sans orientation'
+    elif dji.get('ok'):
+        angle,angle_source=dji['pose'][2],'dji'
+    elif top.get('ok'):
+        angle,angle_source=top['pose'][2],'dessus'
+    else:
+        return {**result,'reason':'orientation absente sur les deux caméras'}
+    return {**result,'valid':True,'reason':'proposition de test, aucun pilotage',
+            'pose':[round(xy[0]),round(xy[1]),angle],'position_mm':list(xy),
+            'position_source':position_source,'angle_source':angle_source}
+
+
 def summarize(events):
     pairs = [e['delta'] for e in events if e.get('delta') is not None]
     positions=[e.get('position_delta') or e.get('delta') for e in events if e.get('position_delta') or e.get('delta')]
     return {'total':len(events), 'camera_attempts':sum(e.get('attempted',True) for e in events),
             'not_acquired':sum(not e.get('attempted',True) for e in events), 'top_success':sum(bool(e['top'].get('ok')) for e in events),
+            'hybrid_proposals':sum(bool(e.get('hybrid',{}).get('valid')) for e in events),
             'dji_success':sum(bool(e['dji'].get('ok')) for e in events), 'paired':len(pairs),
             'top_detected':sum(e['top'].get('detected_frames',0)==camera_pose.PICTURES for e in events),
             'dji_detected':sum(e['dji'].get('detected_frames',0)==camera_pose.PICTURES for e in events),
@@ -238,6 +271,7 @@ class Comparison:
             event['top']=event['dji']={'ok':False,'reason':'Mesure non lancée : repos mesuré continu non confirmé après 5 s. Vérifiez le bras ; aucune caméra testée.'}
         event['delta'] = compare_poses(event['top'],event['dji'],shape)
         event['position_delta'] = compare_positions(event['top'],event['dji'])
+        event['hybrid'] = hybrid_proposal(event['top'],event['dji'],shape)
         self.events.append(event)
         with (self.folder/'results.jsonl').open('a',encoding='utf-8') as stream:
             stream.write(json.dumps(event,ensure_ascii=False)+'\n')
@@ -274,6 +308,11 @@ def for_session(config_file, bridge, state):
     def after_drop(target,case):
         state.log('Comparatif DJI : attente du repos (5 s max) + stabilisation 1 s, deux lots frais ; aucun envoi à Pierre.')
         result = comparison.run(target.shape,case)
+        registration=result['dji'].get('registration')
+        if registration:
+            dx,dy=registration['translation_px']
+            state.log(f'Recalage DJI : translation observée X={dx:+.2f}, Y={dy:+.2f} px, '
+                      'compensée sur les images ; calibration et coordonnées théoriques inchangées.')
         for key,label in [('top','Dessus'),('dji','DJI')]:
             measure = result[key]
             if measure['ok']:
@@ -286,12 +325,19 @@ def for_session(config_file, bridge, state):
         if result['position_delta']:
             delta=result['position_delta']
             state.log(f"Comparatif positions : DJI − Dessus, ΔX={delta['dx_mm']:+.1f} mm, ΔY={delta['dy_mm']:+.1f} mm ; distance={delta['distance_mm']:.1f} mm.")
+        hybrid=result['hybrid']
+        if hybrid['valid']:
+            x,y,angle=hybrid['pose']
+            state.log(f"Proposition combinée (test, sans envoi) : X={x}, Y={y} mm, angle={angle}° ; "
+                      f"position={hybrid['position_source']}, angle={hybrid['angle_source']}.")
+        else:
+            state.log(f"Proposition combinée non disponible : {hybrid['reason']}.")
         if result['delta']:
             delta=result['delta']
             state.log(f"Comparatif : écart XY={delta['distance_mm']:.1f} mm ; angle={delta['angle_delta_deg']}°. Accord entre caméras, précision absolue non validée.")
         total=comparison.summary()
         state.set(camera_comparison={**total,'last':result,'folder':str(session)})
-        state.log(f"Bilan comparatif : mesures complètes dessus {total['top_success']}/{total['camera_attempts']}, DJI {total['dji_success']}/{total['camera_attempts']}, positions comparables {total['position_pairs']}, angles comparables {total['paired']}, non acquis {total['not_acquired']}. Pause : retirez la pièce avant le prochain essai.")
+        state.log(f"Bilan comparatif : mesures complètes dessus {total['top_success']}/{total['camera_attempts']}, DJI {total['dji_success']}/{total['camera_attempts']}, propositions combinées {total['hybrid_proposals']}/{total['camera_attempts']}, positions comparables {total['position_pairs']}, angles comparables {total['paired']}, non acquis {total['not_acquired']}. Pause : retirez la pièce avant le prochain essai.")
     return after_drop
 
 

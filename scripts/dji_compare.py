@@ -30,14 +30,25 @@ def main():
     replay.add_argument('config',type=Path)
     replay.add_argument('folders',type=Path,nargs='+')
     replay.add_argument('--shape',choices=['triangle','circle','hexagon','star'],default='triangle')
+    save=commands.add_parser('save-reference',help='conserver la photo de recalage associée à la calibration, sans caméra')
+    save.add_argument('config',type=Path)
+    align=commands.add_parser('align',help='DJI seule : guides superposés pour retrouver sa position')
+    align.add_argument('config',type=Path)
     args=parser.parse_args()
+    if args.command=='save-reference':
+        from robot_control.auto.dji_alignment import save_reference
+        print(save_reference(args.config))
+        return 0
+    if args.command=='align':
+        from robot_control.auto.dji_alignment import run_guide
+        return run_guide(args.config)
     if args.command=='report':
         events=[json.loads(line) for line in (args.folder/'results.jsonl').read_text(encoding='utf-8').splitlines() if line.strip()]
         print(json.dumps(summarize(events),indent=2,ensure_ascii=False))
         return 0
     if args.command=='replay':
         from robot_control.auto.camera_comparison import measure_images
-        from robot_control.auto.dji_fixed_square import fixed_batch_camera
+        from robot_control.auto.dji_fixed_square import register_fixed_batch
         from robot_control.auto.dji_measure import detect_dji_pieces
         from robot_control.twin.camera import Camera
         config=json.loads(args.config.read_text(encoding='utf-8'))
@@ -55,9 +66,11 @@ def main():
             images=[p[y0:y1,x0:x1] for p in raw]
             def measure(detector):
                 try:
-                    checked=fixed_batch_camera(images,config)
-                    return measure_images(args.shape,images,empty,nominal,layout,
-                                          lambda image:checked,detector)
+                    aligned,registration=register_fixed_batch(images,config)
+                    result=measure_images(args.shape,aligned,empty,nominal,layout,
+                                          lambda image:nominal,detector)
+                    result['registration']=registration
+                    return result
                 except Exception as error:
                     return {'ok':False,'reason':str(error)}
             results.append({'folder':str(folder),'baseline':measure(None),'geometry':measure(detect_dji_pieces)})

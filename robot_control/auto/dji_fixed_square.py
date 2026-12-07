@@ -163,3 +163,40 @@ def fixed_batch_camera(images,config):
         corners.append(find_square(image,config['square_pixels']))
     _check_square(np.median(corners,axis=0),config)
     return nominal
+
+
+def register_fixed_batch(images,config):
+    """Compensate a small stable image translation measured solely on the fiducial.
+
+    Raw captures and calibration remain untouched. Rotation/zoom/deformation or motion
+    during acquisition refuse the batch; this is not a new calibration or a coordinate offset.
+    """
+    if len(images)!=7:
+        raise MeasureRefused('Sept images sont nécessaires pour recaler la DJI.')
+    nominal=Camera.from_dict(config['camera'])
+    anchor=config['anchor_id'];reference=np.asarray(config['anchor_pixels'],float)
+    shifts=[];deformations=[]
+    for image in images:
+        if (image.shape[1],image.shape[0])!=(nominal.width,nominal.height):
+            raise MeasureRefused('Résolution DJI modifiée depuis la préparation.')
+        observed=detect_markers(image)
+        if anchor not in observed:
+            raise MeasureRefused(f'Repère ArUco {anchor} masqué : recalage DJI impossible.')
+        delta=np.asarray(observed[anchor],float)-reference
+        shift=np.median(delta,axis=0)
+        shifts.append(shift)
+        deformations.append(float(np.linalg.norm(delta-shift,axis=1).max()))
+    shift=np.median(shifts,axis=0)
+    magnitude=float(np.linalg.norm(shift))
+    variation=float(np.linalg.norm(np.asarray(shifts)-shift,axis=1).max())
+    deformation=max(deformations)
+    if variation>.75:
+        raise MeasureRefused(f'DJI instable pendant les images : variation de translation {variation:.2f} px.')
+    if magnitude>6 or deformation>1:
+        raise MeasureRefused(f'Recalage DJI refusé : translation {magnitude:.2f} px (maximum 6), '
+                             f'déformation {deformation:.2f} px (maximum 1). Replacer la caméra avec le guide.')
+    matrix=np.array([[1.,0.,-shift[0]],[0.,1.,-shift[1]]],np.float32)
+    aligned=[cv2.warpAffine(image,matrix,(nominal.width,nominal.height),flags=cv2.INTER_LINEAR,
+                            borderMode=cv2.BORDER_CONSTANT) for image in images]
+    return aligned,{'translation_px':np.round(shift,3).tolist(),'magnitude_px':round(magnitude,3),
+                    'variation_px':round(variation,3),'deformation_px':round(deformation,3)}

@@ -746,3 +746,48 @@ hexagone et pas de paire angulaire orientée valide dans cette session. Le Y est
 même sens, mais varie selon la pose/forme : pas de compensation automatique déduite de trois paires.
 La précision absolue reste à contrôler avec des positions mesurées ; le 4/4 après ajustement sur
 ces mêmes images est un résultat de rejeu, à confirmer sur de nouvelles acquisitions.
+
+
+### Recalage borné et exploitation complémentaire des caméras (7 décembre)
+
+La série suivante refusait les quatre lots avant reconnaissance : translation ArUco médiane
+3,05 à 3,16 px, déformation seulement 0,29 à 0,38 px, stable pendant chaque lot. Un seuil de rejet
+seul rendait le pipeline sensible aux petites translations. `register_fixed_batch` compense désormais
+la translation observée (médiane des quatre coins sur sept images), par transformation inverse sur
+les images de calcul seulement. Translation maximale 6 px, déformation du marqueur maximale 1 px,
+variation inter-images maximale 0,75 px. Les captures originales, le modèle optique, le repère et
+les trajets restent intacts ; la translation est journalisée. Pour cette vue quasi fixe, la différence
+de parallaxe entre marqueur sur tapis et face de pièce peut encore produire une petite erreur :
+ce recalage n’est pas une garantie métrologique et doit être confirmé sur positions connues.
+
+Une photo du cercle montre qu’il masque le ruban : chercher un trou blanc quadrilatéral complet
+après dépose était une mauvaise condition d’acquisition. Le carré reste utilisé à vide pour
+calibrer et guider, pas pour bloquer la mesure occupée. Les sept lectures du marqueur contrôlent
+le recalage. Sur le vert, les ratios sont calculés par rapport à une médiane du fond (filtre 7 px)
+pour ne pas découper l’étoile avec les lignes jaunes brillantes ; la géométrie conserve la décision
+de forme. Régressions sur étoile à faible contraste et grille, déplacement fort, dérive pendant
+le lot, ruban occupé et absence de modification de la calibration.
+
+Sur les huit lots conservés (deux séries de quatre formes), le rejeu corrigé donne 8/8 DJI.
+Cinq paires XY sont disponibles : distances 2,338 / 0,971 / 2,447 / 0,470 / 2,046 mm. Les propositions
+combinées de test sont 8/8 : cinq positions natives et trois positions DJI en repli ; orientation
+DJI lorsque nécessaire. Ce résultat porte sur des données de développement et ne remplace pas
+une nouvelle campagne indépendante ni un contrôle à la règle/au rapporteur.
+
+`hybrid_proposal` ne moyenne pas les coordonnées. Il exige une position DJI confirmée, choisit la
+position native lorsqu’elle existe et concorde à 3 mm, puis l’angle DJI (ou natif si seul valide).
+Un désaccord angulaire > 5° modulo 60/72° selon la forme bloque la proposition ; triangle modulo
+360°, cercle sans orientation. Le résultat est limité au journal du comparatif, sans connexion
+Romo et sans modification du mode normal de production. Une ROI native guidée par la DJI n’est
+pas implémentée à ce stade : la sélection des mesures existantes évite de relancer inutilement la vision.
+
+### Référence DJI de remise en place
+
+`auto/dji_alignment.py` réutilise ORB/RANSAC et les contours de `vision/camera_alignment.py` sur
+la zone du tapis proche du carré et du marqueur. La référence copiée provient de la photo vide
+exacte de l’étalonnage, et non d’un nouveau cadrage légèrement décalé. Metadata : source, empreinte,
+profil, hauteur, recadrage et réglages à conserver. `dji_compare.py align CONFIG` ouvre la seule
+DJI avec contours magenta/mélange/direct, écarts dx/dy/rotation/échelle et contrôle du repère.
+Vert : ≤ 2 px, ≤ 0,4°, ≤ 1 % et garde métrique valide. Aucune sauvegarde de nouvelle calibration
+n’est proposée par le guide. La référence et un aperçu ont été enregistrés et inspectés ; le
+recalage manuel réel du lendemain reste à vérifier par les opérateurs.

@@ -6,6 +6,13 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07 — comparatif DJI
 
+### Ajouté
+- Référence DJI de remise en place et guide caméra seul `dji_compare.py align CONFIG` : photo calibrée, contours superposés, écarts et contrôle strict, sans moteurs. Proposition combinée de test : X/Y natifs quand valides, angle DJI et repli explicite, sans moyenne ni envoi à Pierre.
+
+### Corrigé
+- Petites translations DJI compensées explicitement sur le marqueur, avec bornes de déplacement/déformation/stabilité et captures originales conservées. Le ruban masqué après dépôt ne bloque plus la mesure ; extraction du vert robuste à la grille. Rejeu des huit lots : 8/8 DJI, cinq écarts XY entre 0,47 et 2,45 mm ; série neuve de dix cas et précision absolue restant à confirmer.
+
+
 ### Corrigé
 - Cercle DJI : reconnaissance ronde robuste aux points saillants et à une légère projection elliptique, sans changer le centre métrique ; distinction hexagone conservée. Contrôle du ruban agrégé sur sept images, tous les marqueurs toujours contrôlés. Rejeu des quatre formes : 4/4 DJI après correction contre 3/4 avant ; dessus 1/4. Trois écarts XY 2,18 à 4,21 mm, précision absolue et nouvelle acquisition encore à vérifier.
 

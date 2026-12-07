@@ -102,3 +102,31 @@ def test_fixed_batch_refuses_coherent_tape_motion(monkeypatch):
     monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,p:expected+6)
     with pytest.raises(MeasureRefused,match='déplacé'):
         fixed_batch_camera([np.zeros((1080,608,3),np.uint8)]*7,config)
+
+
+def test_small_measured_translation_is_registered_without_changing_calibration(monkeypatch):
+    from robot_control.auto.dji_fixed_square import register_fixed_batch
+    original,layout,square,observed=geometry();config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist()}
+    image=np.zeros((1080,608,3),np.uint8);image[102,103]=255
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda im:{1:observed[1]+[3.,2.]})
+    aligned,info=register_fixed_batch([image]*7,config)
+    assert np.min(aligned[0][100,100])>240 and np.min(image[102,103])==255
+    assert info['translation_px']==pytest.approx([3.,2.])
+    assert config['anchor_pixels']==observed[1].tolist()
+
+
+def test_registration_refuses_a_large_camera_move(monkeypatch):
+    from robot_control.auto.dji_fixed_square import register_fixed_batch
+    original,layout,square,observed=geometry();config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist()}
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda im:{1:observed[1]+[8.,0.]})
+    with pytest.raises(MeasureRefused,match='translation'):
+        register_fixed_batch([np.zeros((1080,608,3),np.uint8)]*7,config)
+
+
+def test_registration_refuses_motion_during_the_batch(monkeypatch):
+    from robot_control.auto.dji_fixed_square import register_fixed_batch
+    original,layout,square,observed=geometry();config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist()}
+    found=iter([{1:observed[1]+[shift,0.]} for shift in [0,0,3,3,3,3,3]])
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda im:next(found))
+    with pytest.raises(MeasureRefused,match='pendant'):
+        register_fixed_batch([np.zeros((1080,608,3),np.uint8)]*7,config)

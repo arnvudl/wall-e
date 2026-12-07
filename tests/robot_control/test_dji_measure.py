@@ -112,3 +112,16 @@ def test_a_single_boundary_spike_does_not_turn_circle_into_unknown():
     radius=np.full(100,15.);radius[3]=18.
     points=radius[:,None]*np.c_[np.cos(t),np.sin(t)]
     assert _round_shape(points,contour_features(points))[0]=='circle'
+
+
+def test_green_star_is_not_cut_by_bright_background_grid_lines():
+    image,empty,camera=scene([('star',[.49,-.13],0)])
+    rgb=cv2.cvtColor(image,cv2.COLOR_BGR2RGB);foreground=np.any(rgb!=empty,axis=2)
+    green=foreground&(rgb[:,:,1]>rgb[:,:,0])&(rgb[:,:,1]>rgb[:,:,2])
+    rgb[green]=[17,102,68]
+    grid=empty.copy()
+    for x in range(0,grid.shape[1],14):cv2.line(grid,(x,0),(x,grid.shape[0]-1),(245,210,90),4)
+    rgb[~foreground]=grid[~foreground]
+    result=detect_dji_pieces(cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR),grid,camera,ORIGIN)
+    assert len(result)==1 and result[0].shape=='star'
+    assert result[0].angle_deg is not None

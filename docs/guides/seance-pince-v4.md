@@ -159,3 +159,13 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [x] Essayer les quatre formes : mesure complète native dessus 1/4, DJI 3/4 ; conserver les images.
 - [x] Corriger/rejouer le cercle et le contrôle du ruban : DJI 4/4 sur les mêmes images ; pas une nouvelle campagne indépendante.
 - [ ] Confirmer sur une nouvelle dépose du cercle, puis vérifier des positions connues dans les quatre cases.
+
+
+### Série indépendante de dix cas et rangement DJI
+- [x] Sauvegarder la référence exacte du profil 26 cm : `alignment/reference.png`, metadata et aperçu avec guides.
+- [x] Préparer `python scripts/dji_compare.py align CONFIG` : contours/mélange/direct, caméra seule, sans moteurs.
+- [x] Corriger la dérive stable mesurée sur le marqueur et le contrôle du ruban masqué par les pièces ; garder images et calibration originales.
+- [x] Afficher les propositions combinées (sources X/Y et angle) sans pilotage : rejeu 8/8, cinq accords XY entre 0,47 et 2,45 mm.
+- [ ] Après redémarrage avec les correctifs, faire 4 triangles aux orientations variées, 2 cercles, 2 hexagones, 2 étoiles. Retirer chaque pièce après le bilan. Garder les refus, sans remise à zéro pendant la série.
+- [ ] Le lendemain : remettre la DJI en portrait et au même champ/zoom, environ 26 cm ; carré vide, bras au repos ; lancer le guide et chercher le vert. Fermer avec Q avant le comparatif.
+- [ ] Confirmer quelques positions connues à la règle et l’orientation du triangle au rapporteur avant utilisation de la proposition combinée avec Pierre.

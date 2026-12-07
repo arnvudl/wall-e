@@ -129,3 +129,49 @@ def test_seven_valid_centres_are_reported_when_main_apex_is_unknown(monkeypatch)
     result=module.measure_images('triangle',[image]*7,image,camera,{})
     assert not result['ok'] and result['position_ok']
     assert result['position_mm']==[20.,30.]
+
+
+def test_occupied_square_does_not_need_four_visible_tape_corners(tmp_path,monkeypatch):
+    import cv2
+    from robot_control.auto import camera_comparison as module
+    from robot_control.auto import dji_fixed_square
+    from robot_control.twin.camera import Camera
+    image=np.zeros((20,20,3),np.uint8);cv2.imwrite(str(tmp_path/'empty.png'),image)
+    camera=Camera(20,0,np.zeros(3),np.zeros(3),20,20)
+    config={'folder':str(tmp_path),'transport_size':[20,20],'crop':[0,0,20,20],
+            'mode':'fixed_square','camera':camera.to_dict(),'layout':{},'origin_mat_mm':[0,0]}
+    monkeypatch.setattr(module,'capture_dji',lambda folder:[image]*7)
+    monkeypatch.setattr(module.camera_pose,'load_origin',lambda:(0,0))
+    monkeypatch.setattr(dji_fixed_square,'register_fixed_batch',lambda images,config:(images,{'translation_px':[0,0]}))
+    def forbidden(*args):raise AssertionError('occupied tape is not a calibration target')
+    monkeypatch.setattr(dji_fixed_square,'fixed_batch_camera',forbidden)
+    monkeypatch.setattr(module,'measure_images',lambda *args:{'ok':True,'pose':[20,20,0]})
+    assert module.measure_dji('circle',tmp_path/'capture',config)['ok']
+
+
+def test_hybrid_uses_native_position_and_dji_apex_without_averaging():
+    from robot_control.auto.camera_comparison import hybrid_proposal
+    top={'ok':False,'position_ok':True,'position_mm':[20.2,30.4]}
+    dji={'ok':True,'position_ok':True,'position_mm':[21.1,31.2],'pose':[21,31,-89]}
+    result=hybrid_proposal(top,dji,'triangle')
+    assert result['valid'] and result['position_mm']==[20.2,30.4]
+    assert result['pose']==[20,30,-89]
+    assert result['position_source']=='dessus' and result['angle_source']=='dji'
+    assert result['sent_to_romo'] is False
+
+
+def test_hybrid_falls_back_to_dji_and_refuses_disagreement():
+    from robot_control.auto.camera_comparison import hybrid_proposal
+    dji={'ok':True,'position_ok':True,'position_mm':[21,31],'pose':[21,31,20]}
+    assert hybrid_proposal({'ok':False},dji,'triangle')['position_source']=='dji'
+    bad={'ok':True,'position_ok':True,'position_mm':[10,10],'pose':[10,10,20]}
+    assert not hybrid_proposal(bad,dji,'triangle')['valid']
+    different_angle={'ok':True,'position_ok':True,'position_mm':[21,31],'pose':[21,31,100]}
+    assert not hybrid_proposal(different_angle,dji,'triangle')['valid']
+
+
+def test_hybrid_never_invents_missing_orientation_or_dji_confirmation():
+    from robot_control.auto.camera_comparison import hybrid_proposal
+    position={'ok':False,'position_ok':True,'position_mm':[20,30]}
+    assert not hybrid_proposal(position,position,'triangle')['valid']
+    assert not hybrid_proposal({'ok':True,'pose':[20,30,30]},{'ok':False},'triangle')['valid']

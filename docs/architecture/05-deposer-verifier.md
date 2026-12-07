@@ -171,3 +171,30 @@ contre trois sur quatre dans le programme avant correction ; caméra actuelle un
 Trois paires XY sont disponibles : écarts triangle 4,21 mm, cercle 2,18 mm, étoile 3,86 mm.
 L’hexagone n’est pas comparable, l’ancienne caméra comptant deux objets. La réussite sur le même
 jeu d’images après ajustement n’est pas un nouveau taux indépendant ; cycle réel à confirmer.
+
+
+### Translation d’image bornée et proposition combinée
+
+Les déplacements stables de l’image inférieurs à 6 px sont maintenant compensés explicitement
+sur les images de calcul à partir du seul ArUco visible : translation médiane des quatre coins
+sur sept images, déformation maximale 1 px et variation inter-images maximale 0,75 px. Les images
+brutes et les fichiers de calibration sont conservés ; la correction et ses métriques sont dans
+`registration` et dans le journal. Ce recalage n’utilise jamais la mesure Logitech ni un décalage
+numérique choisi pour rapprocher les coordonnées. Un mouvement plus grand, une rotation/variation
+de forme du marqueur, sa perte ou une instabilité inter-images restent refusés.
+
+Le ruban définit le repère à vide lors de la préparation et du guide ; il n’est plus exigé
+entièrement visible après dépôt, car les pièces peuvent le masquer. Pendant la mesure occupée,
+le contrôle de pose repose sur les sept observations du marqueur et le recalage borné.
+Le traitement du vert compare saturation/contraste à un fond médian sans les lignes jaunes pour
+éviter qu’une ligne brillante coupe les pointes de l’étoile ; la couleur ne force pas la forme.
+
+Le comparatif affiche une proposition combinée **sans pilotage ni envoi** : position Logitech si
+valide, angle DJI si valide, sinon repli sur la mesure DJI ; un angle natif valide peut compléter
+une position DJI valide. Si les deux positions existent, leur écart doit être ≤ 3 mm ; si les deux
+angles existent, accord à 5° selon la symétrie. Aucun angle absent n’est inventé et aucune moyenne
+ne masque un désaccord. Le journal enregistre les sources ; `sent_to_romo=false` reste explicite.
+
+Rejeu de deux séries de quatre déposes : huit lots DJI complets et huit propositions combinées.
+Cinq paires de positions valides ont des écarts entre 0,47 et 2,45 mm. Les images ont servi à
+corriger la méthode : la prochaine série de dix cas doit confirmer ce résultat indépendamment.
