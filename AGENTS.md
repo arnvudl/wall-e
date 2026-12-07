@@ -27,6 +27,9 @@ de l'équipe suivent les mêmes règles.
    pas de `git stash` silencieux, pas de `git checkout -- .`.
 4. Lire les derniers commits (`git log --oneline -10`) pour savoir ce que l'autre a changé.
 
+## Règle de branches (Arnaud)
+Seules branches autorisées : `main`, `dev`, et des branches courtes `feat/...` ou `fix/...`, supprimées après fusion dans `dev`. Pas d'autre branche, pas de tag de sauvegarde. **Personne ne pousse sur `andrej/pince-v4`** (supprimée) : le travail de Tim passe par `feat/...` ou `fix/...` puis `dev`.
+
 ## 3. Pendant la modification
 
 - **Tests d'abord** (TDD) pour toute logique testable sans matériel ; voir le test échouer, puis coder.
