@@ -8,7 +8,7 @@
 
 /* 1 · base ------------------------------------------------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--s-8) + var(--s-5)); }
+html { font-size: clamp(16px, 0.55vw + 7px, 24px); scroll-behavior: smooth; scroll-padding-top: calc(var(--s-8) + var(--s-5)); }
 body { margin: 0; background: var(--ink-0); color: var(--text); font: var(--fw-regular) var(--fs-body)/1.65 var(--font-sans); -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
 img { max-width: 100%; }
@@ -221,3 +221,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 
 .render { display: block; width: 100%; height: auto; }
 .note { margin: 0; padding: var(--s-3) var(--s-4); font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text-3); border-top: var(--stroke) solid var(--line); }
+
+/* scroll animations (src/site/scroll.js): the clip hides the edges of the slowly moving picture */
+.clip { overflow: hidden; }
+.clip .render { will-change: transform; transform-origin: 50% 50%; }

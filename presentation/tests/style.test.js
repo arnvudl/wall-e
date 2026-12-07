@@ -41,3 +41,21 @@ describe('style', () => {
     expect(tokens).toMatch(/--dur-2:\s*250ms/);
   });
 });
+
+describe('scroll animations', () => {
+  const main = read('src/site/main.js');
+  const scroll = read('src/site/scroll.js');
+  it('use GSAP ScrollTrigger and are skipped with prefers-reduced-motion', () => {
+    expect(scroll).toContain("gsap/ScrollTrigger");
+    expect(main).toMatch(/prefers-reduced-motion: reduce[\s\S]*scroll\.js/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*\.rv \{ opacity: 1/);
+  });
+  it('the home page has no text repeated three times: "Nous sommes deux étudiants"', () => {
+    const n = ['index.html', 'projet.html', 'equipe.html'].reduce((k, f) => k + (read(f).match(/Nous sommes deux étudiants/g) ?? []).length, 0);
+    expect(n).toBeLessThanOrEqual(1);
+  });
+  it('the page width and the text size follow the screen', () => {
+    expect(tokens).toMatch(/--page:\s*clamp\(/);
+    expect(css).toMatch(/html \{ font-size: clamp\(/);
+  });
+});

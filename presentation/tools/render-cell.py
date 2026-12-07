@@ -1,25 +1,25 @@
-# Gate 2 (ADR-007): one still image of the real cell, rendered in Blender from the digital twin.
+# Rendu Blender de la cellule (Gate 2, version 2), une image fixe, à partir du jumeau.
 # Run:  blender.exe -b --python tools/render-cell.py -- <out.png> [samples] [width] [height] [export.glb]
-# Sources (read only): ../calibration/twin/{scene.json, cameras.json, arm_base.json, mat_top_view.png}
-# and public/so101.glb (the real SO-101 model, same joint tree as the twin viewer). Units: metres, Z up.
-# Piece positions in the pick zone are chosen for the picture (scene.json only lists one piece).
+# Environment variables (optional): CAM, TARGET, LENS, POSE, ROMO_AT, ROMO_POSE as JSON; SEQ=<n> renders an n-frame camera orbit (draft sequence).
+# Sources, read only: ../calibration/twin/{scene.json, cameras.json, arm_base.json}, tools/assets/tapis-nettoye.png
+# (tools/clean-mat.py), public/so101.glb, public/pince-v90.glb, public/romo.glb. Units: metres, Z up.
+# ESTIMATED, not measured: Romo's base position and pose, the gripper mounting on the SO-101, piece positions, wire routes.
 import bpy, bmesh, json, math, sys, os, time
-from mathutils import Vector, Euler
+from mathutils import Vector, Euler, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 TWIN = os.path.normpath(os.path.join(ROOT, '..', 'calibration', 'twin'))
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = argv[0] if argv else os.path.join(ROOT, 'public', 'cell', 'cellule-rendu.png')
+OUT = argv[0] if argv else os.path.join(ROOT, 'tools', 'cellule-rendu.png')
 SAMPLES = int(argv[1]) if len(argv) > 1 else 96
 W = int(argv[2]) if len(argv) > 2 else 2560
 H = int(argv[3]) if len(argv) > 3 else 1080
 GLB_OUT = argv[4] if len(argv) > 4 else None
+ENV = os.environ.get
 
-# colours of the site (tokens.css), in sRGB
 INK = (0.031, 0.035, 0.039)
 SALMON = (1.0, 0.765, 0.639)
-SIGNAL = (0.937, 0.169, 0.176)
 
 spec = json.load(open(os.path.join(TWIN, 'scene.json'), encoding='utf8'))
 cams = json.load(open(os.path.join(TWIN, 'cameras.json'), encoding='utf8'))
@@ -28,30 +28,46 @@ base = json.load(open(os.path.join(TWIN, 'arm_base.json'), encoding='utf8'))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene
 
-def lin(c):  # sRGB 0..1 -> linear
+def lin(c):
     return tuple(((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in c)
 
-def mat(name, color, rough=0.6, metal=0.0, emit=None, strength=0.0, coat=0.0):
+def mat(name, color, rough=0.6, metal=0.0, emit=None, strength=0.0, coat=0.0, bump=0.0, bump_scale=300.0, layers=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True
-    b = m.node_tree.nodes['Principled BSDF']
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (*lin(color), 1)
     b.inputs['Roughness'].default_value = rough
     b.inputs['Metallic'].default_value = metal
     if coat: b.inputs['Coat Weight'].default_value = coat
     if emit:
         b.inputs['Emission Color'].default_value = (*lin(emit), 1); b.inputs['Emission Strength'].default_value = strength
+    if bump:                                   # matte 3D-printed relief: fine grain plus faint layer lines
+        tc = nt.nodes.new('ShaderNodeTexCoord'); noise = nt.nodes.new('ShaderNodeTexNoise')
+        noise.inputs['Scale'].default_value = bump_scale; noise.inputs['Detail'].default_value = 6
+        nt.links.new(tc.outputs['Object'], noise.inputs['Vector'])
+        out = noise.outputs['Fac']
+        if layers:
+            wave = nt.nodes.new('ShaderNodeTexWave'); wave.wave_type = 'BANDS'; wave.bands_direction = 'Z'
+            wave.inputs['Scale'].default_value = bump_scale * 0.5; wave.inputs['Distortion'].default_value = 0.4
+            nt.links.new(tc.outputs['Object'], wave.inputs['Vector'])
+            mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'FLOAT'; mix.inputs['Factor'].default_value = layers
+            nt.links.new(noise.outputs['Fac'], mix.inputs['A']); nt.links.new(wave.outputs['Fac'], mix.inputs['B'])
+            out = mix.outputs['Result']
+        bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.002
+        nt.links.new(out, bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
     return m
 
-def desat(c, k):  # pull a colour toward its grey: "peu saturé"
+def desat(c, k):
     g = sum(c) / 3
     return tuple(g + (v - g) * k for v in c)
 
-def box(name, x, y, z0, z1, m):
+def box(name, x, y, z0, z1, m, bevel=0.0):
     me = bpy.data.meshes.new(name); ob = bpy.data.objects.new(name, me); scn.collection.objects.link(ob)
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bm.to_mesh(me); bm.free()
     ob.scale = (x[1] - x[0], y[1] - y[0], z1 - z0); ob.location = ((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z0 + z1) / 2)
     ob.data.materials.append(m)
     bpy.context.view_layer.objects.active = ob; ob.select_set(True); bpy.ops.object.transform_apply(scale=True); ob.select_set(False)
+    if bevel:
+        bv = ob.modifiers.new('bevel', 'BEVEL'); bv.width = bevel; bv.segments = 3
     return ob
 
 def prism(name, pts, h, m, at, yaw=0.0):
@@ -61,38 +77,36 @@ def prism(name, pts, h, m, at, yaw=0.0):
     bmesh.ops.translate(bm, vec=(0, 0, h), verts=[v for v in r['geom'] if isinstance(v, bmesh.types.BMVert)])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me); bm.free()
-    bev = ob.modifiers.new('bevel', 'BEVEL'); bev.width = 0.0004; bev.segments = 2
+    bev = ob.modifiers.new('bevel', 'BEVEL'); bev.width = 0.0005; bev.segments = 2
     ob.location = (at[0], at[1], 0.0); ob.rotation_euler = (0, 0, yaw); ob.data.materials.append(m)
-    for p in ob.data.polygons: p.use_smooth = False
     return ob
 
-# --- table and mat ---------------------------------------------------------------------------------------------------------
+# --- table (a real edge that fades into the dark) and the mat ----------------------------------------------------------------
 t = spec['table']
-box('table', t['x'], t['y'], -0.03, t['top_z'], mat('table', (0.07, 0.07, 0.075), rough=0.5))
-box('sol', (-6, 6), (-6, 6), -0.08, -0.03, mat('sol', (0.012, 0.013, 0.014), rough=0.95))
-px0, px1, py0, py1 = cams['mat_extent']
+box('table', t['x'], t['y'], -0.04, t['top_z'], mat('table', (0.20, 0.18, 0.16), rough=0.42, bump=0.05, bump_scale=900), bevel=0.003)
+box('sol', (-8, 8), (-8, 8), -0.9, -0.62, mat('sol', (0.006, 0.006, 0.007), rough=1.0))
+
+MX0, MX1, MY0, MY1 = -0.049, 0.577, -0.408, 0.049          # printed mat = crop of mat_top_view.png (1 px = 1 mm)
 mm = bpy.data.materials.new('tapis'); mm.use_nodes = True
 nt = mm.node_tree; bsdf = nt.nodes['Principled BSDF']
-tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(os.path.join(TWIN, 'mat_top_view.png'))
+tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(os.path.join(HERE, 'assets', 'tapis-nettoye.png'))
 tex.image.colorspace_settings.name = 'sRGB'
-hsv = nt.nodes.new('ShaderNodeHueSaturation'); hsv.inputs['Saturation'].default_value = 0.78; hsv.inputs['Value'].default_value = 0.55
+hsv = nt.nodes.new('ShaderNodeHueSaturation'); hsv.inputs['Saturation'].default_value = 1.5; hsv.inputs['Value'].default_value = 0.38
 nt.links.new(tex.outputs['Color'], hsv.inputs['Color']); nt.links.new(hsv.outputs['Color'], bsdf.inputs['Base Color'])
-bsdf.inputs['Roughness'].default_value = 0.72
+bsdf.inputs['Roughness'].default_value = 0.6
 me = bpy.data.meshes.new('tapis'); mat_ob = bpy.data.objects.new('tapis', me); scn.collection.objects.link(mat_ob)
 bm = bmesh.new()
-vs = [bm.verts.new(p) for p in ((px0, py0, 0.0), (px1, py0, 0.0), (px1, py1, 0.0), (px0, py1, 0.0))]
+vs = [bm.verts.new(p) for p in ((MX0, MY0, 0.0), (MX1, MY0, 0.0), (MX1, MY1, 0.0), (MX0, MY1, 0.0))]
 bm.faces.new(vs); uv = bm.loops.layers.uv.new('UVMap')
 for face in bm.faces:
     for loop, uvc in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): loop[uv].uv = uvc
 bm.to_mesh(me); bm.free(); me.materials.append(mm)
-mat_ob.location.z = 0.0005
+mat_ob.location.z = 0.0004
 
-# --- markers, tape, box, pieces --------------------------------------------------------------------------------------------
-white = mat('ruban', (0.86, 0.86, 0.85), rough=0.5)
-for tp in spec['tapes']:
-    box('ruban', tp['x'], tp['y'], 0.0004, 0.0011, white)
+# --- tape, box, pieces ---------------------------------------------------------------------------------------------------------
+# the tape and the grid are already in the photo texture; only the cardboard box is real geometry
 bx = spec['box']
-cardboard = mat('boite', desat((bx['color'][0] / 255, bx['color'][1] / 255, bx['color'][2] / 255), 0.7), rough=0.85)
+cardboard = mat('boite', (0.80, 0.78, 0.74), rough=0.85, bump=0.1, bump_scale=700)
 w = bx['wall']
 box('boite-fond', bx['x'], bx['y'], 0, w, cardboard)
 box('boite-av', bx['x'], (bx['y'][0], bx['y'][0] + w), 0, bx['height'], cardboard)
@@ -111,66 +125,170 @@ def piece_pts(shape):
     return [((p['outer_radius'] if k % 2 == 0 else p['outer_radius'] * p['inner_ratio']) * math.cos(math.pi / 2 + k * math.pi / 5),
              (p['outer_radius'] if k % 2 == 0 else p['outer_radius'] * p['inner_ratio']) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
 
+# printed-plastic colours (unsaturated): green star, yellow hexagon, red triangle, orange circle
+PLASTIC = {'star': (0.10, 0.42, 0.27), 'hexagon': (0.80, 0.66, 0.14), 'triangle': (0.58, 0.11, 0.10), 'circle': (0.82, 0.36, 0.08)}
 hpiece = spec['piece_height']
 layout = [('star', 0.095, -0.118, 0.4), ('triangle', 0.140, -0.180, 1.9), ('circle', 0.072, -0.188, 0.0), ('hexagon', 0.150, -0.112, 0.2)]
 for shape, x, y, yaw in layout:
-    c = spec['piece_shapes'][shape]['color']
-    prism(shape, piece_pts(shape), hpiece, mat(shape, desat(tuple(v / 255 for v in c), 0.78), rough=0.45, coat=0.25), (x, y), yaw)
+    prism(shape, piece_pts(shape), hpiece, mat(shape, PLASTIC[shape], rough=0.5, bump=0.25, bump_scale=1200, layers=0.5), (x, y), yaw)
+CHOSEN = layout[0]            # the star: marked by light (a salmon contour and a small glow), not by colour
+bpy.ops.mesh.primitive_torus_add(major_radius=0.0285, minor_radius=0.0007, major_segments=64, minor_segments=8, location=(CHOSEN[1], CHOSEN[2], 0.0012))
+ring = bpy.context.object; ring.name = 'contour-saumon'; ring.data.materials.append(mat('contour', SALMON, rough=0.4, emit=SALMON, strength=14.0))
+gl = bpy.data.lights.new('halo', 'POINT'); gl.energy = 2.2; gl.color = lin(SALMON); gl.shadow_soft_size = 0.02
+go = bpy.data.objects.new('halo', gl); scn.collection.objects.link(go); go.location = (CHOSEN[1], CHOSEN[2], 0.035)
 
-# the red origin point of Romo's frame (438.8 ; -172.8 mm): the one red accent of the picture
-bpy.ops.mesh.primitive_cylinder_add(radius=0.0075, depth=0.0012, location=(0.4388, -0.1728, 0.0012), vertices=48)
-dot = bpy.context.object; dot.name = 'point-rouge'; dot.data.materials.append(mat('rouge', SIGNAL, rough=0.4, emit=SIGNAL, strength=6.0))
+# --- arm helpers ---------------------------------------------------------------------------------------------------------------
+def import_glb(name):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'public', name))
+    objs = [o for o in bpy.data.objects if o not in before]
+    root = bpy.data.objects.new(name + '-base', None); scn.collection.objects.link(root)
+    fix = bpy.data.objects.new(name + '-axes', None); scn.collection.objects.link(fix); fix.parent = root
+    fix.rotation_euler = (-math.pi / 2, 0, 0)          # the files are Z-up; the importer assumed Y-up
+    for o in objs:
+        if o.parent is None: o.parent = fix
+    return root, objs
 
-# --- the real SO-101 -------------------------------------------------------------------------------------------------------
-before = set(bpy.data.objects)
-bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'public', 'so101.glb'))
-arm_objs = [o for o in bpy.data.objects if o not in before]
-root_empty = bpy.data.objects.new('so101-base', None); scn.collection.objects.link(root_empty)
-# glTF importer turns Y-up into Z-up; the file is already Z-up, so undo that rotation
-fix = bpy.data.objects.new('so101-axes', None); scn.collection.objects.link(fix); fix.parent = root_empty; fix.rotation_euler = (-math.pi / 2, 0, 0)
-for o in arm_objs:
-    if o.parent is None: o.parent = fix
-root_empty.location = (base['x_m'], base['y_m'], base['z_m']); root_empty.rotation_euler = (0, 0, math.radians(base['yaw_deg']))
-# joint angles in radians (model frame, from src/scene/so101-real.js solveReal: gripper 2 cm above the star)
-POSE = {'shoulder_pan': 0.8655, 'shoulder_lift': -0.0927, 'elbow_flex': 0.5567, 'wrist_flex': 0.8364, 'wrist_roll': 0.0, 'gripper': 0.9}
-if os.environ.get('POSE'): POSE.update(json.loads(os.environ['POSE']))
-for o in arm_objs:
-    if o.name.startswith('rot_') and o.name[4:] in POSE:
-        a = POSE[o.name[4:]]                   # glTF rotation about file z = Blender rotation about -Y after import
-        o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (math.cos(a / 2), 0.0, -math.sin(a / 2), 0.0)
-for o in arm_objs:
+def rotq(o, axis, a):                                  # rotation about a file-frame axis, written in the importer's frame
+    ax = Vector((axis[0], -axis[2], axis[1])); s = math.sin(a / 2)
+    o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (math.cos(a / 2), ax.x * s, ax.y * s, ax.z * s)
+
+def world(o):
+    bpy.context.view_layer.update(); return o.matrix_world.translation.copy()
+
+# --- the real SO-101 -----------------------------------------------------------------------------------------------------------
+so_root, so = import_glb('so101.glb')
+so_root.location = (base['x_m'], base['y_m'], base['z_m']); so_root.rotation_euler = (0, 0, math.radians(base['yaw_deg']))
+POSE = {'shoulder_pan': 0.8655, 'shoulder_lift': -0.0927, 'elbow_flex': 0.5567, 'wrist_flex': 0.8364, 'wrist_roll': 0.0}
+if ENV('POSE'): POSE.update(json.loads(ENV('POSE')))
+J = {o.name[4:]: o for o in so if o.name.startswith('rot_')}
+for j, a in POSE.items(): rotq(J[j], (0, 0, 1), a)
+white = mat('plastique-blanc', (0.80, 0.79, 0.75), rough=0.62, bump=0.35, bump_scale=900, layers=0.45)
+dark = mat('moteur', (0.035, 0.035, 0.04), rough=0.5, bump=0.1, bump_scale=600)
+for o in so:
     if o.type == 'MESH':
         for s in o.material_slots:
-            s.material = mat('so101-' + o.name, (0.62, 0.62, 0.64) if 'motor' not in o.name and 'sts' not in o.name else (0.09, 0.09, 0.10), rough=0.38, metal=0.15, coat=0.2)
+            s.material = dark if ('sts' in o.name or 'motor' in o.name and 'holder' not in o.name) else white
 
-# --- light, world, camera --------------------------------------------------------------------------------------------------
+# estimated gripper: the black V gripper (public/pince-v90.glb, 25 mm tips) replaces the moving jaw; mounting is estimated on the photos
+for o in so:
+    if o.type == 'MESH' and 'moving_jaw' in o.name: o.hide_render = True; o.hide_viewport = True
+gp_root, gp = import_glb('pince-v90.glb')
+for o in gp:
+    if o.parent is not None and o.parent.name.endswith('-axes'): o.parent = None
+bpy.data.objects.remove(gp_root)
+link = next(o for o in so if o.name == 'link_gripper_link')
+black = mat('pince-noire', (0.02, 0.02, 0.022), rough=0.45, bump=0.12, bump_scale=800, layers=0.4)
+GP_T = json.loads(ENV('GP_T', '[0.0, 0.0, 0.0]'))              # extra tuning, file frame (m)
+# the assembly frame has the jaws slanted by ~36.5 degrees: turn it about y so the fixed jaw runs along the tool axis,
+# then put the fixed tip (centre of EmboutFixe) on the tool point of the stock gripper (ESTIMATED mounting)
+E_F = Vector((0.1796, 0.0, 0.0040)); T_TOOL = Vector((-0.0079, 0.0, -0.088)) + Vector(GP_T)
+Cm = Matrix.Rotation(math.pi / 2, 4, 'X')
+Mf = Matrix.Translation(T_TOOL) @ Matrix.Rotation(math.radians(float(ENV('GP_ALPHA', '36.5'))), 4, 'Y') @ Matrix.Translation(-E_F)
+for o in gp:
+    if o.type == 'MESH':
+        o.parent = link; o.matrix_parent_inverse = Matrix.Identity(4)
+        o.matrix_basis = Cm @ Mf @ Cm.inverted()
+        for s in o.material_slots: s.material = black
+
+def wire(name, pts, radius, material):
+    cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = radius; cu.bevel_resolution = 3
+    sp = cu.splines.new('BEZIER'); sp.bezier_points.add(len(pts) - 1)
+    for p, v in zip(sp.bezier_points, pts):
+        p.co = v; p.handle_left_type = p.handle_right_type = 'AUTO'
+    ob = bpy.data.objects.new(name, cu); scn.collection.objects.link(ob); cu.materials.append(material); return ob
+
+red_wire = mat('fil-rouge', (0.55, 0.05, 0.04), rough=0.35, coat=0.3)
+blk_wire = mat('fil-noir', (0.02, 0.02, 0.02), rough=0.4)
+chain = [world(J[n]) for n in ('shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll')]
+fwd = (chain[2] - chain[1]).normalized(); side = Vector((fwd.y, -fwd.x, 0)).normalized()   # across the arm plane
+for k, (mat_w, off) in enumerate(((red_wire, 0.017), (blk_wire, 0.011), (red_wire, -0.014))):
+    pts = []
+    for i, p in enumerate(chain):
+        pts.append(p + side * off + Vector((0, 0, 0.012 * (1 - i / 4))))
+        if i < len(chain) - 1: pts.append((p + chain[i + 1]) / 2 + side * (off * 1.8) + Vector((0, 0, 0.012)))
+    wire(f'fil-{k}', pts, 0.0011, mat_w)
+
+# --- Romo (estimated position and pose), on his aluminium cart ------------------------------------------------------------------------
+ROMO_AT = json.loads(ENV('ROMO_AT', '[1.08, -0.12]'))            # ESTIMATED from the 3 photos of 07/12 (+/- 0.15 m): to be replaced by a measure
+ROMO_YAW = float(ENV('ROMO_YAW', '180'))
+rm_root, rm = import_glb('romo.glb')
+rm_root.location = (ROMO_AT[0], ROMO_AT[1], -0.03); rm_root.rotation_euler = (0, 0, math.radians(ROMO_YAW))
+RJ = {o.name: o for o in rm if o.name.startswith('rot_joint_')}
+ROMO_POSE = json.loads(ENV('ROMO_POSE', '{"joint_1":0.0,"joint_2":0.9,"joint_3":1.0,"joint_4":0.0,"joint_5":0.3,"joint_6":0.0}'))
+axes = {'joint_1': (0, 0, 1), 'joint_2': (0, 1, 0), 'joint_3': (0, 1, 0), 'joint_4': (0, 0, 1), 'joint_5': (0, 1, 0), 'joint_6': (0, 0, 1)}
+for j, a in ROMO_POSE.items(): rotq(RJ['rot_' + j], axes[j], a)
+yellow = mat('romo-jaune', (0.96, 0.60, 0.0), rough=0.4, coat=0.35, bump=0.05, bump_scale=500)
+grey = mat('romo-gris', (0.62, 0.63, 0.66), rough=0.3, metal=0.7)
+for o in rm:
+    if o.type == 'MESH':
+        for s in o.material_slots:
+            s.material = grey if any(k in (s.material.name if s.material else o.name) for k in ('link_4', 'link_5', 'link_6')) or 'link_4' in o.name or 'link_5' in o.name or 'link_6' in o.name else yellow
+# black corrugated sheath along the arm
+sheath = mat('gaine', (0.015, 0.015, 0.016), rough=0.55, bump=0.5, bump_scale=2500, layers=1.0)
+rpts = [world(RJ['rot_joint_%d' % i]) for i in (1, 2, 3, 5)]
+rside = Vector((0, 0, 0))
+dirv = (rpts[2] - rpts[0]); rside = Vector((dirv.y, -dirv.x, 0)).normalized() * 0.055
+sp = [rpts[0] + Vector((0, 0, -0.1)) + rside, rpts[0] + Vector((0, 0, 0.12)) + rside, rpts[1] + rside * 1.3, rpts[2] + rside * 1.2, rpts[3] + rside * 0.8]
+wire('gaine', sp, 0.011, sheath)
+# aluminium cart: yellow top plate on a profile frame
+alu = mat('alu', (0.70, 0.71, 0.73), rough=0.35, metal=0.9)
+plate = mat('plateau-jaune', (0.90, 0.80, 0.08), rough=0.5, bump=0.1, bump_scale=800)
+cx, cy = ROMO_AT
+box('chariot-plateau', (cx - 0.30, cx + 0.34), (cy - 0.34, cy + 0.30), -0.045, -0.03, plate, bevel=0.002)
+for dx in (-0.28, 0.32):
+    for dy in (-0.32, 0.28):
+        box('chariot-pied', (cx + dx, cx + dx + 0.04), (cy + dy, cy + dy + 0.04), -0.6, -0.045, alu)
+box('chariot-traverse', (cx - 0.30, cx + 0.34), (cy - 0.32, cy - 0.28), -0.14, -0.10, alu)
+
+# --- light, world, camera ------------------------------------------------------------------------------------------------------
 wd = bpy.data.worlds.new('w'); scn.world = wd; wd.use_nodes = True
-bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = (*lin(INK), 1); bg.inputs['Strength'].default_value = 0.6
+bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = (*lin(INK), 1); bg.inputs['Strength'].default_value = 0.15
 
-def area(name, loc, target, size, energy, color, shape='RECTANGLE', sy=None):
-    d = bpy.data.lights.new(name, 'AREA'); d.shape = shape; d.size = size; d.size_y = sy or size; d.energy = energy; d.color = lin(color)
-    ob = bpy.data.objects.new(name, d); scn.collection.objects.link(ob); ob.location = loc
-    ob.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return ob
+def aim(ob, target):
+    ob.rotation_euler = (Vector(target) - ob.location).to_track_quat('-Z', 'Y').to_euler()
 
-area('softbox', (0.1, 0.45, 0.95), (0.28, -0.17, 0.0), 0.8, 90, (1, 0.98, 0.96), sy=0.5)
-area('rim-saumon', (0.95, 0.35, 0.35), (0.3, -0.15, 0.05), 0.5, 48, SALMON)
-area('fill', (-0.4, -0.7, 0.6), (0.28, -0.17, 0.0), 0.9, 25, (0.8, 0.86, 1.0))
+def spot(name, loc, target, energy, color, size, blend=0.9):
+    d = bpy.data.lights.new(name, 'SPOT'); d.energy = energy; d.color = lin(color); d.spot_size = size; d.spot_blend = blend; d.shadow_soft_size = 0.12
+    ob = bpy.data.objects.new(name, d); scn.collection.objects.link(ob); ob.location = loc; aim(ob, target); return ob
 
-cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(os.environ.get('LENS', '32')); cam_d.sensor_width = 36
-cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = 5.6
+def area(name, loc, target, size, energy, color):
+    d = bpy.data.lights.new(name, 'AREA'); d.size = size; d.energy = energy; d.color = lin(color)
+    ob = bpy.data.objects.new(name, d); scn.collection.objects.link(ob); ob.location = loc; aim(ob, target); return ob
+
+spot('cle', (0.05, 0.40, 1.15), (0.28, -0.15, 0.0), 330, (1, 0.97, 0.93), 0.80)        # key light: the table fades out around it
+area('rim-saumon', (0.20, 0.70, 0.45), (0.30, -0.1, 0.1), 0.6, 45, SALMON)
+area('fill', (0.0, -0.9, 0.5), (0.3, -0.12, 0.05), 1.2, 30, (0.8, 0.86, 1.0))
+spot('romo', (1.1, -0.9, 0.8), (1.0, -0.1, 0.2), 400, (1, 0.95, 0.9), 0.7)
+
+cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(ENV('LENS', '26')); cam_d.sensor_width = 36
+cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = float(ENV('FSTOP', '2.2'))
 cam = bpy.data.objects.new('cam', cam_d); scn.collection.objects.link(cam); scn.camera = cam
-cam.location = tuple(json.loads(os.environ.get('CAM', '[-0.25, -0.82, 0.46]')))
-focus = bpy.data.objects.new('focus', None); scn.collection.objects.link(focus); focus.location = tuple(json.loads(os.environ.get('TARGET', '[0.21, -0.10, 0.11]')))
+focus = bpy.data.objects.new('focus', None); scn.collection.objects.link(focus)
+focus.location = tuple(json.loads(ENV('FOCUS', '[0.10, -0.12, 0.03]')))
 cam_d.dof.focus_object = focus
-cam.rotation_euler = (focus.location - cam.location).to_track_quat('-Z', 'Y').to_euler()
+def place_camera(k=None):
+    if k is not None:                                    # draft sequence: the camera orbits the cell (k from 0 to 1)
+        ang = math.radians(-112 + 60 * k)
+        c = Vector((0.55, -0.10, 0.0)); cam.location = c + Vector((math.cos(ang) * 1.25, math.sin(ang) * 1.25, 0.50 - 0.12 * k))
+        tgt = Vector((0.58, -0.10, 0.20)); focus.location = (0.10 + 0.5 * k, -0.12, 0.03)
+    else:
+        tgt = Vector(json.loads(ENV('TARGET', '[0.58, -0.10, 0.22]')))
+        cam.location = tuple(json.loads(ENV('CAM', '[0.40, -1.32, 0.52]')))
+    cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
+
+place_camera()
 
 scn.render.engine = 'CYCLES'
 scn.render.resolution_x, scn.render.resolution_y, scn.render.resolution_percentage = W, H, 100
-scn.cycles.samples = SAMPLES; scn.cycles.use_denoising = True
-scn.cycles.max_bounces = 6
-scn.view_settings.view_transform = 'AgX'; scn.view_settings.look = 'AgX - Medium Low Contrast' if False else 'None'
-scn.view_settings.exposure = float(os.environ.get('EXPOSURE', '0.0'))
-scn.render.film_transparent = False
+scn.cycles.samples = SAMPLES; scn.cycles.use_denoising = True; scn.cycles.max_bounces = 6
+scn.view_settings.view_transform = 'AgX'
+for look in ('Punchy', 'AgX - Punchy'):
+    try:
+        scn.view_settings.look = look; break
+    except TypeError:
+        pass
+scn.view_settings.exposure = float(ENV('EXPOSURE', '0.0'))
 try:
     prefs = bpy.context.preferences.addons['cycles'].preferences
     for kind in ('OPTIX', 'CUDA'):
@@ -185,7 +303,17 @@ try:
 except Exception as e:
     print('cycles prefs', e)
 
+if ENV('SEQ'):                                           # draft sequence: SEQ frames written as <OUT>-000.webp ...
+    n = int(ENV('SEQ')); scn.render.image_settings.file_format = 'WEBP'; scn.render.image_settings.quality = int(ENV('WEBP', '60'))
+    t0 = time.time()
+    for i in range(n):
+        place_camera(i / max(1, n - 1)); scn.render.filepath = '%s-%03d.webp' % (OUT, i)
+        bpy.ops.render.render(write_still=True)
+    print('SEQ_SECONDS', round(time.time() - t0, 1), 'frames', n)
+    sys.exit(0)
 scn.render.filepath = OUT
+if ENV('WEBP'):
+    scn.render.image_settings.file_format = 'WEBP'; scn.render.image_settings.quality = int(ENV('WEBP'))
 t0 = time.time()
 bpy.ops.render.render(write_still=True)
 print('RENDER_SECONDS', round(time.time() - t0, 1))

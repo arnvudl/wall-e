@@ -19,10 +19,9 @@ if (replayEls.length) {
 }
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
-// reveal on scroll (250 ms), skipped with reduced motion
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const reveal = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); } }), { threshold: 0.12 });
-document.querySelectorAll('.rv').forEach((el) => (reduceMotion ? el.classList.add('in') : reveal.observe(el)));
+// scroll animations (GSAP ScrollTrigger), loaded once; with reduced motion nothing moves and everything is visible at once
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('.rv').forEach((el) => el.classList.add('in'));
+else import('./scroll.js').then(({ mountScroll }) => mountScroll());
 
 // current page in the menu
 const here = location.pathname.split('/').pop() || 'index.html';
