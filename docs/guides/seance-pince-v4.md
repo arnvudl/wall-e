@@ -152,3 +152,6 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 
 - [x] Conserver et comparer les X/Y même si la caméra actuelle ne détermine pas la pointe.
 - [ ] Relancer un cycle automatique avec le profil fixe à 26 cm et vérifier les écarts X/Y dans Journal ; confronter quelques poses à la règle/au rapporteur.
+
+- [x] Rejouer le cycle complet : deux mesures valides après garde ArUco robuste ; distance 3,36 mm et angle 3°.
+- [ ] Relancer un cycle avec le garde robuste puis varier la position ; ne pas corriger le repère sur une seule paire.

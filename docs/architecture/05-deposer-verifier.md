@@ -103,7 +103,7 @@ Le modèle reste une caméra perspective avec distorsion radiale et hauteur mesu
 projette au-dessus de la pièce, et non sur le tapis. La calibration est expérimentale.
 
 La DJI n’est plus recalée à chaque mesure sur trois marqueurs : sa pose est figée. Le marqueur de
-contrôle doit rester visible et ses coins à moins de 3 px de la référence ; les quatre coins du carré
+contrôle doit rester visible : déplacement médian ≤ 3 px, maximum ≤ 5 px et déformation résiduelle ≤ 1,5 px ; les quatre coins du carré
 ajustés par lignes doivent rester stables (écart médian ≤ 4 px, aucun coin au-delà de 8 px). Sinon refus explicite, sans recalage silencieux.
 Ce chemin est réservé au comparatif sans lien Romo, par `mode=fixed_square` dans sa configuration.
 La caméra actuelle et les règles de production Romo restent inchangées.
@@ -140,3 +140,13 @@ Validation réelle limitée : trois lots de sept images, trois orientations du t
 correction ; un quatrième lot neuf en direct passe aussi (environ 0,09 mm / 0,44° de variation interne).
 Cela n’établit pas l’exactitude absolue ni une fiabilité universelle. Autres formes validées sur images
 synthétiques seulement ; nouvelle comparaison après dépose automatique et contrôle à la règle à faire.
+
+
+Contrôle ArUco robuste : la norme du déplacement est évaluée sur la médiane des quatre coins
+(maximum 5 px), avec une limite de déformation de 1,5 px autour de la translation médiane.
+Un déplacement cohérent supérieur à 3 px reste refusé. La caméra reste figée, sans ajustement
+silencieux. Cela corrige un lot dont le pire coin oscillait de 3,003 à 3,045 px, alors que le
+reste du marqueur restait sous 3 px. Les messages indiquent deux décimales et distinguent
+médiane, maximum et déformation. Le rejeu du cycle complet donne les deux poses : dessus
+(66,57 ; 81,89 mm, −91°), DJI (67,27 ; 85,18 mm, −94°), distance XY 3,36 mm et angle 3°.
+Ce seul accord ne justifie ni une correction fixe ni une validation de précision absolue.

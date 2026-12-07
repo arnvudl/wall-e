@@ -7,6 +7,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-12-07 — comparatif DJI
 
 ### Corrigé
+- Garde DJI : un pire coin à 3,003–3,045 px ne bloque plus un marqueur cohérent dont la médiane reste sous 3 px ; plafond individuel 5 px et déformation 1,5 px. Rejeu du cycle : DJI et dessus mesurent, écart réel 3,36 mm / 3° ; pas de compensation ni de recalage automatique. Tests de déplacement cohérent conservés, nouveau cycle réel à retester.
+
+
+### Corrigé
 - Mesure DJI fixe : reconnaissance par géométrie de la face supérieure, sans transformer la face orange et les flancs rouges d’un triangle en plusieurs objets. Ajustement des côtés/pointe et comparaison X/Y conservée si l’angle natif manque ; garde du ruban robuste aux variations d’un coin, contrôle ArUco conservé. Trois lots réels rejoués et un nouveau lot direct passent ; exactitude absolue et cycle automatique restant à vérifier. Commande `dji_compare.py replay` pour reproduire le diagnostic hors matériel.
 
 

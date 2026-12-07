@@ -700,3 +700,21 @@ n’a été mesurée au rapporteur. Le gain après cycle automatique et l’acco
 restent à mesurer ; cercle/hexagone/étoile ne sont vérifiés que sur synthèse. Tests : couleur orange
 sur triangle, flanc rouge, rotations sur 360°, équilatéral ambigu, deux pièces distinctes, autres
 formes et fond vide. Aucun mouvement de bras ni transmission n’a été exécuté pendant cette correction.
+
+
+### Garde ArUco et premier comparatif après cycle (7 décembre)
+
+Le cycle réel prise/dépose a enregistré sept images par caméra. Le maximum de déplacement des coins
+ArUco DJI varie seulement de 3,003 à 3,045 px, affiché « 3,0 px » ; le garde initial `max > 3` refusait
+tout le lot. La médiane est environ 2,6 px et le déplacement est cohérent. Le garde utilise désormais
+médiane ≤ 3 px, maximum ≤ 5 px et résidu autour de la translation médiane ≤ 1,5 px. Un déplacement
+cohérent de 3,5 px est explicitement testé et refusé, ainsi que les grandes déformations. Le contrôle
+du ruban et la caméra figée sont conservés : aucun étalonnage n’est déplacé pour faire coïncider les mesures.
+
+Rejeu strict avec ces gardes : DJI détectée sur 7/7, position locale (67,27 ; 85,18 mm), angle −94°,
+variation 0,12 mm / 0,47°. La caméra actuelle donne (66,57 ; 81,89 mm), angle −91°. Écart signé DJI −
+dessus : (+0,70 ; +3,29 mm), distance 3,364 mm ; écart d’angle 3°. Les coordonnées entières du protocole
+masquent une partie de cet écart (3 mm après arrondi). Le comparatif conserve les positions décimales
+pour son bilan. Cette paire dépasse légèrement la cible XY de 3 mm et ne valide pas encore la précision
+absolue. Pas de compensation à partir d’une seule pose. Acquisition nouvelle après correctif à faire
+par les opérateurs ; le rejeu a conservé l’événement de refus original et écrit un diagnostic séparé.

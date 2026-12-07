@@ -64,3 +64,21 @@ def test_isolated_tape_corner_pixel_noise_does_not_invalidate_fixed_anchor(monke
     monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:observed)
     monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,p:corners)
     assert fixed_camera(np.zeros((1080,608,3),np.uint8),config).f==original.f
+
+
+def test_marker_uses_robust_motion_not_the_single_worst_corner(monkeypatch):
+    original,layout,square,observed=geometry()
+    expected=original.project(square)
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),'square_pixels':expected.tolist()}
+    jitter=observed[1]+np.array([[.08,3.04],[.03,2.75],[-.13,2.1],[-.05,2.38]])
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:{1:jitter})
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,p:np.asarray(p))
+    assert fixed_camera(np.zeros((1080,608,3),np.uint8),config).f==original.f
+
+
+def test_coherent_marker_shift_still_refuses_measurement(monkeypatch):
+    original,layout,square,observed=geometry()
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),'square_pixels':original.project(square).tolist()}
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:{1:observed[1]+[0.,3.5]})
+    with pytest.raises(MeasureRefused,match='déplacé'):
+        fixed_camera(np.zeros((1080,608,3),np.uint8),config)

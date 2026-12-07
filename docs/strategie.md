@@ -63,3 +63,5 @@ Le comparatif attend le repos mesuré avant de juger les caméras : une acquisit
 refuser la mesure. La vue rapprochée améliore le nombre de pixels, et le découpage couleur est remplacé par une mesure géométrique de la face supérieure dans le comparatif DJI. Trois poses du triangle et un nouveau lot direct passent ; précision absolue et gain global à confirmer.
 
 Les X/Y stables sont comparés même lorsque la pointe du triangle manque sur la caméra actuelle ; un angle absent reste absent et ne produit aucun envoi à Pierre.
+
+Le contrôle du marqueur DJI utilise un déplacement médian borné et un contrôle de déformation, pour ne pas refuser un lot sur un seul coin à 3,003 px. La calibration reste figée ; aucune correction automatique n’est déduite d’une seule paire de coordonnées.

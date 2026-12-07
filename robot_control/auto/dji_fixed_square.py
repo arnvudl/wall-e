@@ -125,9 +125,15 @@ def fixed_camera(image, config):
     anchor=config['anchor_id']
     if anchor not in observed:
         raise MeasureRefused(f'Le repère ArUco {anchor} de contrôle est masqué : mesure DJI non lancée.')
-    shift=float(np.linalg.norm(np.asarray(observed[anchor])-config['anchor_pixels'],axis=1).max())
-    if shift>3:
-        raise MeasureRefused(f'Cadrage DJI déplacé de {shift:.1f} px : refaire la préparation du carré fixe.')
+    deltas=np.asarray(observed[anchor])-config['anchor_pixels']
+    distances=np.linalg.norm(deltas,axis=1)
+    shift=float(np.median(distances))
+    worst=float(distances.max())
+    deformation=float(np.linalg.norm(deltas-np.median(deltas,axis=0),axis=1).max())
+    if shift>3 or worst>5 or deformation>1.5:
+        raise MeasureRefused(f'Cadrage DJI déplacé ou repère illisible : médiane {shift:.2f} px, '
+                             f'maximum {worst:.2f} px, déformation {deformation:.2f} px. '
+                             'Vérifiez le support ; refaire la préparation si la caméra a bougé.')
     # Do not silently relocate the square if its tape or the mat has moved.
     expected=np.asarray(config['square_pixels'],float)
     corners=find_square(image,expected)
