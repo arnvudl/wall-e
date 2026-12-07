@@ -71,14 +71,14 @@
   <p class="lead rv" style="--d:140">Un tapis de découpe, quatre repères au coin, des pièces en plastique imprimées, un petit bras blanc et un grand bras jaune. Survolez la liste pour voir où chaque chose se trouve.</p>
   <div class="tour rv" style="--d:200" data-tour>
     <figure class="tour-fig">
-      <img src="./cell/cellule-dessus.jpg" width="900" height="1600" loading="lazy" decoding="async" alt="Vue du dessus de la cellule : tapis vert avec les pièces, le petit bras SO-101 blanc, le carré d’échange, la boîte de rejet et le bras Stäubli TX2 40 jaune.">
+      <img src="./cell/cellule-dessus.jpg" width="900" height="1600" loading="lazy" decoding="async" alt="Vue du dessus de la cellule : tapis vert avec les pièces, le petit bras SO-101 blanc, le carré d’échange, la poubelle et le bras Stäubli TX2 40 jaune.">
       <svg class="vision" viewBox="0 0 900 1600" aria-hidden="true"><g style="--i:0"><rect class="box" x="365" y="495" width="50" height="45" rx="6"/><text x="361" y="487">1</text></g><g style="--i:1"><rect class="box" x="428" y="486" width="48" height="42" rx="6"/><text x="424" y="478">2</text></g><g style="--i:2"><rect class="box" x="362" y="533" width="42" height="42" rx="6"/><text x="358" y="525">3</text></g><g style="--i:3"><rect class="box" x="440" y="536" width="48" height="44" rx="6"/><text x="436" y="528">4</text></g></svg>
       <button class="mode" type="button" data-mode aria-pressed="false">Mode caméra</button>
-      <button class="pin" style="--x:44;--y:13" data-pin="romo" type="button" aria-label="Romo"><i>1</i></button>
+      <button class="pin" style="--x:44;--y:27" data-pin="romo" type="button" aria-label="Romo"><i>1</i></button>
       <button class="pin" style="--x:26;--y:42" data-pin="so101" type="button" aria-label="SO-101"><i>2</i></button>
       <button class="pin" style="--x:48;--y:33" data-pin="pieces" type="button" aria-label="Zone des pièces"><i>3</i></button>
       <button class="pin" style="--x:52;--y:60" data-pin="echange" type="button" aria-label="Carré d’échange"><i>4</i></button>
-      <button class="pin" style="--x:83;--y:48" data-pin="rejet" type="button" aria-label="Boîte de rejet"><i>5</i></button>
+      <button class="pin" style="--x:83;--y:48" data-pin="rejet" type="button" aria-label="Poubelle"><i>5</i></button>
       <button class="pin" style="--x:31;--y:31" data-pin="repere" type="button" aria-label="Repères"><i>6</i></button>
     </figure>
     <ol class="tour-list">
@@ -86,7 +86,7 @@
       <li data-pin="so101"><b>Le SO-101</b><span>Le petit bras, fixé au bord de la table. Il prend les pièces une à une.</span></li>
       <li data-pin="pieces"><b>Les pièces</b><span>Étoile, triangle, hexagone, cercle : quatre formes à reconnaître.</span></li>
       <li data-pin="echange"><b>Le carré d’échange</b><span>L’endroit où le SO-101 dépose et où Romo reprend.</span></li>
-      <li data-pin="rejet"><b>La boîte de rejet</b><span>Une pièce abîmée y est mise de côté.</span></li>
+      <li data-pin="rejet"><b>La poubelle</b><span>Une pièce abîmée y est jetée.</span></li>
       <li data-pin="repere"><b>Les repères</b><span>Quatre carrés noir et blanc aux coins : ils servent à placer la caméra sur la table.</span></li>
     </ol>
     <p class="verdict" data-verdict aria-live="polite">Activez « Mode caméra » pour voir ce que la cellule retient de cette photo.</p>
@@ -171,10 +171,10 @@
   <p class="eyebrow rv">Le besoin</p>
   <h2 id="probleme" class="rv" style="--d:80">Trier à la main, c’est long. Et on finit par se tromper.</h2>
   <p class="lead rv" style="--d:140">Sur une ligne de conditionnement, quelqu’un prend une pièce, la regarde, décide où elle va et la pose. Des centaines de fois, le même geste.</p>
-  <div class="grid g3">
-    <article class="card rv" style="--d:0"><span class="n">01</span><h3>Des pièces en vrac</h3><p>Des formes et des couleurs mélangées, posées dans n’importe quel ordre. Il faut les reconnaître une par une.</p></article>
-    <article class="card rv" style="--d:100"><span class="n">02</span><h3>Un geste qui se répète</h3><p>Prendre, vérifier, poser. Un robot ne se fatigue pas. Il ne devine pas non plus : au moindre doute, il s’arrête.</p></article>
-    <article class="card rv" style="--d:200"><span class="n">03</span><h3>Deux robots, un relais</h3><p>Chacun fait ce qu’il sait faire de mieux. Le plus délicat, c’est le moment où l’un tend la pièce à l’autre.</p></article>
+  <div class="rows">
+    <article class="row rv" style="--d:0"><span class="n">01</span><h3>Des pièces en vrac</h3><p>Des formes et des couleurs mélangées, posées dans n’importe quel ordre. Il faut les reconnaître une par une.</p></article>
+    <article class="row rv" style="--d:100"><span class="n">02</span><h3>Un geste qui se répète</h3><p>Prendre, vérifier, poser. Un robot ne se fatigue pas. Il ne devine pas non plus : au moindre doute, il s’arrête.</p></article>
+    <article class="row rv" style="--d:200"><span class="n">03</span><h3>Deux robots, un relais</h3><p>Chacun fait ce qu’il sait faire de mieux. Le plus délicat, c’est le moment où l’un tend la pièce à l’autre.</p></article>
   </div>
 </div></section>
 
@@ -182,11 +182,11 @@
   <p class="eyebrow rv">Notre réponse</p>
   <h2 id="solution" class="rv" style="--d:80">Quatre gestes, et chacun se vérifie.</h2>
   <p class="lead rv" style="--d:140">Plutôt que de tout confier à une seule IA, on a donné à chaque brique le rôle où elle est la meilleure.</p>
-  <div class="grid g4">
-    <article class="card rv" style="--d:0"><span class="n">VOIR</span><h3>La caméra repère</h3><p>Une caméra au-dessus du tapis trouve chaque pièce, reconnaît sa forme et dit si elle est bonne.</p></article>
-    <article class="card rv" style="--d:90"><span class="n">CHOISIR</span><h3>Le programme décide</h3><p>Il garde une file d’attente, applique le mode choisi (tout, une forme, poubelle) et sait où poser chaque forme.</p></article>
-    <article class="card rv" style="--d:180"><span class="n">PRENDRE</span><h3>Le bras a appris</h3><p>On lui a montré le geste, des dizaines de fois. Il sait comment approcher et serrer la pièce.</p></article>
-    <article class="card rv" style="--d:270"><span class="n">RELAIS</span><h3>Romo la reprend</h3><p>Le bras Stäubli demande une forme, la reçoit dans la zone d’échange, et l’emporte.</p></article>
+  <div class="rows">
+    <article class="row rv" style="--d:0"><span class="n">VOIR</span><h3>La caméra repère</h3><p>Une caméra au-dessus du tapis trouve chaque pièce, reconnaît sa forme et dit si elle est bonne.</p></article>
+    <article class="row rv" style="--d:90"><span class="n">CHOISIR</span><h3>Le programme décide</h3><p>Il garde une file d’attente, applique le mode choisi (tout, une forme, poubelle) et sait où poser chaque forme.</p></article>
+    <article class="row rv" style="--d:180"><span class="n">PRENDRE</span><h3>Le bras a appris</h3><p>On lui a montré le geste, des dizaines de fois. Il sait comment approcher et serrer la pièce.</p></article>
+    <article class="row rv" style="--d:270"><span class="n">RELAIS</span><h3>Romo la reprend</h3><p>Le bras Stäubli demande une forme, la reçoit dans la zone d’échange, et l’emporte.</p></article>
   </div>
 </div></section>
 

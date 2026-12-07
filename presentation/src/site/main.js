@@ -108,3 +108,10 @@ document.querySelectorAll('[data-pince]').forEach((el) => {
   const io = new IntersectionObserver((e) => { if (!e[0].isIntersecting) return; io.disconnect(); import('./pince.js').then(({ mountPince }) => mountPince(el)); }, { rootMargin: '600px 0px' });
   io.observe(el);
 });
+
+// the camera view switches itself on once the photo is mostly on screen (the button still turns it off)
+document.querySelectorAll('[data-tour] .tour-fig').forEach((fig) => {
+  const btn = fig.querySelector('[data-mode]'); if (!btn || reduceMotion) return;
+  const io = new IntersectionObserver((e) => { if (e[0].intersectionRatio < 0.6) return; io.disconnect(); setTimeout(() => { if (btn.getAttribute('aria-pressed') !== 'true') btn.click(); }, 600); }, { threshold: [0.6] });
+  io.observe(fig);
+});
