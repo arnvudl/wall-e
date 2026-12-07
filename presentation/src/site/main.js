@@ -1,3 +1,4 @@
+import('./hero-intro.js').then(({ heroIntro }) => heroIntro());
 const html = document.documentElement;
 const theme = () => 'dark';                                              // black only: no light version
 html.dataset.theme = 'dark';
@@ -78,3 +79,16 @@ if (railSections.length > 2) {
   };
   addEventListener('scroll', mark, { passive: true }); addEventListener('resize', mark); mark();
 }
+
+// A2 — camera mode on the real photo: boxes are drawn by hand over the picture to show what the cell keeps (shape and colour).
+// It is an illustration, not the detector's output, and the text says so.
+document.querySelectorAll('[data-tour]').forEach((tour) => {
+  const fig = tour.querySelector('.tour-fig'); const btn = tour.querySelector('[data-mode]'); const out = tour.querySelector('[data-verdict]');
+  if (!fig || !btn || !out) return;
+  const idle = out.textContent;
+  btn.addEventListener('click', () => {
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', String(on)); fig.classList.toggle('sees', on);
+    out.innerHTML = on ? '<b>4 pièces repérées : 1 triangle rouge · 2 cercle orange · 3 étoile verte · 4 hexagone jaune.</b> Chacune est reconnue par sa forme et sa couleur. Illustration : les cadres sont placés à la main sur la photo, ce n’est pas la sortie réelle du détecteur.' : idle;
+  });
+});
