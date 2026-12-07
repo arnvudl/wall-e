@@ -57,3 +57,8 @@ X/Y/angle, sans éliminer les refus. La DJI ne remplace pas encore la caméra ac
 portrait reconnaissent mal le triangle. Un accord entre caméras devra être recoupé avec des positions connues.
 
 Le comparatif attend le repos mesuré avant de juger les caméras : une acquisition non lancée est distinguée d’une vraie mesure refusée.
+
+À 26 cm, si la DJI ne voit qu’un marqueur, le comparatif peut utiliser le carré de dépôt mesuré
+100 × 100 mm et ce marqueur. La caméra doit rester fixe ; tout changement visible du repère fait
+refuser la mesure. La vue rapprochée améliore le nombre de pixels, mais le découpage couleur du
+triangle reste à résoudre sur les images enregistrées : pas encore de gain global validé.

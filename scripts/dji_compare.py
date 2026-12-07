@@ -22,6 +22,8 @@ def main():
     prepare=commands.add_parser('prepare',help='nouvelle photo vide DJI + calibration expérimentale ; aucun fichier existant remplacé')
     prepare.add_argument('--height-cm',type=float,required=True,help='hauteur verticale objectif/tapis en cm')
     prepare.add_argument('--folder',type=Path,default=DEFAULT_FOLDER)
+    prepare.add_argument('--fixed-square',action='store_true',help='DJI fixe : carré de ruban + un ArUco visible')
+    prepare.add_argument('--square-mm',type=float,nargs=2,default=[100.,100.],metavar=('LARGEUR','HAUTEUR'),help='dimensions intérieures mesurées du carré (mm)')
     report=commands.add_parser('report',help='bilan de tous les essais, y compris les refus')
     report.add_argument('folder',type=Path,help='dossier runs/session affiché dans le journal')
     args=parser.parse_args()
@@ -29,7 +31,7 @@ def main():
         events=[json.loads(line) for line in (args.folder/'results.jsonl').read_text(encoding='utf-8').splitlines() if line.strip()]
         print(json.dumps(summarize(events),indent=2,ensure_ascii=False))
         return 0
-    print('PRÉPARATION DJI SEULE : robots immobiles, carré de dépôt vide, quatre ArUco visibles.')
+    print('PRÉPARATION DJI SEULE : robots immobiles, carré de dépôt vide ; '+('un ArUco et les quatre coins du carré visibles.' if args.fixed_square else 'quatre ArUco visibles.'))
     print('Retirez toutes les pièces du tapis, sans déplacer caméra ni tapis. Les références existantes restent intactes.')
     if input('Tapez VIDE pour capturer la nouvelle référence DJI : ').strip()!='VIDE':
         print('Préparation annulée.')
@@ -42,12 +44,26 @@ def main():
     empty=image[y0:y1,x0:x1]
     stored=json.loads((ROOT/'calibration/twin/cameras.json').read_text(encoding='utf-8'))
     layout={int(k):v for k,v in stored['layout'].items()}
-    camera,error=fit_dji_camera(detect_markers(empty),layout,(empty.shape[1],empty.shape[0]),args.height_cm/100)
+    observed=detect_markers(empty)
+    extra={}
+    if args.fixed_square:
+        from robot_control.auto.dji_fixed_square import square_from_marker,fit_fixed_square
+        from robot_control.link.camera_pose import load_origin
+        if not all(np.isfinite(n) and 60<=n<=200 for n in args.square_mm):
+            raise ValueError('Dimensions du carré attendues entre 60 et 200 mm.')
+        origin=load_origin()
+        anchor,world,pixels=square_from_marker(empty,observed,layout,origin,args.square_mm)
+        camera,error=fit_fixed_square({anchor:observed[anchor]},layout,world,pixels,(empty.shape[1],empty.shape[0]),args.height_cm/100)
+        extra={'mode':'fixed_square','anchor_id':anchor,'anchor_pixels':observed[anchor].tolist(),
+               'square_pixels':pixels.tolist(),'square_world':world.tolist(),'square_mm':args.square_mm,
+               'origin_mat_mm':list(origin)}
+    else:
+        camera,error=fit_dji_camera(observed,layout,(empty.shape[1],empty.shape[0]),args.height_cm/100)
     if not cv2.imwrite(str(folder/'empty.png'),empty):
         raise OSError('Photo vide DJI non écrite.')
     config={'schema':1,'folder':str(folder),'transport_size':[image.shape[1],image.shape[0]],'crop':crop,
             'camera':camera.to_dict(),'layout':layout,'height_cm':args.height_cm,'reprojection_px':error,
-            'calibration_validated':False,'note':'Estimation sur marqueurs et hauteur ; à comparer aux positions connues.'}
+            'calibration_validated':False,'note':'Estimation sur repères et hauteur ; à comparer aux positions connues.',**extra}
     config_file=folder/'config.json'
     config_file.write_text(json.dumps(config,indent=2),encoding='utf-8')
     print(f'Préparation enregistrée ; écart marqueurs {error:.2f} px. Précision absolue non validée.')

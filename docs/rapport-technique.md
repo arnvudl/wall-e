@@ -640,3 +640,27 @@ continu avant l’acquisition. Un délai dépassé conserve l’événement avec
 `not_acquired`, sans augmenter le nombre `camera_attempts` utilisé comme dénominateur des succès caméra.
 Les vrais refus de détection/orientation restent des échecs de mesure. Le contrôleur ne commande aucun
 mouvement supplémentaire pour atteindre ce repos. Correction vérifiée sans matériel ; nouveau cycle réel à tester.
+
+### DJI rapprochée, repère fixe sur carré (7 décembre)
+
+Tim a placé la DJI à 26 cm, sans gêner le bras de Pierre. Le triangle passe d’environ 20 × 24 à
+56 × 76 pixels dans le portrait utile ; un seul ArUco (ID 1) reste visible. Variante expérimentale
+`--fixed-square --square-mm 100 100` de `scripts/dji_compare.py prepare` : le carré mesuré fournit
+quatre coins métriques, et le marqueur de 48 mm contraint la focale et la distorsion. Une homographie
+sur le marqueur ne sert qu’à trouver et ordonner le carré. Les lignes du bord intérieur sont ajustées
+robustement (Huber), puis intersectées ; les coins bruts variaient jusqu’à 10 px avec les reflets.
+La position et l’orientation du marqueur par rapport au carré sont ajustées, au lieu de contraindre
+le ruban à une ancienne position de marqueur approximative. La hauteur verticale de 26 cm lève une
+ambiguïté d’échelle du modèle perspective ; les projections utilisent la hauteur de pièce existante.
+
+La pose est ensuite fixe : garde sur les coins ArUco (3 px maximum), les coins ajustés du carré
+(4 px maximum) et la résolution de transport. Une origine Romo modifiée exige une nouvelle préparation.
+Un marqueur ou un bord masqué fait refuser le lot. Cette variante ne modifie pas `camera_pose` ni
+le parcours normal d’envoi à Pierre. Les profils et références de la DJI à 63 cm sont conservés.
+
+La nouvelle référence à 26 cm, confirmée vide, a été analysée ; l’erreur de reprojection du profil
+avec lignes ajustées est environ 0,58 px. Les sept images suivantes passent les gardes du repère,
+mais le détecteur complet retourne jusqu’à trois objets sur un triangle : la face est classée orange,
+les flancs rouges sont raffinés en contours qui se recouvrent. Aucun lot validé ni angle fiable n’est
+annoncé. Le repère fixe est testé géométriquement sans matériel et sur images réelles ; sa précision
+absolue et le cycle robot à cette hauteur restent non validés.

@@ -19,7 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "comparatif DJI : attente repos ≤5 s,<br/>deux lots frais, sans TCP, pause" --> JOURNAL
+  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe possible,<br/>deux lots frais, sans TCP, pause" --> JOURNAL
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
@@ -90,3 +90,25 @@ continu avant l’acquisition. Un délai dépassé conserve l’événement avec
 `not_acquired`, sans augmenter le nombre `camera_attempts` utilisé comme dénominateur des succès caméra.
 Les vrais refus de détection/orientation restent des échecs de mesure. Le contrôleur ne commande aucun
 mouvement supplémentaire pour atteindre ce repos. Correction vérifiée sans matériel ; nouveau cycle réel à tester.
+
+
+### Variante DJI fixe à 26 cm : carré + un ArUco
+
+Préparation : `python scripts/dji_compare.py prepare --height-cm 26 --fixed-square --square-mm 100 100`.
+La dimension intérieure de 100 × 100 mm a été confirmée à la règle par Tim. Cette variante trouve les
+quatre bords intérieurs du ruban blanc, ajuste leurs lignes et les intersecte : elle évite les sauts de
+coins dus aux reflets. L’ArUco visible sert à orienter le carré et à contraindre l’échelle de 48 mm ;
+sa position métrique est ajustée par rapport au carré mesuré, qui définit ici le zéro physique.
+Le modèle reste une caméra perspective avec distorsion radiale et hauteur mesurée ; le détecteur
+projette au-dessus de la pièce, et non sur le tapis. La calibration est expérimentale.
+
+La DJI n’est plus recalée à chaque mesure sur trois marqueurs : sa pose est figée. Le marqueur de
+contrôle doit rester visible et ses coins à moins de 3 px de la référence ; les quatre coins du carré
+ajustés par lignes doivent rester à moins de 4 px. Sinon refus explicite, sans recalage silencieux.
+Ce chemin est réservé au comparatif sans lien Romo, par `mode=fixed_square` dans sa configuration.
+La caméra actuelle et les règles de production Romo restent inchangées.
+
+Les premières images réelles à 26 cm passent le contrôle du repère fixe, mais le détecteur couleur
+compte encore plusieurs parties du triangle (surface orange et flancs rouges). Le lot est refusé :
+ce nouveau repère ne prouve donc pas encore la réussite de la reconnaissance ni la précision X/Y/angle.
+Sources : `robot_control/auto/dji_fixed_square.py`, `camera_comparison.py`, `scripts/dji_compare.py`.

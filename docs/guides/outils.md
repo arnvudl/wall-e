@@ -49,3 +49,5 @@ Comparatif local DJI après dépose, sans Pierre : `python scripts/dji_compare.p
 (tapis vide confirmé), puis `so101 auto --compare-dji CONFIG`. Une pause est imposée après chaque dépose
 conforme mesurée. Bilan : `python scripts/dji_compare.py report DOSSIER_SESSION`.
 Détail et limites : [processus de dépose](../architecture/05-deposer-verifier.md).
+
+DJI fixe ne voyant qu’un marqueur : `python scripts/dji_compare.py prepare --height-cm 26 --fixed-square --square-mm 100 100` après mesure des dimensions intérieures du ruban. Le profil obtenu reste réservé au comparatif sans Pierre.

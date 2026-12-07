@@ -105,11 +105,17 @@ def measure_dji(shape, folder, config):
         raise ValueError('Photo vide DJI absente : refaire la préparation dédiée.')
     nominal = Camera.from_dict(config['camera'])
     layout = {int(k):v for k,v in config['layout'].items()}
+    camera_for_picture=None
+    if config.get('mode')=='fixed_square':
+        from robot_control.auto.dji_fixed_square import fixed_camera
+        if not np.allclose(config['origin_mat_mm'],camera_pose.load_origin(),atol=.01,rtol=0):
+            raise ValueError('Origine Romo modifiée depuis la préparation DJI fixe.')
+        camera_for_picture=lambda image:fixed_camera(image,config)
     return measure_images(shape, [image[y0:y1,x0:x1] for image in images],
-                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout)
+                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture)
 
 
-def measure_images(shape, images, empty_rgb, nominal, layout):
+def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture=None):
     """Use exactly the existing Romo detector and seven-image acceptance rules for either camera."""
     origin = camera_pose.load_origin()
     frames = []
@@ -118,7 +124,7 @@ def measure_images(shape, images, empty_rgb, nominal, layout):
     for image in images:
         try:
             camera_pose.check_resolution((image.shape[1],image.shape[0]), (nominal.width,nominal.height))
-            camera = camera_pose.camera_from_picture(image, nominal, layout)
+            camera = camera_for_picture(image) if camera_for_picture is not None else camera_pose.camera_from_picture(image, nominal, layout)
             frame = camera_pose.detect_pieces(image, empty_rgb, camera, origin)
         except Exception as error:
             errors.append(str(error))

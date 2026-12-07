@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07 — comparatif DJI
 
+### Ajouté
+- Variante DJI fixe `--fixed-square` : carré mesuré 100 × 100 mm + un ArUco, à 26 cm. Ajustement des lignes du ruban, calibration perspective séparée et refus si le cadrage change. Référence vide dédiée et tests géométriques ; les images réelles passent le contrôle du repère mais la détection du triangle reste découpée et refusée. Aucun gain global ou envoi à Pierre validé.
+
+
 ### Corrigé
 - Synchronisation après dépose : le comparatif attend le prochain état de repos mesuré et 1 s stable, pendant 5 s au plus. Un repos non confirmé devient « non acquis » et ne compte plus comme échec des deux caméras. Régression reproduite et corrigée sans matériel ; cycle réel à retester.
 

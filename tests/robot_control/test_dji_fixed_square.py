@@ -1,0 +1,56 @@
+"""Fixed DJI experimental frame: square geometry plus the one visible marker."""
+import cv2
+import numpy as np
+import pytest
+from robot_control.auto.dji_fixed_square import fit_fixed_square, find_square, fixed_camera
+from robot_control.link.camera_pose import MeasureRefused
+from robot_control.twin.camera import Camera
+from robot_control.twin.calibration import marker_corners_world
+
+
+def geometry():
+    layout={1:(.527,0.,np.pi)}
+    square=np.array([[.4388,-.1728,0],[.5388,-.1728,0],[.5388,-.0728,0],[.4388,-.0728,0]])
+    r=np.array([2.9,.05,.1]);rotation=cv2.Rodrigues(r)[0]
+    camera=Camera(450.,.03,r,-rotation@np.array([.49,-.13,.26]),608,1080)
+    observed={1:camera.project(marker_corners_world(layout)[1])}
+    return camera,layout,square,observed
+
+
+def test_fixed_square_fit_corrects_piece_height_with_one_marker():
+    original,layout,square,observed=geometry()
+    model,error=fit_fixed_square(observed,layout,square,original.project(square),(608,1080),.26)
+    assert error<.1 and abs(model.centre[2]-.26)<.001
+    points=np.array([[.46,-.15,.0134],[.51,-.1,.0134]])
+    assert np.max(np.linalg.norm(model.backproject_to_plane(original.project(points),.0134)-points,axis=1))<.001
+
+
+def test_square_hole_is_found_and_ordered_without_using_piece_colour():
+    points=np.array([[80,70],[310,80],[295,300],[60,280]],np.float32)
+    image=np.full((380,400,3),(50,100,50),np.uint8)
+    cv2.polylines(image,[points.astype(np.int32)],True,(250,250,250),16)
+    corners=find_square(image,points)
+    assert np.max(np.linalg.norm(corners-points,axis=1))<14
+
+
+def test_fixed_camera_refuses_anchor_motion_or_loss(monkeypatch):
+    original,layout,square,observed=geometry()
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),
+            'square_pixels':original.project(square).tolist()}
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:observed)
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,expected:np.asarray(expected))
+    assert fixed_camera(np.zeros((1080,608,3),np.uint8),config).f==original.f
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:{1:observed[1]+10})
+    with pytest.raises(MeasureRefused,match='déplacé'):fixed_camera(np.zeros((1080,608,3),np.uint8),config)
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:{})
+    with pytest.raises(MeasureRefused,match='repère'):fixed_camera(np.zeros((1080,608,3),np.uint8),config)
+
+
+def test_fixed_square_shift_is_not_silently_recalibrated(monkeypatch):
+    original,layout,square,observed=geometry()
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),
+            'square_pixels':original.project(square).tolist()}
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:observed)
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,expected:np.asarray(expected)+6)
+    with pytest.raises(MeasureRefused,match='déplacé'):
+        fixed_camera(np.zeros((1080,608,3),np.uint8),config)

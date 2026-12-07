@@ -139,3 +139,13 @@ Le test du cycle robot n’a pas été lancé par l’agent. Pour revenir au fon
 
 - [x] Corriger la course entre fin de dépose et repos mesuré : attente bornée 5 s, puis 1 s stable ; « non acquis » séparé des échecs caméra.
 - [ ] Relancer un cycle comparatif après ce correctif et vérifier que les deux acquisitions démarrent réellement.
+
+
+### DJI à 26 cm, repère fixe
+- [x] Dimensions intérieures du carré confirmées par Tim : 100 × 100 mm.
+- [x] Nouvelle référence DJI vide à 26 cm, profil séparé ; un ArUco visible suffit dans ce mode expérimental.
+- [x] Tester les gardes de mouvement et la projection à la hauteur de pièce ; rejouer les sept images proches sur le repère à lignes ajustées.
+- [ ] Résoudre/mesurer le découpage couleur du triangle avant d’annoncer un lot valide ; les dernières images restent refusées.
+- [ ] Vérifier X/Y à la règle et en comparaison avec la caméra actuelle, puis seulement relancer le cycle complet sans Pierre.
+La commande de préparation est `python scripts/dji_compare.py prepare --height-cm 26 --fixed-square --square-mm 100 100`.
+Le profil à utiliser est celui annoncé après la préparation ; ne pas réutiliser le profil à 63 cm.
