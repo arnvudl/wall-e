@@ -23,14 +23,27 @@
 <header class="page-head"><div class="wrap">
   <p class="eyebrow">Plus en détail</p>
   <h1>La technique, de A à Z.</h1>
-  <p class="lead">De l’environnement à la liaison avec Romo : ce qu’on a construit, comment ça marche, avec les chiffres mesurés et ce qui reste à prouver. Niveau ingénieur, appliqué à l’IA.</p>
+  <p class="lead">De l’environnement à la liaison avec Romo : ce qu’on a construit, comment ça marche, avec les chiffres mesurés et ce qui reste à prouver. Niveau ingénieur, appliqué à l’IA, avec un résumé « en clair » au début de chaque partie pour que tout le monde suive.</p>
   <p><a class="btn" href="./projet.html">← Retour au projet</a></p>
 </div></header>
 <nav class="toc" aria-label="Sommaire"><div class="wrap"><a href="#a">A · L’environnement</a><a href="#b">B · Ce que voient les caméras</a><a href="#c">C · La détection</a><a href="#d">D · De la position au geste</a><a href="#e">E · Le jeu de données</a><a href="#f">F · L’entraînement</a><a href="#g">G · Le temps réel</a><a href="#h">H · La prise</a><a href="#i">I · La dépose</a><a href="#j">J · La communication avec Romo</a><a href="#k">K · Page de contrôle et sécurité</a><a href="#l">L · Mesures et limites</a><a href="#m">M · Références</a></div></nav>
 
+<section class="replay" id="replay-technique" data-replay aria-label="Replay au ralenti d’un cycle complet">
+  <div class="replay-pin">
+    <div class="stage"><canvas role="img" aria-label="Replay en 3D d’un cycle : la caméra cherche la pièce, le SO-101 la prend et la dépose, Romo la reprend."></canvas></div>
+    <div class="vig"></div><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+    <div class="hud rec"><i></i>Replay · un cycle complet</div>
+    <div class="hud tc"><b data-tc>0.0 s / 14 s</b><span class="slow" data-slow>● ralenti</span></div>
+    <div class="hud shot"><h2 data-shot>Les pièces arrivent</h2><p data-shot-text>Le tapis amène les pièces, une par une.</p></div>
+    <div class="hud speed"><div class="bar"><i></i></div><span><em data-speed>vitesse réelle</em><em>Faites défiler pour avancer ↓</em></span></div>
+    <p class="fallback">Le replay a besoin de la 3D. Le principe : la caméra repère la pièce, le SO-101 la prend (le moment le plus délicat), la dépose dans la zone d’échange, puis Romo la reprend.</p>
+  </div>
+</section>
+
 <section class="block" id="a" aria-labelledby="t-a"><div class="wrap">
   <p class="eyebrow">A · L’environnement</p>
   <h2 id="t-a">De quoi est faite la cellule.</h2>
+  <div class="clair rv"><b>En clair</b><p>Une table, un tapis, trois caméras et deux bras. Tout ce que le robot sait du monde, il le sait par ces caméras.</p></div>
   
 <p>La cellule trie quatre pièces colorées posées sur un tapis. Un bras <b>SO-101</b> (six moteurs Feetech, bibliothèque <b>LeRobot 0.6.1</b>) les prend ; un second bras SO-101, le <i>leader</i>, ne sert qu’à enregistrer des démonstrations. Un PC Windows avec une carte graphique NVIDIA fait tourner le tout, y compris le modèle.</p>
 <table class="spec"><tbody>
@@ -46,6 +59,24 @@
 <section class="block band" id="b" aria-labelledby="t-b"><div class="wrap">
   <p class="eyebrow">B · Ce que voient les caméras</p>
   <h2 id="t-b">Un modèle de caméra, et le tapis comme plan de référence.</h2>
+  <div class="clair rv"><b>En clair</b><p>Une caméra ne voit qu’une image plate. Mais on sait à quelle hauteur est le dessus d’une pièce posée sur le tapis (13,5 mm) : on trace la ligne qui part de la caméra, passe par la pièce sur l’image, et on regarde où elle coupe ce niveau. Elle le coupe en un seul point, et c’est là que se trouve la pièce.</p></div>
+<figure class="diagram rv" aria-labelledby="fig-tri">
+<svg viewBox="0 0 720 300" role="img" aria-label="Schéma : un rayon part de la caméra, passe par la pièce et touche le tapis en un point ; une deuxième caméra confirme.">
+  <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ff6b00"/><stop offset="1" stop-color="#a78bff"/></linearGradient></defs>
+  <rect x="40" y="232" width="640" height="14" rx="4" fill="currentColor" opacity=".18"/>
+  <text x="48" y="266" fill="currentColor" opacity=".6" font-family="ui-monospace,monospace" font-size="12">niveau du dessus de la pièce · z = 13,5 mm</text>
+  <g fill="currentColor"><rect x="160" y="30" width="46" height="26" rx="5" opacity=".85"/><circle cx="183" cy="43" r="7" fill="#07080a"/></g>
+  <text x="120" y="76" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12">caméra du dessus</text>
+  <rect x="520" y="60" width="46" height="26" rx="5" fill="currentColor" opacity=".85"/><circle cx="543" cy="73" r="7" fill="#07080a"/>
+  <text x="470" y="106" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12">caméra de côté</text>
+  <line class="dash" x1="183" y1="56" x2="330" y2="226" stroke="url(#g1)" stroke-width="3"/>
+  <line class="dash" x1="543" y1="86" x2="330" y2="226" stroke="#a78bff" stroke-width="2" opacity=".8"/>
+  <circle cx="330" cy="226" r="8" fill="#ff6b00"/><circle class="pulse" cx="330" cy="226" r="8" fill="none" stroke="#ff6b00" stroke-width="2"/>
+  <text x="344" y="214" fill="currentColor" font-family="ui-monospace,monospace" font-size="13">la pièce est ici</text>
+  <text x="230" y="140" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12" transform="rotate(49 230 140)">rayon de la caméra</text>
+</svg>
+<figcaption id="fig-tri">Le rayon de la caméra du dessus coupe le niveau de la pièce : c’est sa position. La caméra de côté ne mesure pas : elle confirme seulement qu’une pièce de la bonne couleur est bien là (seuil : 90 pixels).</figcaption>
+</figure>
   
 <p>Chaque caméra est décrite par un <b>modèle sténopé</b> avec une distorsion radiale à un coefficient : une focale <i>f</i>, un coefficient <i>k</i>₁, une rotation et une translation. Les poses sont enregistrées une fois (<code>calibration/twin/cameras.json</code>) puis recalées avant chaque séance sur des images de référence.</p>
 <pre class="code">x = X_cam / Z_cam      y = Y_cam / Z_cam      r² = x² + y²
@@ -58,6 +89,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block" id="c" aria-labelledby="t-c"><div class="wrap">
   <p class="eyebrow">C · La détection</p>
   <h2 id="t-c">Des filtres classiques : la forme décide si c’est une pièce, la couleur dit laquelle.</h2>
+  <div class="clair rv"><b>En clair</b><p>Ici, pas d’IA : on cherche d’abord des formes dans l’image, puis la couleur dit de quelle pièce il s’agit. C’est simple, rapide, et on peut vérifier ce qu’il se passe.</p></div>
   
 <p>Aucun réseau de neurones ne détecte les pièces. La chaîne OpenCV travaille sur la <b>médiane des sept dernières images</b> du dessus, ce qui supprime bruit et scintillement.</p>
 <div class="flow">
@@ -81,6 +113,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block band" id="d" aria-labelledby="t-d"><div class="wrap">
   <p class="eyebrow">D · De la position au geste</p>
   <h2 id="t-d">Le traducteur : où se trouve la pièce, donc quelle posture le bras aura à la saisie.</h2>
+  <div class="clair rv"><b>En clair</b><p>Le programme sait où est la pièce. Il reste à deviner comment le bras doit se plier pour l’atteindre. Un petit traducteur, calibré sur 294 postures, s’en charge.</p></div>
   
 <p>Le modèle appris ne sait pas, seul, où sont nos pièces. On lui donne en plus de son état une <b>posture cible</b> : quatre angles (<code>shoulder_pan</code>, <code>shoulder_lift</code>, <code>elbow_flex</code>, <code>wrist_flex</code>) que le bras aura au moment de saisir la pièce désignée. Son état passe ainsi de 6 à <b>10 valeurs</b>.</p>
 <p>Le <b>traducteur</b> calcule cette posture à partir de la position (x, y) de la pièce avec un <b>polynôme de degré 2</b>, ajusté par moindres carrés régularisés (crête 10⁻³) sur <b>294 postures de saisie</b> extraites des démonstrations. Erreur mesurée sur des zones jamais vues : 1,65° à la base, 5,25° à l’épaule, 7,92° au coude, 7,81° au poignet. Le roulis du poignet est laissé de côté : il dépend de l’orientation, pas de la position.</p>
@@ -90,6 +123,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block" id="e" aria-labelledby="t-e"><div class="wrap">
   <p class="eyebrow">E · Le jeu de données</p>
   <h2 id="t-e">Enregistrer des démonstrations, les nettoyer, les couper.</h2>
+  <div class="clair rv"><b>En clair</b><p>Pour qu’un bras apprenne, il faut lui montrer. Un humain guide un premier bras, la machine enregistre le geste, puis on trie et on nettoie ces enregistrements.</p></div>
   
 <div class="flow">
 <div><b>REC</b>démonstrations au bras leader</div><span aria-hidden="true">→</span>
@@ -109,6 +143,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block band" id="f" aria-labelledby="t-f"><div class="wrap">
   <p class="eyebrow">F · L’entraînement</p>
   <h2 id="t-f">SmolVLA, affiné par imitation.</h2>
+  <div class="clair rv"><b>En clair</b><p>On ne part pas de zéro : on prend un modèle déjà entraîné et on le spécialise avec nos démonstrations, sur un serveur équipé d’une carte graphique.</p></div>
   
 <p><b>SmolVLA</b> est un modèle vision-langage-action d’environ 450 millions de paramètres. Sa partie visuelle est gelée pendant l’affinage. Entrées : trois images, l’état et une instruction. Sortie : un <b>paquet de 50 ordres</b> de six angles de moteurs, soit 1,67 s de mouvement à 30 Hz.</p>
 <p>La génération est un <b>flow matching</b> : on part d’un bruit et on le transforme en gestes en <code>num_steps</code> étapes (10 à l’entraînement). Le bruit de départ est multiplié par un facteur ; 1 est le comportement d’entraînement, et <b>0,55</b> est la valeur retenue, jugée nettement meilleure par l’opérateur le 16 novembre.</p>
@@ -123,6 +158,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block" id="g" aria-labelledby="t-g"><div class="wrap">
   <p class="eyebrow">G · Le temps réel</p>
   <h2 id="t-g">Une boucle à 30 Hz et un modèle plus lent qu’elle.</h2>
+  <div class="clair rv"><b>En clair</b><p>Le modèle réfléchit plus lentement que le bras ne bouge. Alors, pendant qu’il prépare le geste suivant, le bras termine le précédent. Le tout se joue 30 fois par seconde.</p></div>
   
 <p>La boucle de contrôle de LeRobot tourne à <b>30 Hz</b>. Mais le modèle met environ <b>442 ms</b> (médiane ; 496 ms au 95<sup>e</sup> centile ; RTX 4070 portable, 8 Go) pour un paquet de 50 ordres. On ne peut donc pas calculer à chaque pas : en mode <b>asynchrone</b>, un fil calcule le paquet suivant pendant que le bras joue le courant.</p>
 <ul class="facts">
@@ -136,6 +172,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block band" id="h" aria-labelledby="t-h"><div class="wrap">
   <p class="eyebrow">H · La prise</p>
   <h2 id="t-h">Le modèle approche et saisit ; un calcul décide quand c’est fini.</h2>
+  <div class="clair rv"><b>En clair</b><p>Le modèle sait approcher et saisir la pièce. C’est un simple calcul qui décide quand c’est bon et qu’on peut serrer.</p></div>
   
 <p>Le modèle gère l’approche et la fermeture. Une règle calculée décide qu’une pièce est tenue : pendant <b>6 pas consécutifs</b> (0,2 s), l’ouverture mesurée de la pince est entre 5 et 20, l’ordre de pince sous 10, l’ouverture dépasse l’ordre de plus de 3 (la pièce bloque la pince) et ne varie pas de plus de 0,5 sur 4 pas. Le modèle est alors coupé. Une prise <b>vide</b> est déclarée si, la pince ouverte, elle reste sous 3 pendant 12 pas.</p>
 <p>Après un raté, le bras monte à la verticale et revient au repos, le programme attend des images neuves, puis cherche la même pièce à moins de 6 cm de l’ancienne position. S’il n’y a pas exactement un candidat, le mode s’arrête : un doute arrête, il ne devine pas. La version « v4 » ferme franchement la pince dès que le modèle commence à fermer ; elle est réglée par défaut mais <b>jamais essayée en séance</b>.</p>
@@ -144,6 +181,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block" id="i" aria-labelledby="t-i"><div class="wrap">
   <p class="eyebrow">I · La dépose</p>
   <h2 id="t-i">Un trajet enregistré, rejoué.</h2>
+  <div class="clair rv"><b>En clair</b><p>Une fois la pièce tenue, le trajet jusqu’à la dépose est le même à chaque fois. Rejouer un trajet enregistré est plus fiable que de laisser l’IA improviser.</p></div>
   
 <p>Une fois la pièce tenue, le modèle n’intervient plus. Un trajet par case et pour la poubelle, extrait des démonstrations (108 à 144 ordres à 30 par seconde), la porte à destination. Il part de la posture où le bras tient la pièce, avec un décalage estompé sur 15 pas.</p>
 <ul class="facts">
@@ -156,6 +194,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block band" id="j" aria-labelledby="t-j"><div class="wrap">
   <p class="eyebrow">J · La communication avec Romo</p>
   <h2 id="t-j">Un protocole texte en TCP et une machine à états.</h2>
+  <div class="clair rv"><b>En clair</b><p>Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », puis « elle est posée ». Chaque message se termine par un signe qui dit « j’ai fini de parler ».</p></div>
   
 <p>Romo, le bras Stäubli du pôle Robotique, dialogue avec nous en <b>TCP</b>, avec un protocole texte : des messages ASCII terminés par <code>@</code>. Un seul robot est dans la zone d’échange à la fois.</p>
 <table class="spec"><tbody>
@@ -178,6 +217,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block" id="k" aria-labelledby="t-k"><div class="wrap">
   <p class="eyebrow">K · Page de contrôle et sécurité</p>
   <h2 id="t-k">L’humain voit tout et peut tout arrêter.</h2>
+  <div class="clair rv"><b>En clair</b><p>Un humain voit tout sur une page de contrôle et peut tout arrêter. L’arrêt d’urgence, lui, est un vrai bouton, pas une case sur un écran.</p></div>
   
 <ul class="facts">
 <li><span><b>Page locale seulement</b> (127.0.0.1, contrôle de l’hôte et de l’origine, politique de sécurité de contenu). Elle règle en direct le bruit, les étapes de calcul, l’horizon, les vitesses, la force de pince, la tolérance de taille et les cases.</span></li>
@@ -190,6 +230,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block band" id="l" aria-labelledby="t-l"><div class="wrap">
   <p class="eyebrow">L · Mesures et limites</p>
   <h2 id="t-l">Ce qui est mesuré, et ce qui ne l’est pas.</h2>
+  <div class="clair rv"><b>En clair</b><p>On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré. C’est la partie la plus honnête de la page.</p></div>
   
 <table class="spec"><tbody>
 <tr><th scope="row">Détection</th><td>25 pièces conformes sur 25 reconnues (même lumière) ; étoiles 13 sur 13 ; contrôle paysage 154 à 654 pixels contre 0 à 40.</td></tr>
@@ -204,6 +245,7 @@ u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
 <section class="block" id="m" aria-labelledby="t-m"><div class="wrap">
   <p class="eyebrow">M · Références</p>
   <h2 id="t-m">Les travaux sur lesquels on s’appuie.</h2>
+  <div class="clair rv"><b>En clair</b><p>Le projet repose sur des travaux publiés par d’autres. Voici lesquels.</p></div>
   
 <ul class="facts">
 <li><span>Shukor, Cadene <i>et al.</i> <b>SmolVLA</b> : a Vision-Language-Action Model for Affordable and Efficient Robotics. <a href="https://arxiv.org/abs/2506.01844" target="_blank" rel="noopener noreferrer">arXiv:2506.01844</a>, 2025.</span></li>

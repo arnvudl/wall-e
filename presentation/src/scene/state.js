@@ -1,5 +1,6 @@
 // frame(t): everything the scene shows at time t (seconds), as frozen data. Pure: same t, same answer, in any order.
 import { clamp, ease, solveArm } from './kinematics.js';
+import { cameraAt } from './director.js';
 import {
   BELT_END, BELT_SPEED, BELT_START, CELL, CHAPTERS, CYCLE, KIND_COLOR, KIND_LABEL, PICK_X, PIECE_Y, ROMO, ROMO_START, SO101, SPACING, TRASH, TRAY,
   beltInLoop, conformOf, kindOf, romoOpening, romoTip, so101Opening, so101Tip,
@@ -58,7 +59,8 @@ function scanAt(c, ph) {
   });
 }
 
-export function frame(t) {
+/** @param {number} t seconds  @param {{camera?: 'wide'|'cinematic'}} [options] */
+export function frame(t, options = {}) {
   if (typeof t !== 'number' || !Number.isFinite(t)) throw new RangeError('frame(t): t doit être un nombre fini (secondes).');
   const time = Math.max(0, t);
   const c = Math.floor(time / CYCLE);
@@ -89,6 +91,6 @@ export function frame(t) {
     so101, romo,
     scan: scanAt(c, ph),
     chapter,
-    camera: freeze({ pos: freeze([6.2 + sway * 1.2, 9.6, 14.6 + Math.cos(time * 0.07) * 0.5]), target: freeze([1.1, 0.2, 2.6]) }),
+    camera: options.camera === 'cinematic' ? cameraAt(ph) : freeze({ pos: freeze([6.2 + sway * 1.2, 9.6, 14.6 + Math.cos(time * 0.07) * 0.5]), target: freeze([1.1, 0.2, 2.6]), shot: 'Plan large' }),
   });
 }

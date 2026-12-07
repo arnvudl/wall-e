@@ -50,13 +50,13 @@ export function createPresentation(canvas, options = {}) {
   fit();
 
   function draw(t) {
-    const state = frame(t);
+    const state = frame(t, { camera: options.camera });
     cell.apply(state);
     const k = camera.aspect < 1 ? 0.3 : camera.aspect < 1.4 ? 0.3 : 0;
     const target = options.view?.target ?? state.camera.target;
     const f = 1;                                             // very wide frame: come closer
     const base = options.view?.pos ?? state.camera.pos;
-    const [px, py, pz] = options.view ? base : [base[0] + k * 1.2, base[1] + k * 1.6, base[2] + k * 2.4];
+    const [px, py, pz] = options.view || options.camera === 'cinematic' ? base : [base[0] + k * 1.2, base[1] + k * 1.6, base[2] + k * 2.4];
     camera.position.set(target[0] + (px - target[0]) * f, target[1] + (py - target[1]) * f, target[2] + (pz - target[2]) * f);
     camera.lookAt(target[0], target[1], target[2]);
     if (!lost) renderer.render(cell.scene, camera);

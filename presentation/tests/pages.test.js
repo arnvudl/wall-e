@@ -42,7 +42,7 @@ describe('the three pages', () => {
 
   it('the team page presents two students, not a company', () => {
     const html = read('equipe.html');
-    expect(html).toContain('Étudiant en intelligence artificielle');
+    expect(html).toContain('Étudiant en IA');
     expect(/SRL|studio web|Digital Studio|société|entreprise/i.test(html)).toBe(false);
   });
 

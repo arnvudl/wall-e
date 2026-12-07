@@ -6,10 +6,29 @@ const theme = () => (html.dataset.theme === 'light' ? 'light' : 'dark');
 html.dataset.theme = read() === 'light' ? 'light' : 'dark';           // black unless the visitor chose otherwise
 
 const stageEls = [...document.querySelectorAll('[data-stage]')];
+const replayEls = [...document.querySelectorAll('[data-replay]')];
 const stages = [];
 if (stageEls.length) {                                                  // the team page has no scene: it never loads Three.js
   import('./player.js').then(({ mountStage }) => stageEls.forEach((el) => stages.push(mountStage(el, theme))));
 }
+if (replayEls.length) import('./replay.js').then(({ mountReplay }) => replayEls.forEach((el) => stages.push(mountReplay(el, theme))));
+
+// motion: reading progress, reveal on scroll, glow that follows the pointer, counters
+const bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden', 'true'); document.body.prepend(bar);
+const onScroll = () => { const h = document.documentElement; bar.style.setProperty('--p', String(Math.min(1, h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)))); };
+addEventListener('scroll', onScroll, { passive: true }); onScroll();
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reveal = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); } }), { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+document.querySelectorAll('.rv').forEach((el) => (reduceMotion ? el.classList.add('in') : reveal.observe(el)));
+document.addEventListener('pointermove', (ev) => { const c = ev.target.closest?.('.card'); if (c) { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', `${ev.clientX - r.left}px`); c.style.setProperty('--my', `${ev.clientY - r.top}px`); } });
+const counters = new IntersectionObserver((entries) => entries.forEach((e) => {
+  if (!e.isIntersecting) return;
+  counters.unobserve(e.target);
+  const to = Number(e.target.dataset.count); const t0 = performance.now();
+  const step = (now) => { const k = Math.min(1, (now - t0) / 1100); e.target.textContent = String(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); };
+  if (reduceMotion) e.target.textContent = String(to); else requestAnimationFrame(step);
+}), { threshold: 0.6 });
+document.querySelectorAll('[data-count]').forEach((el) => counters.observe(el));
 const toggle = document.querySelector('[data-theme-toggle]');
 const label = () => { if (toggle) { toggle.textContent = theme() === 'dark' ? 'Version claire' : 'Version noire'; toggle.setAttribute('aria-pressed', String(theme() === 'light')); } };
 label();

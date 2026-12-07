@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WALL·E · une chaîne de tri où les robots se passent le relais</title>
-<meta name="description" content="Des pièces sur un tapis, un bras SO-101 qui les prend seul, un bras Stäubli qui les reprend. Une cellule de tri robotisée pilotée par la vision et l’apprentissage.">
+<title>WALL·E · deux robots qui se passent le relais</title>
+<meta name="description" content="Deux robots qui se passent le relais : un petit bras SO-101 repère et prend les pièces, un grand bras Stäubli les reprend. Une cellule de tri pilotée par la vision et l’apprentissage.">
 <meta name="color-scheme" content="dark light">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -22,61 +22,90 @@
 
 <section class="hero" aria-labelledby="titre">
   <div class="stage" data-stage data-shift="0.1">
-      <canvas role="img" aria-label="Illustration 3D : des pièces sur un tapis roulant, un bras SO-101 qui les prend, un bras Stäubli qui les reprend."></canvas>
-      <p class="fallback">Votre navigateur n’affiche pas la 3D. Le principe : des pièces arrivent sur un tapis, une caméra repère la pièce et sa forme, le bras SO-101 la prend et la dépose dans une zone d’échange, puis le bras Stäubli (Romo) la reprend. Une pièce non conforme part à la poubelle.</p>
-      <div class="caption"><b data-caption-title>Les pièces arrivent</b><span data-caption-text>Le tapis amène les pièces, une par une.</span></div>
+      <canvas role="img" aria-label="Illustration 3D : des pièces sur un tapis, le petit bras SO-101 qui les prend, le grand bras Stäubli qui les reprend."></canvas>
+      <p class="fallback">Votre navigateur n’affiche pas la 3D. Le principe : une pièce arrive sur un tapis, une caméra la repère, le petit bras SO-101 la prend et la dépose dans une zone d’échange, puis le grand bras Stäubli (Romo) la reprend. Une pièce abîmée part à la poubelle.</p>
+      <div class="caption"><b data-caption-title>Une pièce arrive</b><span data-caption-text>Le tapis les amène une par une, sans personne pour les poser.</span></div>
       <div class="controls"><button type="button" data-play aria-pressed="false">Pause</button></div>
     </div>
   <div class="shade"></div>
+  <div class="marks" aria-hidden="true"><i>cam 01 · dessus</i><i>so-101 · 6 axes</i><i>zone d’échange</i><i>romo · stäubli</i></div>
   <div class="wrap"><div class="copy">
-    <p class="eyebrow">Cellule de tri robotisée</p>
-    <h1 id="titre">Une chaîne de tri où les robots se passent le relais.</h1>
-    <p class="lead">Des pièces arrivent en vrac sur un tapis. Un bras SO-101 les prend tout seul, écarte celles qui ne conviennent pas et confie les autres à un bras Stäubli. Personne n’a à toucher une pièce.</p>
-    <div class="actions"><a class="btn primary" href="./projet.html">Voir comment ça marche</a><a class="btn" href="./equipe.html">Rencontrer l’équipe</a></div>
-    <p class="status"><i aria-hidden="true"></i>Démonstrateur · en cours de validation sur le bras</p>
+    <p class="eyebrow rise" style="--d:80">Cellule de tri robotisée · HELMo</p>
+    <h1 id="titre" class="rise" style="--d:180">Deux robots qui <span class="grad">se passent le relais.</span></h1>
+    <p class="lead rise" style="--d:320">Une pièce arrive sur le tapis. Notre petit bras la repère, la prend et la dépose. Puis le grand bras industriel la reprend. Personne n’a rien à toucher.</p>
+    <div class="actions rise" style="--d:460"><a class="btn primary" href="#replay">Voir le replay</a><a class="btn" href="./projet.html">Comment ça marche</a></div>
+    <p class="status rise" style="--d:600"><i aria-hidden="true"></i>Démonstrateur · on le règle encore sur le vrai bras</p>
   </div></div>
 </section>
 
+<div class="marquee" aria-hidden="true"><div>
+  <span><i>●</i> <b>Voir</b> avec 3 caméras</span><span><i>●</i> <b>Choisir</b> la bonne pièce</span><span><i>●</i> <b>Prendre</b> sans aide</span><span><i>●</i> <b>Passer le relais</b> à Romo</span><span><i>●</i> <b>Un doute</b> arrête tout</span><span><i>●</i> <b>L’humain</b> garde la main</span>
+  <span><i>●</i> <b>Voir</b> avec 3 caméras</span><span><i>●</i> <b>Choisir</b> la bonne pièce</span><span><i>●</i> <b>Prendre</b> sans aide</span><span><i>●</i> <b>Passer le relais</b> à Romo</span><span><i>●</i> <b>Un doute</b> arrête tout</span><span><i>●</i> <b>L’humain</b> garde la main</span>
+</div></div>
+
+<section class="block" aria-labelledby="chiffres"><div class="wrap">
+  <p class="eyebrow rv">La cellule en quatre chiffres</p>
+  <h2 id="chiffres" class="rv" style="--d:80">Petite cellule, vrais robots.</h2>
+  <div class="stats rv" style="--d:160">
+    <div><strong data-count="2">0</strong><span>robots qui coopèrent : un SO-101 et un Stäubli</span></div>
+    <div><strong data-count="3">0</strong><span>caméras : dessus, paysage et poste de contrôle</span></div>
+    <div><strong data-count="4">0</strong><span>formes à reconnaître : étoile, triangle, hexagone, cercle</span></div>
+    <div><strong data-count="30">0</strong><span>décisions par seconde dans la boucle de commande (Hz)</span></div>
+  </div>
+</div></section>
+
+<section class="replay" id="replay" data-replay aria-label="Replay au ralenti d’un cycle complet">
+  <div class="replay-pin">
+    <div class="stage"><canvas role="img" aria-label="Replay en 3D d’un cycle : la caméra cherche la pièce, le SO-101 la prend et la dépose, Romo la reprend."></canvas></div>
+    <div class="vig"></div><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+    <div class="hud rec"><i></i>Replay · un cycle complet</div>
+    <div class="hud tc"><b data-tc>0.0 s / 14 s</b><span class="slow" data-slow>● ralenti</span></div>
+    <div class="hud shot"><h2 data-shot>Les pièces arrivent</h2><p data-shot-text>Le tapis amène les pièces, une par une.</p></div>
+    <div class="hud speed"><div class="bar"><i></i></div><span><em data-speed>vitesse réelle</em><em>Faites défiler pour avancer ↓</em></span></div>
+    <p class="fallback">Le replay a besoin de la 3D. Le principe : la caméra repère la pièce, le SO-101 la prend (le moment le plus délicat), la dépose dans la zone d’échange, puis Romo la reprend.</p>
+  </div>
+</section>
+
 <section class="block" aria-labelledby="probleme"><div class="wrap">
-  <p class="eyebrow">Le besoin</p>
-  <h2 id="probleme">Trier à la main, c’est répétitif. Et ça se passe mal quand on se fatigue.</h2>
-  <p class="lead">Une ligne de conditionnement doit prendre chaque pièce, la reconnaître, décider de sa destination et la poser au bon endroit. Toujours le même geste, des centaines de fois.</p>
+  <p class="eyebrow rv">Le besoin</p>
+  <h2 id="probleme" class="rv" style="--d:80">Trier à la main, c’est long. Et on finit par se tromper.</h2>
+  <p class="lead rv" style="--d:140">Sur une ligne de conditionnement, quelqu’un prend une pièce, la regarde, décide où elle va et la pose. Des centaines de fois, le même geste.</p>
   <div class="grid g3">
-    <article class="card"><span class="n">01</span><h3>Des pièces en vrac</h3><p>Formes et couleurs mélangées, posées dans un ordre que personne ne maîtrise. Il faut les reconnaître une à une.</p></article>
-    <article class="card"><span class="n">02</span><h3>Un geste à répéter</h3><p>Prendre, vérifier, poser. Un robot ne se lasse pas ; il ne devine pas non plus : en cas de doute, il s’arrête.</p></article>
-    <article class="card"><span class="n">03</span><h3>Deux robots, un relais</h3><p>Chaque machine fait ce qu’elle sait faire. Le gain vient du moment où l’une confie la pièce à l’autre, sans collision.</p></article>
+    <article class="card rv" style="--d:0"><span class="n">01</span><h3>Des pièces en vrac</h3><p>Des formes et des couleurs mélangées, posées dans n’importe quel ordre. Il faut les reconnaître une par une.</p></article>
+    <article class="card rv" style="--d:100"><span class="n">02</span><h3>Un geste qui se répète</h3><p>Prendre, vérifier, poser. Un robot ne se fatigue pas. Il ne devine pas non plus : au moindre doute, il s’arrête.</p></article>
+    <article class="card rv" style="--d:200"><span class="n">03</span><h3>Deux robots, un relais</h3><p>Chacun fait ce qu’il sait faire de mieux. Le plus délicat, c’est le moment où l’un tend la pièce à l’autre.</p></article>
   </div>
 </div></section>
 
 <section class="block band" aria-labelledby="solution"><div class="wrap">
-  <p class="eyebrow">La solution</p>
-  <h2 id="solution">Quatre temps, chacun vérifiable.</h2>
-  <p class="lead">On a donné à chaque brique le rôle pour lequel elle est la meilleure, au lieu de tout confier à un seul modèle.</p>
+  <p class="eyebrow rv">Notre réponse</p>
+  <h2 id="solution" class="rv" style="--d:80">Quatre gestes, et chacun se vérifie.</h2>
+  <p class="lead rv" style="--d:140">Plutôt que de tout confier à une seule IA, on a donné à chaque brique le rôle où elle est la meilleure.</p>
   <div class="grid g4">
-    <article class="card"><span class="n">VOIR</span><h3>La caméra repère</h3><p>Une caméra au-dessus du tapis trouve les pièces, reconnaît leur forme et dit si elles sont conformes.</p></article>
-    <article class="card"><span class="n">CHOISIR</span><h3>Le contrôleur décide</h3><p>Une file d’attente, un mode (tout, une forme, poubelle) et une case de dépose pour chaque forme.</p></article>
-    <article class="card"><span class="n">PRENDRE</span><h3>Le bras apprend</h3><p>Un modèle appris par imitation sait comment saisir la pièce. Le reste du trajet est calculé et rejoué à l’identique.</p></article>
-    <article class="card"><span class="n">PASSER LE RELAIS</span><h3>Romo la reprend</h3><p>Le bras Stäubli demande une forme, reçoit la pièce dans la zone d’échange et la mesure avant de la prendre.</p></article>
+    <article class="card rv" style="--d:0"><span class="n">VOIR</span><h3>La caméra repère</h3><p>Une caméra au-dessus du tapis trouve chaque pièce, reconnaît sa forme et dit si elle est bonne.</p></article>
+    <article class="card rv" style="--d:90"><span class="n">CHOISIR</span><h3>Le programme décide</h3><p>Il garde une file d’attente, applique le mode choisi (tout, une forme, poubelle) et sait où poser chaque forme.</p></article>
+    <article class="card rv" style="--d:180"><span class="n">PRENDRE</span><h3>Le bras a appris</h3><p>On lui a montré le geste, des dizaines de fois. Il sait comment approcher et serrer la pièce.</p></article>
+    <article class="card rv" style="--d:270"><span class="n">RELAIS</span><h3>Romo la reprend</h3><p>Le bras Stäubli demande une forme, la reçoit dans la zone d’échange, et l’emporte.</p></article>
   </div>
 </div></section>
 
 <section class="block" aria-labelledby="pourquoi"><div class="wrap two">
-  <div><p class="eyebrow">Pourquoi cette approche</p><h2 id="pourquoi">Une solution qu’on peut comprendre, tester et arrêter.</h2>
-  <p class="lead">Les choix du projet vont tous dans le même sens : rien de magique, tout vérifiable.</p>
-  <a class="btn" href="./projet.html">Lire le détail du projet</a></div>
-  <ul class="facts">
-    <li><span><b>La vision décide quoi, l’apprentissage décide comment.</b> La pièce, sa place et sa conformité viennent de filtres classiques ; seul le geste de prise est appris.</span></li>
-    <li><span><b>Testable sans le bras.</b> Un jumeau numérique (MuJoCo) rejoue la cellule avant tout essai réel.</span></li>
-    <li><span><b>Un doute arrête, il ne devine pas.</b> Pas de coordonnée inventée, pas de mesure de secours.</span></li>
-    <li><span><b>L’humain garde la main.</b> Une page de contrôle locale montre tout ; l’arrêt d’urgence reste physique.</span></li>
-    <li><span><b>Matériel ouvert.</b> Un SO-101 (projet libre SO-ARM100) équipé de pinces agrandies.</span></li>
+  <div><p class="eyebrow rv">Pourquoi on y croit</p><h2 id="pourquoi" class="rv" style="--d:80">Une solution qu’on comprend, qu’on teste, qu’on arrête.</h2>
+  <p class="lead rv" style="--d:140">Tous nos choix vont dans le même sens : pas de magie, que du vérifiable.</p>
+  <a class="btn rv" style="--d:200" href="./projet.html">Lire le projet</a></div>
+  <ul class="facts rv" style="--d:120">
+    <li><span><b>La vision dit quoi, l’apprentissage dit comment.</b> La pièce, sa place et son état viennent de filtres classiques ; seul le geste de prise est appris.</span></li>
+    <li><span><b>On teste sans le bras.</b> Un jumeau numérique rejoue la cellule avant tout essai réel.</span></li>
+    <li><span><b>Un doute arrête, il ne devine pas.</b> Pas de coordonnée inventée.</span></li>
+    <li><span><b>L’humain garde la main.</b> Une page de contrôle montre tout ; l’arrêt d’urgence reste un vrai bouton.</span></li>
+    <li><span><b>Du matériel ouvert.</b> Un SO-101 (projet libre SO-ARM100), équipé de pinces plus grosses.</span></li>
   </ul>
 </div></section>
 
 <section class="block band cta" aria-labelledby="fin"><div class="wrap">
-  <p class="eyebrow">Aller plus loin</p>
-  <h2 id="fin">Le projet de bout en bout, ou les personnes derrière.</h2>
-  <div class="actions"><a class="btn primary" href="./projet.html">Le projet en détail</a><a class="btn" href="./equipe.html">L’équipe</a></div>
+  <p class="eyebrow rv" style="justify-content:center">Et maintenant ?</p>
+  <h2 id="fin" class="rv" style="--d:80">Le projet <span class="grad">de bout en bout</span>, ou les personnes derrière.</h2>
+  <div class="actions rv" style="--d:160"><a class="btn primary" href="./projet.html">Le projet</a><a class="btn" href="./technique.html">La technique</a><a class="btn" href="./equipe.html">L’équipe</a></div>
 </div></section>
 </main>
 <footer><div class="wrap">

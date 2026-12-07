@@ -45,7 +45,7 @@ describe('real SO-101 model', () => {
 
   it('follows the whole cycle: millimetres at grasp and release, under 2 cm in the air', () => {
     let worst = 0; let low = 0;
-    for (let t = 0; t < 14; t += 0.05) {
+    for (let t = 0; t < 70; t += 0.05) {                       // five loops: includes the one that goes to the bin
       const s = frame(t).so101;
       const u = sceneToUrdf(s.tip[0] - SO101.base[0], s.tip[1], s.tip[2] - SO101.base[1], S); u[2] += FLOOR;
       const { error } = solveReal(u);

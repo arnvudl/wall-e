@@ -6,6 +6,8 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07 (site de présentation)
 
+- **Refonte « WOW » du site** : palette orange (Tim) + violet (Arnaud, couleurs d'onyl.be), polices Inter / Inter Tight locales, textes plus humains, animations (titre en dégradé, apparitions au défilement, lueur des cartes, compteurs, bandeau, barre de progression). **Replay au défilement** (accueil et technique) : un cycle complet joué par le scroll, ralenti ×0,33 sur la prise, plans de caméra (zoom sur la pince, suivi, Romo) — `src/scene/director.js`, pur et testé. Page Équipe avec les portraits d'Arnaud et de Tim (`public/team/`, réduits), violet / orange. Page technique : bloc « En clair » par partie + schéma animé du rayon caméra → plan de la pièce. **Correctif trajet SO-101** : la pièce portée traversait le robot ; le trajet contourne désormais la base en arc (aller et retour) et la poubelle est déplacée dans la plage de rotation réelle du bras. Tests : 68.
+
 - **Vrai SO-101 en 3D** : `presentation/tools/make-so101.mjs` convertit l'URDF + STL de SO-ARM100 (Apache-2.0, licence jointe) en `public/so101.glb` (≈ 375 Ko, maillages simplifiés, un nœud par articulation) et en table d'articulations `src/scene/so101-chain.js`. Le bras suit sa vraie chaîne (cinématique inverse numérique, outil vers le bas, limites respectées). Si le fichier manque, le bras simplifié reste. Pince **standard** : les pinces agrandies ne sont pas modélisées (fichiers à fournir). Romo (Stäubli) reste simplifié. Poses de repos et hauteurs de survol du SO-101 abaissées pour rester atteignables par le vrai bras. Vue rapprochée de contrôle : `projet.html?vue=so101`.
 
 ### Ajouté

@@ -153,3 +153,8 @@ Mêmes jetons de couleur que la page du bras (noir par défaut, orange), plus un
 - Contenu : **aucun taux de réussite** tant qu'il n'est pas mesuré ; l'état réel (prototype) est écrit sur la page. Le texte des biographies reprend ce que chacun publie sur son site.
 - Sans WebGL : un texte qui décrit le principe remplace la scène. `prefers-reduced-motion` : image fixe, lecture au bouton.
 - Avant un commit : `npm test` puis `npm run build` dans `presentation/` (pas de CI).
+
+### 13.1 Direction visuelle du site (décembre 2026)
+- Deux couleurs de marque : **orange** (`#ff6b00`, Tim / TechBusiness) et **violet** (`#6440e8` / `#8b6cff`, Arnaud / Onyl), en dégradé sur les mots clés. Fond noir par défaut, variante claire papier (`#f4f3ef`) comme onyl.be. Polices Inter et Inter Tight (kit de marque Onyl, copiées dans `presentation/public/fonts/`).
+- Mouvement : apparitions au défilement, compteurs, replay piloté par le scroll (ralenti sur la prise). Tout respecte `prefers-reduced-motion`.
+- Ton : « on » et « notre », phrases courtes, aucune valeur inventée. Chaque partie technique commence par un bloc « En clair ».

@@ -227,6 +227,9 @@ export function buildCell(theme) {
       cone.material.opacity = s.opacity * 0.07; rim.intensity = s.opacity * (s.locked ? 7 : 2);
       if (s.label !== labelText) { labelText = s.label; label.material.map?.dispose(); label.material.map = s.label ? labelTexture(s.label) : null; label.material.needsUpdate = true; }
       label.material.opacity = s.label ? s.opacity : 0;
+      const cp = state.camera.pos; const dist = Math.hypot(cp[0] - PICK_X, cp[1] - 1.05, cp[2]);
+      const k = Math.min(1, Math.max(0.22, dist / 14));         // smaller label when the camera is close
+      label.scale.set(2.4 * k, 0.45 * k, 1);
       void frameMats;
     },
     realMaterials: () => ({ body: mats.realBody, dark: mats.realDark, jaw: mats.realJaw }),
