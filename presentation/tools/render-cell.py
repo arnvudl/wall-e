@@ -91,9 +91,20 @@ mm = bpy.data.materials.new('tapis'); mm.use_nodes = True
 nt = mm.node_tree; bsdf = nt.nodes['Principled BSDF']
 tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(os.path.join(HERE, 'assets', 'tapis-nettoye.png'))
 tex.image.colorspace_settings.name = 'sRGB'
-hsv = nt.nodes.new('ShaderNodeHueSaturation'); hsv.inputs['Saturation'].default_value = 1.5; hsv.inputs['Value'].default_value = 0.38
-nt.links.new(tex.outputs['Color'], hsv.inputs['Color']); nt.links.new(hsv.outputs['Color'], bsdf.inputs['Base Color'])
-bsdf.inputs['Roughness'].default_value = 0.6
+hsv = nt.nodes.new('ShaderNodeHueSaturation'); hsv.inputs['Saturation'].default_value = 2.2; hsv.inputs['Value'].default_value = 0.26
+hsv.inputs['Value'].default_value = 0.5
+nt.links.new(tex.outputs['Color'], hsv.inputs['Color'])
+# dark cutting-mat green: tint the dark pixels only, the white lines and markers keep their colour
+tint = nt.nodes.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
+tint.inputs['B'].default_value = (0.03, 0.42, 0.28, 1)
+nt.links.new(hsv.outputs['Color'], tint.inputs['A'])
+bw = nt.nodes.new('ShaderNodeRGBToBW'); nt.links.new(tex.outputs['Color'], bw.inputs['Color'])
+rng = nt.nodes.new('ShaderNodeMapRange'); rng.inputs['From Min'].default_value = 0.55; rng.inputs['From Max'].default_value = 0.78
+nt.links.new(bw.outputs['Val'], rng.inputs['Value'])
+keep = nt.nodes.new('ShaderNodeMix'); keep.data_type = 'RGBA'
+nt.links.new(rng.outputs['Result'], keep.inputs['Factor']); nt.links.new(tint.outputs['Result'], keep.inputs['A']); nt.links.new(hsv.outputs['Color'], keep.inputs['B'])
+nt.links.new(keep.outputs['Result'], bsdf.inputs['Base Color'])
+bsdf.inputs['Roughness'].default_value = 0.8; bsdf.inputs['Specular IOR Level'].default_value = 0.2
 me = bpy.data.meshes.new('tapis'); mat_ob = bpy.data.objects.new('tapis', me); scn.collection.objects.link(mat_ob)
 bm = bmesh.new()
 vs = [bm.verts.new(p) for p in ((MX0, MY0, 0.0), (MX1, MY0, 0.0), (MX1, MY1, 0.0), (MX0, MY1, 0.0))]
@@ -218,12 +229,20 @@ RJ = {o.name: o for o in rm if o.name.startswith('rot_joint_')}
 ROMO_POSE = json.loads(ENV('ROMO_POSE', '{"joint_1":0.0,"joint_2":0.9,"joint_3":1.0,"joint_4":0.0,"joint_5":0.3,"joint_6":0.0}'))
 axes = {'joint_1': (0, 0, 1), 'joint_2': (0, 1, 0), 'joint_3': (0, 1, 0), 'joint_4': (0, 0, 1), 'joint_5': (0, 1, 0), 'joint_6': (0, 0, 1)}
 for j, a in ROMO_POSE.items(): rotq(RJ['rot_' + j], axes[j], a)
-yellow = mat('romo-jaune', (0.96, 0.60, 0.0), rough=0.4, coat=0.35, bump=0.05, bump_scale=500)
+yellow = mat('romo-jaune', (0.95, 0.56, 0.0), rough=0.38, coat=0.2, bump=0.05, bump_scale=500)   # Staubli yellow-orange
 grey = mat('romo-gris', (0.62, 0.63, 0.66), rough=0.3, metal=0.7)
 for o in rm:
     if o.type == 'MESH':
         for s in o.material_slots:
             s.material = grey if any(k in (s.material.name if s.material else o.name) for k in ('link_4', 'link_5', 'link_6')) or 'link_4' in o.name or 'link_5' in o.name or 'link_6' in o.name else yellow
+# smooth shading: weld the vertices the glTF importer split, then shade by angle so sharp edges stay sharp
+bpy.ops.object.select_all(action='DESELECT')
+for o in rm:
+    if o.type == 'MESH':
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00005); bm.to_mesh(o.data); bm.free()
+        o.select_set(True); bpy.context.view_layer.objects.active = o
+bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38))
+bpy.ops.object.select_all(action='DESELECT')
 # black corrugated sheath along the arm
 sheath = mat('gaine', (0.015, 0.015, 0.016), rough=0.55, bump=0.5, bump_scale=2500, layers=1.0)
 rpts = [world(RJ['rot_joint_%d' % i]) for i in (1, 2, 3, 5)]
@@ -259,7 +278,7 @@ def area(name, loc, target, size, energy, color):
 spot('cle', (0.05, 0.40, 1.15), (0.28, -0.15, 0.0), 330, (1, 0.97, 0.93), 0.80)        # key light: the table fades out around it
 area('rim-saumon', (0.20, 0.70, 0.45), (0.30, -0.1, 0.1), 0.6, 45, SALMON)
 area('fill', (0.0, -0.9, 0.5), (0.3, -0.12, 0.05), 1.2, 30, (0.8, 0.86, 1.0))
-spot('romo', (1.1, -0.9, 0.8), (1.0, -0.1, 0.2), 400, (1, 0.95, 0.9), 0.7)
+spot('romo', (1.1, -0.9, 0.8), (1.0, -0.1, 0.2), 115, (1, 1, 1), 0.7)        # neutral light for Romo
 
 cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(ENV('LENS', '26')); cam_d.sensor_width = 36
 cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = float(ENV('FSTOP', '2.2'))

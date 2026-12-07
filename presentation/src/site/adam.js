@@ -32,7 +32,7 @@ export function mountAdam(canvas) {
     w = hero.clientWidth; h = hero.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    pitch = Math.min(Math.max(4.5, Math.min(9.5, w / 190)), h / 68);   // the drawing must fit the box it lives in
+    pitch = Math.min(Math.max(4.5, Math.min(14, w / 175)), h / 68);   // the drawing must fit the box it lives in
   }
 
   const ease = (k) => 1 - (1 - k) ** 3;
