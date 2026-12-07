@@ -45,3 +45,36 @@ document.querySelectorAll('[data-tour]').forEach((tour) => {
   tour.addEventListener('focusin', (ev) => { const e = ev.target.closest('[data-pin]'); if (e) set(e.dataset.pin); });
   tour.addEventListener('focusout', () => set(null));
 });
+
+// words rise out of a mask on section titles (only plain-text titles, so nothing inside them is broken)
+document.querySelectorAll('h2.rv').forEach((h) => {
+  if (h.children.length || reduceMotion) return;
+  const words = h.textContent.trim().split(/\s+/);
+  h.textContent = '';
+  words.forEach((word, i) => {
+    const outer = document.createElement('span'); outer.className = 'w';
+    const inner = document.createElement('span'); inner.textContent = word; inner.style.setProperty('--i', String(i));
+    outer.append(inner); h.append(outer, ' ');
+  });
+});
+
+// ruler rail: one tick scale on the left, one chapter per section marked data-rail
+const railSections = [...document.querySelectorAll('[data-rail]')];
+if (railSections.length > 2) {
+  const rail = document.createElement('nav'); rail.className = 'rail'; rail.setAttribute('aria-label', 'Chapitres');
+  const list = document.createElement('ol');
+  const links = railSections.map((sec, i) => {
+    if (!sec.id) sec.id = `ch-${i}`;
+    const li = document.createElement('li'); const a = document.createElement('a'); a.href = `#${sec.id}`;
+    const n = document.createElement('small'); n.textContent = String(i).padStart(2, '0');
+    a.append(n, sec.dataset.rail); li.append(a); list.append(li); return a;
+  });
+  rail.append(list); document.body.append(rail);
+  const mark = () => {
+    const mid = innerHeight * 0.4; let cur = 0;
+    railSections.forEach((sec, i) => { if (sec.getBoundingClientRect().top <= mid) cur = i; });
+    links.forEach((a, i) => a.setAttribute('aria-current', String(i === cur)));
+    rail.style.setProperty('--rp', String(links.length > 1 ? cur / (links.length - 1) : 0));
+  };
+  addEventListener('scroll', mark, { passive: true }); addEventListener('resize', mark); mark();
+}

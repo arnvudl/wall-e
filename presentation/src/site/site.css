@@ -259,3 +259,39 @@ html[data-theme="dark"] .btn.primary{color:#0a0a0c}
 .strip img{width:100%;height:clamp(240px,38vw,460px);object-fit:cover;object-position:50% 30%;border-radius:18px;border:1px solid var(--line);display:block}
 @media(max-width:900px){.tour{grid-template-columns:1fr}.tour-fig{max-width:420px}.strip{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.pin::after{animation:none}}
+
+/* ===== Layout moves taken from the five reference sites (Mecha, Serve, SafeWorld, Unitree) ===== */
+/* floating pill navigation (Unitree, Serve) */
+.top{top:12px;background:none;border:0;backdrop-filter:none;margin-bottom:-4px}
+.top .wrap{width:min(1020px,calc(100% - 24px));min-height:54px;padding:5px 6px 5px 18px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
+.nav a{border-radius:999px;min-height:40px}
+.btn{border-radius:999px}
+/* hero as a rounded frame with huge type at the bottom (Mecha, Serve) */
+.hero{margin:0 12px 12px;min-height:calc(100svh - 84px);border:1px solid var(--line);border-radius:28px}
+.hero .wrap{align-self:end;padding:0 0 clamp(72px,9vh,104px) clamp(8px,2vw,28px);width:min(1180px,calc(100% - 24px))}
+.hero .copy{max-width:min(760px,100%)}
+.hero h1{font-size:clamp(44px,6.6vw,100px);line-height:.95}
+.hero .shade{background:linear-gradient(0deg,color-mix(in srgb,var(--bg) 92%,transparent) 0,color-mix(in srgb,var(--bg) 60%,transparent) 38%,transparent 72%),linear-gradient(90deg,color-mix(in srgb,var(--bg) 70%,transparent) 0,transparent 55%)}
+.hero .stage .caption{display:none}
+/* control pill at the bottom centre (Mecha) */
+.hero .stage .controls{left:50%;right:auto;bottom:18px;translate:-50% 0;padding:6px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(14px)}
+.hero .stage .controls button{border:0;border-radius:999px;background:transparent}
+.hero .stage .controls button:hover{background:var(--raise)}
+/* numbered mono eyebrows "02 / LA CELLULE" (SafeWorld) */
+main{counter-reset:sec}
+section.block{counter-increment:sec}
+.block .eyebrow::before{content:counter(sec,decimal-leading-zero) " /";width:auto;height:auto;background:none;color:var(--mute)}
+/* ruler rail with chapter labels (SafeWorld) */
+.rail{position:fixed;left:18px;top:50%;translate:0 -50%;z-index:15;display:none;font:11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+@media(min-width:1380px){.rail{display:block}}
+.rail ol{list-style:none;margin:0;padding:0 0 0 18px;position:relative;display:grid;gap:26px}
+.rail ol::before{content:"";position:absolute;left:0;top:-8px;bottom:-8px;width:8px;background:repeating-linear-gradient(180deg,var(--line) 0 1px,transparent 1px 8px)}
+.rail ol::after{content:"";position:absolute;left:0;top:-8px;width:8px;height:calc((100% + 16px)*var(--rp,0));background:repeating-linear-gradient(180deg,var(--accent) 0 1px,transparent 1px 8px)}
+.rail a{display:grid;gap:5px;text-decoration:none;color:var(--mute);opacity:.7;transition:color .3s,opacity .3s}
+.rail a small{font-size:9px;opacity:.7}
+.rail a[aria-current="true"]{color:var(--accent);opacity:1}
+/* words that rise out of a mask (Serve) */
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.14em;margin-bottom:-.14em}
+.w>span{display:inline-block;transform:translateY(112%);transition:transform .9s cubic-bezier(.2,.7,.1,1);transition-delay:calc(var(--i)*55ms)}
+.in .w>span,.in.w>span{transform:none}
+@media(prefers-reduced-motion:reduce){.w>span{transform:none;transition:none}}
