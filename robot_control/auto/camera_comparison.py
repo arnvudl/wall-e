@@ -107,14 +107,16 @@ def measure_dji(shape, folder, config):
     layout = {int(k):v for k,v in config['layout'].items()}
     camera_for_picture=None
     detector=None
+    cropped=[image[y0:y1,x0:x1] for image in images]
     if config.get('mode')=='fixed_square':
-        from robot_control.auto.dji_fixed_square import fixed_camera
+        from robot_control.auto.dji_fixed_square import fixed_batch_camera
         from robot_control.auto.dji_measure import detect_dji_pieces
         if not np.allclose(config['origin_mat_mm'],camera_pose.load_origin(),atol=.01,rtol=0):
             raise ValueError('Origine Romo modifiée depuis la préparation DJI fixe.')
-        camera_for_picture=lambda image:fixed_camera(image,config)
+        checked_camera=fixed_batch_camera(cropped,config)
+        camera_for_picture=lambda image:checked_camera
         detector=detect_dji_pieces
-    result=measure_images(shape, [image[y0:y1,x0:x1] for image in images],
+    result=measure_images(shape, cropped,
                           cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector)
     result['detector']='geometry_topface_v1' if detector else 'colour_baseline'
     return result

@@ -65,3 +65,5 @@ refuser la mesure. La vue rapprochée améliore le nombre de pixels, et le déco
 Les X/Y stables sont comparés même lorsque la pointe du triangle manque sur la caméra actuelle ; un angle absent reste absent et ne produit aucun envoi à Pierre.
 
 Le contrôle du marqueur DJI utilise un déplacement médian borné et un contrôle de déformation, pour ne pas refuser un lot sur un seul coin à 3,003 px. La calibration reste figée ; aucune correction automatique n’est déduite d’une seule paire de coordonnées.
+
+Le premier essai des quatre formes donne 3/4 mesures DJI contre 1/4 avec la caméra actuelle. Après correction du cercle et du contrôle des reflets, les quatre lots enregistrés passent ; ce rejeu doit être confirmé en direct. Les écarts XY restent de 2 à 4 mm sur trois paires : pas de compensation automatique sans positions connues.

@@ -86,3 +86,29 @@ def test_equilateral_remains_ambiguous_with_high_resolution_margin():
     points=np.concatenate([a[None]+np.linspace(0,1,80)[:,None]*(b-a) for a,b in zip(corners,np.roll(corners,-1,axis=0))])
     _,tip=_triangle(points,.05)
     assert tip is None
+
+
+def test_circle_classification_handles_mild_elliptical_projection():
+    from robot_control.auto.dji_measure import _round_shape
+    from robot_control.target.conformity import contour_features
+    t=np.linspace(0,2*np.pi,100,endpoint=False)
+    points=np.c_[15*np.cos(t),12.5*np.sin(t)]
+    assert _round_shape(points,contour_features(points))[0]=='circle'
+
+
+def test_hexagon_is_not_turned_into_a_circle_by_ellipse_normalisation():
+    from robot_control.auto.dji_measure import _round_shape
+    from robot_control.target.conformity import contour_features
+    t=np.arange(6)*np.pi/3
+    points=np.c_[15*np.cos(t),12.5*np.sin(t)]
+    dense=np.concatenate([a[None]+np.linspace(0,1,15)[:,None]*(b-a) for a,b in zip(points,np.roll(points,-1,axis=0))])
+    assert _round_shape(dense,contour_features(dense))[0]=='hexagon'
+
+
+def test_a_single_boundary_spike_does_not_turn_circle_into_unknown():
+    from robot_control.auto.dji_measure import _round_shape
+    from robot_control.target.conformity import contour_features
+    t=np.linspace(0,2*np.pi,100,endpoint=False)
+    radius=np.full(100,15.);radius[3]=18.
+    points=radius[:,None]*np.c_[np.cos(t),np.sin(t)]
+    assert _round_shape(points,contour_features(points))[0]=='circle'

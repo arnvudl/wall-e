@@ -718,3 +718,31 @@ masquent une partie de cet écart (3 mm après arrondi). Le comparatif conserve 
 pour son bilan. Cette paire dépasse légèrement la cible XY de 3 mm et ne valide pas encore la précision
 absolue. Pas de compensation à partir d’une seule pose. Acquisition nouvelle après correctif à faire
 par les opérateurs ; le rejeu a conservé l’événement de refus original et écrit un diagnostic séparé.
+
+
+### Bilan quatre formes et correction du cercle (7 décembre)
+
+Session réelle enregistrée : triangle, cercle, hexagone, étoile. Mesures complètes : dessus 1/4,
+DJI 3/4. Triangle et étoile ont des positions valides sur le dessus mais pas d’angle valide ;
+le dessus découpe l’hexagone en deux objets. La DJI refuse le cercle d’abord sur le ruban ;
+le rejeu révèle ensuite une forme ronde classée inconnue sur six images. Le cercle a une solidité
+≈ 0,96 mais un remplissage par cercle englobant de 0,81–0,85 : quelques points saillants du contour
+rendent le critère non robuste.
+
+Corrections réservées au comparatif : `fixed_batch_camera` exige les sept gardes ArUco, trouve le
+ruban sur les sept images puis contrôle la médiane des quatre coins. Les limites numériques du
+ruban sont conservées ; une translation réelle persistante est testée et refusée. Le cercle est
+reconnu après normalisation elliptique de l’analyse de contour (axes de rapport ≤ 1,35), test
+prioritaire de l’hexagone, remplissage fondé sur le rayon au percentile 95 (> 0,85), et coefficient
+de variation radiale < 0,04. Cette normalisation ne transforme ni le centre envoyé au comparatif
+ni l’angle métrique de l’hexagone. Tests spécifiques : ellipse légère, hexagone conservé, cercle
+avec point saillant, reflet isolé sur ruban et déplacement cohérent.
+
+Rejeu strict des mêmes sept images par forme, avec garde et mesure corrigés : DJI 4/4. Poses :
+triangle (66,83,−89°), cercle (73,30,0°), hexagone (22,29,38°), étoile (20,72,56°).
+Écarts XY décimaux DJI − dessus : triangle (+1,35 ; +3,99) mm, distance 4,212 mm ; cercle
+(−0,22 ; +2,17), distance 2,181 mm ; étoile (−0,89 ; +3,76), distance 3,864 mm. Pas de paire
+hexagone et pas de paire angulaire orientée valide dans cette session. Le Y est décalé dans le
+même sens, mais varie selon la pose/forme : pas de compensation automatique déduite de trois paires.
+La précision absolue reste à contrôler avec des positions mesurées ; le 4/4 après ajustement sur
+ces mêmes images est un résultat de rejeu, à confirmer sur de nouvelles acquisitions.

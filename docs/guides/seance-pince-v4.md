@@ -155,3 +155,7 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 
 - [x] Rejouer le cycle complet : deux mesures valides après garde ArUco robuste ; distance 3,36 mm et angle 3°.
 - [ ] Relancer un cycle avec le garde robuste puis varier la position ; ne pas corriger le repère sur une seule paire.
+
+- [x] Essayer les quatre formes : mesure complète native dessus 1/4, DJI 3/4 ; conserver les images.
+- [x] Corriger/rejouer le cercle et le contrôle du ruban : DJI 4/4 sur les mêmes images ; pas une nouvelle campagne indépendante.
+- [ ] Confirmer sur une nouvelle dépose du cercle, puis vérifier des positions connues dans les quatre cases.

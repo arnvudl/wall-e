@@ -7,6 +7,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-12-07 — comparatif DJI
 
 ### Corrigé
+- Cercle DJI : reconnaissance ronde robuste aux points saillants et à une légère projection elliptique, sans changer le centre métrique ; distinction hexagone conservée. Contrôle du ruban agrégé sur sept images, tous les marqueurs toujours contrôlés. Rejeu des quatre formes : 4/4 DJI après correction contre 3/4 avant ; dessus 1/4. Trois écarts XY 2,18 à 4,21 mm, précision absolue et nouvelle acquisition encore à vérifier.
+
+
+### Corrigé
 - Garde DJI : un pire coin à 3,003–3,045 px ne bloque plus un marqueur cohérent dont la médiane reste sous 3 px ; plafond individuel 5 px et déformation 1,5 px. Rejeu du cycle : DJI et dessus mesurent, écart réel 3,36 mm / 3° ; pas de compensation ni de recalage automatique. Tests de déplacement cohérent conservés, nouveau cycle réel à retester.
 
 

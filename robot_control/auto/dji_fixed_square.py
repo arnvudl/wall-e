@@ -116,8 +116,8 @@ def fit_fixed_square(observed, layout, square_world, square_pixels, size, height
     return model,error
 
 
-def fixed_camera(image, config):
-    """Return the frozen model only while the anchor and square stay at their calibrated pixel positions."""
+def _anchor_camera(image, config):
+    """The fiducial must pass on every frame, even when tape checks are aggregated."""
     nominal=Camera.from_dict(config['camera'])
     if (image.shape[1],image.shape[0])!=(nominal.width,nominal.height):
         raise MeasureRefused('Résolution DJI modifiée depuis la préparation du repère fixe.')
@@ -134,12 +134,32 @@ def fixed_camera(image, config):
         raise MeasureRefused(f'Cadrage DJI déplacé ou repère illisible : médiane {shift:.2f} px, '
                              f'maximum {worst:.2f} px, déformation {deformation:.2f} px. '
                              'Vérifiez le support ; refaire la préparation si la caméra a bougé.')
-    # Do not silently relocate the square if its tape or the mat has moved.
+    return nominal
+
+
+def _check_square(corners,config):
     expected=np.asarray(config['square_pixels'],float)
-    corners=find_square(image,expected)
     errors=np.linalg.norm(corners-expected,axis=1)
     # One ragged tape corner is not a camera motion. The independent ArUco
     # remains constrained to 3 px; coherent tape motion or a large outlier still refuses.
     if np.median(errors)>4 or errors.max()>8:
         raise MeasureRefused('Carré de dépôt déplacé ou bord masqué : refaire la préparation ou dégager le ruban.')
+
+
+def fixed_camera(image, config):
+    """Single-image diagnostic; full measurements use the seven-frame tape estimate below."""
+    nominal=_anchor_camera(image,config)
+    _check_square(find_square(image,config['square_pixels']),config)
+    return nominal
+
+
+def fixed_batch_camera(images,config):
+    """Verify every marker and the median tape geometry; never move the calibrated camera."""
+    if len(images)!=7:
+        raise MeasureRefused('Sept images sont nécessaires pour contrôler le carré DJI fixe.')
+    corners=[]
+    for image in images:
+        nominal=_anchor_camera(image,config)
+        corners.append(find_square(image,config['square_pixels']))
+    _check_square(np.median(corners,axis=0),config)
     return nominal

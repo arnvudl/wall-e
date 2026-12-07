@@ -83,6 +83,35 @@ def _triangle(points_mm, apex_gap=.10):
     return corners,tip
 
 
+def _round_shape(points,features):
+    """Classify round contours in an ellipse-normalised frame; coordinates stay untouched."""
+    points=np.asarray(points,np.float32).reshape(-1,2)
+    if len(points)<5:
+        return None,None,None
+    centre,axes,angle=cv2.fitEllipse(points)
+    if min(axes)<=0 or max(axes)/min(axes)>1.35:
+        return None,None,None
+    a=np.radians(angle)
+    rotation=np.array([[np.cos(a),-np.sin(a)],[np.sin(a),np.cos(a)]])
+    normalised=(points-centre)@rotation/np.asarray(axes)
+    normalised_features=contour_features(normalised)
+    hex_angle,strength=contour_angle('hexagon',normalised,[0,0])
+    if normalised_features['corners']==6 and hex_angle is not None:
+        # Normalisation is for recognition only: Pierre's angle stays in the metric mat frame.
+        world_angle,world_strength=contour_angle('hexagon',points,[0,0])
+        return 'hexagon',world_angle,world_strength
+    # A single jagged contour pixel inflates a minimum enclosing circle. Use
+    # the 95th-percentile radius, plus radial consistency; hexagons are tested first.
+    radii=np.linalg.norm(normalised,axis=1)
+    radius=float(np.percentile(radii,95))
+    core=radii[radii<=radius]
+    radial_cv=float(np.std(core)/max(np.mean(core),1e-9))
+    robust_fill=abs(cv2.contourArea(normalised.astype(np.float32)))/(np.pi*max(radius,1e-9)**2)
+    if robust_fill>.85 and radial_cv<.04:
+        return 'circle',None,None
+    return None,None,None
+
+
 def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
     if picture_bgr.shape!=empty_rgb.shape:
         raise ValueError('Référence vide DJI incompatible avec la résolution courante.')
@@ -145,10 +174,6 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
             if angle is not None:
                 shape='star'
         else:
-            hex_angle,hex_strength=contour_angle('hexagon',local,[0,0])
-            if features['corners']==6 and hex_angle is not None:
-                shape,angle,strength='hexagon',hex_angle,hex_strength
-            elif features['fill']>.85:
-                shape='circle'
+            shape,angle,strength=_round_shape(local,features)
         result.append(Detection(shape,tuple(float(v) for v in centre),angle,strength))
     return result

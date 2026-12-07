@@ -82,3 +82,23 @@ def test_coherent_marker_shift_still_refuses_measurement(monkeypatch):
     monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:{1:observed[1]+[0.,3.5]})
     with pytest.raises(MeasureRefused,match='déplacé'):
         fixed_camera(np.zeros((1080,608,3),np.uint8),config)
+
+
+def test_fixed_batch_uses_all_frames_for_tape_reflection_noise(monkeypatch):
+    from robot_control.auto.dji_fixed_square import fixed_batch_camera
+    original,layout,square,observed=geometry();expected=original.project(square)
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),'square_pixels':expected.tolist()}
+    corners=iter([expected,expected,expected+6,expected,expected,expected+6,expected])
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:observed)
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,p:next(corners))
+    assert fixed_batch_camera([np.zeros((1080,608,3),np.uint8)]*7,config).f==original.f
+
+
+def test_fixed_batch_refuses_coherent_tape_motion(monkeypatch):
+    from robot_control.auto.dji_fixed_square import fixed_batch_camera
+    original,layout,square,observed=geometry();expected=original.project(square)
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),'square_pixels':expected.tolist()}
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:observed)
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,p:expected+6)
+    with pytest.raises(MeasureRefused,match='déplacé'):
+        fixed_batch_camera([np.zeros((1080,608,3),np.uint8)]*7,config)

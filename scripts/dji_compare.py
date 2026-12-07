@@ -37,7 +37,7 @@ def main():
         return 0
     if args.command=='replay':
         from robot_control.auto.camera_comparison import measure_images
-        from robot_control.auto.dji_fixed_square import fixed_camera
+        from robot_control.auto.dji_fixed_square import fixed_batch_camera
         from robot_control.auto.dji_measure import detect_dji_pieces
         from robot_control.twin.camera import Camera
         config=json.loads(args.config.read_text(encoding='utf-8'))
@@ -54,8 +54,12 @@ def main():
                 raise ValueError(f'{folder} : sept images originales à la bonne résolution sont nécessaires.')
             images=[p[y0:y1,x0:x1] for p in raw]
             def measure(detector):
-                return measure_images(args.shape,images,empty,nominal,layout,
-                                      lambda image:fixed_camera(image,config),detector)
+                try:
+                    checked=fixed_batch_camera(images,config)
+                    return measure_images(args.shape,images,empty,nominal,layout,
+                                          lambda image:checked,detector)
+                except Exception as error:
+                    return {'ok':False,'reason':str(error)}
             results.append({'folder':str(folder),'baseline':measure(None),'geometry':measure(detect_dji_pieces)})
         print(json.dumps(results,indent=2,ensure_ascii=False))
         return 0

@@ -150,3 +150,24 @@ reste du marqueur restait sous 3 px. Les messages indiquent deux décimales et d
 médiane, maximum et déformation. Le rejeu du cycle complet donne les deux poses : dessus
 (66,57 ; 81,89 mm, −91°), DJI (67,27 ; 85,18 mm, −94°), distance XY 3,36 mm et angle 3°.
 Ce seul accord ne justifie ni une correction fixe ni une validation de précision absolue.
+
+
+### Quatre formes : cercle et contrôle du ruban sur lot
+
+Le contrôle du repère fixe agrège maintenant les coins du ruban sur les sept images : tous les ArUco
+doivent passer leurs gardes individuels, puis les coordonnées médianes de chaque coin du ruban sont
+comparées à la référence figée. Les limites du ruban restent médiane ≤ 4 px et maximum ≤ 8 px ;
+les variations isolées dues aux reflets ne deviennent plus un déplacement du carré. Un déplacement
+cohérent du ruban sur le lot reste refusé. `fixed_batch_camera` ne recale ni l’image ni la caméra.
+
+Pour distinguer cercle et hexagone, l’analyse de forme normalise une ellipse ajustée (rapport d’axes
+≤ 1,35), sans modifier les coordonnées ni l’angle métrique. L’hexagone reste testé en premier par son
+harmonique à six bosses. Le cercle utilise ensuite un rayon au 95e percentile, un remplissage > 0,85
+et une variation radiale < 0,04 : un pixel de contour saillant ne gonfle plus artificiellement le cercle
+englobant. La mesure de centre reste celle du contour d’origine.
+
+Rejeu des quatre déposes enregistrées : DJI quatre mesures complètes sur quatre après correction,
+contre trois sur quatre dans le programme avant correction ; caméra actuelle une sur quatre.
+Trois paires XY sont disponibles : écarts triangle 4,21 mm, cercle 2,18 mm, étoile 3,86 mm.
+L’hexagone n’est pas comparable, l’ancienne caméra comptant deux objets. La réussite sur le même
+jeu d’images après ajustement n’est pas un nouveau taux indépendant ; cycle réel à confirmer.
