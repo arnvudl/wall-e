@@ -337,3 +337,18 @@ section.block{counter-increment:sec}
 .calc .mk{fill:rgba(239,43,45,.18);stroke:#ef2b2d;stroke-width:2}
 .wipe-range{display:flex;align-items:center;gap:14px;margin-top:14px;font:600 13px var(--mono);color:var(--mute)}
 .wipe-range input{flex:1;min-height:44px;accent-color:#d8232a}
+
+/* A4 exploded gripper */
+.pince{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);gap:clamp(20px,3vw,40px);align-items:center;margin-top:36px}
+.pince-view{position:relative;border:1px solid var(--line);border-radius:18px;background:radial-gradient(ellipse at 50% 40%,#16181d,var(--bg));overflow:hidden;aspect-ratio:4/3}
+.pince-view canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.pince-view canvas:active{cursor:grabbing}
+.pince-view canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+.pince-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.pince-list li{display:grid;grid-template-columns:14px 1fr;column-gap:12px;align-items:baseline}
+.pince-list i{width:14px;height:14px;border-radius:50%;grid-row:span 2;align-self:center}
+.pince-list b{font:600 16px/1.3 var(--head,inherit);color:var(--text)}
+.pince-list span{color:var(--mute);font-size:14px;line-height:1.5}
+.note{margin-top:16px;color:var(--mute);font-size:13px}
+.pince.no-webgl .pince-view::after{content:"La 3D n’est pas disponible sur cet appareil.";position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+@media(max-width:900px){.pince{grid-template-columns:1fr}}

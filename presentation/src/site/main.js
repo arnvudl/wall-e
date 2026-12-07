@@ -102,3 +102,9 @@ document.querySelectorAll('[data-wipe]').forEach((fig) => {
   const set = () => box.style.setProperty('--w', `${r.value}`);
   r.addEventListener('input', set); set();
 });
+
+// A4 — the exploded gripper loads (and starts its own WebGL context) only when it is about to be seen
+document.querySelectorAll('[data-pince]').forEach((el) => {
+  const io = new IntersectionObserver((e) => { if (!e[0].isIntersecting) return; io.disconnect(); import('./pince.js').then(({ mountPince }) => mountPince(el)); }, { rootMargin: '600px 0px' });
+  io.observe(el);
+});
