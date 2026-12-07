@@ -19,7 +19,7 @@ import numpy as np
 import numpy.typing as npt
 
 from robot_control.link.protocol import SHAPES, valid_pose
-from robot_control.target.conformity import PIECE_TOP_Z, analyse
+from robot_control.target.conformity import PIECE_TOP_Z, SHAPE_LABEL, analyse
 from robot_control.twin.calibration import detect_markers, marker_corners_world
 from robot_control.twin.camera import Camera
 
@@ -133,6 +133,25 @@ def _direction(angles: Sequence[float], period: float) -> tuple[float, float]:
     return mean % period, float(gaps.max())
 
 
+def validate_frame(frame: Sequence[Detection], requested: str,
+                   origin_mm: tuple[float, float], number: int) -> None:
+    """Reject an unusable picture before processing the rest of the batch; no weaker acceptance rule."""
+    if len(frame) != 1:
+        details = []
+        for item in frame[:4]:
+            x, y = np.asarray(item.centre_mat_mm) - np.asarray(origin_mm)
+            details.append(f"{SHAPE_LABEL.get(item.shape, 'inconnue')} X={x:.0f} Y={y:.0f} mm")
+        suffix = ' ; objets : ' + ', '.join(details) if details else ''
+        if not frame:
+            raise MeasureRefused(f"Aucune pièce reconnue dans le carré de dépôt (image {number}). "
+                                 "La pièce peut être masquée ou trop pâle.")
+        raise MeasureRefused(f"{len(frame)} objets détectés dans le carré de dépôt (image {number}){suffix}. "
+                             "Une ombre ou un contour découpé peut compter comme objet supplémentaire.")
+    shape = SHAPES[requested]
+    if frame[0].shape != shape:
+        raise MeasureRefused(f"La forme reconnue dans le carré est {SHAPE_LABEL.get(frame[0].shape, 'inconnue')}, mais Pierre attend {SHAPE_LABEL.get(shape, shape)} (image {number}).")
+
+
 def pose_from_detections(frames: Sequence[Sequence[Detection]], requested: str,
                          origin_mm: tuple[float, float]) -> Proposal:
     """`frames`: what each picture shows in Romo's square. `requested`: Romo's name of the shape (ETOILE, ROND...)."""
@@ -140,29 +159,28 @@ def pose_from_detections(frames: Sequence[Sequence[Detection]], requested: str,
     if len(frames) != PICTURES:
         raise MeasureRefused(f"{len(frames)} images au lieu de {PICTURES}")
     for number, frame in enumerate(frames, start=1):
-        if len(frame) != 1:
-            raise MeasureRefused(f"image {number} : {len(frame)} pièce(s) dans le carré au lieu d'une seule")
-        if frame[0].shape != shape:
-            raise MeasureRefused(f"image {number} : forme vue {frame[0].shape}, forme demandée {shape}")
+        validate_frame(frame, requested, origin_mm, number)
     centres = np.array([frame[0].centre_mat_mm for frame in frames], float)
     centre = np.median(centres, axis=0)
     spread = float(np.linalg.norm(centres - centre, axis=1).max())
     if not spread <= MAX_SPREAD_MM:
-        raise MeasureRefused(f"les images ne concordent pas : {spread:.1f} mm d'écart")
+        raise MeasureRefused(f"Position pas encore stable : variation de {spread:.1f} mm entre les images (maximum {MAX_SPREAD_MM:g} mm).")
     angle, spread_deg, angle_pictures, strength = 0, 0.0, 0, None
     if shape in PERIOD_DEG:
         found = [frame[0] for frame in frames if frame[0].angle_deg is not None and math.isfinite(frame[0].angle_deg)]
         known = [float(d.angle_deg) for d in found if d.angle_deg is not None]
         angle_pictures = len(known)
         if angle_pictures < MIN_ANGLES:
-            raise MeasureRefused(f"angle incertain : lu sur {angle_pictures}/{PICTURES} images, il en faut "
-                                 f"{MIN_ANGLES} (pointe ou sommets pas nets)")
+            reference = {"triangle": "la pointe principale du triangle", "star": "les pointes de l’étoile",
+                         "hexagon": "les côtés de l’hexagone"}[shape]
+            raise MeasureRefused(f"Orientation non mesurable : impossible de distinguer {reference} "
+                                 f"({angle_pictures}/{PICTURES} images exploitables, {MIN_ANGLES} nécessaires).")
         strengths = [d.angle_strength for d in found if d.angle_strength is not None]
         strength = float(np.median(strengths)) if strengths else None
         period = PERIOD_DEG[shape]
         mean, spread_deg = _direction(known, period)
         if spread_deg > MAX_SPREAD_DEG:
-            raise MeasureRefused(f"les angles ne concordent pas : {spread_deg:.0f} degrés d'écart")
+            raise MeasureRefused(f"Orientation pas encore stable : variation de {spread_deg:.0f}° entre les images (maximum {MAX_SPREAD_DEG:g}°).")
         if shape == "hexagon":
             mean += period / 2                       # decided 30/11: a flat side is the reference, not a vertex
         angle = round(mean) % int(period)
@@ -200,7 +218,7 @@ def camera_from_picture(picture_bgr: Image, nominal: Camera, layout: dict[int, t
             found.setdefault(marker, (corners + 0.5) / 3 - 0.5)
     ids = sorted(set(found) & set(layout))
     if len(ids) < MIN_MARKERS:
-        raise MeasureRefused(f"{len(ids)} repère(s) du tapis visible(s), il en faut {MIN_MARKERS}")
+        raise MeasureRefused(f"Impossible de situer le carré : seulement {len(ids)} repère(s) ArUco visible(s), {MIN_MARKERS} nécessaires. Le bras ou un objet peut masquer les repères.")
     world = marker_corners_world(layout)
     points = np.concatenate([world[i] for i in ids])
     pixels = np.concatenate([np.asarray(found[i], float) for i in ids])

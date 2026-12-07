@@ -239,13 +239,11 @@ def test_automatic_link_start_request_zone_and_camera_handover(link):
         assert not link.bridge.motion_locked.is_set()
         link._measured = lambda shape, after: (30, 40, 90)
         auto.completed(piece, SimpleNamespace(success=True, stopped=False), True)
-        # Paused: the arm is locked, the coordinates wait on the page, nothing reached Romo.
-        status = link.status()
-        assert status['awaiting'] and status['offer']['pose'] == [30, 40, 90] and status['phase'] == 'DEPOSE'
         assert link.bridge.motion_locked.is_set()
+        assert link.status()['offer'] is None
         romo.silent()
-        assert auto.select([piece]) == (False, None)                        # no second piece taken meanwhile
-        assert do(link, 'confirm', offer_id=status['offer']['id']) == (True, '')
+        auto._rest_since -= 2
+        assert auto.select([piece]) == (False, None)
         assert romo.read() == 'FORME_PRESENTE,TRIANGLE,30,40,90'
         assert link.bridge.motion_locked.is_set()
         romo.send('RESERVE_ZONE')
@@ -254,11 +252,9 @@ def test_automatic_link_start_request_zone_and_camera_handover(link):
         romo.send('PIECE_NON_DETECTEE,TRIANGLE')
         assert wait_for(lambda: link.status()['phase'] == 'CORRECTION')
         link._measured = lambda shape, after: (32, 41, 90)
-        assert auto.select([piece]) == (False, None)                        # measured, shown, not sent
-        status = link.status()
-        assert status['awaiting'] and status['offer']['pose'] == [32, 41, 90]
-        romo.silent()
-        assert do(link, 'confirm', offer_id=status['offer']['id']) == (True, '')
+        auto._next_measure = 0
+        auto._rest_since -= 2
+        assert auto.select([piece]) == (False, None)
         assert romo.read() == 'FORME_PRESENTE,TRIANGLE,32,41,90'
         romo.send('RESERVE_ZONE')
         assert romo.read() == 'ZONE_OK'
@@ -282,6 +278,8 @@ def test_romo_never_gets_the_zone_while_our_arm_is_not_at_rest(link, bridge):
         link._measured = lambda shape, after: (30, 40, 90)
         piece = SimpleNamespace(conform=True, shape='circle', centre_m=(.1, -.1))
         auto.completed(piece, SimpleNamespace(success=True, stopped=False), True)
+        auto._rest_since -= 2
+        assert do(link, 'measure')[0]
         offer = link.status()['offer']
         bridge.arm_at_rest = False                                          # the arm moved: nothing is announced
         assert do(link, 'confirm', offer_id=offer['id'])[0] is False

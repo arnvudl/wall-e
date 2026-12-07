@@ -172,3 +172,22 @@ def test_a_failed_read_is_refused_and_the_camera_is_released():
     with pytest.raises(MeasureRefused):
         grab(1, open_capture=lambda index: capture, wait=lambda s: None)
     assert capture.released
+
+
+def test_count_refusal_identifies_only_local_candidates():
+    frame = [Detection('triangle', (458.8, -142.8), 90), Detection('hexagon', (488.8, -122.8), 0)]
+    with pytest.raises(MeasureRefused, match='triangle.*X=20.*Y=30.*hexagone.*X=50.*Y=50'):
+        pose_from_detections([frame] * 7, 'TRIANGLE', ORIGIN)
+
+
+def test_service_stops_processing_after_first_invalid_picture(monkeypatch):
+    from robot_control.link.service import camera_measure
+    monkeypatch.setattr('robot_control.target.live_scene.load_empty_cells', lambda: {'dessus': np.zeros((2, 2, 3), np.uint8)})
+    monkeypatch.setattr('robot_control.link.camera_pose.check_resolution', lambda *args: None)
+    monkeypatch.setattr('robot_control.link.camera_pose.camera_from_picture', lambda *args: None)
+    calls = []
+    monkeypatch.setattr('robot_control.link.camera_pose.detect_pieces', lambda *args: calls.append(True) or [])
+    measure = camera_measure()
+    with pytest.raises(MeasureRefused):
+        measure('TRIANGLE', [np.zeros((2, 2, 3), np.uint8)] * 7)
+    assert len(calls) == 1

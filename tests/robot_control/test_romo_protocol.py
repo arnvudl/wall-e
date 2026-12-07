@@ -159,3 +159,11 @@ def test_the_size_limit_is_per_message_not_per_packet():
 def test_framing_refuses_oversized_or_non_ascii_input(data):
     with pytest.raises(ValueError):
         feed(b"", data)
+
+
+def test_failed_pick_notifies_absence_then_accepts_a_new_request():
+    from robot_control.link.protocol import on_local, on_message, Local, State, Phase
+    step = on_local(State(Phase.DEPOSE, 'TRIANGLE'), Local('PICK_FAILED'))
+    assert step.send == ('FORME_ABSENTE',) and step.state.phase is Phase.ATTENTE_DEMANDE
+    assert on_message(step.state, 'DEMANDE,ROND').state.phase is Phase.DEMANDEE
+    assert not on_local(State(Phase.ROMO_EN_ZONE, 'TRIANGLE'), Local('PICK_FAILED')).send

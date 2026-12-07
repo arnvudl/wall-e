@@ -20,7 +20,7 @@ POLL_S = 0.1
 SEND_TIMEOUT_S = 5.0
 AUTO_FACTS = {Phase.DEMANDEE: Local("AVAILABLE"), Phase.DEPOSE: Local("PLACED", (50, 50, 0)),
               Phase.CORRECTION: Local("CORRECTED", (55, 48, 0))}
-SIMPLE_COMMANDS = {"dispo": "AVAILABLE", "absente": "ABSENT", "defaut": "FAULT"}
+SIMPLE_COMMANDS = {"dispo": "AVAILABLE", "absente": "ABSENT", "prise_ratee": "PICK_FAILED", "defaut": "FAULT"}
 POSE_COMMANDS = {"posee": "PLACED", "corrigee": "CORRECTED"}
 
 
@@ -113,6 +113,9 @@ def run_session(connection: socket.socket, commands: queue.Queue[str] | None = N
                     if fact is None:
                         log(f"commande inconnue : {line!r} (dispo, absente, posee X Y A, corrigee X Y A, defaut)")
                     else:
+                        if fact.kind == "PICK_FAILED" and (zone_clear is None or not zone_clear()):
+                            apply(on_local(state, Local("FAULT")))
+                            continue
                         apply(on_local(state, fact))
                 if state.phase in TERMINAL or not select.select([connection], [], [], POLL_S)[0]:
                     continue

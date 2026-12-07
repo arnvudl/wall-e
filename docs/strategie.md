@@ -15,7 +15,7 @@ L'ancienne version longue, celle d'octobre, est [archivée](archive/strategie-20
 - **La fin de la prise et la dépose sont calculées** : dès que le modèle commence à fermer, la pince serre franchement
   (v4). Dès que la pièce est tenue, un trajet enregistré l'emporte, toujours le même, donc précis.
 - **Romo orchestre l'échange** : il demande une forme, notre bras la pose, la caméra mesure où elle est et l'envoie
-  après le clic d'un humain. Un seul robot dans la zone à la fois.
+  automatiquement après stabilisation et deux mesures fraîches cohérentes. Un seul robot dans la zone à la fois.
 
 ## Pourquoi cette découpe
 
@@ -36,3 +36,11 @@ vérifiable, qu'on peut tester sans le bras.
   la fois sur le bras.
 - Un doute arrête, il ne devine pas : pas de coordonnées inventées, pas de mesure de secours.
 - Le repère de Romo est le point rouge ([06-echanger-romo](architecture/06-echanger-romo.md)).
+
+Après dépose Romo, un refus caméra entraîne une nouvelle mesure deux secondes plus tard, sans abandon ni nouvelle prise. Les mesures cessent après l’envoi ; le bras reste verrouillé pour laisser la zone à Romo.
+
+Pour limiter les calculs, la vision de prise est suspendue pendant la mesure de dépose Romo. Un lot caméra déjà invalide s’arrête dès la première image qui le prouve ; une mesure valide conserve les sept images. Les refus détaillent les objets comptés, sans ajouter un affichage permanent.
+
+Une pièce réservée perdue par la vision est recherchée pendant six secondes avant d’être signalée indisponible à Pierre, sans abandonner la session. Le bouton de remise à zéro des compteurs est indépendant du journal et des limites de tentatives.
+
+Un opérateur peut valider une pièce refusée pour sa prochaine prise. L’image et le verdict initial sont gardés comme exemples ; les critères automatiques ne changent pas et aucun réentraînement ne se déclenche.

@@ -522,3 +522,113 @@ def test_every_try_is_written_to_the_journal_of_tries_with_its_attempt_number(tm
     assert [(l["attempt"], l["outcome"]) for l in lines] == [(1, "ratee"), (2, "prise")]
     assert lines[0]["reason"] == "pince rouverte sans pièce" and lines[1]["camera"] == "pièce partie"
     assert lines[0]["distance_mm"] > 0 and lines[0]["x_mm"] == 100.0
+
+
+def test_reset_stats_preserves_history_attempts_and_destination(tmp_path, monkeypatch):
+    loop, runner, state = controller(tmp_path, monkeypatch, [])
+    loop.delivered, loop.trashed, loop.failed, loop.case_index = 4, 2, 3, 5
+    loop.attempts.failed((.1, -.1))
+    state.log('historique conservé')
+    state.request_stats_reset()
+    loop.turn()
+    assert (loop.delivered, loop.trashed, loop.failed) == (0, 0, 0)
+    assert loop.case_index == 5 and loop.attempts.count((.1, -.1)) == 1
+    assert any('historique conservé' in line for line in state.data['log'])
+    loop.delivered = 1
+    loop.turn()
+    assert loop.delivered == 1
+
+
+def test_stats_reset_endpoint_does_not_change_control_or_clear_log(tmp_path):
+    import json, threading, urllib.request
+    from robot_control.auto.web import serve
+    from robot_control.auto.state import AutoState
+    state = AutoState(tmp_path)
+    state.set_run(False)
+    state.log('conservé')
+    before = state.control_file.read_bytes()
+    server = serve(tmp_path, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f'http://127.0.0.1:{server.server_address[1]}/reset-stats'
+        request = urllib.request.Request(url, data=b'{}', headers={'Content-Type':'application/json'})
+        with urllib.request.urlopen(request) as response:
+            assert response.status == 200
+        assert state.take_stats_reset() and not state.take_stats_reset()
+        assert state.control_file.read_bytes() == before and not state.take_clear()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_manual_validation_applies_only_to_unique_nearby_piece_and_one_attempt(tmp_path, monkeypatch):
+    from robot_control.auto.state import write_json
+    world = [piece(1, (.10, -.10), conform=False)]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    write_json(tmp_path / 'manual-validations.json', {'requests':[{'id':'one', 'shape':'hexagon', 'colour':'jaune',
+               'x_mm':100, 'y_mm':-100, 'created':__import__('time').time()}]})
+    def run(target, case):
+        runner.calls.append((target.tag, case))
+        world.clear()
+        return RunResult(True)
+    runner.run = run
+    state.request('hexagon')
+    loop.turn()
+    assert len(runner.calls) == 1 and runner.calls[0][1] != 'poubelle'
+    assert world == []  # runner removed the original physical piece
+    assert any('opérateur' in line for line in state.data['log'])
+    world[:] = [piece(2, (.10, -.10), conform=False)]
+    state.request('hexagon')
+    loop.turn()
+    assert len(runner.calls) == 1
+
+
+def test_manual_validation_does_not_follow_moved_or_ambiguous_piece(tmp_path, monkeypatch):
+    from robot_control.auto.state import write_json
+    import time
+    for world in ([piece(1, (.13, -.10), conform=False)],
+                  [piece(1, (.10, -.10), conform=False), piece(2, (.105, -.10), conform=False)]):
+        loop, runner, state = controller(tmp_path, monkeypatch, world)
+        write_json(tmp_path / 'manual-validations.json', {'requests':[{'id':'one', 'shape':'hexagon','colour':'jaune',
+                   'x_mm':100,'y_mm':-100,'created':time.time()}]})
+        state.request('hexagon')
+        loop.turn()
+        assert not runner.calls
+
+
+def test_manual_validation_endpoint_saves_matching_image_without_starting_robot(tmp_path):
+    import json, threading, urllib.request, urllib.error, time
+    from types import SimpleNamespace
+    from robot_control.auto.web import serve
+    from robot_control.auto.state import AutoState
+    state = AutoState(tmp_path)
+    state.set_run(False)
+    state.set(queue=[{'n':1,'shape':'triangle','colour':'rouge','conform':False,'raisons':['taille'],
+                     'observation_id':'frame-one','etat':'attend','x_mm':100,'y_mm':-120}])
+    snapshot={'image_id':'frame-one','captured_at':time.time(),'jpeg':b'image-exacte'}
+    server=serve(tmp_path,0,observation=lambda:snapshot)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    def post(observed):
+        request=urllib.request.Request(f'http://127.0.0.1:{server.server_address[1]}/validate-piece',
+            data=json.dumps({'n':1,'observation_id':observed}).encode(),headers={'Content-Type':'application/json'})
+        return urllib.request.urlopen(request)
+    try:
+        with post('frame-one') as response: assert response.status==200
+        record=json.loads((tmp_path/'manual-validations'/'labels.jsonl').read_text(encoding='utf-8'))
+        assert record['raisons']==['taille'] and record['operator_conform']
+        assert (tmp_path/'manual-validations'/record['image']).read_bytes()==b'image-exacte'
+        assert not state.wants_to_run()
+        with pytest.raises(urllib.error.HTTPError) as error: post('old-frame')
+        assert error.value.code==409
+        with pytest.raises(urllib.error.HTTPError): post('frame-one')
+        assert len((tmp_path/'manual-validations'/'labels.jsonl').read_text().splitlines())==1
+    finally:
+        server.shutdown();server.server_close()
+
+
+def test_operator_validation_carries_to_deposit_but_not_to_another_shape():
+    from robot_control.auto.delivery import delivery_measurement
+    deposited=piece(1,(.46,-.11),conform=False,shape='circle')
+    assert not delivery_measurement([deposited],'case_1_1','circle',SCENE)['measurement_valid']
+    assert delivery_measurement([deposited],'case_1_1','circle',SCENE,operator_validated=True)['measurement_valid']
+    assert not delivery_measurement([deposited],'case_1_1','triangle',SCENE,operator_validated=True)['measurement_valid']

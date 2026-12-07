@@ -130,3 +130,36 @@ def test_the_fake_romo_covers_a_missing_piece_not_detected_and_an_early_stop():
         romo_fake.play(romo, ask=lambda prompt: next(keys), log=log.append, wait=waits.append)
     sent = [line.split(" : ")[1] for line in log if line.startswith("envoyé")]
     assert waits == [2.0] and sent[-1] == "STOP@" and "PIECE_NON_DETECTEE,ETOILE@" in sent
+
+
+@pytest.mark.parametrize('clear', [True, False])
+def test_failed_pick_notifies_pierre_only_after_measured_return(clear):
+    from robot_control.link.protocol import Phase
+    romo, ours = socket.socketpair()
+    romo.settimeout(5)
+    commands, ready, requested = queue.Queue(), threading.Event(), threading.Event()
+    def observed(state):
+        if state.phase is Phase.DEPOSE: ready.set()
+        if state.phase is Phase.DEMANDEE and state.shape == 'ROND': requested.set()
+    worker = threading.Thread(target=lambda: tcp.run_session(
+        ours, commands=commands, log=lambda line: None, on_state=observed,
+        zone_clear=lambda: clear), daemon=True)
+    worker.start()
+    with romo:
+        romo.sendall(b'ROMO_ONLINE@START@DEMANDE,TRIANGLE@')
+        read_until(romo, b'START_OK@')
+        commands.put('dispo')
+        assert read_until(romo, b'@') == b'RESERVE_ZONE@'
+        romo.sendall(b'ZONE_OK@')
+        assert ready.wait(3)
+        commands.put('prise_ratee')
+        assert read_until(romo, b'@') == (b'FORME_ABSENTE@' if clear else b'ABANDON_IA@')
+        if clear:
+            romo.sendall(b'DEMANDE,ROND@')
+            assert requested.wait(3)
+            commands.put('absente')
+            assert read_until(romo, b'@') == b'FORME_ABSENTE@'
+            romo.sendall(b'STOP@')
+            assert read_until(romo, b'@') == b'STOP_OK@'
+    worker.join(timeout=5)
+    assert not worker.is_alive()

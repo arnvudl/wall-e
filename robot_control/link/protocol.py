@@ -20,6 +20,7 @@ class Phase(Enum):
     CONNEXION = "en attente de ROMO_ONLINE"
     ATTENTE_START = "en attente de START"
     LIBRE = "en attente d'une DEMANDE ou de STOP"
+    ATTENTE_DEMANDE = "pièce non fournie : attente d’une autre demande de Pierre"
     DEMANDEE = "à nous : pièce disponible (dispo) ou absente (absente)"
     ATTENTE_ZONE = "en attente de ZONE_OK"
     DEPOSE = "à nous : poser la pièce, sortir de la zone, puis confirmer (posee X Y A)"
@@ -83,11 +84,11 @@ def on_message(state: State, text: str) -> Step:
         if phase is not Phase.CONNEXION:
             return _fault(state, "START en cours de session : Romo a redémarré")
     elif text == "STOP":
-        if phase is Phase.LIBRE:
+        if phase in (Phase.LIBRE, Phase.ATTENTE_DEMANDE):
             return _to(state, Phase.ARRET, "STOP_OK")
         return _fault(state, "STOP alors qu'aucun échange n'est terminé")
     elif name == "DEMANDE":
-        if phase is Phase.LIBRE and argument in SHAPES:
+        if phase in (Phase.LIBRE, Phase.ATTENTE_DEMANDE) and argument in SHAPES:
             return Step(State(Phase.DEMANDEE, argument))
     elif text == "ZONE_OK":
         if phase is Phase.ATTENTE_ZONE:
@@ -127,6 +128,8 @@ def on_local(state: State, event: Local) -> Step:
             return _to(state, Phase.ATTENTE_ZONE, "RESERVE_ZONE")
         if event.kind == "ABSENT":
             return Step(State(Phase.LIBRE), ("FORME_ABSENTE",))
+    if phase is Phase.DEPOSE and event.kind == "PICK_FAILED":
+        return Step(State(Phase.ATTENTE_DEMANDE), ("FORME_ABSENTE",))
     announces = (phase is Phase.DEPOSE and event.kind == "PLACED") or (
         phase is Phase.CORRECTION and event.kind == "CORRECTED")
     if announces:

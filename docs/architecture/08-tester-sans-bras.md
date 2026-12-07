@@ -34,3 +34,5 @@ flowchart TD
   sont approchés. Il sert à vérifier des trajets et la logique.
 - La simulation de Romo utilise des images propres : sans vraie lumière, sans ombre et sans pièce voisine. Elle ne teste
   ni le vrai Romo ni le vrai réseau.
+
+Profilage hors matériel : `python scripts/profile_vision.py <dossier-capture>` compare le calcul complet et l’arrêt sur refus sur les mêmes images ; aucune acquisition ni inférence GPU n’est mesurée.

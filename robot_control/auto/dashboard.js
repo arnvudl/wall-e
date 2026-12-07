@@ -129,8 +129,8 @@ $('tuningForm').onsubmit=async event=>{
 
 async function post(path, body) {
   try{const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Commande refusée.');}
-  catch(error){$('msg').textContent=error.message;if(romo&&romo.on){romoError=error.message;showRomo();}}
+    if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'Commande refusée.');return true;}
+  catch(error){$('msg').textContent=error.message;if(romo&&romo.on){romoError=error.message;showRomo();}return false;}
 }
 // ON / OFF. OFF: the gripper lets go and the arm goes back to its start pose. ON: the modes below can be used.
 let powerOn=false;
@@ -176,6 +176,14 @@ for (const camera of OTHERS) {
 }
 layout();
 
+$('resetStats').onclick=()=>post('/reset-stats',{});
+$('queue').onclick=async event=>{
+  const button=event.target.closest('[data-validate]');if(!button)return;
+  button.disabled=true;
+  const ok=await post('/validate-piece',{n:Number(button.dataset.validate),observation_id:button.dataset.observation});
+  if(ok)$('msg').textContent='Conformité validée pour la prochaine prise. Image conservée ; aucun apprentissage automatique.';
+  else button.disabled=false;
+};
 $('clearLog').onclick=()=>post('/clear-log',{});
 
 // Romo: one line, one main button that changes with the dialogue. Hidden when the page has no Romo link (twin).
@@ -203,13 +211,13 @@ function showRomo(){
   $('romoZone').hidden=!romo.on||!romo.zone;$('romoZone').textContent='Zone : '+(romo.zone||'');
   let info='éteint';
   if(romo.on)info=phase?(ROMO_TEXT[phase]||phase):'en attente de la connexion de Romo';
-  if(romo.on&&romo.automatic){const automaticText={LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;if(romo.awaiting)info=phase==='CORRECTION'?'non détectée : bras arrêté, vérifiez les coordonnées puis envoyez':'pièce posée, bras arrêté : vérifiez les coordonnées puis envoyez';}
+  if(romo.on&&romo.automatic){const automaticText={ATTENTE_DEMANDE:'pièce non fournie : attend une autre demande de Pierre',LIBRE:'tri des non-conformes, attend une demande',DEMANDEE:'termine la tâche en cours puis vérifie la pièce demandée',DEPOSE:'prise et dépose automatiques après accord de zone',CORRECTION:'nouvelle mesure caméra, bras immobile'};info=automaticText[phase]||info;if(romo.awaiting)info=phase==='CORRECTION'?'nouvelle mesure et envoi automatiques, bras verrouillé':'pièce déposée : stabilisation, mesure et envoi automatiques, bras verrouillé';}
   if(romo.on&&romo.shape&&phase&&phase!=='DEFAUT')info=(ROMO_SHAPES[romo.shape]||romo.shape)+' : '+info;
   if(romoSending)info+=' …';
   $('romoInfo').textContent=info;
   let primary=null,secondary=null;
   if(live&&!romo.automatic&&phase==='DEMANDEE'){primary=['Pièce disponible',()=>romoCommand('available')];secondary=['Absente',()=>romoCommand('absent')];}
-  if(live&&(phase==='DEPOSE'||phase==='CORRECTION')){
+  if(live&&!romo.automatic&&(phase==='DEPOSE'||phase==='CORRECTION')){
     if(offer){const [x,y,a]=offer.pose;primary=[`Envoyer X ${x} · Y ${y} · ${a}°`,()=>romoCommand('confirm',{offer_id:offer.id})];secondary=['Remesurer',()=>romoCommand('measure')];}
     else primary=['Mesurer',()=>romoCommand('measure')];
   }
@@ -246,7 +254,7 @@ async function tick(){
     showRecording(s.recording);
     if(s.status==='marche'&&!powerOn)setPower(true);          // the arm is working: the page must not say OFF
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
-    $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
+    $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.manual?'validée opérateur':p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}${!p.conform&&p.shape&&p.observation_id&&p.etat==='attend'?`<button class="validate-piece" data-validate="${p.n}" data-observation="${encodeURIComponent(p.observation_id)}" title="Confirmer cette pièce conforme pour sa prochaine prise, sans démarrer le bras.">Valider conforme</button>`:''}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');
     if(window.WallEUI)window.WallEUI.onState(s);
     const out=s.rejected||[];$('rejectedBox').hidden=!out.length;$('rejected').textContent=out.map(r=>`(${r.x_mm}, ${r.y_mm}) mm : ${r.reason}`).join('\n');

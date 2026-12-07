@@ -88,7 +88,9 @@ def camera_measure(log: Callable[[str], None] | None = None) -> Measure:
             picture = to_measure_picture(rgb)
             camera_pose.check_resolution((picture.shape[1], picture.shape[0]), (nominal.width, nominal.height))
             camera = camera_pose.camera_from_picture(picture, nominal, stored.layout)
-            frames.append(camera_pose.detect_pieces(picture, empty, camera, origin))
+            detected = camera_pose.detect_pieces(picture, empty, camera, origin)
+            camera_pose.validate_frame(detected, shape, origin, len(frames) + 1)
+            frames.append(detected)
         proposal = camera_pose.pose_from_detections(frames, shape, origin)
         if log is not None:
             log(f"Mesure caméra {shape} : {camera_pose.command_line(proposal)} ; {camera_pose.angle_note(proposal)}")
@@ -327,14 +329,23 @@ class RomoLink:
             again = None
         with self._lock:
             current = self.state
-            if current is None or not confirmable(self.offer, command.offer_id, connection, self.demand, current.phase,
+            if not self._zone_clear() or current is None or not confirmable(self.offer, command.offer_id, connection, self.demand, current.phase,
                                                   current.retries, self.clock(), frozenset(self.used), again):
                 return self._refuse("Rien envoyé : la pièce a bougé, n'est plus nette ou la mesure est trop ancienne. "
-                                    "Mesurez de nouveau.")
+                                    "Nouvelle mesure automatique à venir." if self.automation is not None else
+                                    "Rien envoyé : mesure instable ou périmée. Mesurez de nouveau.")
             self.used.add(offer.offer_id)
             self.offer, self.problem = None, None
         word = "posee" if offer.phase is Phase.DEPOSE else "corrigee"
         return self._send(" ".join([word, *map(str, offer.pose)]), offer.phase)
+
+    def confirm_offer(self) -> tuple[bool, str]:
+        """Automatic counterpart of the confirm click; use the same fresh-picture checks."""
+        with self._command_lock:
+            offer = self.offer
+            if offer is None:
+                return False, "Aucune mesure à envoyer."
+            return self._dialogue(PanelCommand(self.session, self.last_seq, "confirm", offer.offer_id))
 
     def measure_offer(self) -> tuple[bool, str]:
         """Measure the piece and show its coordinates on the page as an offer. Nothing is sent to Romo."""
@@ -347,7 +358,7 @@ class RomoLink:
         try:
             pose = self._measured(shape, after)
         except Exception as error:  # noqa: BLE001 - any doubt: nothing is sent
-            return self._refuse(f"Mesure refusée : {error}")
+            return self._refuse(f"Mesure en attente : {error}" if self.automation is not None else f"Mesure refusée : {error}")
         with self._lock:
             if self.state != state or self.demand != demand:
                 return False, "Le dialogue a changé pendant la mesure."

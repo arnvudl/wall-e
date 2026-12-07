@@ -503,3 +503,78 @@ Documentation : `docs/README.md` (l'index), `docs/architecture/` (un schéma par
 20. J. O'Rourke, A. Aggarwal, S. Maddila, M. Baldwin. An optimal algorithm for finding minimal enclosing triangles. *Journal of Algorithms*,
     7(2):258-269, 1986.
 21. C. T. Zahn, R. Z. Roskies. Fourier descriptors for plane closed curves. *IEEE Transactions on Computers*, C-21(3):269-281, 1972.
+
+
+### Compatibilité après changement de branche (4 décembre)
+
+`link/star_tracking.py` est conservé sur `dev` pour satisfaire l’import différé du suivi d’étoile d’une session chargée avant le changement de branche. Le module produit une copie corrigée ; il ne modifie ni les pixels sources ni les couleurs hors masque. Le service natif de cette version de `dev` ne l’appelle pas : cela ne réintègre pas automatiquement les fonctions de l’autre branche. Un changement de branche exige toujours un arrêt complet puis un redémarrage de la cellule, les deux robots hors échange. Aucun angle ni coordonnée fictif n’est envoyé ; validation logicielle seulement.
+
+
+### Dépose Romo automatique et mesure différée (4 décembre)
+
+`AutoController._report_delivery` délègue à `RomoAutomation.verify_delivery` pendant une dépose Romo :
+plus de refus terminal parce que la pièce n'est pas reconnue dans le quart de case prévu. Après le trajet,
+`_begin_delivery` verrouille le bras et marque la dépose en attente. `_offer` exige une seconde de repos mesuré
+continu (toute perte du repos réinitialise ce délai), puis appelle `measure_offer` et `confirm_offer`.
+Ce dernier réutilise la seconde acquisition fraîche, les seuils de cohérence et le contrôle de zone du dialogue.
+Les sept images de chaque lot et les contraintes de forme/angle restent inchangées. Un refus est journalisé,
+puis le prochain essai commence au moins deux secondes après la fin du précédent. Aucun clic en mode automatique.
+`_sent`, la phase du dialogue et la demande empêchent une répétition ; la correction explicite de Romo autorise
+une nouvelle mesure. Le compteur de déposes est incrémenté après notification réussie, une seule fois.
+Les échecs de prise, erreurs matérielles et ruptures de liaison restent distincts des refus temporaires de vision.
+Validation : tests de temps simulé, contrôleur complet et TCP local ; aucune validation matérielle par l'agent.
+
+
+### Allègement ciblé de l’attente Romo (4 décembre)
+
+Le profilage de sept captures locales confirme le coût des appels répétés à `analyse` et au recalage ArUco.
+`AutoController.turn` court-circuite désormais la vision de prise quand `RomoAutomation.awaiting()` est vrai :
+seuls la mesure Romo à sa cadence, l’actualisation de la vue brute et les compteurs continuent. Dès qu’une nouvelle
+prise est autorisée, une observation complète est recalculée ; aucune ancienne cible n’est réutilisée.
+`camera_pose.validate_frame` partage la validation par image entre le service et la validation finale du lot.
+Un lot déjà invalide s’arrête immédiatement ; une mesure acceptée requiert toujours sept images neuves et les mêmes
+contrôles de centre/angle. Les refus multiples listent jusqu’à quatre formes et leurs X/Y relatifs au carré.
+La variable `_correction` devenue inutilisée est retirée du coordinateur, sans suppression de fichiers.
+
+Commande sans caméra, bras ni réseau : `python scripts/profile_vision.py <dossier-capture>` ; options `--scene`,
+`--shape`, `--rounds`. Référence locale : `outputs/diagnostic-vision/tim-20261204-085553-d70e56`.
+Sur trois répétitions après échauffement : étoile-1 refusée dès image 1, calcul médian 0,4079 s pour sept images
+contre 0,0581 s pour une ; même refus. Rond-1 accepté : 0,4123 s contre 0,4119 s, sept images analysées dans les deux
+cas. Ces temps excluent l’acquisition des images, le GPU et les mouvements ; ils ne constituent pas une mesure du
+cycle réel ni une preuve que les tremblements sont résolus. Aucun réglage caméra ou moteur changé.
+
+
+### Triangle non retrouvé après un raté et remise à zéro (4 décembre)
+
+L’état local à 12:30:17 décrit une pince fermée sur rien, puis une reprise prévue ; à 12:30:18, aucune pièce
+réservée conforme n’est trouvée et l’ancien sélecteur déclenche `ABANDON_IA`. Le terminal joint ne contient pas
+le dialogue Romo, donc c’est l’état local qui établit cette succession ; il ne dit pas si la pièce était masquée,
+déplacée ou rejetée par le classement. `RomoAutomation.select` attend maintenant six secondes d’observations,
+bras verrouillé, avant `_unavailable`. Si la pièce revient, une observation actuelle sert à la reprise.
+Une indisponibilité persistante ou des prises récupérables épuisées émet `PICK_FAILED` local, transmis en
+`FORME_ABSENTE@`, puis `ATTENTE_DEMANDE`. TCP exige le repos et le verrou avant cette notification ; une phase
+incompatible ne peut pas annoncer cette absence. Ne pas utiliser cette transition après une dépose déjà réalisée.
+
+`POST /reset-stats` enregistre une demande identifiée dans `stats-reset.json`. Le contrôleur la consomme une seule
+fois au début d’un tour et remet seulement ses compteurs déposées/jetées/échecs à zéro. L’essai bloquant en cours
+finit avant ce tour, l’index de case et les limites de tentatives restent conservés ; aucun enregistrement n’est
+effacé et aucune commande de marche n’est émise. Les messages de mesure donnent la cause en français, les X/Y des
+objets multiples et les seuils de stabilité, sans multiplier les calculs. Validation logicielle uniquement.
+
+
+### Validation manuelle de conformité (4 décembre)
+
+`POST /validate-piece` accepte uniquement le numéro et l’identifiant d’observation affichés. La file courante doit
+encore contenir cette pièce non conforme, de forme connue et en attente ; l’image de `comparison_snapshot` doit avoir
+exactement le même identifiant. Une requête périmée, en cours de prise ou répétée est refusée. Le serveur conserve
+le JPEG original, le verdict/motifs initiaux, le centre tapis et la boîte pixel avec `operator_conform=true` dans
+`manual-validations/labels.jsonl` ; aucune image n’est envoyée à un service externe. Les 32 dernières demandes servent
+de boîte de réception locale. Le contrôleur ne considère que les demandes postérieures à son démarrage et datant
+de 30 secondes au plus. Une correspondance unique de même forme/couleur dans un rayon de 10 mm crée une copie validée
+de la détection fraîche, sans modifier la détection source ni les seuils. L’autorisation est consommée avant un essai,
+y compris raté : revalider si une nouvelle correction est nécessaire. Les duplicatas proches sont consommés ensemble.
+Une pièce manquante ou ambiguë annule la correction, pas le verrou de zone. La validation n’est pas un bouton de marche
+et ne force ni portée, ni nombre d’essais, ni réservation Romo. Ces exemples sont destinés à un examen ultérieur ;
+aucun apprentissage en ligne ou entraînement SmolVLA n’est ajouté. Tests sans matériel seulement.
+
+La validation de la prise est également portée au contrôle de sa dépose hors Romo : la conformité manuelle dispense seulement de rejuger le même verdict, jamais de retrouver une unique pièce de la bonne forme dans la case. L’événement conserve `operator_validated`.

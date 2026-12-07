@@ -9,26 +9,30 @@ La ligne Romo s'allume sur la page, avec l'adresse et le port, demandés une foi
 aucun bouton de la page ne fait bouger le bras.
 
 Après `START`, notre bras trie les non-conformes vers la poubelle. Une `DEMANDE` attend la fin de la pièce en cours.
-Notre bras ne pose la forme demandée qu'après `ZONE_OK`. Une fois la pièce posée et la dépose confirmée (5), le bras
-est verrouillé, la pièce est mesurée et la page affiche « Envoyer X · Y · angle ». **Rien ne part sans le clic d'un humain.**
-Au clic, la pièce est mesurée une seconde fois : si elle a bougé (plus de 2 mm ou 5°), rien n'est envoyé. Romo n'obtient
-la zone (`ZONE_OK`) que si notre bras est mesuré au repos et verrouillé. Tout doute envoie `ABANDON_IA`, une seule fois :
-la zone devient « inconnue » et un humain vérifie avant de relancer les deux côtés.
+Notre bras ne pose la forme demandée qu'après `ZONE_OK`. Après le trajet de dépose, il reste verrouillé.
+Il faut un repos mesuré continu et une seconde de stabilisation avant la première mesure. La caméra cherche la
+forme dans tout le carré Romo, sans imposer son quart de case. Deux lots frais cohérents valident X/Y et angle,
+puis `FORME_PRESENTE` part automatiquement une seule fois : aucun clic « Mesurer / Envoyer » en mode automatique.
+Une mesure refusée ou instable laisse la dépose en attente ; nouvelle tentative deux secondes après la précédente.
+Aucun abandon pour ce seul refus caméra, aucune autre prise pendant l'attente. Après l'envoi, les mesures s'arrêtent
+jusqu'à une éventuelle demande de correction de Romo. Le repos mesuré, le verrou de zone, les contrôles d'angle et
+l'absence de coordonnées inventées restent exigés. Un arrêt matériel ou une rupture du dialogue reste bloquant.
+Le mode manuel, sans coordinateur, conserve ses boutons et sa confirmation.
 
 ```mermaid
 flowchart TD
   LIBRE["LIBRE : tri des<br/>non-conformes"] -- "DEMANDE,forme" --> DISPO{"Forme conforme<br/>sur le tapis ?"}
   DISPO -- "non : FORME_ABSENTE" --> LIBRE
-  DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : poser la forme<br/>(4, 5), puis bras verrouillé"]
-  POSE --> MES["Mesure caméra<br/>repère du point rouge"]
-  MES --> CLIC{"Clic « Envoyer »<br/>et 2e mesure identique ?"}
+  DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : prise et dépose<br/>ou absence après 6 s<br/>puis bras verrouillé"]
+  POSE --> MES["Repos + stabilisation 1 s<br/>mesure du carré complet<br/>refus dès image invalide"]
+  MES --> CLIC{"2 lots frais cohérents ?"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
   ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>ZONE_LIBRE → ACK"]
   RZ -- "PIECE_NON_DETECTEE<br/>(sans bouger notre bras)" --> MES
   RZ --> LIBRE
-  CLIC -- non --> DEF["ABANDON_IA<br/>défaut, zone inconnue"]
-  ZONE -- non --> DEF
+  CLIC -- "non : attendre 2 s" --> MES
+  ZONE -- non --> DEF["ABANDON_IA<br/>défaut, zone inconnue"]
   class CLIC,ZONE,DEF guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
 ```
@@ -63,3 +67,16 @@ enregistrements du 23/11.
 - Le tri orchestré par Romo n'a pas été essayé avec les deux robots : seulement en simulation (8).
 - La précision réelle de l'angle n'est pas mesurée : il faut un essai caméra seule sur gabarit (0, 15, 30, 45°, 3° au plus).
 - Le triangle est refusé environ 1 fois sur 10 en simulation : sa pointe est ambiguë.
+
+
+### Compatibilité après changement de branche (4 décembre)
+
+`link/star_tracking.py` est conservé sur `dev` pour satisfaire l’import différé du suivi d’étoile d’une session chargée avant le changement de branche. Le module produit une copie corrigée ; il ne modifie ni les pixels sources ni les couleurs hors masque. Le service natif de cette version de `dev` ne l’appelle pas : cela ne réintègre pas automatiquement les fonctions de l’autre branche. Un changement de branche exige toujours un arrêt complet puis un redémarrage de la cellule, les deux robots hors échange. Aucun angle ni coordonnée fictif n’est envoyé ; validation logicielle seulement.
+
+### Calcul utile seulement
+
+Une image contenant zéro, plusieurs pièces ou une mauvaise forme suffit déjà à refuser le lot : la mesure interrompt alors l’analyse des images restantes. Une mesure valide exige toujours sept images. Le message indique les formes et X/Y locaux des objets comptés (quatre au plus), sans calcul d’un second affichage. La file de prise n’est plus réanalysée pendant l’attente de mesure après dépose ; la vue brute reste actualisée.
+
+### Pièce réservée non retrouvée
+
+Une observation manquante après une prise ratée ne déclenche plus de défaut immédiat. Le bras se verrouille pendant six secondes d’observations ; si la pièce redevient conforme, la reprise est autorisée sur ses coordonnées actuelles. Si elle reste absente/non conforme/écartée, `FORME_ABSENTE@` est envoyé uniquement bras au repos, puis phase `ATTENTE_DEMANDE` sans mouvement. Après le maximum de prises récupérables ratées, même notification. Pierre doit accepter ce message après `ZONE_OK` et envoyer une nouvelle demande. Le repos est attendu jusqu’à 5 s, bras verrouillé (il n’est mesuré qu’un tour après le résultat de la prise). Les défauts matériels, arrêts et retour au repos non confirmé après ce délai restent terminaux. Les messages caméra décrivent désormais la cause : objet absent, objets multiples et positions locales, position ou orientation instable, pointe/côtés illisibles, repères masqués.

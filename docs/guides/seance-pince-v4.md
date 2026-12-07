@@ -92,3 +92,20 @@ Les valeurs ci-dessus sont des **exemples**, pas des mesures. `closed_reading` =
 
 « Geometry » orienté pièce (pointe du triangle, côté plat de l'hexagone) et l'approche sans SmolVLA : plan à venir, pas codé.
 La fermeture lente n'a été testée que sans le bras (tests automatiques).
+
+### Mesure Romo automatique après dépose
+
+- [x] Reprises caméra, stabilisation au repos et envoi sans clic testés en logiciel.
+- [ ] Après arrêt coordonné des deux robots, fermer puis relancer complètement la cellule.
+- [ ] Tester une dépose : stabilisation 1 s, refus éventuel puis reprise 2 s, un seul FORME_PRESENTE reçu par Pierre. Aucun nouveau mouvement avant libération de zone.
+
+### Ajustements après essai du triangle
+
+- [x] Reprise de vision différée, absence non terminale et remise à zéro séparée : tests logiciels.
+- [ ] Après arrêt coordonné puis redémarrage : vérifier le bouton des compteurs et les messages de mesure.
+- [ ] Vérifier avec Pierre la réception de FORME_ABSENTE après ZONE_OK, puis une nouvelle demande sans redémarrage.
+
+### Validation manuelle
+
+- [x] Validation ciblée et archivage d’image exact testé sans matériel.
+- [ ] Après arrêt coordonné puis redémarrage : sur une pièce refusée, cliquer « Valider conforme », puis lancer son mode ou attendre la demande Romo. Vérifier la dépose et la mention opérateur ; revalider après un raté si nécessaire.

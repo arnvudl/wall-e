@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -34,7 +35,7 @@ def encode_camera(image, width: int = 640, quality: int = 70) -> bytes:
     return data.tobytes() if ok else b''
 
 
-def make_handler(folder: Path, camera=None, romo=None, journal=None):
+def make_handler(folder: Path, camera=None, romo=None, journal=None, observation=None):
     """`camera(name)` returns the last RGB picture of a camera in CAMERAS (the arm's process), or None.
     `journal(since)` returns the arm's append-only journal after message number `since` (see state.Journal)."""
     folder = Path(folder)
@@ -127,7 +128,7 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None):
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/romo'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/reset-stats', '/validate-piece', '/romo'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -163,6 +164,38 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None):
                             current = {**current, 'decision': body['action']}
                         write_json(folder / 'record.json', current)
                     return self._json(200, {})
+                if self.path == '/validate-piece':
+                    if set(body) != {'n', 'observation_id'} or type(body['n']) is not int:
+                        raise ValueError('Choisissez une pièce de la file affichée.')
+                    with control_lock:
+                        current = read_json(folder / 'state.json', {})
+                        selected = [p for p in current.get('queue', []) if p['n'] == body['n']
+                                    and p.get('observation_id') == body['observation_id']]
+                        snapshot = observation() if observation is not None else None
+                        if (len(selected) != 1 or snapshot is None or snapshot['image_id'] != body['observation_id']
+                                or selected[0]['conform'] or selected[0].get('shape') not in SHAPES
+                                or selected[0]['etat'] != 'attend'):
+                            return self._json(409, {'error': 'La vue a changé ou la prise a commencé. Attendez la prochaine image puis validez.'})
+                        item = selected[0]
+                        pending = read_json(folder / 'manual-validations.json', {}).get('requests', [])
+                        if any(e.get('observation_id') == body['observation_id'] and e.get('n') == body['n'] for e in pending):
+                            return self._json(409, {'error':'Cette pièce a déjà été validée sur cette image.'})
+                        key = uuid.uuid4().hex
+                        event = {**item, 'id':key, 'created':time.time(), 'captured_at':snapshot['captured_at'],
+                                 'automatic_conform':False, 'operator_conform':True, 'image':f'{key}.jpg'}
+                        evidence = folder / 'manual-validations'
+                        evidence.mkdir(parents=True, exist_ok=True)
+                        (evidence / event['image']).write_bytes(snapshot['jpeg'])
+                        with (evidence / 'labels.jsonl').open('a', encoding='utf-8') as stream:
+                            stream.write(json.dumps(event, ensure_ascii=False) + '\n')
+                        write_json(folder / 'manual-validations.json', {'requests':(pending + [event])[-32:]})
+                    return self._json(200, {'message':'Validation enregistrée pour la prochaine prise, sans démarrer le bras.'})
+                if self.path == '/reset-stats':
+                    if body:
+                        raise ValueError('La remise à zéro attend un objet JSON vide.')
+                    with control_lock:
+                        write_json(folder / 'stats-reset.json', {'request': str(time.time_ns())})
+                    return self._json(200, {})
                 if self.path == '/clear-log':
                     with control_lock:
                         write_json(folder / 'clear.json', {'asked': time.time()})
@@ -195,11 +228,11 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None):
     return Handler
 
 
-def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, romo=None, journal=None) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, romo, journal))
+def serve(folder: Path = AUTO_DIR, port: int = 8765, camera=None, romo=None, journal=None, observation=None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(folder, camera, romo, journal, observation))
 
 
-def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, romo=None, journal=None) -> ThreadingHTTPServer:
-    server = serve(folder, port, camera, romo, journal)
+def start_in_thread(folder: Path = AUTO_DIR, port: int = 8765, camera=None, romo=None, journal=None, observation=None) -> ThreadingHTTPServer:
+    server = serve(folder, port, camera, romo, journal, observation)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
