@@ -1,9 +1,9 @@
-// The signature of the site: the two hands of "La Création d'Adam" (Michelangelo, public domain) drawn as a dot matrix.
-// Left hand = the robot (cold grey), right hand = the person (warm). Between the fingertips, one red dot: the relay.
-// The map (public/art/hands-map.png) is a 240-column brightness grid, already cut out of the painting.
+// The signature of the site: "La Création d'Adam" (Michelangelo, public domain) drawn as a dot matrix, hands and a good part of the two bodies.
+// Left = Adam, the robot side (cold grey), right = God and his angels, the person side (warm). Between the fingertips, one red dot: the relay.
+// The map (public/art/adam-map.png, tools/make-adam.py) is a brightness grid cut out of a photo of the fresco; the gap between the
+// fingertips is its middle column, so the picture stays 50/50 left and right.
 // Plain canvas, one pass per frame, 30 images/s, stopped when off screen, one still frame with reduced motion.
-const GAP_COL = 80.4;                // column of the gap between the fingertips in the map
-const GAP_ROW = 43.5;
+const GAP_ROW = 72.7;                // row of the gap between the fingertips in the map (printed by tools/make-adam.py); its column is the middle one
 const FRAME_MS = 1000 / 30;
 
 export function mountAdam(canvas) {
@@ -12,13 +12,13 @@ export function mountAdam(canvas) {
   const css = getComputedStyle(document.documentElement);
   const col = (n) => css.getPropertyValue(n).trim();           // colours come from tokens.css
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let cols = 0, rows = 0, map = null, w = 0, h = 0, pitch = 8, running = false, visible = true, t0 = 0, last = 0, raf = 0;
+  let cols = 0, rows = 0, gapCol = 0, map = null, w = 0, h = 0, pitch = 8, running = false, visible = true, t0 = 0, last = 0, raf = 0;
 
   const img = new Image();
   img.decoding = 'async';
-  img.src = new URL('art/hands-map.png', document.baseURI).href;
+  img.src = new URL('art/adam-map.png', document.baseURI).href;
   const ready = img.decode().then(() => {
-    cols = img.naturalWidth; rows = img.naturalHeight;
+    cols = img.naturalWidth; gapCol = cols / 2; rows = img.naturalHeight;
     const c = document.createElement('canvas'); c.width = cols; c.height = rows;
     const x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(img, 0, 0);
@@ -32,7 +32,7 @@ export function mountAdam(canvas) {
     w = hero.clientWidth; h = hero.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    pitch = Math.min(Math.max(4.5, Math.min(14, w / 175)), h / 68);   // the drawing must fit the box it lives in
+    pitch = Math.max(3, Math.min(w / (cols + 6 || 286), h / (rows + 2 || 156), 12));   // the drawing must fit the box it lives in
   }
 
   const ease = (k) => 1 - (1 - k) ** 3;
@@ -42,7 +42,7 @@ export function mountAdam(canvas) {
     const t = (now - t0) / 1000;
     const k = reduced ? 1 : Math.min(1, t / 2.6);
     const open = (1 - ease(k)) * 16 + (reduced ? 0 : Math.sin(t * 0.9) * 0.45);   // columns the hands are still apart; a small breath after
-    const gx = w / 2, gy = h * 0.55;
+    const gx = w / 2, gy = h - (rows - GAP_ROW) * pitch;                         // the picture sits on the bottom of its box, the fingertips on the middle line
     const scan = reduced ? -9999 : (((t * 0.16) % 1.5) - 0.25) * w;                // a detection line crosses the picture
     g.clearRect(0, 0, w, h);
 
@@ -59,10 +59,10 @@ export function mountAdam(canvas) {
       for (let i = 0; i < cols; i++) {
         const v = map[j * cols + i];
         if (v < 0.05) continue;
-        const left = i < GAP_COL;
-        const x = gx + (i - GAP_COL + (left ? -open : open)) * pitch;
+        const left = i < gapCol;
+        const x = gx + (i - gapCol + (left ? -open : open)) * pitch;
         if (x < -pitch || x > w + pitch) continue;
-        let r = pitch * 0.5 * Math.pow(v, 0.85);
+        let r = pitch * 0.5 * Math.pow(v, 0.85) * Math.min(1, i / (cols * 0.07), (cols - 1 - i) / (cols * 0.07), (rows - 1 - j) / (rows * 0.1));      // the edges fade out; the bottom is the waist
         if (!reduced) r *= 0.9 + 0.1 * Math.sin(t * 1.7 + i * 0.37 + j * 0.61);
         const near = Math.abs(x - scan);
         const path = near < pitch * 3 ? hot : left ? robot : human;
@@ -88,7 +88,7 @@ export function mountAdam(canvas) {
   function start() { if (reduced || running) return; running = true; if (!raf) raf = requestAnimationFrame(loop); }
 
   size();
-  ready.then(() => { t0 = performance.now(); draw(t0); start(); });
+  ready.then(() => { size(); t0 = performance.now(); draw(t0); start(); });
   new ResizeObserver(() => { size(); draw(performance.now()); }).observe(hero);
   new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible && running && !raf) raf = requestAnimationFrame(loop); }, { threshold: 0 }).observe(hero);
   document.addEventListener('visibilitychange', () => { visible = !document.hidden; if (visible && running && !raf) raf = requestAnimationFrame(loop); });

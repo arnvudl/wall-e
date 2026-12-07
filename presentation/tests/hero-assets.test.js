@@ -26,3 +26,23 @@ describe('hero: real mat, real light, one gripper', () => {
     expect(src).toMatch(/o\.name === STOCK_JAW/);
   });
 });
+
+describe('opening picture and team page', () => {
+  it('the opening is the whole fresco cut out, 50/50: the map exists and the gap is its middle column', () => {
+    const adam = readFileSync('src/site/adam.js', 'utf8');
+    expect(existsSync('public/art/adam-map.png')).toBe(true);
+    expect(adam).toContain('art/adam-map.png'); expect(adam).toContain('gapCol = cols / 2');
+    expect(existsSync('public/art/hands-map.png')).toBe(false);
+  });
+  it('the team page no longer asks Tim to review, tells what each one brought, and the portraits turn to colour on hover', () => {
+    const html = readFileSync('equipe.html', 'utf8'); const css = readFileSync('src/site/site.css', 'utf8');
+    expect(html).not.toContain('À relire par Tim');
+    expect((html.match(/<h3>Dans ce projet<\/h3>/g) ?? []).length).toBe(2);
+    expect(css).toMatch(/\.who:hover \.portrait[^{]*\{\s*filter:\s*none/);
+  });
+  it('the cursor steers the tool tip (not a look-at): a cursor on the right reaches further than one on the left', async () => {
+    const { mousePose } = await import('../src/site/hero-motion.js'); const { forward } = await import('../src/scene/so101-real.js');
+    expect(forward(mousePose(1, 0)).tip[0]).toBeGreaterThan(forward(mousePose(-1, 0)).tip[0] + 0.08);
+    expect(forward(mousePose(0, -1)).tip[2]).toBeGreaterThan(forward(mousePose(0, 1)).tip[2] + 0.1);
+  });
+});

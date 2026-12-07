@@ -63,14 +63,14 @@ h3 { font-size: var(--fs-h3); font-weight: var(--fw-medium); line-height: 1.25; 
 .frame { position: relative; margin: 0; border: var(--stroke) solid var(--line); border-radius: var(--radius); background: var(--ink-1); overflow: hidden; }
 
 /* 6 · home: hero --------------------------------------------------------------------------------------------------- */
-.hero { min-height: 100svh; display: flex; flex-direction: column; }
-.hero-art { position: relative; flex: 1; min-height: 20rem; }
+.hero { position: relative; min-height: 100svh; display: flex; flex-direction: column; }
+.hero-art { position: absolute; left: 0; right: 0; bottom: var(--s-6); height: min(76svh, 78%); }
 .hero-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero .copy { width: min(60rem, calc(100% - 2 * var(--gutter))); margin: 0 auto; padding-top: clamp(96px, 12vh, 128px); text-align: center; }
-.hero h1 { margin: 0 0 var(--s-5); }
-.hero .lead { margin: 0 auto; }
+.hero .copy { position: relative; z-index: 2; width: min(74rem, calc(100% - 2 * var(--gutter))); margin: 0 auto; padding-top: clamp(96px, 12vh, 128px); text-align: center; }
+.hero h1 { margin: 0 0 var(--s-4); font-size: clamp(2.25rem, 3.6vw, 3.5rem); max-width: none; }
+.hero .lead { margin: 0 auto; max-width: 34rem; }
 .hero .actions { justify-content: center; }
-.hero .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-3); padding: var(--s-5) var(--gutter); font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--text-3); }
+.hero .foot { position: relative; z-index: 2; margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-3); padding: var(--s-5) var(--gutter); font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--text-3); }
 
 /* 7 · home: the reserved 3D frame (Blender render comes after Gate 1) ------------------------------------------------ */
 .reserve { aspect-ratio: 16 / 9; display: grid; place-items: center; text-align: center; padding: var(--s-5);
@@ -203,10 +203,12 @@ table.spec td { color: var(--text-2); }
 /* 14 · team page: small portraits ---------------------------------------------------------------------------------- */
 .people { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-7); }
 .who { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--s-5); align-items: start; }
-.who .portrait { width: 7.5rem; aspect-ratio: 1; object-fit: cover; object-position: 50% 20%; border-radius: var(--radius); filter: grayscale(1); }
+.who .portrait { width: 7.5rem; aspect-ratio: 1; object-fit: cover; object-position: 50% 20%; border-radius: var(--radius); filter: grayscale(1); transition: filter var(--dur-2) var(--ease); }
+.who:hover .portrait, .who:focus-within .portrait { filter: none; }
 .who h2 { margin: 0 0 var(--s-3); font-size: var(--fs-h3); font-weight: var(--fw-medium); }
 .who .role { color: var(--salmon); }
-.who .review { font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text-3); }
+.who h3 { margin: var(--s-5) 0 var(--s-3); font-size: var(--fs-label); font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--salmon); }
+.who .did li { margin-bottom: var(--s-3); }
 .who ul { margin: 0 0 var(--s-4); padding-left: var(--s-5); color: var(--text-2); }
 .who .links { display: flex; flex-wrap: wrap; gap: var(--s-3); margin: 0; }
 
@@ -235,7 +237,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .clip .render { will-change: transform; transform-origin: 50% 50%; }
 
 /* 7 · the SO-101 as the hero of the scroll (src/site/hero3d.js): a tall section, a sticky stage, captions that follow the scroll ---------------- */
-.robot { position: relative; height: 560vh; border-top: var(--stroke) solid var(--line); }
+.robot { position: relative; height: 820vh; border-top: var(--stroke) solid var(--line); }
 .robot-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 .robot-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .robot .fallback { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -257,10 +259,9 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .robot.static .robot-tags, .robot.static .hint, .robot.static .mouse-only { display: none; }
 @media (max-width: 1099px) { .robot-caps { width: min(32rem, calc(100% - 2 * var(--gutter))); } }
 
-/* 11 · the floating menu steps aside while reading; the gripper that follows the cursor; the modules of the technique pages ------------------- */
+/* 11 · the floating menu steps aside while reading; the modules of the technique pages ------------------- */
 .top { transition: translate var(--dur-2) var(--ease); }
 .top.away { translate: -50% calc(-100% - var(--s-6)); }
-.puppy { position: fixed; z-index: 6; left: 0; top: 0; width: 190px; height: 190px; pointer-events: none; opacity: 0; transition: opacity var(--dur-2) var(--ease); }
 .mods { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-5); }
 .mod { display: flex; flex-direction: column; gap: var(--s-3); min-height: 15rem; padding: var(--s-6); border: var(--stroke) solid var(--line); border-radius: var(--radius); background: var(--ink-1); text-decoration: none; color: inherit; transition: border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease); }
 .mod:hover, .mod:focus-visible { border-color: var(--salmon); background: var(--ink-2, var(--ink-1)); }
@@ -274,4 +275,4 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .pager a { color: var(--text-2); text-decoration: none; }
 .pager a:hover { color: var(--text); }
 @media (max-width: 1100px) { .mods { grid-template-columns: 1fr 1fr; } }
-@media (prefers-reduced-motion: reduce) { .top { transition: none; } .story.live .fix, .story.live article { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .top, .who .portrait { transition: none; } .story.live .fix, .story.live article { transition: none; } }

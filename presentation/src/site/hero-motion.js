@@ -3,12 +3,14 @@
 // PROVISIONAL: the grasp angles are computed (inverse kinematics on waypoints), not recorded. They are replaced by the real trial.
 import { LIMITS, solveReal } from '../scene/so101-real.js';
 
+export const DIM = 0.8;
 export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 export const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 export const lerp = (a, b, k) => a + (b - a) * k;
 
 /** The scroll of the section, 0 to 1, cut in four moments. */
-export const PHASES = Object.freeze({ follow: [0, 0.14], gesture: [0.14, 0.58], fade: [0.58, 0.7], explode: [0.7, 1] });
+// follow: the cursor steers the arm. gesture: the grasp. fade: the arm goes. explode: only the head is left, taken apart, in the half dark while the steps go by, lit again at the end.
+export const PHASES = Object.freeze({ follow: [0, 0.1], gesture: [0.1, 0.46], fade: [0.46, 0.58], explode: [0.58, 1] });
 export const phaseOf = (p) => (p < PHASES.follow[1] ? 'follow' : p < PHASES.gesture[1] ? 'gesture' : p < PHASES.fade[1] ? 'fade' : 'explode');
 
 const JOINTS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll'];
@@ -31,16 +33,15 @@ const limit = (name, v) => clamp(v, LIMITS[name][0] + 0.05, LIMITS[name][1] - 0.
 export const clampPose = (q) => Object.fromEntries(JOINTS.map((n) => [n, limit(n, q[n] ?? 0)]));
 const mixPose = (a, b, k) => Object.fromEntries(JOINTS.map((n) => [n, lerp(a[n], b[n], k)]));
 
-/** Pose that follows the cursor. mx, my in [-1, 1] (right and down positive): the base turns, the wrist looks towards the cursor. */
-export function mousePose(mx, my) {
+/**
+ * Pose that follows the cursor, as if the visitor steered the arm: the tool tip goes where the cursor is, in the plane of the arm
+ * (screen right = forward, screen up = higher). mx, my in [-1, 1] (right and down positive). Inverse kinematics on the real chain.
+ */
+export function mousePose(mx, my, floorZ = 0) {
   const x = clamp(mx, -1, 1); const y = clamp(my, -1, 1);
-  return clampPose({
-    shoulder_pan: HERO_POSE.shoulder_pan - x * 0.85,
-    shoulder_lift: HERO_POSE.shoulder_lift + y * 0.18,
-    elbow_flex: HERO_POSE.elbow_flex - y * 0.1,
-    wrist_flex: HERO_POSE.wrist_flex + y * 0.55 - Math.abs(x) * 0.1,
-    wrist_roll: x * 0.5,
-  });
+  const reach = lerp(0.13, 0.3, (x + 1) / 2); const h = lerp(0.3, 0.03, (y + 1) / 2);
+  const r = solveReal([reach, 0, floorZ + h]);
+  return clampPose(r.q);
 }
 
 /** Waypoints of the grasp: the tool tip goes over the star, down, up with it, over the exchange zone, down. u from 0 to 1. */
@@ -74,8 +75,8 @@ export function gesturePose(waypoints, u) {
  * follow: the cursor drives the arm. gesture: the computed grasp. fade: the arm goes to the close-up pose while it fades out.
  * explode: the head only, taken apart. Everything is continuous in p.
  */
-export function stateAt(p, mouse, waypoints) {
-  const [m, g] = [mousePose(mouse[0], mouse[1]), (u) => gesturePose(waypoints, u)];
+export function stateAt(p, mouse, waypoints, floorZ = 0) {
+  const [m, g] = [mousePose(mouse[0], mouse[1], floorZ), (u) => gesturePose(waypoints, u)];
   const gestureU = clamp((p - PHASES.gesture[0]) / (PHASES.gesture[1] - PHASES.gesture[0]), 0, 1);
   const g0 = g(gestureU);
   // the cursor lets go little by little as the visitor scrolls, and the arm takes its place in the gesture
@@ -88,7 +89,9 @@ export function stateAt(p, mouse, waypoints) {
     carry: g0.carry && p <= PHASES.gesture[1],
     placed: p > PHASES.gesture[0] && gestureU >= 1 || p > PHASES.gesture[1],
     arm: 1 - smooth(PHASES.fade[0] + 0.02, PHASES.fade[1], p),           // visibility of the arm and the table (the head stays)
-    explode: smooth(PHASES.explode[0] + 0.04, PHASES.explode[1] - 0.06, p),
+    explode: smooth(PHASES.explode[0] + 0.02, PHASES.explode[0] + 0.14, p),
+    dim: 1 - DIM * smooth(0.54, 0.62, p) + DIM * smooth(0.9, 0.94, p),   // 1 lit, 1 - DIM in the half dark while the steps go by
+    labels: smooth(0.92, 0.99, p),
     phase: phaseOf(p),
   };
 }

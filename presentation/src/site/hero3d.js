@@ -10,6 +10,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { forward } from '../scene/so101-real.js';
 import { buildGesture, stateAt, cameraAt, clamp, smooth, ZONES, STAR_H, HEAD_POSE, TWIN_BASE, twinToArm } from './hero-motion.js';
+import cell from './cell-twin.json';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -33,8 +34,9 @@ const EXPLODE_SCALE = 0.85;
 const PUPPY = { k: 16, c: 4.2 };                              // spring stiffness and damping of the cursor follower (damping ratio about 0.52)
 export class HeroUnavailable extends Error {}
 
-// The printed mat: crop of mat_top_view.png of the twin (1 px = 1 mm), with its ArUco markers, tapes and protractors. Twin frame, metres.
-const MAT = { x0: -0.049, x1: 0.577, y0: -0.408, y1: 0.049 };
+// The cell as measured in the twin (calibration/twin/scene.json, twin frame, metres): table, printed mat (texture drawn by tools/make-mat.py:
+// grid, tapes, the four ArUco, protractors) and the cardboard bin for the rejected pieces.
+const MAT = { x0: cell.mat.x[0], x1: cell.mat.x[1], y0: cell.mat.y[0], y1: cell.mat.y[1] };
 
 function starGeometry() {
   const r = 0.0159; const k = 0.382; const s = new THREE.Shape();
@@ -68,11 +70,13 @@ export async function mountHero(section, { reduced = false } = {}) {
   const std = (color, rough, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: 0, ...extra });
   const M = {
     whiteArm: std(WHITE, 0.6), darkArm: std(DARK, 0.5), whiteHead: std(WHITE, 0.6), darkHead: std(DARK, 0.5), black: std(BLACK, 0.45, { clearcoat: 0.2, clearcoatRoughness: 0.5 }),
-    wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, color: 0xc9d3cd }),
+    wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff }),
+    table: std(0x4d4841, 0.9), matEdge: std(0x0e2e26, 0.8), card: std(0xcfc8c0, 0.9), clampBlack: std(0x0c0c0e, 0.45), clampRed: std(0xc2121a, 0.4),
     star: std(GREEN, 0.5), ring: new THREE.MeshBasicMaterial({ color: SALMON, transparent: true }),
     shadow: new THREE.ShadowMaterial({ opacity: 0.5 }),
   };
-  const fading = [M.whiteArm, M.darkArm, M.wire, M.matt, M.star, M.ring, M.shadow];
+  const headMats = [[M.whiteHead, M.whiteHead.color.clone()], [M.darkHead, M.darkHead.color.clone()], [M.black, M.black.color.clone()]];   // dimmed in the half dark
+  const fading = [M.clampBlack, M.clampRed, M.whiteArm, M.darkArm, M.wire, M.matt, M.star, M.ring, M.shadow, M.table, M.matEdge, M.card];
   const baseOpacity = new Map([[M.shadow, 0.5]]);
 
   // --- the arm
@@ -111,14 +115,32 @@ export async function mountHero(section, { reduced = false } = {}) {
   const toWorld = (u) => holder.localToWorld(new THREE.Vector3(u[0], u[1], u[2]));
 
   // --- table, mat, shadow, star
-  const mat = new THREE.Group(); const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(MAT.x1 - MAT.x0, MAT.y1 - MAT.y0), M.matt);
-  matPlane.rotation.x = -Math.PI / 2; matPlane.receiveShadow = true; matPlane.position.set((MAT.x0 + MAT.x1) / 2, 0, -(MAT.y0 + MAT.y1) / 2); mat.add(matPlane);
-  const [ox, oy] = twinToArm([0, 0]); mat.position.set(ox, 0.0004, -oy); mat.rotation.y = -TWIN_BASE.yaw; world.add(mat);       // twin frame -> arm frame
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), M.shadow); ground.rotation.x = -Math.PI / 2; ground.position.y = 0.0002; ground.receiveShadow = true; world.add(ground);
+  let clampGroup = null;
+  const mat = new THREE.Group();                                                          // the twin frame: x right, y up on the top view; here z = -y
+  const slab = (mx0, mx1, my0, my1, y0, y1, material, cast = false) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(mx1 - mx0, y1 - y0, my1 - my0), material);
+    m.position.set((mx0 + mx1) / 2, (y0 + y1) / 2, -(my0 + my1) / 2); m.receiveShadow = true; m.castShadow = cast; mat.add(m); return m;
+  };
+  slab(-0.14, 0.7, -0.54, 0.22, -0.03, -0.0004, M.table);      // the table (cell-twin.json gives its full size; only the part round the mat is drawn)                    // table top
+  slab(MAT.x0, MAT.x1, MAT.y0, MAT.y1, -0.0004, 0.002, M.matEdge);                                                           // thickness of the mat
+  const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(MAT.x1 - MAT.x0, MAT.y1 - MAT.y0), M.matt);
+  matPlane.rotation.x = -Math.PI / 2; matPlane.receiveShadow = true; matPlane.position.set((MAT.x0 + MAT.x1) / 2, 0.0021, -(MAT.y0 + MAT.y1) / 2); mat.add(matPlane);
+  { const bx = cell.box; const w = bx.wall; const [x0, x1] = bx.x; const [y0, y1] = bx.y;               // the bin: floor and four walls
+    slab(x0, x1, y0, y1, 0.002, 0.002 + w, M.card, true); slab(x0, x1, y0, y0 + w, 0.002, bx.height, M.card, true); slab(x0, x1, y1 - w, y1, 0.002, bx.height, M.card, true);
+    slab(x0, x0 + w, y0, y1, 0.002, bx.height, M.card, true); slab(x1 - w, x1, y0, y1, 0.002, bx.height, M.card, true); }
+  const [ox, oy] = twinToArm([0, 0]); mat.position.set(ox, 0, -oy); mat.rotation.y = -TWIN_BASE.yaw; world.add(mat);       // twin frame -> arm frame
+  // the quick clamp that holds the base on the table (red handle, black jaw), as on the photos; stylised, its place is estimated
+  { const c = new THREE.Group(); const part = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; c.add(o); return o; };
+    part(new THREE.BoxGeometry(0.034, 0.01, 0.03), M.clampBlack, 0, 0.019, 0);                           // jaw on the foot of the base
+    part(new THREE.CylinderGeometry(0.0045, 0.0045, 0.03, 12), M.clampBlack, 0, 0.039, 0);                // screw
+    part(new THREE.CylinderGeometry(0.0055, 0.0055, 0.055, 12), M.clampRed, 0, 0.056, 0).rotation.x = Math.PI / 2;   // T handle
+    c.position.set(-0.03, 0, 0.062); world.add(c); clampGroup = c; }
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), M.shadow); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.03; ground.receiveShadow = true; world.add(ground);
   const star = new THREE.Mesh(starGeometry(), M.star); star.castShadow = true; star.receiveShadow = true; world.add(star);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0285, 0.0007, 8, 64), M.ring); ring.rotation.x = Math.PI / 2; world.add(ring);
-  const starAt = ([x, y]) => new THREE.Vector3(x, 0, -y);
-  ring.position.copy(starAt(ZONES.star)).setY(0.0015);
+  const MAT_TOP = 0.0021;                                                                    // top of the printed mat above the table
+  const starAt = ([x, y]) => new THREE.Vector3(x, MAT_TOP, -y);
+  ring.position.copy(starAt(ZONES.star)).setY(MAT_TOP + 0.0015);
 
   // --- wires: red, along the arm, rebuilt from the joint positions at each frame
   const wires = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), i === 1 ? M.black : M.wire); m.castShadow = true; world.add(m); return m; });
@@ -143,10 +165,10 @@ export async function mountHero(section, { reduced = false } = {}) {
   const wa3 = (u) => toWorld(u).toArray();
   const camKeys = [
     { p: 0, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
-    { p: 0.14, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
-    { p: 0.3, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
-    { p: 0.58, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
-    { p: 0.72, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
+    { p: 0.1, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
+    { p: 0.2, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
+    { p: 0.46, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
+    { p: 0.64, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
     { p: 1, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
   ];
 
@@ -169,7 +191,7 @@ export async function mountHero(section, { reduced = false } = {}) {
 
   const tmp = new THREE.Vector3(); const axis = new THREE.Vector3(); const side = new THREE.Vector3(); const box = new THREE.Box3();
   function frame(p, mx, my) {
-    const st = stateAt(p, [mx, my], waypoints);
+    const st = stateAt(p, [mx, my], waypoints, floorZ);
     if (window.__poseOverride) st.q = window.__poseOverride;
     setPose(st.q); world.updateMatrixWorld(true);
     const tip = forward(st.q).tip; const tipW = toWorld(tip);
@@ -180,9 +202,10 @@ export async function mountHero(section, { reduced = false } = {}) {
     else star.position.copy(starAt(ZONES.star));
     ring.visible = !st.carry && !st.placed;
     setFade(st.arm); updateWires();
+    for (const [m, base] of headMats) { m.color.copy(base).multiplyScalar(st.dim); m.envMapIntensity = st.dim; }
     // head taken apart
     const ex = st.explode;
-    if (ex > 0.001 || p > 0.6) {
+    if (ex > 0.001 || p > 0.62) {
       const wr = node('joint_wrist_roll').getWorldPosition(new THREE.Vector3()); const tp = toWorld(forward(st.q).tip);
       axis.copy(tp).sub(wr).normalize(); // offsets are in metres at full explosion
  side.set(0, 1, 0).addScaledVector(axis, -axis.y).normalize();
@@ -198,10 +221,10 @@ export async function mountHero(section, { reduced = false } = {}) {
     key.target.position.copy(toWorld([0.12, 0, floorZ])); key.position.copy(key.target.position).add(new THREE.Vector3(0.5, 1.1, 0.7));
     renderer.render(scene, camera);
     // captions and labels
-    caps.forEach((c) => { const [a, b] = [Number(c.dataset.from), Number(c.dataset.to)]; const k = Math.min(a <= 0 ? 1 : smooth(a, a + 0.04, p), 1 - smooth(b - 0.04, b, p)); c.style.opacity = k.toFixed(3); c.style.transform = `translateY(${((1 - k) * 18).toFixed(1)}px)`; c.style.visibility = k < 0.01 ? 'hidden' : 'visible'; });
+    caps.forEach((c) => { const [a, b] = [Number(c.dataset.from), Number(c.dataset.to)]; const f = Math.min(0.04, (b - a) / 3); const k = Math.min(a <= 0 ? 1 : smooth(a, a + f, p), 1 - smooth(b - f, b, p)); c.style.opacity = k.toFixed(3); c.style.transform = `translateY(${((1 - k) * 18).toFixed(1)}px)`; c.style.visibility = k < 0.01 ? 'hidden' : 'visible'; });
     const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     tags.forEach((t, i) => {                                                  // the labels come one after the other, not all at once
-      const from = 0.5 + i * 0.06; const k = smooth(from, from + 0.1, ex);
+      const from = i * 0.12; const k = Math.min(1, smooth(from, from + 0.28, st.labels) * smooth(0.55, 0.9, ex));
       if (k < 0.01) { t.el.style.opacity = '0'; return; }
       box.setFromObject(t.part).getCenter(tmp); tmp.project(camera);
       t.el.style.opacity = String(k); t.el.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * cw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * ch).toFixed(1)}px)`;
