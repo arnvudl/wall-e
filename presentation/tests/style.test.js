@@ -27,10 +27,14 @@ describe('style', () => {
     expect(top).toMatch(/width:\s*min\(/);
     expect(css).not.toContain('.rail');
   });
-  it('red is used only for the chosen or rejected piece of the schema', () => {
-    const uses = css.split('\n').filter((l) => l.includes('var(--signal)'));
-    expect(uses.length).toBeGreaterThan(0);
-    for (const l of uses) expect(l, l).toMatch(/\.s-sel/);
+  it('red stays reserved: no rule of the stylesheet uses it (only the chosen or rejected piece will, in the Blender schema)', () => {
+    expect(css).not.toContain('var(--signal)');
+  });
+  it('salmon is an official second colour and reads on both surfaces', () => {
+    for (const s of ['ink-0', 'ink-1']) expect(ratio(token('salmon'), token(s)), `salmon on ${s}`).toBeGreaterThanOrEqual(4.5);
+  });
+  it('targets computer screens only (16:9, 21:9): no phone breakpoint', () => {
+    for (const [, px] of css.matchAll(/max-width:\s*(\d+)px/g)) expect(Number(px), 'breakpoint').toBeGreaterThanOrEqual(1000);
   });
   it('animations stay between 150 and 250 ms', () => {
     expect(tokens).toMatch(/--dur-1:\s*150ms/);

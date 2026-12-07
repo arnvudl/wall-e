@@ -8,7 +8,7 @@
 
 /* 1 · base ------------------------------------------------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--s-9) - var(--s-5)); }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--s-8) + var(--s-5)); }
 body { margin: 0; background: var(--ink-0); color: var(--text); font: var(--fw-regular) var(--fs-body)/1.65 var(--font-sans); -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
 img { max-width: 100%; }
@@ -18,6 +18,7 @@ img { max-width: 100%; }
 .wrap { width: min(var(--page), calc(100% - 2 * var(--gutter))); margin-inline: auto; }
 .mute { color: var(--text-2); }
 p { margin: 0 0 var(--s-4); }
+p a { text-decoration-color: var(--salmon); text-underline-offset: var(--s-1); }
 code { font: 0.9em var(--font-mono); background: var(--ink-2); padding: 1px 6px; border-radius: var(--radius); }
 
 /* 2 · type ------------------------------------------------------------------------------------------------------- */
@@ -27,7 +28,7 @@ h2 { font-size: var(--fs-h2); font-weight: var(--fw-light); line-height: 1.06; m
 h3 { font-size: var(--fs-h3); font-weight: var(--fw-medium); line-height: 1.25; letter-spacing: -0.02em; }
 .eyebrow { display: block; margin: 0 0 var(--s-4); font: var(--fw-regular) var(--fs-label)/1.4 var(--font-mono); letter-spacing: var(--track-label); color: var(--text-3); }
 .lead { max-width: var(--measure); margin-top: var(--s-5); font-size: var(--fs-lead); color: var(--text-2); }
-.grad { color: var(--text-2); }
+.grad { color: var(--salmon); }
 
 /* 3 · floating menu: detached from every edge, narrower than the page ------------------------------------------------ */
 .top { position: fixed; z-index: 20; top: var(--s-4); left: 50%; translate: -50% 0; width: min(46rem, calc(100% - 2 * var(--s-4)));
@@ -77,28 +78,19 @@ h3 { font-size: var(--fs-h3); font-weight: var(--fw-medium); line-height: 1.25; 
 .reserve p { max-width: 44ch; margin: 0; font: var(--fw-regular) var(--fs-label)/1.6 var(--font-mono); letter-spacing: var(--track-label); color: var(--text-3); }
 .reserve-tabs { margin-top: var(--s-4); }
 
-/* 8 · home: the "Décider" schema, thin monochrome lines. Red appears only on the chosen and the rejected piece. -------------- */
-.schema { margin: var(--s-7) 0 0; }
-.schema svg { display: block; width: 100%; height: auto; padding: var(--s-5); }
-.schema .s-mat, .schema .s-zone, .schema .s-cell, .schema .s-piece, .schema .s-base { fill: none; stroke: var(--line-strong); stroke-width: var(--stroke); }
-.schema .s-bin { fill: none; stroke: var(--text-3); stroke-width: var(--stroke); stroke-dasharray: 4 4; }
-.schema .s-link { fill: none; stroke: var(--text-3); stroke-width: var(--stroke); stroke-dasharray: 3 4; }
-.schema .s-num { fill: var(--text-2); font: var(--fw-regular) 15px var(--font-mono); }
-.schema .s-t { fill: var(--text-3); font: var(--fw-regular) 14px var(--font-mono); }
-.schema .s-ask { fill: var(--text); font: var(--fw-regular) 15px var(--font-mono); }
-.schema .s-sel { vector-effect: non-scaling-stroke; fill: none; stroke: var(--signal); stroke-width: var(--stroke-bold); }
-.schema .s-sel-line { fill: none; stroke: var(--signal); stroke-width: var(--stroke); }
-.schema .s-sel-t { fill: var(--signal); font: var(--fw-regular) 15px var(--font-mono); }
-.schema .s-no { stroke-dasharray: 5 4; }
-.schema figcaption { margin: 0; padding: 0 var(--s-5) var(--s-5); font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text-3); }
-.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-5); list-style: none; margin: var(--s-6) 0 0; padding: 0; counter-reset: step; }
-.steps li { counter-increment: step; padding-top: var(--s-4); border-top: var(--stroke) solid var(--line); color: var(--text-3); font-size: 0.9375rem; line-height: 1.5;
-  transition: color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease); }
-.steps li::before { content: counter(step, decimal-leading-zero); display: block; margin-bottom: var(--s-2); font: var(--fw-regular) var(--fs-label) var(--font-mono); }
-.steps li.on { color: var(--text); border-top-color: var(--text); }
-.dg-ctl { position: absolute; top: var(--s-2); right: var(--s-2); min-height: var(--target); padding: 0 var(--s-3); border: 0; background: none; color: var(--text-3); font: var(--fw-regular) var(--fs-label) var(--font-mono); cursor: pointer; }
-.dg-ctl:hover { color: var(--text); }
-[data-diagram] { position: relative; }
+/* 8 · home: story blocks and the "Décider" rule (the schema itself is rendered in Blender later) ------------------------------- */
+.story { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-7) var(--s-6); margin-top: var(--s-7); }
+.story article { padding-top: var(--s-4); border-top: var(--stroke) solid var(--line-strong); }
+.story h3 { margin: 0 0 var(--s-3); }
+.story p { margin: 0 0 var(--s-3); color: var(--text-2); }
+.story .fix { color: var(--text); }
+.story .fix::before { content: "Notre réponse · "; font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--salmon); }
+.rule { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-6); list-style: none; margin: var(--s-7) 0 0; padding: 0; counter-reset: step; }
+.rule li { counter-increment: step; padding-top: var(--s-4); border-top: var(--stroke) solid var(--line-strong); color: var(--text-2); }
+.rule li::before { content: counter(step, decimal-leading-zero); display: block; margin-bottom: var(--s-2); font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--salmon); }
+.rule b { color: var(--text); font-weight: var(--fw-medium); }
+.next { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-7); margin-top: var(--s-7); }
+.next h3 { margin: 0 0 var(--s-4); }
 
 /* 9 · home: team line and closing ---------------------------------------------------------------------------------- */
 .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-5); }
@@ -134,7 +126,7 @@ table.spec td { color: var(--text-2); }
 .flow > div b { display: block; margin-bottom: var(--s-1); font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text); }
 .flow > span { align-self: center; color: var(--text-3); font: var(--fs-label) var(--font-mono); }
 .proc { display: grid; grid-template-columns: var(--s-8) 1fr; gap: var(--s-4); padding: var(--s-5) 0; border-top: var(--stroke) solid var(--line); }
-.proc .no { font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text-3); padding-top: var(--s-1); }
+.proc .no { font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--salmon); padding-top: var(--s-1); }
 .proc h3 { margin: 0 0 var(--s-1); font-size: 1.125rem; }
 .proc p { margin: 0; color: var(--text-2); }
 .limits { padding-left: var(--s-5); border-left: var(--stroke-bold) solid var(--line-strong); }
@@ -205,7 +197,8 @@ table.spec td { color: var(--text-2); }
 .who { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--s-5); align-items: start; }
 .who .portrait { width: 7.5rem; aspect-ratio: 1; object-fit: cover; object-position: 50% 20%; border-radius: var(--radius); filter: grayscale(1); }
 .who h2 { margin: 0 0 var(--s-3); font-size: var(--fs-h3); font-weight: var(--fw-medium); }
-.who .role { color: var(--text); }
+.who .role { color: var(--salmon); }
+.who .review { font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text-3); }
 .who ul { margin: 0 0 var(--s-4); padding-left: var(--s-5); color: var(--text-2); }
 .who .links { display: flex; flex-wrap: wrap; gap: var(--s-3); margin: 0; }
 
@@ -223,26 +216,8 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   * { transition-duration: 0.01ms; }
 }
 
-/* 17 · small screens ----------------------------------------------------------------------------------------------- */
-@media (max-width: 900px) {
-  .section, .block { padding-block: var(--s-8); }
-  .two, .people { grid-template-columns: 1fr; gap: var(--s-6); }
-  .steps { grid-template-columns: 1fr; gap: var(--s-4); }
-  .steps li { padding-top: var(--s-3); }
-  .proc { grid-template-columns: var(--s-7) 1fr; }
-  .replay { height: 480vh; }
-}
-@media (max-width: 560px) {
-  .brand b { display: none; }
-  .nav a { padding: 0 var(--s-3); }
-  .who { grid-template-columns: 1fr; }
-  .hero .foot { flex-direction: column; }
-  .clair { grid-template-columns: 1fr; }
-}
+/* narrow desktop windows only (the site targets 16:9 and 21:9 computer screens; no phone layout) */
+@media (max-width: 1100px) { .story, .rule { grid-template-columns: 1fr 1fr; } .two, .people, .next { grid-template-columns: 1fr; } }
 
-/* narrow screens: the schema shows the mat only (main.js crops its viewBox) with larger labels; the step list tells the rest */
-@media (max-width: 560px) {
-  .schema svg { padding: 0 var(--s-3); }
-  .schema .dg-ctl { position: static; display: block; margin-left: auto; }
-  .schema .s-t, .schema .s-num, .schema .s-ask, .schema .s-sel-t { font-size: 26px; }
-}
+.render { display: block; width: 100%; height: auto; }
+.note { margin: 0; padding: var(--s-3) var(--s-4); font: var(--fw-regular) var(--fs-label) var(--font-mono); color: var(--text-3); border-top: var(--stroke) solid var(--line); }

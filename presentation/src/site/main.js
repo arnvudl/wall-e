@@ -27,11 +27,3 @@ document.querySelectorAll('.rv').forEach((el) => (reduceMotion ? el.classList.ad
 // current page in the menu
 const here = location.pathname.split('/').pop() || 'index.html';
 document.querySelectorAll('.nav a').forEach((a) => { if (a.getAttribute('href').replace('./', '') === here) a.setAttribute('aria-current', 'page'); });
-
-// narrow screens: crop the decision schema to the mat (labels stay readable); the step list below tells the rest
-const small = matchMedia('(max-width: 560px)');
-const crop = () => document.querySelectorAll('.schema svg').forEach((svg) => {
-  svg.dataset.full ??= svg.getAttribute('viewBox');
-  svg.setAttribute('viewBox', small.matches ? '30 60 580 290' : svg.dataset.full);
-});
-small.addEventListener('change', crop); crop();

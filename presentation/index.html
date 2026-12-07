@@ -24,72 +24,86 @@
   <div class="copy">
     <p class="eyebrow">Cellule de tri robotisée · HELMo</p>
     <h1 id="titre">Deux robots qui <span class="grad">se passent le relais.</span></h1>
-    <p class="lead">Un petit bras repère et prend les pièces. Un grand bras industriel les reprend. Une caméra et un programme décident.</p>
-    <div class="actions"><a class="btn primary" href="#decider">Comment il décide</a><a class="btn" href="./projet.html">Voir le projet</a></div>
+    <p class="lead">Nous sommes deux étudiants en IA. Nous avons appris à un petit bras à repérer des pièces, à les prendre, puis à les tendre à un grand bras industriel.</p>
+    <div class="actions"><a class="btn primary" href="#histoire">Notre histoire</a><a class="btn" href="./projet.html">Voir le projet</a></div>
   </div>
   <div class="hero-art"><canvas data-adam role="img" aria-label="Illustration en points : la main d’un robot et une main humaine se tendent l’une vers l’autre, comme dans La Création d’Adam de Michel-Ange. Entre les doigts, un point rouge : le relais."></canvas></div>
-  <p class="foot"><span>Démonstrateur · réglé sur le vrai bras</span><span>Dessin : La Création d’Adam, Michel-Ange (domaine public)</span></p>
+  <p class="foot"><span>Démonstrateur · nous le réglons encore sur le vrai bras</span><span>Dessin : La Création d’Adam, Michel-Ange (domaine public)</span></p>
 </section>
 
-<section class="section" aria-labelledby="cellule"><div class="wrap two">
+<section class="section" id="cellule" aria-labelledby="titre-cellule"><div class="wrap">
   <div class="rv">
     <p class="eyebrow">La cellule</p>
-    <h2 id="cellule">Le tapis, le petit bras, le grand bras.</h2>
-    <p class="lead">Une pièce arrive sur le tapis. Le SO-101 la repère, la prend et la dépose dans la zone d’échange. Romo, le bras Stäubli, la reprend.</p>
+    <h2 id="titre-cellule">Notre cellule, telle qu’elle existe.</h2>
+    <p class="lead">Un tapis quadrillé, trois caméras, un petit bras SO-101 et, juste à côté, Romo, le bras Stäubli du pôle Robotique. Une pièce arrive, une caméra la repère, notre bras la prend et la pose dans la zone d’échange. Romo la reprend.</p>
   </div>
-  <figure class="frame rv" style="margin:0">
-    <div class="reserve" role="img" aria-label="Emplacement réservé : image de la cellule, en cours de préparation"><p>Image de la cellule · en préparation<br>Rendu à partir du jumeau numérique</p></div>
+  <figure class="frame rv" style="margin:var(--s-7) 0 0">
+    <img class="render" src="./cell/cellule-rendu.jpg" width="2560" height="1080" alt="Image calculée de notre cellule : le petit bras SO-101 au-dessus de quatre pièces posées sur le tapis quadrillé, avec les marqueurs ArUco, la boîte de rejet et la zone d’échange.">
+    <figcaption class="note">Image calculée dans Blender à partir de notre jumeau numérique. Les pièces sont posées pour l’image, et Romo n’y figure pas encore.</figcaption>
   </figure>
 </div></section>
 
-<section class="section band" id="decider" aria-labelledby="titre-decider"><div class="wrap">
-  <p class="eyebrow rv">Décider</p>
-  <h2 id="titre-decider" class="rv">Quelle pièce prendre en premier ?</h2>
-  <p class="lead rv">Les pièces attendent sur le tapis. Si Romo demande une forme, la pièce de cette forme passe avant les autres. Sinon, la plus proche du bras part la première.</p>
-  <figure class="schema frame rv" data-diagram>
-    <svg viewBox="0 0 960 360" role="img" aria-label="Schéma vu de dessus : quatre pièces sur le tapis, numérotées de la plus proche du bras à la plus éloignée. Romo demande une étoile : elle est choisie, même si elle est la troisième. L’hexagone, hors tolérance de taille, va à la poubelle.">
-      <rect class="s-mat" x="40" y="60" width="560" height="270"/>
-      <circle class="s-base" cx="70" cy="190" r="20"/><circle class="s-base" cx="70" cy="190" r="4"/>
-      <text class="s-t" x="40" y="352">bras SO-101</text>
-      <polygon class="s-piece" points="150,200 174,242 126,242"/>
-      <circle class="s-piece" cx="262" cy="232" r="22"/>
-      <polygon class="s-piece" points="400,144 406.5,161.1 424.7,162 410.5,173.4 415.3,191 400,181 384.7,191 389.5,173.4 375.3,162 393.5,161.1"/>
-      <polygon class="s-piece s-no" points="524,250 512,270.8 488,270.8 476,250 488,229.2 512,229.2"/>
-      <text class="s-num" x="150" y="270" text-anchor="middle">1</text>
-      <text class="s-num" x="262" y="276" text-anchor="middle">2</text>
-      <text class="s-num" x="400" y="224" text-anchor="middle">3</text>
-      <text class="s-num" x="500" y="304" text-anchor="middle">4</text>
-      <text class="s-t" x="48" y="82">ordre de proximité</text>
-      <g data-at="0.2" data-fx="fade"><rect class="s-zone" x="640" y="60" width="280" height="64"/><text class="s-ask" x="656" y="88">Romo demande</text><text class="s-ask" x="656" y="110">une étoile</text></g>
-      <path class="s-link" data-at="1" data-fx="draw" data-dur="0.8" pathLength="1" d="M640 100 C560 100 470 120 430 150"/>
-      <g data-at="2" data-fx="pop" data-dur="0.4"><circle class="s-sel" cx="400" cy="171" r="40"/><text class="s-sel-t" x="400" y="128" text-anchor="middle">en premier</text></g>
-      <path class="s-sel-line" data-at="2.6" data-fx="draw" data-dur="0.8" pathLength="1" d="M92 188 L358 172"/>
-      <g data-at="3.6" data-fx="fade" data-dur="0.4"><rect class="s-zone" x="680" y="170" width="240" height="64"/><text class="s-ask" x="696" y="208">zone d’échange</text></g>
-      <path class="s-link" data-at="3.8" data-fx="draw" data-dur="0.8" pathLength="1" d="M446 176 L680 202"/>
-      <g data-at="4.6" data-fx="pop" data-dur="0.4"><polygon class="s-sel s-no" points="524,250 512,270.8 488,270.8 476,250 488,229.2 512,229.2" transform="translate(500 250) scale(1.5) translate(-500 -250)"/></g>
-      <path class="s-sel-line s-no" data-at="5" data-fx="draw" data-dur="0.8" pathLength="1" d="M552 262 L680 300"/>
-      <g data-at="5.2" data-fx="fade" data-dur="0.5"><rect class="s-bin" x="680" y="262" width="240" height="64"/><text class="s-sel-t" x="696" y="290">poubelle</text><text class="s-sel-t" x="696" y="312">hors tolérance (taille)</text></g>
-    </svg>
-    <figcaption>Schéma de principe. Les positions sont dessinées pour l’exemple, elles ne sont pas mesurées.</figcaption>
+<section class="section band" id="histoire" aria-labelledby="titre-histoire"><div class="wrap">
+  <p class="eyebrow rv">Notre histoire</p>
+  <h2 id="titre-histoire" class="rv">Ce qui nous a donné du fil à retordre.</h2>
+  <p class="lead rv">Nous voulions une petite chaîne d’assemblage. Nous avions un matériel de bricoleurs. Voici ce que nous avons dû résoudre, un problème après l’autre.</p>
+  <div class="story">
+    <article class="rv"><h3>Un matériel modeste</h3><p>Des caméras ordinaires, un bras à bas prix : rien ne nous disait précisément où aller.</p><p class="fix">Un tapis quadrillé, des marqueurs ArUco dans les angles et une caméra au-dessus. Le programme sait où se trouve chaque pièce.</p></article>
+    <article class="rv"><h3>Un premier modèle décevant</h3><p>Il n’attrapait presque rien, et il tremblait.</p><p class="fix">Nous avons repris chaque étape pour comprendre ce qui n’allait pas, puis enregistré plus de trois cents démonstrations.</p></article>
+    <article class="rv"><h3>Un entraînement à régler</h3><p>Les premiers résultats étaient bons, pas assez.</p><p class="fix">Nous avons entraîné SmolVLA sur un serveur RunPod, ajouté de la régularisation (nous venions de la voir en cours de Deep Learning) et réglé les paramètres, encore et encore.</p></article>
+    <article class="rv"><h3>Des caméras qui bougent</h3><p>Sur un banc d’essai, une caméra déplacée de quelques centimètres peut tout dérégler.</p><p class="fix">Nous les déplaçons nous-mêmes pendant l’entraînement, pour que le modèle s’y habitue.</p></article>
+    <article class="rv"><h3>Des pièces à 2 ou 3 mm près</h3><p>Une pièce défectueuse est un peu plus petite ou un peu plus grande qu’une bonne. À l’œil, on ne voit rien.</p><p class="fix">Le programme mesure la taille de chaque pièce et la compare à sa forme de référence. Hors tolérance, elle part à la poubelle.</p></article>
+    <article class="rv"><h3>Une pince lourde</h3><p>Bras tendu, la pince pèse et le bras a du mal à rester précis.</p><p class="fix">Notre idée : plonger davantage quand le bras s’éloigne de sa base. Elle est encore en réglage, nous ne la comptons pas comme acquise.</p></article>
+  </div>
+</div></section>
+
+<section class="section" id="decider" aria-labelledby="titre-decider"><div class="wrap two">
+  <div class="rv">
+    <p class="eyebrow">Décider</p>
+    <h2 id="titre-decider">Quelle pièce prendre en premier ?</h2>
+    <p class="lead">Plusieurs pièces attendent sur le tapis. Notre programme garde une file d’attente et suit trois règles simples.</p>
+  </div>
+  <figure class="frame rv" style="margin:0">
+    <div class="reserve" role="img" aria-label="Emplacement réservé : schéma de la décision, en préparation"><p>Schéma en préparation<br>Il sera dessiné dans Blender, à partir de notre cellule</p></div>
   </figure>
-  <ol class="steps rv">
-    <li data-at="0.2">Romo demande une forme. Ici, une étoile.</li>
-    <li data-at="1">Le programme garde la file : les pièces sont classées par distance au bras.</li>
-    <li data-at="2">La pièce demandée passe en premier, même si elle est la troisième.</li>
-    <li data-at="3.6">Le bras la prend et la dépose dans la zone d’échange.</li>
-    <li data-at="4.6">Une pièce hors tolérance de taille part à la poubelle.</li>
+</div>
+<div class="wrap">
+  <ol class="rule rv">
+    <li>Romo demande une forme, par exemple une étoile. <b>La pièce de cette forme passe en premier</b>, même si elle n’est pas la plus proche.</li>
+    <li>Sinon, <b>la plus proche du bras</b> part la première.</li>
+    <li>Une pièce <b>hors tolérance</b>, dont la taille s’écarte trop de la référence, part à la poubelle au lieu de la zone d’échange.</li>
   </ol>
 </div></section>
 
-<section class="section" aria-labelledby="equipe"><div class="wrap line">
-  <div class="rv"><p class="eyebrow">L’équipe</p><h2 id="equipe">Deux étudiants en IA.</h2></div>
-  <p class="rv">Arnaud Leroy et Tim Delhez construisent la cellule et la font parler à un vrai robot industriel.</p>
-  <a class="btn rv" href="./equipe.html">Rencontrer l’équipe</a>
+<section class="section band" id="suite" aria-labelledby="titre-suite"><div class="wrap">
+  <p class="eyebrow rv">La suite</p>
+  <h2 id="titre-suite" class="rv">Ce qui nous freine, et où nous voulons aller.</h2>
+  <div class="next">
+    <div class="rv"><h3>Nos limites</h3>
+      <ul class="facts">
+        <li><span><b>La position des caméras.</b> Si on les change complètement de place, il faut tout recaler.</span></li>
+        <li><span><b>La lumière.</b> Trop sombre ou trop claire, la détection se trompe.</span></li>
+        <li><span><b>La qualité des caméras.</b> C’est notre premier frein.</span></li>
+        <li><span><b>Aucun taux de réussite n’est encore mesuré</b> sur le bras.</span></li>
+      </ul></div>
+    <div class="rv"><h3>Nos pistes</h3>
+      <ul class="facts">
+        <li><span><b>Entraîner encore</b>, avec de nouvelles démonstrations.</span></li>
+        <li><span><b>Donner des mains à un grand modèle.</b> Un assistant comme ChatGPT ou Claude verrait toutes les caméras et dirigerait le bras.</span></li>
+        <li><span><b>Apprendre par récompense dans le jumeau numérique</b>, et laisser le robot progresser seul. Il nous reste à y mettre le poids de la pince et à rendre les images aussi imparfaites que celles des vraies caméras.</span></li>
+      </ul></div>
+  </div>
 </div></section>
 
-<section class="section cta" aria-labelledby="suite"><div class="wrap rv">
-  <h2 id="suite">Comprendre le projet, puis la technique.</h2>
-  <div class="actions"><a class="btn primary" href="./projet.html">Le projet</a><a class="btn" href="./technique.html">La technique</a></div>
+<section class="section" aria-labelledby="equipe"><div class="wrap line">
+  <div class="rv"><p class="eyebrow">Nous</p><h2 id="equipe">Deux étudiants en IA.</h2></div>
+  <p class="rv">Arnaud Leroy et Tim Delhez, à HELMo. Nous avons construit cette cellule et nous la réglons ensemble.</p>
+  <a class="btn rv" href="./equipe.html">Faire connaissance</a>
+</div></section>
+
+<section class="section band cta" aria-labelledby="fin"><div class="wrap rv">
+  <h2 id="fin">Envie de voir comment ça marche ?</h2>
+  <div class="actions"><a class="btn primary" href="./projet.html">Le projet</a><a class="btn" href="./technique.html">La technique, de A à Z</a></div>
 </div></section>
 
 </main>

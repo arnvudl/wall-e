@@ -14,7 +14,8 @@
   --scrim: rgb(8 9 10 / 0.72);            /* floating menu background */
   /* the two halves of the hero drawing (public domain painting, redrawn in dots) */
   --robot: #c3c9d6;
-  --human: #ffc3a3;
+  --salmon: #ffc3a3;                      /* second official colour: the human hand, accents, links in prose. 13:1 on --ink-0 */
+  --human: var(--salmon);
 
   /* type */
   --font-sans: Geist, "SF Pro Display", "Segoe UI", system-ui, sans-serif;

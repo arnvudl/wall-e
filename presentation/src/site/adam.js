@@ -9,6 +9,8 @@ const FRAME_MS = 1000 / 30;
 export function mountAdam(canvas) {
   const hero = canvas.parentElement;
   const g = canvas.getContext('2d');
+  const css = getComputedStyle(document.documentElement);
+  const col = (n) => css.getPropertyValue(n).trim();           // colours come from tokens.css
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cols = 0, rows = 0, map = null, w = 0, h = 0, pitch = 8, running = false, visible = true, t0 = 0, last = 0, raf = 0;
 
@@ -30,7 +32,7 @@ export function mountAdam(canvas) {
     w = hero.clientWidth; h = hero.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    pitch = Math.min(w < 700 ? w / 60 : Math.max(4.5, Math.min(9.5, w / 190)), h / 68);   // the drawing must fit the box it lives in
+    pitch = Math.min(Math.max(4.5, Math.min(9.5, w / 190)), h / 68);   // the drawing must fit the box it lives in
   }
 
   const ease = (k) => 1 - (1 - k) ** 3;
@@ -69,8 +71,8 @@ export function mountAdam(canvas) {
         path.moveTo(x + r, y); path.arc(x, y, r, 0, 6.2832);
       }
     }
-    g.fillStyle = '#c3c9d6'; g.fill(robot);
-    g.fillStyle = '#ffc3a3'; g.fill(human);
+    g.fillStyle = col('--robot'); g.fill(robot);
+    g.fillStyle = col('--salmon'); g.fill(human);
     g.fillStyle = '#ffffff'; g.fill(hot);
 
     g.beginPath(); g.arc(gx, gy, pitch * (0.5 + 0.18 * pulse), 0, 6.2832); g.fillStyle = '#ef2b2d'; g.fill();
