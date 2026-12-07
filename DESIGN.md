@@ -154,6 +154,12 @@ Mêmes jetons de couleur que la page du bras (noir par défaut, orange), plus un
 - Sans WebGL : un texte qui décrit le principe remplace la scène. `prefers-reduced-motion` : image fixe, lecture au bouton.
 - Avant un commit : `npm test` puis `npm run build` dans `presentation/` (pas de CI).
 
+### 13.2 Repères pris sur les sites de référence (7 décembre 2026)
+Vus dans un navigateur (mise en page, animation), pas seulement lus : Mecha (scène WebGL plein écran dans un cadre arrondi, étiquettes de détection en 3D, rotation à la souris, barre en pilule), Serve (hero vidéo arrondi, navigation en pilules, très grand titre en bas à gauche, mots qui montent d'un masque), SafeWorld (règle graduée de chapitres à gauche, étiquettes mono « 02 / TITRE », fond clair), Unitree (cadre arrondi, navigation en pilule ; le site lui-même ne s'ouvre pas, seul l'aperçu Awwwards a été vu).
+Repris : navigation en pilule flottante, hero en cadre arrondi, règle de chapitres, titres numérotés, révélation mot à mot. **Pas encore repris** : rotation de la scène à la souris, étiquettes de détection en 3D, bascule de scène.
+Règles du Notion Manifest.AI appliquées : 60/30/10 de couleur avec un seul accent, contraste 4,5:1 (rouge `#ef2b2d` sur noir : 4,8 ; texte blanc sur bouton `#d8232a` : 5,0), cibles 44 px, `prefers-reduced-motion` respecté, animations de 150 à 250 ms en `ease-out` pour les interactions. Ne s'appliquent pas (site local, jamais publié) : SEO, légal, cookies, analytics, HTTPS.
+Non fait : arborescence et wireframes validés avant code (Gate 1) ; GSAP + ScrollTrigger pour piloter le replay.
+
 ### 13.1 Direction visuelle du site (décembre 2026)
 - **Direction rouge** (décembre 2026, décision d'Arnaud : la palette orange + violet est abandonnée) : accent rouge `#ef2b2d` (secondaire `#ff6b5e`), fond noir uniquement (plus de thème clair). Scène 3D aux vraies couleurs : SO-101 blanc et noir, Romo jaune-orangé comme le Stäubli, pince rouge. Polices Inter et Inter Tight (kit Onyl, `presentation/public/fonts/`). Photos réelles de la cellule dans `presentation/public/cell/`.
 - Mouvement : apparitions au défilement, compteurs, replay piloté par le scroll (ralenti sur la prise). Tout respecte `prefers-reduced-motion`.
