@@ -17,6 +17,14 @@ if (replayEls.length) {
   }), { rootMargin: '900px 0px' });
   replayEls.forEach((el) => near.observe(el));
 }
+// The 3D hero (SO-101) is heavy: its code and its models load only on the home page, when the visitor is about to reach it.
+const robot = document.querySelector('[data-robot]');
+if (robot) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const build = () => import('./hero3d.js').then(({ mountHero }) => mountHero(robot, { reduced })).catch((error) => { console.error(error); robot.classList.add('no-webgl'); });
+  const near = new IntersectionObserver((entries) => { if (!entries.some((e) => e.isIntersecting)) return; near.disconnect(); build(); }, { rootMargin: '1400px 0px' });
+  near.observe(robot);
+}
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
 // scroll animations (GSAP ScrollTrigger), loaded once; with reduced motion nothing moves and everything is visible at once

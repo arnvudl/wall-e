@@ -1,0 +1,74 @@
+// Gate 3: the motion of the SO-101 hero stays inside the real joint limits and is continuous. Pure maths, no browser.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+import { LIMITS, forward } from '../src/scene/so101-real.js';
+import { buildGesture, gesturePose, stateAt, mousePose, HERO_POSE, HEAD_POSE, PHASES, cameraAt } from '../src/site/hero-motion.js';
+
+const wps = buildGesture(0);
+const inside = (q) => Object.entries(q).every(([n, v]) => LIMITS[n] && v >= LIMITS[n][0] && v <= LIMITS[n][1]);
+const joints = (a, b) => Object.keys(a).reduce((m, n) => Math.max(m, Math.abs(a[n] - b[n])), 0);
+
+describe('hero motion', () => {
+  it('reaches the star and the exchange zone with the tool tip (computed angles, provisional)', () => {
+    wps.slice(1).forEach((w, i) => expect(w.error, `waypoint ${i + 1}`).toBeLessThan(0.004));
+  });
+  it('stays inside the real joint limits, for every cursor position and every scroll position', () => {
+    for (const mx of [-1, 0, 1]) for (const my of [-1, 0, 1]) expect(inside(mousePose(mx, my)), `cursor ${mx},${my}`).toBe(true);
+    for (let p = 0; p <= 1.0001; p += 0.01) expect(inside(stateAt(p, [0.7, -0.4], wps).q), `p=${p.toFixed(2)}`).toBe(true);
+    expect(inside(HERO_POSE) && inside(HEAD_POSE)).toBe(true);
+  });
+  it('moves continuously: no jump of more than 0.12 rad between two scroll steps of 0.5 %', () => {
+    let prev = stateAt(0, [0.3, 0.2], wps).q;
+    for (let p = 0.005; p <= 1.0001; p += 0.005) { const q = stateAt(p, [0.3, 0.2], wps).q; expect(joints(prev, q), `p=${p.toFixed(3)}`).toBeLessThan(0.12); prev = q; }
+  });
+  it('follows the cursor at the start and ignores it once the gesture is under way', () => {
+    expect(joints(stateAt(0, [-1, 0], wps).q, stateAt(0, [1, 0], wps).q)).toBeGreaterThan(1);
+    expect(joints(stateAt(0.3, [-1, 0], wps).q, stateAt(0.3, [1, 0], wps).q)).toBeLessThan(1e-9);
+  });
+  it('carries the star between the closing and the release, then the arm fades before the head comes apart', () => {
+    expect(stateAt(0.2, [0, 0], wps).carry).toBe(false);
+    const mid = PHASES.gesture[0] + (PHASES.gesture[1] - PHASES.gesture[0]) * 0.75;
+    expect(stateAt(mid, [0, 0], wps).carry).toBe(true);
+    expect(stateAt(0.1, [0, 0], wps).arm).toBe(1);
+    expect(stateAt(PHASES.fade[1], [0, 0], wps).arm).toBe(0);
+    expect(stateAt(0.8, [0, 0], wps).explode).toBeGreaterThan(0);
+    expect(stateAt(0.5, [0, 0], wps).explode).toBe(0);
+  });
+  it('the close-up pose points the tool sideways, nearly level', () => {
+    const f = forward({ ...HEAD_POSE });
+    expect(Math.abs(f.dir[2])).toBeLessThan(0.35);
+  });
+  it('camera keys are interpolated and stay finite', () => {
+    const k = [{ p: 0, pos: [0, 0, 1], target: [0, 0, 0], fov: 30 }, { p: 1, pos: [1, 1, 1], target: [0, 1, 0], fov: 20 }];
+    const c = cameraAt(k, 0.5); expect(c.fov).toBeCloseTo(25); expect(c.pos[0]).toBeCloseTo(0.5);
+  });
+});
+
+describe('hero 3D wiring (Gate 3)', () => {
+  const hero = read('src/site/hero3d.js'); const main = read('src/site/main.js'); const index = read('index.html');
+  it('is loaded only on the home page, and only when the visitor is about to reach it', () => {
+    expect(index).toContain('data-robot');
+    for (const f of ['projet.html', 'technique.html', 'equipe.html']) expect(read(f), f).not.toContain('data-robot');
+    expect(main).toMatch(/querySelector\('\[data-robot\]'\)/);
+    expect(main).toMatch(/IntersectionObserver[\s\S]*import\('\.\/hero3d\.js'\)/);
+    expect(main).not.toMatch(/^import .*hero3d/m);
+  });
+  it('shows one still frame with reduced motion, and a picture without WebGL', () => {
+    expect(main).toMatch(/prefers-reduced-motion: reduce[\s\S]*mountHero\(robot, \{ reduced \}\)/);
+    expect(hero).toMatch(/if \(reduced\)[\s\S]*section\.classList\.add\('static'\)/);
+    expect(main).toContain("classList.add('no-webgl')");
+    expect(index).toMatch(/class="fallback" src="\.\/cell\/cellule-rendu\.jpg"/);
+  });
+  it('lowers its quality by itself when frames are slow, and draws nothing at rest', () => {
+    expect(hero).toMatch(/LEVELS = \[/);
+    expect(hero).toMatch(/frames\.slice\(-30\)\.every\(\(f\) => f > 24\)/);
+    expect(hero).toMatch(/if \(still < 3\) raf = requestAnimationFrame\(tick\)/);
+  });
+  it('uses the real models and a studio light built in code (nothing downloaded)', () => {
+    expect(hero).toContain("so101.glb"); expect(hero).toContain("pince-v90.glb");
+    expect(hero).toContain('RoomEnvironment'); expect(hero).toContain('ACESFilmicToneMapping');
+    expect(hero).not.toMatch(/https?:\/\//);
+  });
+  it('says on the page that the grasp angles are provisional', () => { expect(index).toContain('Geste provisoire'); });
+});

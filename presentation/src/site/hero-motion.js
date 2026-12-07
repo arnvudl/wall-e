@@ -1,0 +1,95 @@
+// Motion of the SO-101 hero (Gate 3). Pure maths: no Three.js, no clock, no randomness, so it can be tested.
+// Frame: URDF of the arm (metres, x forward, y left, z up, origin = base link). "h" is a height above the table.
+// PROVISIONAL: the grasp angles are computed (inverse kinematics on waypoints), not recorded. They are replaced by the real trial.
+import { LIMITS, solveReal } from '../scene/so101-real.js';
+
+export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+export const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+export const lerp = (a, b, k) => a + (b - a) * k;
+
+/** The scroll of the section, 0 to 1, cut in four moments. */
+export const PHASES = Object.freeze({ follow: [0, 0.14], gesture: [0.14, 0.58], fade: [0.58, 0.7], explode: [0.7, 1] });
+export const phaseOf = (p) => (p < PHASES.follow[1] ? 'follow' : p < PHASES.gesture[1] ? 'gesture' : p < PHASES.fade[1] ? 'fade' : 'explode');
+
+const JOINTS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll'];
+/** Pose of the opening: the arm raised in a curve, looking at the visitor. */
+export const HERO_POSE = Object.freeze({ shoulder_pan: 0, shoulder_lift: -0.75, elbow_flex: 0.95, wrist_flex: 0.55, wrist_roll: 0 });
+/** Pose of the close-up: the tool points sideways, in the plane facing the camera, so the head can be taken apart. */
+export const HEAD_POSE = Object.freeze({ shoulder_pan: 0.0, shoulder_lift: -0.1, elbow_flex: 0.75, wrist_flex: -0.75, wrist_roll: 0 });
+
+export const ZONES = Object.freeze({ star: [0.17, 0.085], exchange: [0.15, -0.15] });     // metres, arm frame (x, y)
+export const STAR_H = 0.0134;                                                       // height of a printed piece (scene.json)
+
+const limit = (name, v) => clamp(v, LIMITS[name][0] + 0.05, LIMITS[name][1] - 0.05);
+export const clampPose = (q) => Object.fromEntries(JOINTS.map((n) => [n, limit(n, q[n] ?? 0)]));
+const mixPose = (a, b, k) => Object.fromEntries(JOINTS.map((n) => [n, lerp(a[n], b[n], k)]));
+
+/** Pose that follows the cursor. mx, my in [-1, 1] (right and down positive): the base turns, the wrist looks towards the cursor. */
+export function mousePose(mx, my) {
+  const x = clamp(mx, -1, 1); const y = clamp(my, -1, 1);
+  return clampPose({
+    shoulder_pan: HERO_POSE.shoulder_pan - x * 0.85,
+    shoulder_lift: HERO_POSE.shoulder_lift + y * 0.18,
+    elbow_flex: HERO_POSE.elbow_flex - y * 0.1,
+    wrist_flex: HERO_POSE.wrist_flex + y * 0.55 - Math.abs(x) * 0.1,
+    wrist_roll: x * 0.5,
+  });
+}
+
+/** Waypoints of the grasp: the tool tip goes over the star, down, up with it, over the exchange zone, down. u from 0 to 1. */
+export function buildGesture(floorZ = 0) {
+  const at = ([x, y], h) => solveReal([x, y, floorZ + h]);
+  const pt = (zone, h, u, grip, carry) => { const r = at(zone, h); return { u, q: clampPose(r.q), error: r.error, grip, carry }; };
+  const [s, e] = [ZONES.star, ZONES.exchange];
+  return Object.freeze([
+    { u: 0, q: HERO_POSE, error: 0, grip: 0.8, carry: false },
+    pt(s, 0.1, 0.2, 1, false),
+    pt(s, STAR_H * 1.1, 0.38, 1, false),
+    pt(s, STAR_H * 1.1, 0.46, 0, true),                 // the jaw closes: the star leaves with the tool
+    pt(s, 0.1, 0.6, 0, true),
+    pt(e, 0.1, 0.82, 0, true),
+    pt(e, STAR_H * 1.1, 0.93, 0, true),
+    pt(e, STAR_H * 1.1, 1, 1, false),                   // released in the exchange zone
+  ]);
+}
+
+/** Joint angles (and gripper opening, 0 closed to 1 open) at the moment u of the gesture. */
+export function gesturePose(waypoints, u) {
+  const t = clamp(u, 0, 1);
+  let i = 0; while (i < waypoints.length - 2 && t > waypoints[i + 1].u) i += 1;
+  const [a, b] = [waypoints[i], waypoints[i + 1]];
+  const k = smooth(0, 1, (t - a.u) / (b.u - a.u));
+  return { q: mixPose(a.q, b.q, k), grip: lerp(a.grip, b.grip, k), carry: t >= waypoints[3].u && t < waypoints[7].u };
+}
+
+/**
+ * Pose and visibility for a scroll position p and a cursor (mx, my).
+ * follow: the cursor drives the arm. gesture: the computed grasp. fade: the arm goes to the close-up pose while it fades out.
+ * explode: the head only, taken apart. Everything is continuous in p.
+ */
+export function stateAt(p, mouse, waypoints) {
+  const [m, g] = [mousePose(mouse[0], mouse[1]), (u) => gesturePose(waypoints, u)];
+  const gestureU = clamp((p - PHASES.gesture[0]) / (PHASES.gesture[1] - PHASES.gesture[0]), 0, 1);
+  const g0 = g(gestureU);
+  // the cursor lets go little by little as the visitor scrolls, and the arm takes its place in the gesture
+  const own = smooth(0.02, PHASES.follow[1], p);
+  let q = mixPose(m, g0.q, own);
+  if (p > PHASES.gesture[1]) q = mixPose(g(1).q, HEAD_POSE, smooth(PHASES.fade[0], PHASES.fade[1], p));
+  return {
+    q,
+    grip: g0.grip,
+    carry: g0.carry && p <= PHASES.gesture[1],
+    placed: p > PHASES.gesture[0] && gestureU >= 1 || p > PHASES.gesture[1],
+    arm: 1 - smooth(PHASES.fade[0] + 0.02, PHASES.fade[1], p),           // visibility of the arm and the table (the head stays)
+    explode: smooth(PHASES.explode[0] + 0.04, PHASES.explode[1] - 0.06, p),
+    phase: phaseOf(p),
+  };
+}
+
+/** Camera keys: position and target in the scene frame (metres, y up), by scroll position. Filled in by hero3d once the model is placed. */
+export function cameraAt(keys, p) {
+  let i = 0; while (i < keys.length - 2 && p > keys[i + 1].p) i += 1;
+  const [a, b] = [keys[i], keys[i + 1]];
+  const k = smooth(0, 1, (p - a.p) / (b.p - a.p));
+  return { pos: a.pos.map((v, j) => lerp(v, b.pos[j], k)), target: a.target.map((v, j) => lerp(v, b.target[j], k)), fov: lerp(a.fov, b.fov, k) };
+}

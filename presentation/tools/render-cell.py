@@ -211,14 +211,17 @@ def wire(name, pts, radius, material):
 
 red_wire = mat('fil-rouge', (0.55, 0.05, 0.04), rough=0.35, coat=0.3)
 blk_wire = mat('fil-noir', (0.02, 0.02, 0.02), rough=0.4)
-chain = [world(J[n]) for n in ('shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll')]
-fwd = (chain[2] - chain[1]).normalized(); side = Vector((fwd.y, -fwd.x, 0)).normalized()   # across the arm plane
-for k, (mat_w, off) in enumerate(((red_wire, 0.017), (blk_wire, 0.011), (red_wire, -0.014))):
-    pts = []
-    for i, p in enumerate(chain):
-        pts.append(p + side * off + Vector((0, 0, 0.012 * (1 - i / 4))))
-        if i < len(chain) - 1: pts.append((p + chain[i + 1]) / 2 + side * (off * 1.8) + Vector((0, 0, 0.012)))
-    wire(f'fil-{k}', pts, 0.0011, mat_w)
+def build_wires():                                     # (re)built for the current pose of the arm
+    for o in [o for o in bpy.data.objects if o.name.startswith('fil-')]: bpy.data.objects.remove(o)
+    chain = [world(J[n]) for n in ('shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll')]
+    fwd = (chain[2] - chain[1]).normalized(); side = Vector((fwd.y, -fwd.x, 0)).normalized()   # across the arm plane
+    for k, (mat_w, off) in enumerate(((red_wire, 0.017), (blk_wire, 0.011), (red_wire, -0.014))):
+        pts = []
+        for i, p in enumerate(chain):
+            pts.append(p + side * off + Vector((0, 0, 0.012 * (1 - i / 4))))
+            if i < len(chain) - 1: pts.append((p + chain[i + 1]) / 2 + side * (off * 1.8) + Vector((0, 0, 0.012)))
+        wire(f'fil-{k}', pts, 0.0011, mat_w)
+build_wires()
 
 # --- Romo (estimated position and pose), on his aluminium cart ------------------------------------------------------------------------
 ROMO_AT = json.loads(ENV('ROMO_AT', '[1.08, -0.12]'))            # ESTIMATED from the 3 photos of 07/12 (+/- 0.15 m): to be replaced by a measure
@@ -321,6 +324,54 @@ try:
             print('no', kind, e)
 except Exception as e:
     print('cycles prefs', e)
+
+def tip():                                             # tool point of the gripper, world frame
+    bpy.context.view_layer.update(); return link.matrix_world @ (Cm @ T_TOOL)
+
+def set_pose(pan, lift, elb, wr):
+    for n, a in (('shoulder_pan', pan), ('shoulder_lift', lift), ('elbow_flex', elb), ('wrist_flex', wr)): rotq(J[n], (0, 0, 1), a)
+
+def solve(target, pan):                                # lift and elbow reaching the target height/distance, tool kept pointing down
+    best = None
+    for li in range(-30, 12):
+        for ei in range(-4, 30):
+            lift, elb = li / 10 * 0.5, ei / 10 * 0.5
+            set_pose(pan, lift, elb, 1.3004 - lift - elb)
+            d = (tip() - Vector(target)).length
+            if best is None or d < best[0]: best = (d, lift, elb)
+    return best
+
+if ENV('MOVE'):                                        # draft: the SO-101 picks the star and carries it to the exchange zone
+    n = int(ENV('MOVE')); scn.render.image_settings.file_format = 'WEBP'; scn.render.image_settings.quality = int(ENV('WEBP', '60'))
+    star = next(o for o in bpy.data.objects if o.name == 'star')
+    base_xy = Vector((base['x_m'], base['y_m'], 0)); az = lambda v: math.atan2(v[1] - base_xy.y, v[0] - base_xy.x)
+    set_pose(0.8655, -0.0927, 0.5567, 0.8364); t_star = tip(); d_pan = float(ENV('PAN_SIGN', '1'))
+    exch = Vector((0.4875, -0.1385, 0.0))
+    dpan = (az(exch) - az(t_star)) * d_pan
+    def wp(x, y, z, pan, scan=False):
+        r = min((solve((x, y, z), pan + dp / 20 * 0.7) + (pan + dp / 20 * 0.7,) for dp in range(-10, 11)), key=lambda q: q[0]) if scan else solve((x, y, z), pan) + (pan,); pan = r[3]; print('wp', round(x, 3), round(y, 3), z, 'err', round(r[0], 4)); return (pan, r[1], r[2], 1.3004 - r[1] - r[2])
+    pan_s = 0.8655; pan_e = pan_s + dpan
+    rest = (0.45, -1.75, 1.65, 1.40)
+    keys = [(0, rest), (0.22, wp(star.location.x, star.location.y, 0.10, pan_s)), (0.36, wp(star.location.x, star.location.y, 0.018, pan_s)),
+            (0.44, wp(star.location.x, star.location.y, 0.018, pan_s)), (0.56, wp(star.location.x, star.location.y, 0.11, pan_s)),
+            (0.80, wp(exch.x, exch.y, 0.11, pan_e, True))]
+    keys += [(0.92, wp(exch.x, exch.y, 0.05, keys[-1][1][0], True)), (1.0, wp(exch.x, exch.y, 0.05, keys[-1][1][0], True))]
+    ease = lambda u: u * u * (3 - 2 * u)
+    t0 = time.time(); star_home = star.location.copy()
+    for i in range(n):
+        k = i / max(1, n - 1)
+        for a in range(len(keys) - 1):
+            if keys[a][0] <= k <= keys[a + 1][0]:
+                u = ease((k - keys[a][0]) / (keys[a + 1][0] - keys[a][0])); pa, pb = keys[a][1], keys[a + 1][1]
+                set_pose(*[x + (y - x) * u for x, y in zip(pa, pb)]); break
+        if k >= 0.44: tp = tip(); star.location = (tp.x, tp.y, max(0.0, tp.z - 0.012)); star.rotation_euler = (0, 0, 0.4 + 6.0 * 0)
+        else: star.location = star_home
+        ring.hide_render = k >= 0.40; go.hide_render = k >= 0.40
+        build_wires()
+        cam.location = tuple(Vector(json.loads(ENV('CAM', '[0.40, -1.32, 0.52]'))) + Vector((0.10 * k, 0.10 * k, -0.04 * k)))
+        scn.render.filepath = '%s-%03d.webp' % (OUT, i); bpy.ops.render.render(write_still=True)
+    print('MOVE_SECONDS', round(time.time() - t0, 1), 'frames', n)
+    sys.exit(0)
 
 if ENV('SEQ'):                                           # draft sequence: SEQ frames written as <OUT>-000.webp ...
     n = int(ENV('SEQ')); scn.render.image_settings.file_format = 'WEBP'; scn.render.image_settings.quality = int(ENV('WEBP', '60'))
