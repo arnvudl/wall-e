@@ -664,3 +664,39 @@ mais le détecteur complet retourne jusqu’à trois objets sur un triangle : la
 les flancs rouges sont raffinés en contours qui se recouvrent. Aucun lot validé ni angle fiable n’est
 annoncé. Le repère fixe est testé géométriquement sans matériel et sur images réelles ; sa précision
 absolue et le cycle robot à cette hauteur restent non validés.
+
+
+### Résolution du découpage de mesure DJI (7 décembre)
+
+Le détecteur d’origine utilise une couleur pour nommer une forme : une face du triangle vue orange
+est donc nommée cercle, et ses flancs rouges raffinés séparément produisent deux triangles. Le nouveau
+chemin réservé au comparatif fixe (`auto/dji_measure.py`, `geometry_topface_v1`) part des composantes
+chromatiquement différentes du fond, sépare déterministement face claire/flanc sombre en Lab, puis
+borne la distance à la couleur médiane de la face. Cette borne corrige l’inclusion de pixels de flancs
+qui déformait la pointe dans la troisième pose. Il ne fusionne pas les composantes pour satisfaire la
+forme demandée. La géométrie dans le plan du dessus de pièce, et non la couleur orange/rouge, nomme
+la forme. Les trois côtés d’un triangle sont ajustés robustement et intersectés ; la pointe est
+choisie selon 31/31/28, avec marge de quantification adaptée aux pixels (0,10 à environ 20 px, plancher
+0,05 à partir de 40 px). Un triangle équilatéral ne reçoit pas de pointe inventée. Le détecteur natif
+et le chemin Romo de production sont conservés.
+
+Le garde sur ArUco reste à 3 px maximum. Les reflets font parfois varier un seul coin de ruban d’un
+peu plus de 4 px sans mouvement du marqueur : le contrôle du carré utilise désormais l’écart médian
+≤ 4 px, avec un plafond individuel de 8 px. Un déplacement cohérent du carré, un déplacement du
+marqueur ou un ruban illisible reste refusé ; aucun recalage silencieux n’est appliqué.
+
+`measure_images` expose séparément une position si les sept images contiennent une seule pièce de la
+bonne forme, à moins de 2 mm d’écart, dans le carré. L’échec de pointe ne supprime plus ces X/Y du
+comparatif ; `ok` reste faux tant que les règles complètes d’orientation ne passent pas. Le bilan
+distingue paires de positions et paires de poses complètes. Ni cette position partielle ni l’angle
+refusé ne sont envoyés à Pierre.
+
+Rejeu avant/après sur les mêmes fichiers : `python scripts/dji_compare.py replay CONFIG DOSSIER_IMAGES...`.
+Trois lots réels du triangle (21 images, trois orientations) passent : environ (73,70,24°),
+(72,73,84°), (75,75,−134°) dans le repère du carré, variations maximales internes ≤ 0,32 mm et 1,7°.
+Un lot frais suivant passe (75,74,−134°), variation 0,09 mm et 0,44°. Ces mesures démontrent une
+stabilité sur ces scènes, pas leur vérité métrique ni angulaire : aucune orientation de référence
+n’a été mesurée au rapporteur. Le gain après cycle automatique et l’accord avec la caméra actuelle
+restent à mesurer ; cercle/hexagone/étoile ne sont vérifiés que sur synthèse. Tests : couleur orange
+sur triangle, flanc rouge, rotations sur 360°, équilatéral ambigu, deux pièces distinctes, autres
+formes et fond vide. Aucun mouvement de bras ni transmission n’a été exécuté pendant cette correction.

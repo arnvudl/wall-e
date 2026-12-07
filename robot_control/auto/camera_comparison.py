@@ -106,17 +106,22 @@ def measure_dji(shape, folder, config):
     nominal = Camera.from_dict(config['camera'])
     layout = {int(k):v for k,v in config['layout'].items()}
     camera_for_picture=None
+    detector=None
     if config.get('mode')=='fixed_square':
         from robot_control.auto.dji_fixed_square import fixed_camera
+        from robot_control.auto.dji_measure import detect_dji_pieces
         if not np.allclose(config['origin_mat_mm'],camera_pose.load_origin(),atol=.01,rtol=0):
             raise ValueError('Origine Romo modifiée depuis la préparation DJI fixe.')
         camera_for_picture=lambda image:fixed_camera(image,config)
-    return measure_images(shape, [image[y0:y1,x0:x1] for image in images],
-                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture)
+        detector=detect_dji_pieces
+    result=measure_images(shape, [image[y0:y1,x0:x1] for image in images],
+                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector)
+    result['detector']='geometry_topface_v1' if detector else 'colour_baseline'
+    return result
 
 
-def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture=None):
-    """Use exactly the existing Romo detector and seven-image acceptance rules for either camera."""
+def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture=None, detector=None):
+    """Keep the existing seven-image acceptance rules; position and main-apex validity are independent."""
     origin = camera_pose.load_origin()
     frames = []
     seen = []
@@ -125,20 +130,40 @@ def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture
         try:
             camera_pose.check_resolution((image.shape[1],image.shape[0]), (nominal.width,nominal.height))
             camera = camera_for_picture(image) if camera_for_picture is not None else camera_pose.camera_from_picture(image, nominal, layout)
-            frame = camera_pose.detect_pieces(image, empty_rgb, camera, origin)
+            frame = (detector or camera_pose.detect_pieces)(image, empty_rgb, camera, origin)
         except Exception as error:
             errors.append(str(error))
             frame=[]
         frames.append(frame)
         seen.append(len(frame)==1 and frame[0].shape==shape)
+    position={'position_ok':False,'position_mm':None}
+    if not errors and len(frames)==camera_pose.PICTURES and all(seen):
+        centres=np.array([frame[0].centre_mat_mm for frame in frames],float)
+        middle=np.median(centres,axis=0)
+        spread=float(np.linalg.norm(centres-middle,axis=1).max())
+        local=middle-np.asarray(origin)
+        if np.isfinite(centres).all() and spread<=camera_pose.MAX_SPREAD_MM and np.all(local>=0) and np.all(local<=100):
+            position={'position_ok':True,'position_mm':np.round(local,2).tolist(),'position_spread_mm':spread}
     try:
         if errors:
             raise camera_pose.MeasureRefused(errors[0])
         proposal = camera_pose.pose_from_detections(frames, SHAPES[shape], origin)
         return {'ok':True, 'pose':list(proposal.pose), 'detected_frames':sum(seen),
-                'spread_mm':proposal.spread_mm, 'spread_deg':proposal.spread_deg}
+                'spread_mm':proposal.spread_mm, 'spread_deg':proposal.spread_deg,**position}
     except camera_pose.MeasureRefused as error:
-        return {'ok':False, 'reason':str(error), 'detected_frames':sum(seen)}
+        return {'ok':False, 'reason':str(error), 'detected_frames':sum(seen),**position}
+
+
+def compare_positions(top,dji):
+    def position(result):
+        if result.get('position_ok'):
+            return result['position_mm']
+        return result['pose'][:2] if result.get('ok') else None
+    a,b=position(top),position(dji)
+    if a is None or b is None:
+        return None
+    delta=np.asarray(b,float)-np.asarray(a,float)
+    return {'dx_mm':float(delta[0]),'dy_mm':float(delta[1]),'distance_mm':round(float(np.linalg.norm(delta)),3)}
 
 
 def compare_poses(top, dji, shape):
@@ -154,11 +179,15 @@ def compare_poses(top, dji, shape):
 
 def summarize(events):
     pairs = [e['delta'] for e in events if e.get('delta') is not None]
+    positions=[e.get('position_delta') or e.get('delta') for e in events if e.get('position_delta') or e.get('delta')]
     return {'total':len(events), 'camera_attempts':sum(e.get('attempted',True) for e in events),
             'not_acquired':sum(not e.get('attempted',True) for e in events), 'top_success':sum(bool(e['top'].get('ok')) for e in events),
             'dji_success':sum(bool(e['dji'].get('ok')) for e in events), 'paired':len(pairs),
             'top_detected':sum(e['top'].get('detected_frames',0)==camera_pose.PICTURES for e in events),
             'dji_detected':sum(e['dji'].get('detected_frames',0)==camera_pose.PICTURES for e in events),
+            'position_pairs':len(positions),
+            'positions_within_3mm':sum(d['distance_mm']<=3 for d in positions),
+            'median_position_delta_mm':None if not positions else float(np.median([d['distance_mm'] for d in positions])),
             'within_3mm':sum(d['distance_mm'] <= 3 for d in pairs),
             'within_3mm_5deg':sum(d['distance_mm'] <= 3 and (d['angle_delta_deg'] is None or d['angle_delta_deg'] <= 5) for d in pairs),
             'median_delta_mm':None if not pairs else float(np.median([d['distance_mm'] for d in pairs])),
@@ -206,6 +235,7 @@ class Comparison:
         else:
             event['top']=event['dji']={'ok':False,'reason':'Mesure non lancée : repos mesuré continu non confirmé après 5 s. Vérifiez le bras ; aucune caméra testée.'}
         event['delta'] = compare_poses(event['top'],event['dji'],shape)
+        event['position_delta'] = compare_positions(event['top'],event['dji'])
         self.events.append(event)
         with (self.folder/'results.jsonl').open('a',encoding='utf-8') as stream:
             stream.write(json.dumps(event,ensure_ascii=False)+'\n')
@@ -244,13 +274,22 @@ def for_session(config_file, bridge, state):
         result = comparison.run(target.shape,case)
         for key,label in [('top','Dessus'),('dji','DJI')]:
             measure = result[key]
-            state.log(f"Comparatif {label} : " + (f"X={measure['pose'][0]} Y={measure['pose'][1]} mm, angle={measure['pose'][2]}°" if measure['ok'] else f"REFUS : {measure['reason']}"))
+            if measure['ok']:
+                state.log(f"Comparatif {label} : X={measure['pose'][0]} Y={measure['pose'][1]} mm, angle={measure['pose'][2]}°")
+            elif measure.get('position_ok'):
+                x,y=measure['position_mm']
+                state.log(f"Comparatif {label} : position X={x:.1f} Y={y:.1f} mm valide ; mesure complète refusée : {measure['reason']}")
+            else:
+                state.log(f"Comparatif {label} : REFUS : {measure['reason']}")
+        if result['position_delta']:
+            delta=result['position_delta']
+            state.log(f"Comparatif positions : DJI − Dessus, ΔX={delta['dx_mm']:+.1f} mm, ΔY={delta['dy_mm']:+.1f} mm ; distance={delta['distance_mm']:.1f} mm.")
         if result['delta']:
             delta=result['delta']
             state.log(f"Comparatif : écart XY={delta['distance_mm']:.1f} mm ; angle={delta['angle_delta_deg']}°. Accord entre caméras, précision absolue non validée.")
         total=comparison.summary()
         state.set(camera_comparison={**total,'last':result,'folder':str(session)})
-        state.log(f"Bilan comparatif : dessus {total['top_success']}/{total['camera_attempts']}, DJI {total['dji_success']}/{total['camera_attempts']}, comparables {total['paired']}, non acquis {total['not_acquired']}. Pause : retirez la pièce avant le prochain essai.")
+        state.log(f"Bilan comparatif : mesures complètes dessus {total['top_success']}/{total['camera_attempts']}, DJI {total['dji_success']}/{total['camera_attempts']}, positions comparables {total['position_pairs']}, angles comparables {total['paired']}, non acquis {total['not_acquired']}. Pause : retirez la pièce avant le prochain essai.")
     return after_drop
 
 

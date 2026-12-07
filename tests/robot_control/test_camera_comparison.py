@@ -108,3 +108,24 @@ def test_missing_rest_is_not_a_camera_failure(tmp_path):
     assert not calls and result['attempted'] is False
     assert comparison.summary()['camera_attempts']==0
     assert comparison.summary()['not_acquired']==1
+
+
+def test_position_comparison_survives_missing_top_angle():
+    from robot_control.auto.camera_comparison import compare_positions
+    a={'ok':False,'position_ok':True,'position_mm':[20.1,30.2]}
+    b={'ok':True,'pose':[23,34,10],'position_ok':True,'position_mm':[23.1,34.2]}
+    assert compare_positions(a,b)['distance_mm']==5
+    assert compare_poses(a,b,'triangle') is None
+
+
+def test_seven_valid_centres_are_reported_when_main_apex_is_unknown(monkeypatch):
+    from robot_control.auto import camera_comparison as module
+    from robot_control.link.camera_pose import Detection
+    from robot_control.twin.camera import Camera
+    image=np.zeros((20,20,3),np.uint8);camera=Camera(20,0,np.zeros(3),np.zeros(3),20,20)
+    monkeypatch.setattr(module.camera_pose,'load_origin',lambda:(0.,0.))
+    monkeypatch.setattr(module.camera_pose,'camera_from_picture',lambda *args:camera)
+    monkeypatch.setattr(module.camera_pose,'detect_pieces',lambda *args:[Detection('triangle',(20.,30.),None)])
+    result=module.measure_images('triangle',[image]*7,image,camera,{})
+    assert not result['ok'] and result['position_ok']
+    assert result['position_mm']==[20.,30.]

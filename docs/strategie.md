@@ -60,5 +60,6 @@ Le comparatif attend le repos mesuré avant de juger les caméras : une acquisit
 
 À 26 cm, si la DJI ne voit qu’un marqueur, le comparatif peut utiliser le carré de dépôt mesuré
 100 × 100 mm et ce marqueur. La caméra doit rester fixe ; tout changement visible du repère fait
-refuser la mesure. La vue rapprochée améliore le nombre de pixels, mais le découpage couleur du
-triangle reste à résoudre sur les images enregistrées : pas encore de gain global validé.
+refuser la mesure. La vue rapprochée améliore le nombre de pixels, et le découpage couleur est remplacé par une mesure géométrique de la face supérieure dans le comparatif DJI. Trois poses du triangle et un nouveau lot direct passent ; précision absolue et gain global à confirmer.
+
+Les X/Y stables sont comparés même lorsque la pointe du triangle manque sur la caméra actuelle ; un angle absent reste absent et ne produit aucun envoi à Pierre.

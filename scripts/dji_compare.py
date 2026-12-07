@@ -26,10 +26,38 @@ def main():
     prepare.add_argument('--square-mm',type=float,nargs=2,default=[100.,100.],metavar=('LARGEUR','HAUTEUR'),help='dimensions intérieures mesurées du carré (mm)')
     report=commands.add_parser('report',help='bilan de tous les essais, y compris les refus')
     report.add_argument('folder',type=Path,help='dossier runs/session affiché dans le journal')
+    replay=commands.add_parser('replay',help='comparer les deux détecteurs sur les mêmes images enregistrées, sans matériel')
+    replay.add_argument('config',type=Path)
+    replay.add_argument('folders',type=Path,nargs='+')
+    replay.add_argument('--shape',choices=['triangle','circle','hexagon','star'],default='triangle')
     args=parser.parse_args()
     if args.command=='report':
         events=[json.loads(line) for line in (args.folder/'results.jsonl').read_text(encoding='utf-8').splitlines() if line.strip()]
         print(json.dumps(summarize(events),indent=2,ensure_ascii=False))
+        return 0
+    if args.command=='replay':
+        from robot_control.auto.camera_comparison import measure_images
+        from robot_control.auto.dji_fixed_square import fixed_camera
+        from robot_control.auto.dji_measure import detect_dji_pieces
+        from robot_control.twin.camera import Camera
+        config=json.loads(args.config.read_text(encoding='utf-8'))
+        if config.get('mode')!='fixed_square':
+            raise ValueError('Le rejeu géométrique attend un profil DJI fixe.')
+        nominal=Camera.from_dict(config['camera'])
+        layout={int(k):v for k,v in config['layout'].items()}
+        empty=cv2.cvtColor(cv2.imread(str(Path(config['folder'])/'empty.png')),cv2.COLOR_BGR2RGB)
+        x0,y0,x1,y1=config['crop']
+        results=[]
+        for folder in args.folders:
+            raw=[cv2.imread(str(p)) for p in sorted(folder.glob('[0-9][0-9].png'))]
+            if len(raw)!=7 or any(p is None or [p.shape[1],p.shape[0]]!=config['transport_size'] for p in raw):
+                raise ValueError(f'{folder} : sept images originales à la bonne résolution sont nécessaires.')
+            images=[p[y0:y1,x0:x1] for p in raw]
+            def measure(detector):
+                return measure_images(args.shape,images,empty,nominal,layout,
+                                      lambda image:fixed_camera(image,config),detector)
+            results.append({'folder':str(folder),'baseline':measure(None),'geometry':measure(detect_dji_pieces)})
+        print(json.dumps(results,indent=2,ensure_ascii=False))
         return 0
     print('PRÉPARATION DJI SEULE : robots immobiles, carré de dépôt vide ; '+('un ArUco et les quatre coins du carré visibles.' if args.fixed_square else 'quatre ArUco visibles.'))
     print('Retirez toutes les pièces du tapis, sans déplacer caméra ni tapis. Les références existantes restent intactes.')

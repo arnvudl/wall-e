@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07 — comparatif DJI
 
+### Corrigé
+- Mesure DJI fixe : reconnaissance par géométrie de la face supérieure, sans transformer la face orange et les flancs rouges d’un triangle en plusieurs objets. Ajustement des côtés/pointe et comparaison X/Y conservée si l’angle natif manque ; garde du ruban robuste aux variations d’un coin, contrôle ArUco conservé. Trois lots réels rejoués et un nouveau lot direct passent ; exactitude absolue et cycle automatique restant à vérifier. Commande `dji_compare.py replay` pour reproduire le diagnostic hors matériel.
+
+
 ### Ajouté
 - Variante DJI fixe `--fixed-square` : carré mesuré 100 × 100 mm + un ArUco, à 26 cm. Ajustement des lignes du ruban, calibration perspective séparée et refus si le cadrage change. Référence vide dédiée et tests géométriques ; les images réelles passent le contrôle du repère mais la détection du triangle reste découpée et refusée. Aucun gain global ou envoi à Pierre validé.
 

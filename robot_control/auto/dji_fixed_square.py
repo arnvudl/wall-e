@@ -131,6 +131,9 @@ def fixed_camera(image, config):
     # Do not silently relocate the square if its tape or the mat has moved.
     expected=np.asarray(config['square_pixels'],float)
     corners=find_square(image,expected)
-    if np.linalg.norm(corners-expected,axis=1).max()>4:
+    errors=np.linalg.norm(corners-expected,axis=1)
+    # One ragged tape corner is not a camera motion. The independent ArUco
+    # remains constrained to 3 px; coherent tape motion or a large outlier still refuses.
+    if np.median(errors)>4 or errors.max()>8:
         raise MeasureRefused('Carré de dépôt déplacé ou bord masqué : refaire la préparation ou dégager le ruban.')
     return nominal

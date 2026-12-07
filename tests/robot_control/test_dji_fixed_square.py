@@ -54,3 +54,13 @@ def test_fixed_square_shift_is_not_silently_recalibrated(monkeypatch):
     monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,expected:np.asarray(expected)+6)
     with pytest.raises(MeasureRefused,match='déplacé'):
         fixed_camera(np.zeros((1080,608,3),np.uint8),config)
+
+
+def test_isolated_tape_corner_pixel_noise_does_not_invalidate_fixed_anchor(monkeypatch):
+    original,layout,square,observed=geometry()
+    expected=original.project(square)
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),'square_pixels':expected.tolist()}
+    corners=expected.copy();corners[0,0]+=4.5
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda image:observed)
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.find_square',lambda image,p:corners)
+    assert fixed_camera(np.zeros((1080,608,3),np.uint8),config).f==original.f

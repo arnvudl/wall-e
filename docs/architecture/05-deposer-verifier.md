@@ -104,7 +104,7 @@ projette au-dessus de la pièce, et non sur le tapis. La calibration est expéri
 
 La DJI n’est plus recalée à chaque mesure sur trois marqueurs : sa pose est figée. Le marqueur de
 contrôle doit rester visible et ses coins à moins de 3 px de la référence ; les quatre coins du carré
-ajustés par lignes doivent rester à moins de 4 px. Sinon refus explicite, sans recalage silencieux.
+ajustés par lignes doivent rester stables (écart médian ≤ 4 px, aucun coin au-delà de 8 px). Sinon refus explicite, sans recalage silencieux.
 Ce chemin est réservé au comparatif sans lien Romo, par `mode=fixed_square` dans sa configuration.
 La caméra actuelle et les règles de production Romo restent inchangées.
 
@@ -112,3 +112,31 @@ Les premières images réelles à 26 cm passent le contrôle du repère fixe, ma
 compte encore plusieurs parties du triangle (surface orange et flancs rouges). Le lot est refusé :
 ce nouveau repère ne prouve donc pas encore la réussite de la reconnaissance ni la précision X/Y/angle.
 Sources : `robot_control/auto/dji_fixed_square.py`, `camera_comparison.py`, `scripts/dji_compare.py`.
+
+
+### Mesure géométrique de la face supérieure DJI
+
+Le comparatif DJI fixe utilise désormais `auto/dji_measure.py`. La couleur sert à localiser les
+composantes de premier plan par différence chromatique au fond vide ; elle ne choisit plus la forme.
+La face claire et les flancs sombres appartiennent d’abord à une seule composante. Une partition Lab
+sépare la face supérieure, puis un contour à distance Lab bornée évite d’inclure les flancs. Les deux
+pièces séparées restent deux composantes ; un objet géométriquement indéterminé reste inconnu.
+Les contours sont projetés au niveau du dessus de pièce. La forme est jugée dans le plan métrique :
+triangle par ses trois lignes ajustées, étoile par son contour à cinq pointes, cercle/hexagone par leur
+remplissage et leur harmonique. Aucun angle ou type attendu n’est injecté dans cette reconnaissance.
+
+La pointe isocèle vient du triangle ajusté aux bords, comparé aux proportions 31/31/28. La marge de
+confiance est adaptée à la taille en pixels : 0,10 vers 20 px, décroissante jusqu’au plancher 0,05
+au-delà de 40 px ; une figure équilatérale reste refusée pour la pointe principale. Les exigences de
+lot restent sept positions cohérentes et au moins cinq angles cohérents. La caméra actuelle conserve
+son détecteur initial, ce qui distingue changement de méthode et changement de caméra.
+
+Si la pointe manque mais que les sept centres sont valides et stables, les X/Y sont affichés séparément
+(`position_ok`) et comparés. Cela ne transforme pas le refus d’angle en mesure complète ni en commande
+pour Pierre. Les écarts de positions et les écarts de mesures complètes ont des compteurs distincts.
+Rejeu reproductible, sans caméra ni bras : `python scripts/dji_compare.py replay CONFIG DOSSIER_IMAGES...`.
+
+Validation réelle limitée : trois lots de sept images, trois orientations du triangle, passent après
+correction ; un quatrième lot neuf en direct passe aussi (environ 0,09 mm / 0,44° de variation interne).
+Cela n’établit pas l’exactitude absolue ni une fiabilité universelle. Autres formes validées sur images
+synthétiques seulement ; nouvelle comparaison après dépose automatique et contrôle à la règle à faire.
