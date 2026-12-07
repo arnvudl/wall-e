@@ -1,5 +1,6 @@
 """Draws the crisp texture of the printed cutting mat of the twin (public/cell/tapis.png), from calibration/twin/scene.json.
-Grid, tapes and white margins come from the measured scene; the four ArUco bit patterns are read from the cleaned photo
+Two layers, so the page can build the cell like Lego: tapis.png (green, grid, dark edge) and tapis-marques.png (transparent: protractors,
+tapes, the four ArUco). Grid, tapes and white margins come from the measured scene; the four ArUco bit patterns are read from the cleaned photo
 (tools/assets/tapis-nettoye.png, 1 px = 1 mm) and redrawn as vectors; the two printed protractors are drawn approximately."""
 import json, math, os
 import numpy as np
@@ -31,6 +32,8 @@ def lines(origin, lo, hi, tf, vertical):
         a = tf(p)
         d.line([(a, 0), (a, H)] if vertical else [(0, a), (W, a)], fill=col, width=w)
 lines(gx, X0, X1, tx, True); lines(gy, Y0, Y1, ty, False)
+base = img
+ov = Image.new('RGBA', (W, H), (0, 0, 0, 0)); img = ov; d = ImageDraw.Draw(ov)           # everything below goes on the transparent layer
 
 def protractor(cx, cy, r_out, r_in, a0, a1):                # centre and radii in texture pixels, angles in degrees (screen, clockwise from +x)
     box = lambda r: [cx - r, cy - r, cx + r, cy + r]
@@ -72,6 +75,7 @@ for m in spec['markers']:
     img.paste(rot, (round(tx(m['x']) - layer.width / 2), round(ty(m['y']) - layer.height / 2)), rot)
 
 edge = 14                                                    # darker edge of the mat
-d.rectangle([0, 0, W - 1, H - 1], outline=(14, 46, 38, 255), width=edge)
-out = os.path.join(HERE, '..', 'public', 'cell', 'tapis.png')
-img.save(out, optimize=True); print(img.size, os.path.getsize(out) // 1024, 'KB ->', out)
+ImageDraw.Draw(base).rectangle([0, 0, W - 1, H - 1], outline=(14, 46, 38, 255), width=edge)
+for name, im in (('tapis.png', base), ('tapis-marques.png', ov)):
+    out = os.path.join(HERE, '..', 'public', 'cell', name)
+    im.save(out, optimize=True); print(im.size, os.path.getsize(out) // 1024, 'KB ->', out)

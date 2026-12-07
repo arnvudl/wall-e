@@ -21,9 +21,18 @@ hsv = np.array([[colorsys.rgb_to_hsv(*px) for px in row] for row in a])
 h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
 lum = a @ np.array([0.2126, 0.7152, 0.0722])
 sky = ((h > 0.2) & (h < 0.72) & (s > 0.05)) | ((s < 0.05) & (v > 0.8))          # blue-grey sky, green and blue ground (white hair and the pale robe are kept)
-fg = (~sky).astype(float)
+# only the sky that reaches the border of the picture is sky: the dark blue-grey shadows inside the cloaks and the group of God are figure, not holes
+from collections import deque
+edge_sky = np.zeros_like(sky); q = deque((r, c) for r in range(ROWS) for c in range(COLS) if sky[r, c] and (r in (0, ROWS - 1) or c in (0, COLS - 1)))
+for r, c in q: edge_sky[r, c] = True
+while q:
+    r, c = q.popleft()
+    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        r2, c2 = r + dr, c + dc
+        if 0 <= r2 < ROWS and 0 <= c2 < COLS and sky[r2, c2] and not edge_sky[r2, c2]: edge_sky[r2, c2] = True; q.append((r2, c2))
+fg = (~edge_sky).astype(float)
 rr, cc = np.mgrid[0:ROWS, 0:COLS]
-fg[(rr >= 84) & (rr < 112) & (cc > 0.38 * COLS) & (cc < 0.5 * COLS)] = 0          # glow of the sky under Adam's hand
+fg[(rr >= 80) & (rr < 112) & (cc > 0.38 * COLS) & (cc < 0.5 * COLS)] = 0          # glow of the sky under Adam's hand
 fg[(rr < 30) & (cc < 0.62 * COLS)] = 0
 fg[(rr < 58) & (cc > 0.2 * COLS) & (cc < 0.62 * COLS)] = 0          # specks of the sky above
 fg[(rr > 0.7 * ROWS) & (cc > 0.37 * COLS) & (cc < 0.52 * COLS)] = 0          # patch of ground under the knee

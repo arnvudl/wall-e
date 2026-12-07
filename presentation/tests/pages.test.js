@@ -92,7 +92,9 @@ describe('the three pages', () => {
 
   it('shows the real state: prototype, nothing measured on the arm', () => {
     expect(read('projet.html')).toContain('Aucun taux de réussite n’est encore mesuré');
-    expect(read('index.html')).toContain('Démonstrateur');
+    expect(read('index.html')).toContain('Aucun taux de réussite n’est encore mesuré');
+    expect(read('index.html')).not.toContain('Démonstrateur · nous le réglons');
+    expect(read('index.html')).not.toContain('Dessin : La Création');
   });
 });
 

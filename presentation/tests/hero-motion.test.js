@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 import { LIMITS, forward } from '../src/scene/so101-real.js';
-import { buildGesture, gesturePose, stateAt, mousePose, HERO_POSE, HEAD_POSE, PHASES, cameraAt } from '../src/site/hero-motion.js';
+import { buildGesture, gesturePose, stateAt, stageAt, GRASP, mousePose, HERO_POSE, HEAD_POSE, PHASES, cameraAt } from '../src/site/hero-motion.js';
 
 const wps = buildGesture(0);
 const inside = (q) => Object.entries(q).every(([n, v]) => LIMITS[n] && v >= LIMITS[n][0] && v <= LIMITS[n][1]);
@@ -24,16 +24,30 @@ describe('hero motion', () => {
   });
   it('follows the cursor at the start and ignores it once the gesture is under way', () => {
     expect(joints(stateAt(0, [-1, 0], wps).q, stateAt(0, [1, 0], wps).q)).toBeGreaterThan(1);
-    expect(joints(stateAt(0.3, [-1, 0], wps).q, stateAt(0.3, [1, 0], wps).q)).toBeLessThan(1e-9);
+    expect(joints(stateAt(0.2, [-1, 0], wps).q, stateAt(0.2, [1, 0], wps).q)).toBeGreaterThan(1);        // still steering while the cell is built, scanned, chosen
+    expect(joints(stateAt(0.5, [-1, 0], wps).q, stateAt(0.5, [1, 0], wps).q)).toBeLessThan(1e-9);
   });
   it('carries the star between the closing and the release, then the arm fades before the head comes apart', () => {
     expect(stateAt(0.2, [0, 0], wps).carry).toBe(false);
-    const mid = PHASES.gesture[0] + (PHASES.gesture[1] - PHASES.gesture[0]) * 0.75;
+    const mid = GRASP[0] + (GRASP[1] - GRASP[0]) * 0.75;
     expect(stateAt(mid, [0, 0], wps).carry).toBe(true);
     expect(stateAt(0.1, [0, 0], wps).arm).toBe(1);
     expect(stateAt(PHASES.fade[1], [0, 0], wps).arm).toBe(0);
-    expect(stateAt(0.8, [0, 0], wps).explode).toBeGreaterThan(0);
+    expect(stateAt(0.9, [0, 0], wps).explode).toBeGreaterThan(0);
     expect(stateAt(0.5, [0, 0], wps).explode).toBe(0);
+  });
+  it('plays the named steps in order: build, pieces fall one by one, scan, choice, then the grasp, the measure, the exchange', () => {
+    const at = (p) => stageAt(p);
+    expect(at(0).mat).toBe(0); expect(at(0.2).mat).toBe(1);
+    expect(at(0.1).marks).toBeGreaterThan(0); expect(at(0.1).pieces[0]).toBe(0);
+    const [i0, i1, i2, i3] = [0.2, 0.215, 0.23, 0.245].map((p) => at(p).pieces);
+    expect(i0[0]).toBeGreaterThan(i0[1]); expect(i1[1]).toBeGreaterThan(i1[2]); expect(i2[2]).toBeGreaterThan(i2[3]); expect(i3[3]).toBeGreaterThan(0);   // one after the other
+    expect(at(0.27).beams).toBeGreaterThan(0.9); expect(at(0.33).beams).toBe(0);
+    expect(at(0.29).boxes).toBeGreaterThan(0.5); expect(at(0.345).choose).toBe(1); expect(at(0.5).boxes).toBe(0);
+    expect(at(0.4).measure).toBe(0); expect(at(0.74).measure).toBeGreaterThan(0.99);
+    expect(at(0.6).exchange).toBe(0); expect(at(0.72).exchange).toBeGreaterThan(0.9);
+    for (let p = 0; p <= 1; p += 0.01) for (const v of [at(p).mat, at(p).marks, at(p).bin, at(p).beams, at(p).boxes, at(p).choose, at(p).measure, at(p).exchange, ...at(p).cams, ...at(p).pieces]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+    expect(GRASP[1]).toBeLessThan(PHASES.gesture[1]);
   });
   it('the close-up pose points the tool sideways, nearly level', () => {
     const f = forward({ ...HEAD_POSE });
