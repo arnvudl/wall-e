@@ -313,3 +313,27 @@ section.block{counter-increment:sec}
 .verdict{margin:12px 0 0;min-height:3.2em;color:var(--mute);font-size:14px;line-height:1.5}
 .verdict b{color:var(--text)}
 @media(prefers-reduced-motion:reduce){.tour-fig.sees .vision .box{animation:none}.vision{transition:none}}
+
+/* animated diagrams (diagram.js) */
+.dg{position:relative;margin:36px 0 0;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.dg svg{display:block;width:100%;height:auto}
+.dg .dmat{fill:#0e2a24;stroke:#2c6b5c}.dg .arm{fill:#ecebe7}.dg .slot{fill:#101216;stroke:var(--line)}.dg .bin{stroke:#8b8f98;stroke-dasharray:4 4}
+.dg .sl{font:600 11px var(--mono);fill:#cfd2d8}.dg .sl.red{fill:#ff6b5e}
+.dg .bad{stroke:#ff6b5e;stroke-width:4;stroke-linecap:round;fill:none}
+.dg .aim{fill:none;stroke:#ef2b2d;stroke-width:3;stroke-dasharray:6 6}.dg .ring{fill:none;stroke:#ef2b2d;stroke-width:3}
+.dg-steps{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.dg-steps li{padding:10px 12px;border:1px solid transparent;border-radius:10px;color:var(--mute);font-size:14px;line-height:1.4;transition:background .2s ease-out,border-color .2s ease-out,color .2s ease-out}
+.dg-steps li b{font:600 13px var(--mono);color:var(--accent);margin-right:6px}
+.dg-steps li.on{background:var(--raise);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--text)}
+.dg figcaption,.wipe figcaption{margin-top:14px;color:var(--mute);font-size:13px;line-height:1.5}
+.dg-ctl{position:absolute;right:16px;top:12px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);font:600 13px var(--mono);cursor:pointer}
+.dg-ctl:hover{background:var(--raise)}
+/* camera ⇄ table wipe */
+.wipe{margin:36px 0 0;max-width:860px}
+.wipe-box{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);--w:55}
+.wipe-box img{display:block;width:100%;height:auto}
+.wipe-box .calc{position:absolute;inset:0;width:100%;height:100%;clip-path:inset(0 calc((100 - var(--w))*1%) 0 0)}
+.calc .grid{fill:none;stroke:rgba(255,255,255,.55);stroke-width:.7}
+.calc .mk{fill:rgba(239,43,45,.18);stroke:#ef2b2d;stroke-width:2}
+.wipe-range{display:flex;align-items:center;gap:14px;margin-top:14px;font:600 13px var(--mono);color:var(--mute)}
+.wipe-range input{flex:1;min-height:44px;accent-color:#d8232a}

@@ -78,3 +78,14 @@ describe('the three pages', () => {
     expect(read('index.html')).toContain('Démonstrateur');
   });
 });
+
+describe('animated diagrams', () => {
+  it.each(pages)('%s: every diagram loop lasts at most 6 s', (f) => {
+    const html = read(f);
+    for (const [tag] of html.matchAll(/<[a-z]+[^>]*\bdata-at="[^"]*"[^>]*>/g)) {
+      const at = Number(/data-at="([\d.]+)"/.exec(tag)[1]);
+      const dur = Number(/data-dur="([\d.]+)"/.exec(tag)?.[1] ?? 0.5);
+      expect(at + dur, tag).toBeLessThanOrEqual(6);
+    }
+  });
+});

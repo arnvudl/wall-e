@@ -92,3 +92,13 @@ document.querySelectorAll('[data-tour]').forEach((tour) => {
     out.innerHTML = on ? '<b>4 pièces repérées : 1 triangle rouge · 2 cercle orange · 3 étoile verte · 4 hexagone jaune.</b> Chacune est reconnue par sa forme et sa couleur. Illustration : les cadres sont placés à la main sur la photo, ce n’est pas la sortie réelle du détecteur.' : idle;
   });
 });
+
+// animated diagrams (shared engine) — loaded only on pages that have one
+if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
+
+// calculation ⇄ photo: the slider wipes the drawn model over the real image
+document.querySelectorAll('[data-wipe]').forEach((fig) => {
+  const r = fig.querySelector('[data-wipe-range]'); const box = fig.querySelector('.wipe-box');
+  const set = () => box.style.setProperty('--w', `${r.value}`);
+  r.addEventListener('input', set); set();
+});
