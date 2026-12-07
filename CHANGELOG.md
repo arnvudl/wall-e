@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07 — comparatif DJI
 
+### Hors dépôt
+- Branchement DJI sur le PC de Tim : indice 2 désormais OsmoAction6, caméra PC réidentifiée à 3 (dessus 1, paysage 0). Correspondance confirmée aux trois références et flux 640 × 360 ; configuration locale corrigée, sans toucher aux références ni au bras. Le cycle robot reste à relancer par les opérateurs.
+
+
 ### Ajouté
 - Mode explicite `so101 auto --compare-dji CONFIG` : prise/dépose normale puis deux mesures indépendantes au repos, sans lien TCP ni envoi à Pierre, et pause. Référence/calibration DJI séparées à hauteur mesurée ; images, refus, bilan et écarts X/Y/angle conservés hors Git. Préparation et bilan via `scripts/dji_compare.py`. Validation logicielle et caméra seule ; cycle robot non essayé. Premier triangle DJI refusé par le vrai détecteur, malgré le repérage rouge stable : amélioration non démontrée.
 
