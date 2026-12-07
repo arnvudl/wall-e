@@ -6,7 +6,8 @@ que le réglage « essais » (2 par défaut) est mise de côté pour ne pas bloq
 remet dans la file. Après un raté, le bras ne reprend que la même pièce, retrouvée à 6 cm près. Sinon il s'arrête et
 demande de vérifier le tapis.
 
-Trois façons de choisir la cible :
+Façons de choisir la cible :
+- **démo locale** : toutes les formes reconnues vers une case libre, sans tri de conformité, pendant 2 minutes, 5 minutes ou en continu (Romo éteint) ;
 - **normal** : la première de la file ;
 - **une forme demandée** sur la page : seulement une pièce conforme de cette forme ;
 - **poubelle** : les non-conformes, l'une après l'autre.
@@ -19,7 +20,7 @@ flowchart TD
   ATTENTE{"Dépose Romo<br/>en attente de mesure ?"} -- oui --> REPOS["Mesure dédiée (6)<br/>vue brute, sans vision de prise"]
   ATTENTE -- non --> PIECES["Pièces vues (2)"]
   PIECES --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
-  FILE --> MODE{"Qui choisit ?<br/>validation opérateur possible"}
+  FILE --> MODE{"Qui choisit ?<br/>démo ou validation possibles"}
   MODE -- "page : normal, forme, poubelle" --> MIS
   MODE -- "Romo actif" --> ROMO["LIBRE → poubelle<br/>DEPOSE → forme demandée<br/>absente : observer 6 s<br/>sinon : on attend"]
   MIS{"Mise de côté ?<br/>essais max atteints"}
@@ -48,3 +49,7 @@ Le bouton « Remettre les compteurs à zéro » remet déposées/jetées/échecs
 ### Corriger une conformité à la main
 
 Une ligne non conforme, de forme connue et en attente propose « Valider conforme ». Le clic n’émet pas de commande de marche. L’image exacte, la boîte de la pièce, le verdict et les motifs originaux sont conservés dans `robot_control_data/auto/manual-validations/` (JPEG et `labels.jsonl`, hors Git). Au prochain tour, seule une pièce unique de même forme/couleur à moins de 10 mm est validée pour une prise ; l’autorisation expire au bout de 30 secondes et ne survit pas à un redémarrage. Un déplacement ou une ambiguïté exige un nouveau clic. La prise utilise les coordonnées actuelles et les verrous habituels ; le journal distingue la validation opérateur. Les seuils de conformité et SmolVLA restent inchangés : pas d’apprentissage automatique en ligne.
+
+### Démo locale
+
+La page Cellule propose une durée et « Lancer la démo ». Le temps commence au premier tour du contrôleur ; l’échéance est vérifiée entre deux pièces, jamais en coupant un trajet. Les formes reconnues (rond, triangle, hexagone, étoile) vont vers la première des quatre cases libres, y compris si leur conformité automatique est refusée. Les objets inconnus ne sont pas pris. Les verdicts d’origine restent dans le journal des essais avec `demo=true` ; aucune validation humaine ou apprentissage n’est simulé. Le contrôle des places libres reste actif. Sans pièce ou avec zone pleine, la démo attend ; la durée continue à s’écouler. Pause annule la démo ; utiliser Pause avant d’intervenir dans la cellule. À la limite des essais, la pièce est écartée et la démo continue. Romo actif refuse et annule ce mode.

@@ -582,3 +582,23 @@ La validation de la prise est également portée au contrôle de sa dépose hors
 ### Compteurs de prise et de confirmation (7 décembre)
 
 Quand le runner réussit mais `_report_delivery` refuse la confirmation hors attente Romo, `AutoController` incrémente `unconfirmed`, sans incrémenter `failed`. L’interface affiche « prises ratées » et une indication séparée des déposes à vérifier. `delivered` conserve son sens de dépose confirmée. Aucune mesure, coordonnée ou confirmation Romo n’est inventée. Les quatre compteurs sont réinitialisés ensemble. Régression testée sur une dépose exécutée mais non reconnue par la caméra.
+
+
+### Démonstration locale chronométrée (7 décembre)
+
+`POST /demo` enregistre dans `control.json` une commande identifiée avec `seconds` égal à 0, 120 ou 300 uniquement.
+Le point d’entrée est soumis au même refus de mouvement quand Romo est actif. `_demo_mode` démarre une échéance
+monotone à la première observation de la commande et la vérifie entre essais bloquants ; le trajet en cours finit
+avant tout arrêt chronométré. Une commande Pause, mode normal ou OFF remplace la commande et annule la démo.
+Les quatre formes reconnues sont prises indépendamment de leur verdict de conformité, sur une copie de la détection.
+Les formes ignorées par le réglage ordinaire sont incluses pour la démo, sans modifier ce réglage. Les détections
+originales, dont les objets inconnus, servent à vérifier l’occupation de chaque case. Les cases reconnues libres
+sont choisies parmi les quatre trajets existants, sans inventer de position. Absence de pièce, zone pleine ou toutes
+les pièces écartées : attente sans arrêter la durée ; limite de tentatives conservée par pièce. Une reprise ambiguë
+revient à une sélection fraîche, jamais aux anciennes coordonnées. La démo ne communique pas avec Romo.
+
+Après un trajet réussi, l’événement de dépose est `demo_executed` et non une mesure confirmée : aucune mesure de
+coordonnées ni confirmation de qualité n’est prétendue. Le compteur « déposées » compte dans ce mode les trajets
+exécutés ; le journal des essais garde `demo=true` et le verdict automatique initial. Aucun label d’opérateur ou
+apprentissage en ligne n’est créé. Interface : durée, démarrage, arrêt et temps restant ; arrêt effectif après la
+pièce en cours. Validation sans matériel : échéance, attente sans pièce, cases libres, limite d’essais et refus Romo.

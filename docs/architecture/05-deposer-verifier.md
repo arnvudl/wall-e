@@ -19,8 +19,9 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet raccordé<br/>et rejoué, retour au repos"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "hors Romo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
-  MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>dépose confirmée"]
+  JOUE -- "démo : trajet exécuté" --> JOURNAL
+  JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
+  MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
   MESURE -- non --> NON["À vérifier :<br/>pas une prise ratée"]
   class OCC,MESURE,STOP guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
@@ -42,3 +43,5 @@ X/Y n'a pas été calé en séance.
 Hors Romo, une validation opérateur de la prise reste reconnue lors du contrôle de cette dépose : une seule pièce de la forme attendue doit être identifiée dans la case. Une mauvaise forme ou plusieurs pièces restent refusées. L’événement de dépose indique `operator_validated`.
 
 Une dépose non confirmée par la vision augmente seulement le compteur `unconfirmed` affiché « à vérifier », pas `failed`. « Prises ratées » compte uniquement les essais dont le runner signale un échec. Une dépose confirmée reste comptée dans `delivered` ; une mesure manquante ne devient jamais une confirmation fictive. La remise à zéro efface également le compteur à vérifier.
+
+En démo locale, les trajets terminés sont comptés comme déposes exécutées sans mesure métrologique après chaque pièce (`status=demo_executed`, `measurement_valid=false`). La zone est toujours observée pour choisir une case libre avant la prise ; aucun envoi à Romo.

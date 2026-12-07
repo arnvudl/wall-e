@@ -61,10 +61,17 @@ class AutoController:
         self._manual_started = time.time()
         self._manual_seen = set()
         self._manual_pending = {}
+        self._demo_id, self._demo_until = None, None
         self.coordinator = None                 # optional Romo scheduler, called only at task boundaries
 
     def _report_delivery(self, target, case: str) -> bool:
         """Read a new observation after the runner returns; never replace a missing measurement by the target."""
+        if getattr(target, 'demo', False):
+            event = dict(self.state.data.get('last_delivery') or {})
+            event.update(status='demo_executed', demo=True, measurement_valid=False,
+                         reason='Trajet démo exécuté ; aucune confirmation métrologique demandée.')
+            self.state.record_delivery(event)
+            return True
         if self.coordinator is not None and self.coordinator.delivery_pending():
             return self.coordinator.verify_delivery(target, case)
         if not self.measure_deliveries:
@@ -138,23 +145,25 @@ class AutoController:
         centre = np.asarray(target.centre_m, float)
         outcome = "prise" if result.success else ("arret" if result.stopped else "ratee")
         event = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "shape": getattr(target, "shape", None),
-                 "conform": getattr(target, "conform", None), "case": case if target.conform else "poubelle", "attempt": attempt,
+                 "conform": getattr(target, "demo_original_conform", getattr(target, "conform", None)), "case": case if target.conform else "poubelle", "attempt": attempt,
                  "x_mm": round(float(centre[0]) * 1000, 1), "y_mm": round(float(centre[1]) * 1000, 1),
                  "distance_mm": round(float(np.linalg.norm(centre - base)) * 1000), "outcome": outcome,
-                 "seconds": round(float(result.seconds), 1), "note": result.note, **(result.details or {})}
+                 "seconds": round(float(result.seconds), 1), "note": result.note,
+                 "demo": bool(getattr(target, "demo", False)),
+                 "automatic_conform": getattr(target, "demo_original_conform", target.conform), **(result.details or {})}
         try:
             record(event)
         except (OSError, TypeError, ValueError) as error:          # the journal must never stop the cell
             self.state.log(f"Journal des essais non écrit : {error}")
 
-    def look(self, delivery: bool = False):
+    def look(self, delivery: bool = False, all_shapes: bool = False):
         snapshot = getattr(self.source, 'delivery_snapshot', self.source.snapshot) if delivery else self.source.snapshot
         image = snapshot()
         if hasattr(self.source, "detect"):              # the twin knows its pieces: no picture analysis
             return image, self.source.detect()
         kwargs = {} if self.tolerance is None else {"tolerance": self.tolerance}
-        if self.ignore_shapes is not None:
-            kwargs["ignore_shapes"] = self.ignore_shapes
+        if self.ignore_shapes is not None or all_shapes:
+            kwargs["ignore_shapes"] = frozenset() if all_shapes else self.ignore_shapes
         exchange = self.scene['zones']['exchange']
         exchange_bounds = (tuple(exchange['x']), tuple(exchange['y']))
         kwargs.update(bounds=None, regions=[exchange_bounds] if delivery else [WORK_AREA_M, exchange_bounds])
@@ -210,7 +219,7 @@ class AutoController:
         self.state.set(queue=[{"n": p.number, "label": p.label, "conform": p.conform, "raisons": p.reasons,
                                "shape": p.shape, "colour": p.colour,
                                "observation_id": None if observed is None else observed["image_id"],
-                               "manual": bool(getattr(p, "manual_validation", None)),
+                               "manual": bool(getattr(p, "manual_validation", None)), "demo": bool(getattr(p, "demo", False)),
                                "bbox_px": [*np.asarray(p.outline_px).min(0).tolist(), *np.asarray(p.outline_px).max(0).tolist()],
                                "x_mm": round(p.centre_m[0] * 1000), "y_mm": round(p.centre_m[1] * 1000),
                                "etat": "abandonnée" if p.number in abandoned else ("en cours" if current and p.number == current.number else "attend")}
@@ -218,8 +227,35 @@ class AutoController:
                        current=None if current is None else current.number, rejected=getattr(self, "rejected", []),
                        delivered=self.delivered, trashed=self.trashed, failed=self.failed, unconfirmed=self.unconfirmed)
 
+    def _demo_mode(self) -> bool:
+        command = self.state.demo_request()
+        if command is None:
+            self.state.set(demo={'active': False})
+            return False
+        if self.coordinator is not None and self.coordinator.link.on:
+            self.state.set_run(False)
+            self.state.set(demo={'active': False})
+            self.state.log('Démo arrêtée : éteignez Romo pour utiliser la démo locale.')
+            return False
+        now = time.monotonic()
+        if command['id'] != self._demo_id:
+            self._demo_id = command['id']
+            self._demo_until = now + command['seconds'] if command['seconds'] else None
+            self.retry_target, self.retry_count = None, 0
+            self.state.log('Démo démarrée : toutes les formes reconnues vers les cases libres, sans tri de conformité.')
+        if self._demo_until is not None and now >= self._demo_until:
+            self.state.set_run(False)
+            self.state.set(demo={'active': False})
+            self.state.log('Démo terminée : durée écoulée, dernière pièce terminée et bras au repos.')
+            return False
+        self.state.set(demo={'active': True, 'remaining_s': None if self._demo_until is None else
+                             max(0, round(self._demo_until - now)), 'seconds': command['seconds'], 'ends_at': None if self._demo_until is None else
+                             time.time() + max(0, self._demo_until - now)})
+        return True
+
     def turn(self) -> str:
         """One decision. Returns "idle" (nothing to take), "ran" or "stopped"."""
+        demo = self._demo_mode()
         if self.state.take_stats_reset():
             self.delivered, self.trashed, self.failed, self.unconfirmed = 0, 0, 0, 0
             self.state.set(delivered=0, trashed=0, failed=0, unconfirmed=0)
@@ -256,9 +292,21 @@ class AutoController:
             self.state.set(status="en attente", current=None, queue=[],
                            delivered=self.delivered, trashed=self.trashed, failed=self.failed, unconfirmed=self.unconfirmed)
             return "stopped"
-        image, pieces = self.look()
+        image, pieces = self.look(all_shapes=True) if demo else self.look()
         pieces = self._manual_conformity(pieces)
-        queue = self.queue_of(pieces)
+        if demo:
+            accepted = []
+            for piece in pieces:
+                if piece.shape in ('circle', 'triangle', 'hexagon', 'star'):
+                    candidate = copy.copy(piece)
+                    candidate.demo, candidate.demo_original_conform = True, piece.conform
+                    candidate.conform, candidate.reasons = True, []
+                    accepted.append(candidate)
+            # Keep all detections for checking deposit occupancy, even an unknown object.
+            queue_pieces = accepted
+        else:
+            queue_pieces = pieces
+        queue = self.queue_of(queue_pieces)
         target = next_piece(queue, self.attempts)
         running = self.state.wants_to_run()
         want = self.state.wanted()
@@ -285,6 +333,10 @@ class AutoController:
             candidates = [p for p in queue if (p.shape, p.colour, p.conform) ==
                           (previous.shape, previous.colour, previous.conform)
                           and np.linalg.norm(np.asarray(p.centre_m) - previous.centre_m) <= .06]
+            if len(candidates) != 1 and demo:
+                self.retry_target, self.retry_count = None, 0
+                self.state.log('Démo : reprise ambiguë, nouvelle sélection au prochain tour.')
+                return "idle"
             if len(candidates) != 1:
                 self.state.set_run(False)
                 self.state.set(status="arrêté", message="Reprise interrompue : pièce introuvable ou ambiguë. Vérifiez le tapis avant de relancer.")
@@ -297,15 +349,21 @@ class AutoController:
         self.publish(image, queue, queue, target if running else None)
         if target is None:
             waiting = len(queue)
-            self.state.set(status="en attente", message="Aucune pièce à prendre." if not waiting
+            self.state.set(status="en attente", message="Démo en attente de nouvelles pièces reconnues." if demo else "Aucune pièce à prendre." if not waiting
                            else f"{waiting} pièce(s) abandonnée(s) après {self.attempts.maximum} échecs.")
             return "idle"
         if not running:
             self.state.set(status="arrêté")
             return "stopped"
         case = (self.shape_cases or {}).get(target.shape) or self.cases[self.case_index % len(self.cases)]
+        if demo:
+            free = [name for name in self.cases if not pieces_in_cell(pieces, self.scene, name)]
+            if not free:
+                self.state.set(status="en attente", message="Démo : zone de dépôt pleine. Pause pour libérer les cases, puis relancez la démo.")
+                return "idle"
+            case = free[0]
         where = "poubelle" if not target.conform else case
-        if target.conform and self.measure_deliveries and pieces_in_cell(pieces, self.scene, case):
+        if target.conform and not demo and self.measure_deliveries and pieces_in_cell(pieces, self.scene, case):
             if self.coordinator is not None:
                 self.coordinator.fault(f"{case} occupée : la pièce demandée ne peut pas être posée.")
             self.state.set_run(False)
@@ -324,7 +382,7 @@ class AutoController:
                 pending.update(drop_offset_mm={'x':dx,'y':dy}, commanded_target_mm={
                     'x':round(pending['target_mm']['x']+dx,1), 'y':round(pending['target_mm']['y']+dy,1)})
             self.state.set(last_delivery=pending)
-        self.state.log(f"Pièce {target.number} ({target.label}) : {'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
+        self.state.log(f"Pièce {target.number} ({target.label}) : {'démo : conformité ignorée' if demo else 'conforme' if target.conform else 'NON conforme (' + ', '.join(target.reasons) + ')'} → {where}")
         self.state.log(f"Prise détectée (repère ArUco 0) : X={target.centre_m[0]*1000:.1f} mm, Y={target.centre_m[1]*1000:.1f} mm.")
         if target.conform:
             centre = cell_centres(self.scene['zones']['exchange'], 2, 2)[case]
@@ -389,8 +447,11 @@ class AutoController:
             if result.retryable:
                 self.retry_count += 1
                 if self.retry_count >= self.attempts.maximum:
-                    self.state.set_run(False)
-                    self.state.set(status="arrêté", message="Deux prises manquées : vérifiez la pièce et les caméras avant de relancer.")
+                    if not demo:
+                        self.state.set_run(False)
+                        self.state.set(status="arrêté", message="Deux prises manquées : vérifiez la pièce et les caméras avant de relancer.")
+                    else:
+                        self.state.set(status="en attente", message="Démo : limite d’essais atteinte pour cette pièce, passage aux autres.")
                     self.retry_target, self.retry_count = None, 0
                 else:
                     self.retry_target = target

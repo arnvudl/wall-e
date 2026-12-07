@@ -24,6 +24,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-07
 
+### Ajouté
+- Démo locale sur la page Cellule : 2 minutes, 5 minutes ou continu, toutes les formes reconnues vers les cases libres sans tri de conformité. Fin après la pièce en cours, attente si vide/plein, limite d’essais conservée ; Romo doit être éteint. Trajets démo distingués des mesures confirmées dans les journaux.
+
 ### Corrigé
 - Compteurs : une dépose non confirmée visuellement ne compte plus comme une prise ratée ; état « à vérifier » séparé, également remis à zéro par le bouton des compteurs.
 

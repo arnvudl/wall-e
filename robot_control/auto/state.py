@@ -179,6 +179,15 @@ class AutoState:
         """Take one conform piece of this shape, then stop: the human chooses the piece."""
         write_json(self.control_file, {"run": True, "want": shape})
 
+    def request_demo(self, seconds: int) -> None:
+        if type(seconds) is not int or seconds not in (0, 120, 300):
+            raise ValueError('Démo : choisissez 2 minutes, 5 minutes ou en continu.')
+        write_json(self.control_file, {'run': True, 'demo': {'id': uuid.uuid4().hex, 'seconds': seconds}})
+
+    def demo_request(self):
+        control = read_json(self.control_file, {})
+        return control.get('demo') if control.get('run') else None
+
     def wanted(self) -> str | None:
         control = read_json(self.control_file, {"run": False})
         return control.get("want") if control.get("run") else None

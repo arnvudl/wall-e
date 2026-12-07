@@ -143,6 +143,8 @@ function setPower(on){powerOn=on;$('power').textContent=on?'Éteindre le robot':
   document.querySelectorAll('.need-on').forEach(b=>{b.disabled=!on;});}
 $('power').onclick=()=>{if(powerOn){post('/off',{});setPower(false);}else setPower(true);};
 setPower(false);
+$('demoStart').onclick=()=>post('/demo',{seconds:Number($('demoDuration').value)});
+$('demoStop').onclick=()=>post('/control',{run:false});
 $('go').onclick=()=>post('/control',{run:true});$('stop').onclick=()=>post('/control',{run:false});
 document.querySelectorAll('.want').forEach(b=>{b.onclick=()=>post('/request',{shape:b.dataset.shape});});
 
@@ -254,8 +256,13 @@ async function tick(){
     showRecording(s.recording);
     if(s.status==='marche'&&!powerOn)setPower(true);          // the arm is working: the page must not say OFF
     $('msg').textContent=s.message||'';for(const id of ['delivered','trashed','failed'])$(id).textContent=s[id]??0;
+    const demo=s.demo||{};
+    $('demoStart').disabled=!powerOn||demo.active||Boolean(romo&&romo.on);$('demoDuration').disabled=Boolean(demo.active);
+    $('demoStop').hidden=!demo.active;
+    const left=demo.ends_at==null?null:Math.max(0,Math.ceil(demo.ends_at-Date.now()/1000));
+    $('demoStatus').textContent=demo.active?(left==null?'Démo en continu · arrêt par le bouton.':`Démo : ${Math.floor(left/60)} min ${left%60} s · termine la pièce en cours avant arrêt.`):'Romo éteint · toutes les formes reconnues, sans tri de conformité.';
     $('unconfirmed').hidden=!(s.unconfirmed>0);$('unconfirmed').textContent=`${s.unconfirmed||0} dépose(s) exécutée(s), à vérifier par la caméra — pas une prise ratée.`;
-    $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.manual?'validée opérateur':p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}${!p.conform&&p.shape&&p.observation_id&&p.etat==='attend'?`<button class="validate-piece" data-validate="${p.n}" data-observation="${encodeURIComponent(p.observation_id)}" title="Confirmer cette pièce conforme pour sa prochaine prise, sans démarrer le bras.">Valider conforme</button>`:''}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
+    $('queue').innerHTML=(s.queue||[]).map(p=>`<tr class="${p.etat==='en cours'?'cours':''}"><td>${escapeHTML(p.n)}</td><td>${escapeHTML(p.label)}</td><td><span class="pill ${p.conform?'conform':'non'}">${p.demo?'démo':p.manual?'validée opérateur':p.conform?'conforme':'non conforme'}</span>${p.conform?'':' '+escapeHTML((p.raisons||[]).join(', '))}${!p.conform&&p.shape&&p.observation_id&&p.etat==='attend'?`<button class="validate-piece" data-validate="${p.n}" data-observation="${encodeURIComponent(p.observation_id)}" title="Confirmer cette pièce conforme pour sa prochaine prise, sans démarrer le bras.">Valider conforme</button>`:''}</td><td>${escapeHTML(p.etat)}</td></tr>`).join('')||'<tr><td colspan="4" class="mute">Aucune pièce sur le tapis.</td></tr>';
     $('log').textContent=(s.log||[]).join('\n');
     if(window.WallEUI)window.WallEUI.onState(s);
     const out=s.rejected||[];$('rejectedBox').hidden=!out.length;$('rejected').textContent=out.map(r=>`(${r.x_mm}, ${r.y_mm}) mm : ${r.reason}`).join('\n');

@@ -46,3 +46,5 @@ Une pièce réservée perdue par la vision est recherchée pendant six secondes 
 Un opérateur peut valider une pièce refusée pour sa prochaine prise. L’image et le verdict initial sont gardés comme exemples ; les critères automatiques ne changent pas et aucun réentraînement ne se déclenche.
 
 Les prises ratées et les déposes non confirmées par la caméra sont comptées séparément : un trajet terminé avec une mesure refusée est « à vérifier », pas un échec de prise.
+
+Une démo locale (2 min, 5 min, continu) permet d’enchaîner toutes les formes reconnues vers les cases libres, sans tri de conformité ni calcul de coordonnées après dépose. Romo doit être éteint ; la démo attend si la zone est pleine et termine la pièce en cours avant l’arrêt chronométré.

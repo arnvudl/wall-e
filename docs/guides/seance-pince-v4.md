@@ -109,3 +109,9 @@ La fermeture lente n'a été testée que sans le bras (tests automatiques).
 
 - [x] Validation ciblée et archivage d’image exact testé sans matériel.
 - [ ] Après arrêt coordonné puis redémarrage : sur une pièce refusée, cliquer « Valider conforme », puis lancer son mode ou attendre la demande Romo. Vérifier la dépose et la mention opérateur ; revalider après un raté si nécessaire.
+
+### Démo locale
+
+- [x] Choix de durée, arrêt après pièce et attente des cases libres : tests logiciels sans mouvement.
+- [ ] Après arrêt coordonné puis redémarrage, Romo éteint : sélectionner 2 min et lancer la démo, contrôler l’enchaînement.
+- [ ] Tester Pause avant de libérer la zone ; ne pas intervenir dans le passage du bras pendant la marche.
