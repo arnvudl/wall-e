@@ -84,8 +84,8 @@ h3 { font-size: var(--fs-h3); font-weight: var(--fw-medium); line-height: 1.25; 
 .story p { margin: 0 0 var(--s-3); color: var(--text-2); }
 .story .fix { color: var(--text); }
 .story .n { display: block; margin-bottom: var(--s-3); font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--text-3); }
-/* the S timeline: one row per step, cards alternate left and right on the outer thirds, the line crosses the middle (src/site/story.js draws it) */
-.story.live { position: relative; display: grid; grid-template-columns: 27% 1fr 27%; grid-auto-rows: minmax(32svh, auto); gap: 0; margin: var(--s-7) var(--gutter) 0; padding: var(--s-7) 0 var(--s-9); }
+/* the S timeline: in the same column as the title of the section; one row per step, cards alternate left and right, the line crosses the middle (src/site/story.js draws it) */
+.story.live { position: relative; display: grid; grid-template-columns: 28% 1fr 28%; grid-auto-rows: minmax(23svh, auto); gap: 0; width: min(var(--page), calc(100% - 2 * var(--gutter))); margin: var(--s-7) auto 0; padding: var(--s-6) 0 var(--s-8); }
 .story.live article { position: relative; z-index: 1; align-self: center; border-top: 0; padding-top: 0; opacity: 0; transform: translateY(var(--s-4)); transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
 .story.live article:nth-of-type(odd) { grid-column: 1; }
 .story.live article:nth-of-type(even) { grid-column: 3; }

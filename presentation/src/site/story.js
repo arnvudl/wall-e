@@ -24,7 +24,7 @@ export function mountStory(list, { reduced = false } = {}) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     // y of each title: offsets are layout positions, not affected by the slide-in transform
     nodes = nodesFor(W, steps.map((s) => { const h = s.querySelector('h3'); return s.offsetTop + h.offsetTop + h.offsetHeight / 2; }));
-    const d = snakePath(nodes, H); track.setAttribute('d', d); route.setAttribute('d', d);
+    const d = snakePath(nodes); track.setAttribute('d', d); route.setAttribute('d', d);
     total = route.getTotalLength(); route.style.strokeDasharray = String(total);
     nodeLen = nodes.map(([, y]) => lengthAtY((l) => route.getPointAtLength(l), total, y));
     nodes.forEach(([x, y], i) => { dots[i].setAttribute('cx', String(x)); dots[i].setAttribute('cy', String(y)); });
@@ -37,7 +37,7 @@ export function mountStory(list, { reduced = false } = {}) {
     });
   }
   // the tip of the line stays on a horizontal line at 60 % of the screen height: it is where the visitor is looking
-  const target = () => { const y = innerHeight * 0.6 - list.getBoundingClientRect().top; return y <= 0 ? 0 : y >= H ? total : lengthAtY((l) => route.getPointAtLength(l), total, y); };
+  const target = () => { const y = innerHeight * 0.6 - list.getBoundingClientRect().top; return y <= 0 ? 0 : y >= nodes[nodes.length - 1][1] ? total : lengthAtY((l) => route.getPointAtLength(l), total, y); };
 
   layout();
   const onResize = () => { layout(); state.len = reduced ? total : target(); render(); };

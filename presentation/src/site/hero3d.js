@@ -61,7 +61,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   if (hdr) { hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pmrem.fromEquirectangular(hdr).texture; hdr.dispose(); }
   else { scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.75; }                 // fallback: studio built in code
   pmrem.dispose();
-  const key = new THREE.DirectionalLight(0xfff4e6, 2.6); key.position.set(0.5, 1.1, 0.7); key.castShadow = true;
+  const key = new THREE.DirectionalLight(0xfff4e6, 2.6); const KEY0 = 2.6; key.position.set(0.5, 1.1, 0.7); key.castShadow = true;
   Object.assign(key.shadow.camera, { left: -0.5, right: 0.5, top: 0.5, bottom: -0.5, near: 0.2, far: 3 }); key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.004;
   const rim = new THREE.DirectionalLight(SALMON, 1.6); rim.position.set(-0.6, 0.5, -0.9);
   scene.add(key, key.target, rim);
@@ -72,20 +72,19 @@ export async function mountHero(section, { reduced = false } = {}) {
   const M = {
     whiteArm: std(WHITE, 0.6), darkArm: std(DARK, 0.5), whiteHead: std(WHITE, 0.6), darkHead: std(DARK, 0.5), black: std(BLACK, 0.45, { clearcoat: 0.2, clearcoatRoughness: 0.5 }),
     wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff }),
-    table: std(0x625d54, 0.88), leg: std(0x16336f, 0.55), matEdge: std(0x0e2e26, 0.8), card: std(0xb9ada0, 0.92), cardIn: std(0x6f665d, 0.95),
-    metal: new THREE.MeshStandardMaterial({ color: 0x7b8087, roughness: 0.32, metalness: 0.9 }), clampRed: std(0xc2121a, 0.4),
-    camBody: std(0x131316, 0.5), camLens: std(0x050506, 0.15, { clearcoat: 1 }),
+    table: std(0x47433c, 0.9), leg: std(0x0c1630, 0.8), matEdge: std(0x0e2e26, 0.8), card: std(0xb9ada0, 0.92), cardIn: std(0x6f665d, 0.95),
+    metal: new THREE.MeshStandardMaterial({ color: 0x7b8087, roughness: 0.32, metalness: 0.9 }),
     marks: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff, alphaTest: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     star: std(GREEN, 0.5), circle: std(0xff8c14, 0.5), hexagon: std(0xffe23c, 0.5), triangle: std(0xd7232d, 0.5), ring: new THREE.MeshBasicMaterial({ color: SALMON, transparent: true }),
     shadow: new THREE.ShadowMaterial({ opacity: 0.5 }),
   };
   // the light of the scan, the boxes round the pieces, the measure and the exchange square: set at each frame from the step they belong to
   const glow = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, ...extra });
-  const FX = { beamFill: glow(SALMON), beamLine: new THREE.LineBasicMaterial({ color: SALMON, transparent: true, opacity: 0, depthWrite: false }), scan: glow(0xfff0e6), boxCold: glow(0xbfc7cf), boxStar: glow(0xbfc7cf),
+  const FX = { scan: glow(0xfff0e6), boxCold: glow(0xbfc7cf), boxStar: glow(0xbfc7cf),
     measure: glow(0x74e3ac), exchange: glow(SALMON) };
   const COLD = new THREE.Color(0xbfc7cf); const HOT = new THREE.Color(SALMON);
   const headMats = [[M.whiteHead, M.whiteHead.color.clone()], [M.darkHead, M.darkHead.color.clone()], [M.black, M.black.color.clone()]];   // dimmed in the half dark
-  const fading = [M.metal, M.clampRed, M.whiteArm, M.darkArm, M.wire, M.matt, M.marks, M.star, M.circle, M.hexagon, M.triangle, M.ring, M.shadow, M.table, M.leg, M.matEdge, M.card, M.cardIn, M.camBody, M.camLens];
+  const fading = [M.metal, M.whiteArm, M.darkArm, M.wire, M.matt, M.marks, M.star, M.circle, M.hexagon, M.triangle, M.ring, M.shadow, M.table, M.leg, M.matEdge, M.card, M.cardIn];
   const baseOpacity = new Map([[M.shadow, 0.5]]);
 
   // --- the arm
@@ -94,7 +93,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   const [armGltf, gripGltf, matTex, marksTex] = await Promise.all([load.loadAsync(String(new URL('so101.glb', document.baseURI))), load.loadAsync(String(new URL('pince-v90.glb', document.baseURI))),
     texLoad.loadAsync(String(new URL('cell/tapis.png', document.baseURI))), texLoad.loadAsync(String(new URL('cell/tapis-marques.png', document.baseURI)))]);
   for (const t of [matTex, marksTex]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }
-  M.matt.map = matTex; M.marks.map = marksTex;
+  M.matt.map = matTex; M.marks.map = marksTex; M.matt.color.set(0xa4a8a6); M.marks.color.set(0xb4b4b2);   // the mat is a little darker: the steps play in the half dark
   const urdf = armGltf.scene.getObjectByName('so101_urdf');
   const holder = new THREE.Group(); holder.rotation.x = -Math.PI / 2; holder.add(urdf);          // URDF z up -> scene y up
   const world = new THREE.Group(); scene.add(world); world.add(holder);
@@ -149,29 +148,25 @@ export async function mountHero(section, { reduced = false } = {}) {
     const fl = flap((x0 + x1) / 2, y0 - 0.014, x1 - x0, 0.03); fl.rotation.x = -0.9; fl.position.y = h - 0.004; binG.add(fl);   // a folded flap on the front, as on the real box
     const fr = flap(x1 + 0.012, (y0 + y1) / 2, 0.026, y1 - y0); fr.rotation.z = -0.8; fr.position.y = h - 0.002; binG.add(fr); }
   const [ox, oy] = twinToArm([0, 0]); mat.position.set(ox, 0, -oy); mat.rotation.y = -TWIN_BASE.yaw; world.add(mat);       // twin frame -> arm frame
-  // three cameras. Their place (x, y) is the real one (calibration/twin/cameras.json); the height is lowered so that all three fit in the picture (schematic)
+  // three cameras, shown only by a small lens light and by their beams (no body, no stand). Their place (x, y) is the real one (calibration/twin/cameras.json); the height is lowered so that all three fit in the picture (schematic)
   const tp = (x, y, z) => new THREE.Vector3(x, z, -y);
   const PICK = [(cell.zones.pick.x[0] + cell.zones.pick.x[1]) / 2, (cell.zones.pick.y[0] + cell.zones.pick.y[1]) / 2];
-  const camsG = [[0.17, -0.184, 0.5, 0.2], [0.085, -0.45, 0.2, 0], [-0.125, -0.315, 0.19, 0]].map(([x, y, z, rod]) => {
+  const CAMS = [[0.17, -0.184, 0.5], [0.085, -0.45, 0.2], [-0.125, -0.315, 0.19]];
+  const camsG = CAMS.map(([x, y, z]) => {
     const g = new THREE.Group(); g.position.copy(tp(x, y, 0)); mat.add(g);
-    const head = new THREE.Group(); head.position.set(0, z, 0); head.scale.setScalar(0.7); g.add(head);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.034, 0.034), M.camBody); body.castShadow = true; head.add(body);
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.014, 20), M.camLens); lens.rotation.x = Math.PI / 2; lens.position.z = 0.022; head.add(lens);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 8), M.camBody);
-    if (z > 0.4) { pole.scale.y = rod; pole.position.y = z + rod / 2; } else { pole.scale.y = z; pole.position.y = z / 2; }   // hangs from above, or stands on its stem
-    pole.castShadow = true; g.add(pole);
-    head.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(tp(PICK[0], PICK[1], 0), tp(x, y, z), new THREE.Vector3(0, 1, 0)));          // +z towards the pick zone
-    g.userData = { head: tp(x, y, z) }; return g;
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 16, 12), glow(SALMON)); lens.position.set(0, z, 0); lens.userData.lens = true; g.add(lens);
+    g.userData = { head: tp(x, y, z), lens }; return g;
   });
   // the scan: the field of each camera on the pick zone, a line that sweeps over the zone, then a box round each piece
   const [pz, py0, py1] = [cell.zones.pick, cell.zones.pick.y[0], cell.zones.pick.y[1]];
   const fxMat = new THREE.Group(); mat.add(fxMat);
   const corners = [tp(pz.x[0], py0, 0.003), tp(pz.x[1], py0, 0.003), tp(pz.x[1], py1, 0.003), tp(pz.x[0], py1, 0.003)];
-  camsG.forEach((g) => {
+  camsG.forEach((g) => {                                                                       // each camera has its own beam, lit once the camera is in place
+    g.userData.line = new THREE.LineBasicMaterial({ color: SALMON, transparent: true, opacity: 0, depthWrite: false }); g.userData.fill = glow(SALMON);
     const pts = []; corners.forEach((c, i) => { pts.push(g.userData.head, c, c, corners[(i + 1) % 4]); });
-    fxMat.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), FX.beamLine));
+    fxMat.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), g.userData.line));
     const tri = []; corners.forEach((c, i) => { tri.push(g.userData.head, c, corners[(i + 1) % 4]); });
-    fxMat.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(tri), FX.beamFill));
+    fxMat.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(tri), g.userData.fill));
   });
   const scanBar = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0016, py1 - py0), FX.scan); scanBar.position.copy(tp(pz.x[0], (py0 + py1) / 2, 0.0045)); fxMat.add(scanBar);
   const outline = (parent, w, d, t, material) => {                                            // four thin bars: a square line that is visible at any size
@@ -195,13 +190,13 @@ export async function mountHero(section, { reduced = false } = {}) {
   const measureG = new THREE.Group(); measureG.position.copy(starAt(ZONES.exchange)).setY(MAT_TOP + 0.012); fx.add(measureG);               // a gauge across the star: its width is measured
   { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.0318, 0.0014, 0.0032), FX.measure); measureG.add(bar);
     for (const sx of [-1, 1]) { const tick = new THREE.Mesh(new THREE.BoxGeometry(0.0032, 0.0014, 0.014), FX.measure); tick.position.x = sx * 0.0159; measureG.add(tick); } }
-  // the quick clamp that holds the base on the table: grey steel, a red knob as on the photos; stylised, its place is estimated
+  // the quick clamp that holds the base on the table: grey steel; stylised, its place is estimated
   { const c = new THREE.Group(); const part = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; c.add(o); return o; };
     part(new THREE.BoxGeometry(0.009, 0.07, 0.016), M.metal, -0.026, 0.035, 0);                         // the post, against the edge of the foot
     part(new THREE.BoxGeometry(0.052, 0.008, 0.016), M.metal, -0.004, 0.066, 0);                        // the arm over the foot
     part(new THREE.CylinderGeometry(0.0036, 0.0036, 0.024, 14), M.metal, 0.014, 0.05, 0);              // the screw
     part(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 20), M.metal, 0.014, 0.036, 0);             // its pad on the foot
-    part(new THREE.SphereGeometry(0.0088, 20, 14), M.clampRed, 0.014, 0.077, 0);                         // the red knob
+    part(new THREE.SphereGeometry(0.0088, 20, 14), M.metal, 0.014, 0.077, 0);                           // the knob, steel too
     c.position.set(-0.03, 0, 0.062); world.add(c); }
 
   // --- wires: red, along the arm, rebuilt from the joint positions at each frame
@@ -272,7 +267,10 @@ export async function mountHero(section, { reduced = false } = {}) {
     setFade(st.arm); updateWires();
     // the scan, the boxes, the measure and the exchange square belong to their step
     const a = st.arm;
-    FX.beamFill.opacity = 0.055 * S.beams * a; FX.beamLine.opacity = 0.55 * S.beams * a; FX.scan.opacity = 0.95 * S.beams * a; scanBar.visible = S.beams > 0.01;
+    camsG.forEach((g, i) => { const k = S.cams[i]; g.userData.line.opacity = Math.min(1, 0.22 * k + 0.5 * S.beams) * k * a; g.userData.fill.opacity = (0.018 * k + 0.06 * S.beams) * k * a; g.userData.lens.material.opacity = k * a; });
+    FX.scan.opacity = 0.95 * S.beams * a; scanBar.visible = S.beams > 0.01;
+    const dimScene = smooth(0.03, 0.08, p) * (1 - smooth(0.8, 0.88, p));                                     // the steps play in the half dark; the head is lit again at the end
+    scene.environmentIntensity = 0.9 - 0.42 * dimScene; key.intensity = KEY0 * (1 - 0.38 * dimScene);
     scanBar.position.x = lerp(pz.x[0], pz.x[1], S.sweep);
     FX.boxCold.opacity = 0.85 * S.boxes * a * (1 - 0.6 * S.choose); FX.boxStar.opacity = 0.95 * S.boxes * a; FX.boxStar.color.lerpColors(COLD, HOT, S.choose);
     boxes.forEach((b, i) => { b.visible = S.boxes > 0.01 && (i < 3 ? S.pieces[i] > 0.9 : S.pieces[3] > 0.9); });

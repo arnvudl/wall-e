@@ -9,11 +9,11 @@ describe('S geometry', () => {
   it('alternates left and right, and each node sits on the outer side of the middle', () => {
     nodes.forEach(([x], i) => expect(x).toBe(2400 * NODE_X[i % 2]));
     expect(nodes[0][0]).toBeLessThan(1200); expect(nodes[1][0]).toBeGreaterThan(1200);
-    expect(NODE_X[1] - NODE_X[0]).toBeGreaterThan(0.4);                // the S crosses the middle of the screen: no empty centre
+    expect(NODE_X[1] - NODE_X[0]).toBeGreaterThan(0.35);                // the S crosses the middle of the screen: no empty centre
   });
-  it('is one path, from the top to the bottom, through every node', () => {
-    const d = snakePath(nodes, 3100);
-    expect(d.startsWith('M 672 0')).toBe(true); expect(d.endsWith('L 1728 3100')).toBe(true);
+  it('is one path, from the top to the last node, through every node', () => {
+    const d = snakePath(nodes);
+    expect(d.startsWith('M 744 0')).toBe(true); expect(d.endsWith('1656 2800')).toBe(true);               // ends on the last node, not further down
     expect((d.match(/ C /g) ?? []).length).toBe(5);
     for (const [x, y] of nodes) expect(d).toContain(`${x.toFixed(1).replace(/\.0$/, '')} ${y}`);
   });
