@@ -524,8 +524,24 @@ def solve(target, pan):                                # lift and elbow reaching
             if best is None or d < best[0]: best = (d, lift, elb)
     return best
 
+# FILM=1 (with MOVE=<n> frames): the scroll-driven film of the site. The camera starts on the still picture, travels slowly round the cell (left of the SO-101,
+# then along the front of the table) and ends facing the exchange zone, between the two robots, while the SO-101 picks the star and hands it over.
+# Output: PNG (FILM_PNG=1) so that tools/make-film.py encodes the frames; the camera is a Catmull-Rom curve through these poses (position, target, focal length).
+FILM_KEYS = [((0.62, -2.47, 1.04), (0.62, -0.05, -0.15), 29), ((0.20, -1.95, 0.92), (0.30, -0.10, -0.05), 31),
+             ((0.62, -1.45, 0.62), (0.50, -0.12, 0.02), 35), ((0.74, -1.40, 0.50), (0.50, -0.10, 0.17), 32)]
+def film_camera(k):
+    u = k * k * k * (k * (k * 6 - 15) + 10)                # smootherstep: leaves and arrives slowly
+    P = FILM_KEYS; segs = len(P) - 1; f = min(u * segs, segs - 1e-6); a = int(f); t = f - a
+    def cr(vals):
+        p0, p1, p2, p3 = [Vector(vals[j]) for j in (max(a - 1, 0), a, a + 1, min(a + 2, segs))]
+        return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
+    pos = cr([q[0] for q in P]); tgt = cr([q[1] for q in P]); lens = cr([(q[2], 0, 0) for q in P])[0]
+    cam.location = pos; cam_d.lens = lens; focus.location = tgt
+    cam.rotation_euler = (tgt - pos).to_track_quat('-Z', 'Y').to_euler()
+
 if ENV('MOVE'):                                        # draft: the SO-101 picks the star and carries it to the exchange zone
     n = int(ENV('MOVE')); scn.render.image_settings.file_format = 'WEBP'; scn.render.image_settings.quality = int(ENV('WEBP', '60'))
+    if ENV('FILM_PNG'): scn.render.image_settings.file_format = 'PNG'
     star = next(o for o in bpy.data.objects if o.name == 'star')
     base_xy = Vector((base['x_m'], base['y_m'], 0)); az = lambda v: math.atan2(v[1] - base_xy.y, v[0] - base_xy.x)
     set_pose(0.8655, -0.0927, 0.5567, 0.8364); t_star = tip(); d_pan = float(ENV('PAN_SIGN', '1'))
@@ -538,7 +554,20 @@ if ENV('MOVE'):                                        # draft: the SO-101 picks
     keys = [(0, rest), (0.22, wp(star.location.x, star.location.y, 0.10, pan_s)), (0.36, wp(star.location.x, star.location.y, 0.018, pan_s)),
             (0.44, wp(star.location.x, star.location.y, 0.018, pan_s)), (0.56, wp(star.location.x, star.location.y, 0.11, pan_s)),
             (0.80, wp(exch.x, exch.y, 0.11, pan_e, True))]
-    keys += [(0.92, wp(exch.x, exch.y, 0.05, keys[-1][1][0], True)), (1.0, wp(exch.x, exch.y, 0.05, keys[-1][1][0], True))]
+    if ENV('FREE'):                                    # the exchange is out of reach with the tool kept vertical: free wrist (tool tilted forward), the pan found above
+        def wp_free(x, y, z, pan):
+            best = None
+            for li in range(-24, 12):
+                for ei in range(-8, 36):
+                    for wi in range(-20, 26):
+                        lift, elb, wr = li / 10 * 0.5 * 1.0, ei / 10 * 0.5, wi / 10 * 0.5
+                        set_pose(pan, lift, elb, wr); d = (tip() - Vector((x, y, z))).length
+                        if best is None or d < best[0]: best = (d, lift, elb, wr)
+            print('wp_free', round(x, 3), round(y, 3), z, 'err', round(best[0], 4)); return (pan, best[1], best[2], best[3])
+        keys = keys[:-1] + [(0.80, wp_free(exch.x, exch.y, 0.11, keys[-1][1][0]))]
+        keys += [(0.92, wp_free(exch.x, exch.y, 0.05, keys[-1][1][0])), (1.0, keys[-1][1])]
+    else:
+        keys += [(0.92, wp(exch.x, exch.y, 0.05, keys[-1][1][0], True)), (1.0, wp(exch.x, exch.y, 0.05, keys[-1][1][0], True))]
     ease = lambda u: u * u * (3 - 2 * u)
     t0 = time.time(); star_home = star.location.copy()
     for i in range(n):
@@ -551,8 +580,10 @@ if ENV('MOVE'):                                        # draft: the SO-101 picks
         else: star.location = star_home
         ring.hide_render = k >= 0.40; go.hide_render = k >= 0.40
         build_wires()
-        cam.location = tuple(Vector(json.loads(ENV('CAM', '[0.62, -2.47, 1.04]'))) + Vector((0.10 * k, 0.10 * k, -0.04 * k)))
-        scn.render.filepath = '%s-%03d.webp' % (OUT, i); bpy.ops.render.render(write_still=True)
+        if ENV('FILM'): film_camera(k)
+        else: cam.location = tuple(Vector(json.loads(ENV('CAM', '[0.62, -2.47, 1.04]'))) + Vector((0.10 * k, 0.10 * k, -0.04 * k)))
+        if i < int(ENV('FRAME_FROM', '0')) or i > int(ENV('FRAME_TO', str(n))): continue
+        scn.render.filepath = '%s-%03d.%s' % (OUT, i, 'png' if ENV('FILM_PNG') else 'webp'); bpy.ops.render.render(write_still=True)
     print('MOVE_SECONDS', round(time.time() - t0, 1), 'frames', n)
     sys.exit(0)
 

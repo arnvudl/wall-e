@@ -23,6 +23,7 @@ export function mountScroll() {
 
   // slight parallax on the image of the cell: the picture moves a little slower than the page
   document.querySelectorAll('.clip .render').forEach((img) => {
+    if (img.closest('[data-film]')) return;                                    // the film of the cell has its own scroll (film.js)
     gsap.fromTo(img, { yPercent: -4, scale: 1.1 }, {
       yPercent: 4, scale: 1.1, ease: 'none',
       scrollTrigger: { trigger: img.closest('.clip'), start: 'top bottom', end: 'bottom top', scrub: 0.6 },

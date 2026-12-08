@@ -33,6 +33,10 @@ if (story) {
 }
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
+// the Blender film of the cell, played by the scroll (src/site/film.js); the still picture stays as the fallback
+const filmEl = document.querySelector('[data-film]');
+if (filmEl) import('./film.js').then(({ mountFilm }) => mountFilm(filmEl)).catch((error) => console.error(error));
+
 // scroll animations (GSAP ScrollTrigger), loaded once; with reduced motion nothing moves and everything is visible at once
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('.rv').forEach((el) => el.classList.add('in'));
 else import('./scroll.js').then(({ mountScroll }) => mountScroll());
