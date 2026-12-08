@@ -301,7 +301,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   const fh = forward(HEAD_POSE); const headMid = [(fh.tip[0] + fh.wrist[0]) / 2, (fh.tip[1] + fh.wrist[1]) / 2, (fh.tip[2] + fh.wrist[2]) / 2];
   const wa3 = (u) => toWorld(u).toArray();
   const ROMO_VIEW = { pos: [1.75, 0.45, floorZ + 1.0], target: [0.1, 0.34, floorZ - 0.1], fov: 38 };                    // same view as the Blender picture of the cell (tools/render-cell.py)
-  const SHIFT = -0.13;                                                                     // metres along the arm's x: moves the whole picture to the right on screen
+  const SHIFT = -0.16;                                                                     // metres along the arm's x: moves the whole picture to the right on screen
   const camKeys = [
     { p: 0, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
     { p: 0.05, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },

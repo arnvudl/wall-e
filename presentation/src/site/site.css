@@ -253,7 +253,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .robot .fallback { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .robot.no-webgl .fallback { display: block; }
 /* a soft dark veil behind the text column (bottom left), so the captions stay readable over the white of the arm and the black and white markers */
-.robot-stage::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse 62% 78% at 0% 100%, rgb(8 9 10 / 0.84), rgb(8 9 10 / 0.58) 42%, rgb(8 9 10 / 0) 100%); }
+.robot-stage::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse 60% 56% at 0% 100%, rgb(8 9 10 / 0.9), rgb(8 9 10 / 0.86) 62%, rgb(8 9 10 / 0) 100%), radial-gradient(ellipse 70% 85% at 0% 100%, rgb(8 9 10 / 0.88), rgb(8 9 10 / 0.66) 45%, rgb(8 9 10 / 0) 100%); }
 .robot-caps, .robot-tags, .robot .hint { z-index: 2; }
 .robot-caps { position: absolute; left: max(var(--gutter), calc((100% - var(--page)) / 2)); bottom: clamp(3rem, 12vh, 8rem); width: min(32rem, 38%); pointer-events: none; }
 .robot-caps [data-cap] { position: absolute; left: 0; bottom: 0; width: 100%; opacity: 0; visibility: hidden; will-change: opacity, transform; text-shadow: 0 0 1.2rem var(--ink-0), 0 0 0.4rem var(--ink-0); }
