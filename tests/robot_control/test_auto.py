@@ -527,11 +527,12 @@ def test_every_try_is_written_to_the_journal_of_tries_with_its_attempt_number(tm
 def test_reset_stats_preserves_history_attempts_and_destination(tmp_path, monkeypatch):
     loop, runner, state = controller(tmp_path, monkeypatch, [])
     loop.delivered, loop.trashed, loop.failed, loop.case_index = 4, 2, 3, 5
+    loop.unconfirmed = 2
     loop.attempts.failed((.1, -.1))
     state.log('historique conservé')
     state.request_stats_reset()
     loop.turn()
-    assert (loop.delivered, loop.trashed, loop.failed) == (0, 0, 0)
+    assert (loop.delivered, loop.trashed, loop.failed, loop.unconfirmed) == (0, 0, 0, 0)
     assert loop.case_index == 5 and loop.attempts.count((.1, -.1)) == 1
     assert any('historique conservé' in line for line in state.data['log'])
     loop.delivered = 1

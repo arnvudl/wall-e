@@ -128,7 +128,7 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None, observation
         def do_POST(self):
             if not self._local():
                 return self._json(403, {'error': 'Commande locale uniquement.'})
-            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/reset-stats', '/validate-piece', '/romo'):
+            if self.path not in ('/control', '/settings', '/request', '/record', '/off', '/save-settings', '/clear-log', '/reset-stats', '/validate-piece', '/demo', '/romo'):
                 return self._json(404, {'error': 'Commande inconnue.'})
             try:
                 length = int(self.headers.get('Content-Length') or 0)
@@ -142,9 +142,16 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None, observation
                         return self._json(404, {'error': 'Romo n’est pas disponible dans cette page.'})
                     done, why = romo.command(body)
                     return self._json(200 if done else 409, {**romo.status(), **({} if done else {'error': why})})
-                asked = {'/request': 'shape', '/off': 'off', '/control': 'run' if body.get('run') is True else ''}.get(self.path)
+                asked = {'/demo': 'run', '/request': 'shape', '/off': 'off', '/control': 'run' if body.get('run') is True else ''}.get(self.path)
                 if asked and romo is not None and not motion_allowed(asked, romo.on):
                     return self._json(409, {'error': 'Romo est activé : éteignez-le (ligne Romo) pour bouger le bras.'})
+                if self.path == '/demo':
+                    seconds = body.get('seconds')
+                    if set(body) != {'seconds'} or type(seconds) is not int or seconds not in (0, 120, 300):
+                        raise ValueError('Démo : choisissez 2 minutes, 5 minutes ou en continu.')
+                    with control_lock:
+                        write_json(folder / 'control.json', {'run': True, 'demo': {'id':uuid.uuid4().hex, 'seconds':seconds}})
+                    return self._json(200, {})
                 if self.path == '/control':
                     if set(body) != {'run'} or type(body['run']) is not bool:
                         raise ValueError('Marche ou Arrêter doit être explicite.')

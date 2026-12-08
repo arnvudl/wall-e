@@ -520,7 +520,7 @@ Ce dernier réutilise la seconde acquisition fraîche, les seuils de cohérence 
 Les sept images de chaque lot et les contraintes de forme/angle restent inchangées. Un refus est journalisé,
 puis le prochain essai commence au moins deux secondes après la fin du précédent. Aucun clic en mode automatique.
 `_sent`, la phase du dialogue et la demande empêchent une répétition ; la correction explicite de Romo autorise
-une nouvelle mesure. Le compteur de déposes est incrémenté après notification réussie, une seule fois.
+une nouvelle mesure. Le compteur de déposes est incrémenté après trajet réussi, une seule fois ; la notification ne le réincrémente pas.
 Les échecs de prise, erreurs matérielles et ruptures de liaison restent distincts des refus temporaires de vision.
 Validation : tests de temps simulé, contrôleur complet et TCP local ; aucune validation matérielle par l'agent.
 
@@ -578,3 +578,334 @@ et ne force ni portée, ni nombre d’essais, ni réservation Romo. Ces exemples
 aucun apprentissage en ligne ou entraînement SmolVLA n’est ajouté. Tests sans matériel seulement.
 
 La validation de la prise est également portée au contrôle de sa dépose hors Romo : la conformité manuelle dispense seulement de rejuger le même verdict, jamais de retrouver une unique pièce de la bonne forme dans la case. L’événement conserve `operator_validated`.
+
+### Compteurs de prise et de confirmation (7 décembre)
+
+Quand le runner réussit mais `_report_delivery` refuse la confirmation hors attente Romo, `AutoController` incrémente `unconfirmed`, sans incrémenter `failed`. L’interface affiche « prises ratées » et une indication séparée des déposes à vérifier. `delivered` compte les trajets conformes terminés, avant toute confirmation caméra ; une mesure refusée hors Romo ne coupe pas le tri. Aucune mesure, coordonnée ou confirmation Romo n’est inventée. Les quatre compteurs sont réinitialisés ensemble. Régression testée sur une dépose exécutée mais non reconnue par la caméra.
+
+
+### Démonstration locale chronométrée (7 décembre)
+
+`POST /demo` enregistre dans `control.json` une commande identifiée avec `seconds` égal à 0, 120 ou 300 uniquement.
+Le point d’entrée est soumis au même refus de mouvement quand Romo est actif. `_demo_mode` démarre une échéance
+monotone à la première observation de la commande et la vérifie entre essais bloquants ; le trajet en cours finit
+avant tout arrêt chronométré. Une commande Pause, mode normal ou OFF remplace la commande et annule la démo.
+Les quatre formes reconnues sont prises indépendamment de leur verdict de conformité, sur une copie de la détection.
+La démo conserve les réglages et verdicts Auto : les conformes vont à leur case de forme habituelle,
+les non-conformes à la poubelle. Elle attend si la case visée est occupée, sans changer de destination.
+La limite de tentatives reste active. Une reprise ambiguë revient à une observation fraîche.
+La démo ne communique pas avec Romo.
+
+Après un trajet réussi, l’événement de dépose est `demo_executed` et non une mesure confirmée : aucune mesure de
+coordonnées ni confirmation de qualité n’est prétendue. Le compteur « déposées » compte dans ce mode les trajets
+exécutés ; le journal des essais garde `demo=true` et le verdict automatique initial. Aucun label d’opérateur ou
+apprentissage en ligne n’est créé. Interface : durée, démarrage, arrêt et temps restant ; arrêt effectif après la
+pièce en cours. Validation sans matériel : échéance, attente sans pièce, cases libres, limite d’essais et refus Romo.
+
+### Comparaison DJI en condition de dépose (7 décembre)
+
+Option `so101 auto --compare-dji CONFIG`, jamais activée implicitement. Le processus conserve les trois
+caméras et les entrées SmolVLA, remplace uniquement l’étape de contrôle après dépose conforme par une
+comparaison indépendante, puis force la pause. `run_session` n’instancie aucun lien Romo dans ce mode.
+Les acquisitions dessus/DJI démarrent en parallèle après 1 s de repos mesuré ; la DJI est ouverte par son
+nom DirectShow dans un sous-processus limité à 15 s pour qu’un blocage du pilote ne bloque pas la session.
+Les sept images et les règles de validation sont celles de `camera_pose`, sans relâcher les exigences
+quand une caméra refuse. Chaque caméra a sa propre référence vide et ses propres paramètres optiques.
+
+La préparation DJI est expérimentale : quatre ArUco du tapis (géométrie déjà connue), hauteur verticale
+63 cm fournie par Tim, ajustement focale/distorsion radiale/pose. La hauteur du dessus des pièces à
+13,4 mm est prise en compte par le détecteur existant. Flux USB observé : 1920 × 1088 avec portrait utile
+608 × 1080 ; retrait des seules bandes noires, aucun agrandissement artificiel. Erreur de reprojection
+sur la nouvelle référence : environ 0,53 px. Le centre principal est supposé au milieu du cadrage utile ;
+ce modèle n’est pas une calibration métrologique indépendante sur mire, et les côtés visibles d’une pièce
+peuvent encore biaiser le contour. Aucune calibration existante n’est remplacée.
+
+Le bilan compte chaque dépose testée une fois : reconnaissance correcte sur 7 images, mesure complète,
+paires comparables, médiane/max de l’écart XY et nombre de paires à moins de 3 mm et 5°. Les angles sont
+comparés selon leur symétrie (étoile 72°, hexagone 60°, triangle 360° ; cercle sans angle). Les refus sont
+conservés, pas remplacés par des coordonnées théoriques. Les images et le journal JSONL hors Git permettent
+une reprise hors matériel. Les déposes où une seule caméra réussit restent dans le dénominateur mais ne
+permettent pas de conclure sur l’erreur de coordonnées. `accuracy_validated=false` reste explicite.
+
+Premiers tests caméra seule : le simple seuil rouge était stable mais le détecteur complet DJI refuse le
+triangle (double objet sur un lot, confusion cercle sur un autre ; ce dernier ne reconnaît correctement
+la forme que sur 1/7 images). Le mode comparatif sert justement à mesurer cette limite. Pas de promesse
+de 100 % ni de précision absolue à ce stade. Le test complet avec prise/dépose et positions connues reste
+à effectuer par les opérateurs. Sources : modules et commandes listés dans le [processus 5](architecture/05-deposer-verifier.md).
+
+
+Correction de synchronisation du comparatif : le signal de fin du trajet précède d’un tour de contrôle
+la mise à jour du repos mesuré. Le comparatif attend désormais jusqu’à 5 s pour obtenir 1 s de repos
+continu avant l’acquisition. Un délai dépassé conserve l’événement avec `attempted=false` et augmente
+`not_acquired`, sans augmenter le nombre `camera_attempts` utilisé comme dénominateur des succès caméra.
+Les vrais refus de détection/orientation restent des échecs de mesure. Le contrôleur ne commande aucun
+mouvement supplémentaire pour atteindre ce repos. Correction vérifiée sans matériel ; nouveau cycle réel à tester.
+
+### DJI rapprochée, repère fixe sur carré (7 décembre)
+
+Tim a placé la DJI à 26 cm, sans gêner le bras de Pierre. Le triangle passe d’environ 20 × 24 à
+56 × 76 pixels dans le portrait utile ; un seul ArUco (ID 1) reste visible. Variante expérimentale
+`--fixed-square --square-mm 100 100` de `scripts/dji_compare.py prepare` : le carré mesuré fournit
+quatre coins métriques, et le marqueur de 48 mm contraint la focale et la distorsion. Une homographie
+sur le marqueur ne sert qu’à trouver et ordonner le carré. Les lignes du bord intérieur sont ajustées
+robustement (Huber), puis intersectées ; les coins bruts variaient jusqu’à 10 px avec les reflets.
+La position et l’orientation du marqueur par rapport au carré sont ajustées, au lieu de contraindre
+le ruban à une ancienne position de marqueur approximative. La hauteur verticale de 26 cm lève une
+ambiguïté d’échelle du modèle perspective ; les projections utilisent la hauteur de pièce existante.
+
+La pose est ensuite fixe : garde sur les coins ArUco (3 px maximum), les coins ajustés du carré
+(4 px maximum) et la résolution de transport. Une origine Romo modifiée exige une nouvelle préparation.
+Un marqueur ou un bord masqué fait refuser le lot. Cette variante ne modifie pas `camera_pose` ni
+le parcours normal d’envoi à Pierre. Les profils et références de la DJI à 63 cm sont conservés.
+
+La nouvelle référence à 26 cm, confirmée vide, a été analysée ; l’erreur de reprojection du profil
+avec lignes ajustées est environ 0,58 px. Les sept images suivantes passent les gardes du repère,
+mais le détecteur complet retourne jusqu’à trois objets sur un triangle : la face est classée orange,
+les flancs rouges sont raffinés en contours qui se recouvrent. Aucun lot validé ni angle fiable n’est
+annoncé. Le repère fixe est testé géométriquement sans matériel et sur images réelles ; sa précision
+absolue et le cycle robot à cette hauteur restent non validés.
+
+
+### Résolution du découpage de mesure DJI (7 décembre)
+
+Le détecteur d’origine utilise une couleur pour nommer une forme : une face du triangle vue orange
+est donc nommée cercle, et ses flancs rouges raffinés séparément produisent deux triangles. Le nouveau
+chemin réservé au comparatif fixe (`auto/dji_measure.py`, `geometry_topface_v1`) part des composantes
+chromatiquement différentes du fond, sépare déterministement face claire/flanc sombre en Lab, puis
+borne la distance à la couleur médiane de la face. Cette borne corrige l’inclusion de pixels de flancs
+qui déformait la pointe dans la troisième pose. Il ne fusionne pas les composantes pour satisfaire la
+forme demandée. La géométrie dans le plan du dessus de pièce, et non la couleur orange/rouge, nomme
+la forme. Les trois côtés d’un triangle sont ajustés robustement et intersectés ; la pointe est
+choisie selon 31/31/28, avec marge de quantification adaptée aux pixels (0,10 à environ 20 px, plancher
+0,05 à partir de 40 px). Un triangle équilatéral ne reçoit pas de pointe inventée. Le détecteur natif
+et le chemin Romo de production sont conservés.
+
+Le garde sur ArUco reste à 3 px maximum. Les reflets font parfois varier un seul coin de ruban d’un
+peu plus de 4 px sans mouvement du marqueur : le contrôle du carré utilise désormais l’écart médian
+≤ 4 px, avec un plafond individuel de 8 px. Un déplacement cohérent du carré, un déplacement du
+marqueur ou un ruban illisible reste refusé ; aucun recalage silencieux n’est appliqué.
+
+`measure_images` expose séparément une position si les sept images contiennent une seule pièce de la
+bonne forme, à moins de 2 mm d’écart, dans le carré. L’échec de pointe ne supprime plus ces X/Y du
+comparatif ; `ok` reste faux tant que les règles complètes d’orientation ne passent pas. Le bilan
+distingue paires de positions et paires de poses complètes. Ni cette position partielle ni l’angle
+refusé ne sont envoyés à Pierre.
+
+Rejeu avant/après sur les mêmes fichiers : `python scripts/dji_compare.py replay CONFIG DOSSIER_IMAGES...`.
+Trois lots réels du triangle (21 images, trois orientations) passent : environ (73,70,24°),
+(72,73,84°), (75,75,−134°) dans le repère du carré, variations maximales internes ≤ 0,32 mm et 1,7°.
+Un lot frais suivant passe (75,74,−134°), variation 0,09 mm et 0,44°. Ces mesures démontrent une
+stabilité sur ces scènes, pas leur vérité métrique ni angulaire : aucune orientation de référence
+n’a été mesurée au rapporteur. Le gain après cycle automatique et l’accord avec la caméra actuelle
+restent à mesurer ; cercle/hexagone/étoile ne sont vérifiés que sur synthèse. Tests : couleur orange
+sur triangle, flanc rouge, rotations sur 360°, équilatéral ambigu, deux pièces distinctes, autres
+formes et fond vide. Aucun mouvement de bras ni transmission n’a été exécuté pendant cette correction.
+
+
+### Garde ArUco et premier comparatif après cycle (7 décembre)
+
+Le cycle réel prise/dépose a enregistré sept images par caméra. Le maximum de déplacement des coins
+ArUco DJI varie seulement de 3,003 à 3,045 px, affiché « 3,0 px » ; le garde initial `max > 3` refusait
+tout le lot. La médiane est environ 2,6 px et le déplacement est cohérent. Le garde utilise désormais
+médiane ≤ 3 px, maximum ≤ 5 px et résidu autour de la translation médiane ≤ 1,5 px. Un déplacement
+cohérent de 3,5 px est explicitement testé et refusé, ainsi que les grandes déformations. Le contrôle
+du ruban et la caméra figée sont conservés : aucun étalonnage n’est déplacé pour faire coïncider les mesures.
+
+Rejeu strict avec ces gardes : DJI détectée sur 7/7, position locale (67,27 ; 85,18 mm), angle −94°,
+variation 0,12 mm / 0,47°. La caméra actuelle donne (66,57 ; 81,89 mm), angle −91°. Écart signé DJI −
+dessus : (+0,70 ; +3,29 mm), distance 3,364 mm ; écart d’angle 3°. Les coordonnées entières du protocole
+masquent une partie de cet écart (3 mm après arrondi). Le comparatif conserve les positions décimales
+pour son bilan. Cette paire dépasse légèrement la cible XY de 3 mm et ne valide pas encore la précision
+absolue. Pas de compensation à partir d’une seule pose. Acquisition nouvelle après correctif à faire
+par les opérateurs ; le rejeu a conservé l’événement de refus original et écrit un diagnostic séparé.
+
+
+### Bilan quatre formes et correction du cercle (7 décembre)
+
+Session réelle enregistrée : triangle, cercle, hexagone, étoile. Mesures complètes : dessus 1/4,
+DJI 3/4. Triangle et étoile ont des positions valides sur le dessus mais pas d’angle valide ;
+le dessus découpe l’hexagone en deux objets. La DJI refuse le cercle d’abord sur le ruban ;
+le rejeu révèle ensuite une forme ronde classée inconnue sur six images. Le cercle a une solidité
+≈ 0,96 mais un remplissage par cercle englobant de 0,81–0,85 : quelques points saillants du contour
+rendent le critère non robuste.
+
+Corrections réservées au comparatif : `fixed_batch_camera` exige les sept gardes ArUco, trouve le
+ruban sur les sept images puis contrôle la médiane des quatre coins. Les limites numériques du
+ruban sont conservées ; une translation réelle persistante est testée et refusée. Le cercle est
+reconnu après normalisation elliptique de l’analyse de contour (axes de rapport ≤ 1,35), test
+prioritaire de l’hexagone, remplissage fondé sur le rayon au percentile 95 (> 0,85), et coefficient
+de variation radiale < 0,04. Cette normalisation ne transforme ni le centre envoyé au comparatif
+ni l’angle métrique de l’hexagone. Tests spécifiques : ellipse légère, hexagone conservé, cercle
+avec point saillant, reflet isolé sur ruban et déplacement cohérent.
+
+Rejeu strict des mêmes sept images par forme, avec garde et mesure corrigés : DJI 4/4. Poses :
+triangle (66,83,−89°), cercle (73,30,0°), hexagone (22,29,38°), étoile (20,72,56°).
+Écarts XY décimaux DJI − dessus : triangle (+1,35 ; +3,99) mm, distance 4,212 mm ; cercle
+(−0,22 ; +2,17), distance 2,181 mm ; étoile (−0,89 ; +3,76), distance 3,864 mm. Pas de paire
+hexagone et pas de paire angulaire orientée valide dans cette session. Le Y est décalé dans le
+même sens, mais varie selon la pose/forme : pas de compensation automatique déduite de trois paires.
+La précision absolue reste à contrôler avec des positions mesurées ; le 4/4 après ajustement sur
+ces mêmes images est un résultat de rejeu, à confirmer sur de nouvelles acquisitions.
+
+
+### Recalage borné et exploitation complémentaire des caméras (7 décembre)
+
+La série suivante refusait les quatre lots avant reconnaissance : translation ArUco médiane
+3,05 à 3,16 px, déformation seulement 0,29 à 0,38 px, stable pendant chaque lot. Un seuil de rejet
+seul rendait le pipeline sensible aux petites translations. `register_fixed_batch` compense désormais
+la translation observée (médiane des quatre coins sur sept images), par transformation inverse sur
+les images de calcul seulement. Translation maximale 6 px, déformation du marqueur maximale 1 px,
+variation inter-images maximale 0,75 px. Les captures originales, le modèle optique, le repère et
+les trajets restent intacts ; la translation est journalisée. Pour cette vue quasi fixe, la différence
+de parallaxe entre marqueur sur tapis et face de pièce peut encore produire une petite erreur :
+ce recalage n’est pas une garantie métrologique et doit être confirmé sur positions connues.
+
+Une photo du cercle montre qu’il masque le ruban : chercher un trou blanc quadrilatéral complet
+après dépose était une mauvaise condition d’acquisition. Le carré reste utilisé à vide pour
+calibrer et guider, pas pour bloquer la mesure occupée. Les sept lectures du marqueur contrôlent
+le recalage. Sur le vert, les ratios sont calculés par rapport à une médiane du fond (filtre 7 px)
+pour ne pas découper l’étoile avec les lignes jaunes brillantes ; la géométrie conserve la décision
+de forme. Régressions sur étoile à faible contraste et grille, déplacement fort, dérive pendant
+le lot, ruban occupé et absence de modification de la calibration.
+
+Sur les huit lots conservés (deux séries de quatre formes), le rejeu corrigé donne 8/8 DJI.
+Cinq paires XY sont disponibles : distances 2,338 / 0,971 / 2,447 / 0,470 / 2,046 mm. Les propositions
+combinées de test sont 8/8 : cinq positions natives et trois positions DJI en repli ; orientation
+DJI lorsque nécessaire. Ce résultat porte sur des données de développement et ne remplace pas
+une nouvelle campagne indépendante ni un contrôle à la règle/au rapporteur.
+
+`hybrid_proposal` ne moyenne pas les coordonnées. Il exige une position DJI confirmée, choisit la
+position native lorsqu’elle existe et concorde à 3 mm, puis l’angle DJI (ou natif si seul valide).
+Un désaccord angulaire > 5° modulo 60/72° selon la forme bloque la proposition ; triangle modulo
+360°, cercle sans orientation. Le résultat est limité au journal du comparatif, sans connexion
+Romo et sans modification du mode normal de production. Une ROI native guidée par la DJI n’est
+pas implémentée à ce stade : la sélection des mesures existantes évite de relancer inutilement la vision.
+
+### Référence DJI de remise en place
+
+`auto/dji_alignment.py` réutilise ORB/RANSAC et les contours de `vision/camera_alignment.py` sur
+la zone du tapis proche du carré et du marqueur. La référence copiée provient de la photo vide
+exacte de l’étalonnage, et non d’un nouveau cadrage légèrement décalé. Metadata : source, empreinte,
+profil, hauteur, recadrage et réglages à conserver. `dji_compare.py align CONFIG` ouvre la seule
+DJI avec contours magenta/mélange/direct, écarts dx/dy/rotation/échelle et contrôle du repère.
+Vert : ≤ 2 px, ≤ 0,4°, ≤ 1 % et garde métrique valide. Aucune sauvegarde de nouvelle calibration
+n’est proposée par le guide. La référence et un aperçu ont été enregistrés et inspectés ; le
+recalage manuel réel du lendemain reste à vérifier par les opérateurs.
+
+Série réelle du 7 décembre (journal utilisateur 17:17–17:18) : Logitech 6/10 mesures complètes, DJI 8/10, dont triangles 2/4 contre 4/4. Les six paires de positions diffèrent de 0,3 à 2,5 mm ; les trois paires d’angles non circulaires de 1 à 3°. Les deux refus DJI (forme inconnue sur étoile et cercle) ont une mesure Logitech complète. Le secours Logitech couvre ces refus de reconnaissance dans le comparatif, mais ne couvre pas défaut technique, calibration ou objets multiples. La couverture rétrospective est 10/10 ; la nouvelle sélection reste à confirmer en direct. Le comparatif journalise une proposition non envoyée ; le transport réel journalise les coordonnées uniquement après sendall réussi, sans prétendre à un accusé de réception.
+
+
+## DJI Osmo Action 6 — preuve PIA du 7 décembre 2026
+
+### Ce qui est livré et ce qui ne l’est pas
+
+La DJI est une caméra de mesure supplémentaire, montée à 26 cm (objectif/tapis), en portrait,
+USB Webcam `OsmoAction6`. Son ajout ne change pas les trois images de SmolVLA. Les commandes
+exactes de préparation, remise en place et mesure sans bras sont dans
+[le guide des outils](guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).
+La commande `measure CONFIG --shape triangle` acquiert un seul lot de sept images, ne connecte
+ni bras ni TCP et conserve le résultat dans un nouveau dossier ignoré. Une mesure valide sort
+avec le code 0, un refus avec le code 2. Les erreurs de capture restent des refus, pas des coordonnées.
+
+La production Romo utilise toujours **la Logitech du dessus pour X, Y et angle**. Le chemin DJI
+est pour l’instant un comparatif sans TCP, après dépose, et un diagnostic statique caméra seule.
+Le comparatif sélectionne des sources indépendantes : X/Y Logitech si valides, angle DJI si valide,
+sinon angle Logitech valide ; DJI seule si la position Logitech manque. La Logitech complète peut
+servir seule en cas de non-reconnaissance DJI (forme inconnue ou absence), mais ne masque pas un
+problème technique/calibration ou plusieurs objets. Deux positions présentes doivent s’accorder
+à 3 mm et deux angles à 5 degrés selon la symétrie. Rien n’est moyenné pour cacher un désaccord.
+
+### Flux et étalonnage vérifiables
+
+Demande DirectShow : 1920 × 1080, 30 images/s. Résolution effectivement décodée et enregistrée :
+**1920 × 1088**. Recadrage sauvegardé `[656,0,1264,1080]` : **608 × 1080** pixels utiles.
+Le JSON distingue les dimensions attendues du profil des dimensions réellement reçues sur un lot valide.
+Profil local : `robot_control_data/dji-comparison/f8427a683f2947fcbffb25ecf9acd6ce/config.json`.
+SHA-256 du profil au moment de ce relevé :
+`f14cae8532e885e0f0f979aa9b4b528f553dc020dff4867160e92be1ddd43400`.
+
+Ce profil expérimental `fixed_square` contient sa propre focale (437,078 px), distorsion radiale
+(k1 = −0,04048), pose et référence vide. Le carré intérieur de 100 × 100 mm, l’ArUco 1 (48 mm)
+et la hauteur de 26 cm servent à ajuster le modèle. Résidu de reprojection : 0,584 px ; cela ne
+certifie pas l’exactitude physique. Le champ `calibration_validated=false` reste correct.
+Les sept observations du marqueur permettent une translation d’image bornée : maximum 6 px,
+variation inter-images ≤ 0,75 px, déformation ≤ 1 px. Les images originales restent intactes.
+Ce réglage n’utilise pas un décalage choisi à partir de la Logitech. Le carré n’est pas obligé
+d’être entièrement découvert après dépose ; sa géométrie est établie sur la scène vide.
+
+La projection se fait dans le plan du dessus de pièce à Z = 0,0135 m, puis en millimètres du tapis.
+Conversion de la position vers le repère Romo :
+`X_Romo = X_tapis − 438,8` et `Y_Romo = Y_tapis + 172,8`.
+Zéro au point rouge (coin intérieur bas gauche du carré), +X droite, +Y haut sur la vue du dessus.
+Le protocole utilise des millimètres entiers dans [0,100]. Pour l’exemple [63,83,161], X/Y sont
+la position du centre et 161° la direction de la pointe principale, pas les angles articulaires du SO-101.
+Triangle : −180..179° ; étoile : une pointe modulo 72° ; hexagone : un côté modulo 60° ; cercle : 0°.
+
+### Mesure illisible, panne et journal
+
+Sept positions stables et cinq angles cohérents sur sept sont requis (cercle excepté).
+Un angle illisible peut laisser des X/Y valides, mais aucune pose complète n’est inventée.
+En comparatif, l’autre angle valide peut compléter la position ; sinon le refus est conservé,
+le bras reste en pause et rien n’est transmis. En production Logitech, un refus reste en attente
+et déclenche une nouvelle mesure après deux secondes, sans nouvelle prise.
+Une capture DJI bloquée est interrompue au bout de 15 s. Le message indique USB/mode Webcam/aperçus
+à vérifier ; ce défaut technique ne déclenche pas le secours de reconnaissance Logitech.
+La production actuelle Logitech reste indépendante de la connexion DJI.
+
+Exemple réel de la deuxième série, première dépose :
+
+```text
+Comparatif Dessus : X=63 Y=81 mm, angle=163°
+Comparatif DJI : X=63 Y=83 mm, angle=161°
+Pour Pierre — TEST NON ENVOYÉ : X=63 mm, Y=81 mm, angle=161° ; origine=point rouge ; position=dessus, angle=dji.
+```
+
+Exemple de refus :
+
+```text
+DJI sans réponse après 15 s : vérifier USB, mode webcam et autres aperçus caméra. Aucun envoi à Pierre.
+```
+
+En production, un journal `Coordonnées transmises à Pierre` est écrit seulement après l’écriture
+TCP `FORME_PRESENTE,<forme>,<x>,<y>,<angle>@` réussie. Cela atteste l’écriture, pas un accusé
+indépendant de réception de Pierre. Le comparatif dit toujours TEST NON ENVOYÉ.
+
+### Résultats réels et pièces jointes
+
+| Série réelle du 7 décembre | Logitech complète | DJI complète | Proposition combinée |
+|---|---:|---:|---:|
+| Première série, avant secours Logitech | 6/10 | 8/10 | 8/10 en direct ; 10/10 en rejeu après ajout du secours |
+| Deuxième série neuve, après secours | 6/10 | 9/10 | **10/10 en direct** |
+
+La deuxième série contient sept paires XY à 0,1–2,2 mm d’écart et quatre paires d’angles non
+circulaires à 1–2°. Le compteur `paired=5` inclut un cercle dont l’angle n’est pas comparable.
+Cinq tentatives de prise vide figurent aussi au journal : **10/10 est la disponibilité de mesure
+après dépose**, pas une réussite de prise sur chaque tentative. Échantillon limité, poses surtout
+regroupées près des cases habituelles ; pas une couverture exhaustive du carré ni un taux garanti.
+La précision absolue reste à mesurer avec un gabarit et un rapporteur indépendants.
+
+Preuves locales réunies dans `outputs/pia-dji-2026-12-07.zip` : `carre-vide.png` (608 × 1080),
+`triangle-mesure.png` (transport original 1920 × 1088), profil, journal JSON des dix cas,
+manifest des sources et SHA-256, notice. Ces photos/données restent **hors Git**, conformément
+à AGENTS.md ; l’archive est à joindre séparément aux livrables PIA.
+Source de la deuxième série : profil ci-dessus, sous-dossier
+`runs/65163c0c2b8844728be752e9fecacdd7/results.jsonl`.
+Triangle illustré : événement `843b5b6c473b4616b800e028f71899f5` ; DJI mesurée [63,83,161],
+Logitech mesurée [63,81,163], proposition [63,81,161] non envoyée.
+**Aucune photo retrouvée ne possède une pose indépendamment connue.** Cette capture montre une pose
+mesurée, pas une vérité terrain. Le prochain essai statique doit enregistrer aussi les cotes et
+l’orientation au rapporteur pour certifier l’exactitude ; elles ne sont pas déduites des caméras.
+
+### Validation logicielle de ce commit
+
+Les tests de `test_dji_static_measure.py` ont d’abord échoué (commande absente, puis délai non traduit),
+puis passé : persistance du profil/pose, conservation d’un refus et absence de réponse après 15 s.
+Tests ciblés : `python -m pytest -q tests/robot_control/test_dji_static_measure.py tests/robot_control/test_camera_comparison.py`
+(22 tests). L’aide réelle `python scripts/dji_compare.py measure --help` a été exécutée avec succès.
+Suite complète exécutée : `.venv\Scripts\python.exe -m pytest -q`, **1 065 tests réussis,
+9 ignorés**, code de sortie 0. Le rejeu CLI du lot triangle enregistré retrouve [63,83,161],
+avec sept images reconnues et variation interne de 0,087 mm / 0,397° ; ce n’est pas une
+précision absolue. La commande statique a été testée avec acquisition simulée, pas en live.
+Le SHA du commit est fourni avec la livraison ; `git show --stat <SHA>` retrouve les sources.
+Aucun bras ni caméra live n’a été commandé lors de cette préparation de commit ; les séries réelles
+ci-dessus ont été exécutées auparavant par les opérateurs et les images enregistrées ont été inspectées.

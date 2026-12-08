@@ -266,6 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument("--une-fois", action="store_true", help="s'arrêter quand il n'y a plus de pièce à prendre")
     auto_parser.add_argument("--etoiles", action="store_true", help="(inutile : les étoiles sont traitées par défaut)")
     auto_parser.add_argument("--sans-etoiles", action="store_true", help="laisser les étoiles sur le tapis (ancienne phase de test)")
+    auto_parser.add_argument("--compare-dji", default=None, metavar="CONFIG", help="comparatif après dépose, sans Romo, puis pause ; configuration DJI préparée")
     auto_parser.add_argument("--tolerance", type=float, default=None, help="tolérance de taille d'une pièce conforme (défaut 0,20)")
     auto_parser.add_argument("--skip-check", action="store_true")
     auto_parser.add_argument("--yes", action="store_true", help="Ignore la confirmation de sécurité")
@@ -492,6 +493,9 @@ def _dispatch(args: argparse.Namespace) -> int:
         from robot_control.auto.real import DEFAULT_MODEL
 
         if args.jumeau:
+            if args.compare_dji:
+                print('Le comparatif DJI exige les vraies images ; incompatible avec --jumeau.')
+                return 1
             return auto_mode.run_auto_twin(args.model or "Wall-E-Romo/smolvla_formes_v2_cible",
                                            args.pieces or auto_mode.DEFAULT_TWIN_PIECES, args.inference, args.port,
                                            not args.sans_page, args.demarrer, noise_scale=args.noise_scale, near_noise_scale=args.near_noise_scale)
@@ -508,7 +512,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return auto_mode.run_auto_real(follower_port, args.follower_id, cameras, lerobot_backend_name(), args.model or DEFAULT_MODEL,
                                        args.port, not args.sans_page, args.demarrer, args.une_fois, args.tolerance, args.inference,
                                        noise_scale=args.noise_scale, near_noise_scale=args.near_noise_scale,
-                                       with_stars=not args.sans_etoiles)
+                                       with_stars=not args.sans_etoiles, **({'compare_dji': args.compare_dji} if args.compare_dji else {}))
 
     if args.mode == "vide":
         from robot_control.hardware.camera_store import load_cameras as configured_cameras

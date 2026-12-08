@@ -109,3 +109,69 @@ La fermeture lente n'a été testée que sans le bras (tests automatiques).
 
 - [x] Validation ciblée et archivage d’image exact testé sans matériel.
 - [ ] Après arrêt coordonné puis redémarrage : sur une pièce refusée, cliquer « Valider conforme », puis lancer son mode ou attendre la demande Romo. Vérifier la dépose et la mention opérateur ; revalider après un raté si nécessaire.
+
+### Démo locale
+
+- [x] Choix de durée, arrêt après pièce et attente des cases libres : tests logiciels sans mouvement.
+- [ ] Après arrêt coordonné puis redémarrage, Romo éteint : sélectionner 2 min et lancer la démo, contrôler l’enchaînement.
+- [ ] Tester Pause avant de libérer la zone ; ne pas intervenir dans le passage du bras pendant la marche.
+
+- [x] Correctif logiciel : tri démo aux cases habituelles, compteur au trajet terminé et bouton de conformité visible.
+- [ ] Valider sur le bras : conforme par forme, non-conforme poubelle, compteurs exacts et durée démo.
+
+
+### Comparatif DJI, sans Pierre — 7 décembre
+
+- [x] Connexion webcam DJI en portrait et capture sans robot ; hauteur annoncée : 63 cm.
+- [x] Référence DJI séparée, tapis vide confirmé ; références existantes intactes.
+- [x] Tests logiciels du comparatif, acquisitions indépendantes et absence de lien Romo dans ce mode.
+- [ ] Fermer la session normale. Lancer `so101 auto --compare-dji CONFIG` avec le fichier annoncé lors de la préparation ; garder Pierre immobile/hors de l’échange.
+- [ ] Premier cycle : une pièce conforme dans la prise, choisir sa forme. Après dépose, lire les deux résultats dans Journal. Le programme force la pause ; retirer la pièce seulement bras au repos, avant le prochain cycle.
+- [ ] Couvrir les quatre cases : régler la case de la forme dans Réglages, cliquer Appliquer avant l’essai. Ne mettre qu’une pièce dans l’échange.
+- [ ] Pour chaque case : cercle une pose ; triangle trois orientations différentes (par exemple 0/90/180°), étoile trois (0/24/48°), hexagone trois (0/20/40°). Total : 40 déposes si chaque combinaison est essayée une fois. Noter les angles réels ; les angles de prise peuvent changer pendant le transport.
+- [ ] Ajouter des positions près des bords et refaire les cas refusés en conservant les premiers échecs dans le bilan.
+- [ ] Vérifier quelques positions/angles connus à la règle ou sur gabarit : deux caméras d’accord ne prouvent pas l’exactitude.
+- [ ] Comparer les résultats `results.jsonl` et `summary.json` du dossier annoncé, avec `python scripts/dji_compare.py report DOSSIER_SESSION`. Ne pas conclure 100 % à partir du seul triangle ou des seules paires qui réussissent.
+
+Premier lot réel avec le nouveau fond : triangle reconnu correctement sur 1/7 images, mesure complète refusée.
+Le test du cycle robot n’a pas été lancé par l’agent. Pour revenir au fonctionnement normal : quitter puis relancer
+`so101 auto` sans l’option comparatif.
+
+- [x] Corriger la course entre fin de dépose et repos mesuré : attente bornée 5 s, puis 1 s stable ; « non acquis » séparé des échecs caméra.
+- [ ] Relancer un cycle comparatif après ce correctif et vérifier que les deux acquisitions démarrent réellement.
+
+
+### DJI à 26 cm, repère fixe
+- [x] Dimensions intérieures du carré confirmées par Tim : 100 × 100 mm.
+- [x] Nouvelle référence DJI vide à 26 cm, profil séparé ; un ArUco visible suffit dans ce mode expérimental.
+- [x] Tester les gardes de mouvement et la projection à la hauteur de pièce ; rejouer les sept images proches sur le repère à lignes ajustées.
+- [x] Résoudre le découpage couleur dans le comparatif DJI : trois lots du triangle rejoués et un lot neuf en direct passent.
+- [ ] Vérifier X/Y à la règle et en comparaison avec la caméra actuelle, puis seulement relancer le cycle complet sans Pierre.
+La commande de préparation est `python scripts/dji_compare.py prepare --height-cm 26 --fixed-square --square-mm 100 100`.
+Le profil à utiliser est celui annoncé après la préparation ; ne pas réutiliser le profil à 63 cm.
+
+- [x] Conserver et comparer les X/Y même si la caméra actuelle ne détermine pas la pointe.
+- [ ] Relancer un cycle automatique avec le profil fixe à 26 cm et vérifier les écarts X/Y dans Journal ; confronter quelques poses à la règle/au rapporteur.
+
+- [x] Rejouer le cycle complet : deux mesures valides après garde ArUco robuste ; distance 3,36 mm et angle 3°.
+- [ ] Relancer un cycle avec le garde robuste puis varier la position ; ne pas corriger le repère sur une seule paire.
+
+- [x] Essayer les quatre formes : mesure complète native dessus 1/4, DJI 3/4 ; conserver les images.
+- [x] Corriger/rejouer le cercle et le contrôle du ruban : DJI 4/4 sur les mêmes images ; pas une nouvelle campagne indépendante.
+- [ ] Confirmer sur une nouvelle dépose du cercle, puis vérifier des positions connues dans les quatre cases.
+
+
+### Série indépendante de dix cas et rangement DJI
+- [x] Sauvegarder la référence exacte du profil 26 cm : `alignment/reference.png`, metadata et aperçu avec guides.
+- [x] Préparer `python scripts/dji_compare.py align CONFIG` : contours/mélange/direct, caméra seule, sans moteurs.
+- [x] Corriger la dérive stable mesurée sur le marqueur et le contrôle du ruban masqué par les pièces ; garder images et calibration originales.
+- [x] Afficher les propositions combinées (sources X/Y et angle) sans pilotage : rejeu 8/8, cinq accords XY entre 0,47 et 2,45 mm.
+- [x] Après redémarrage avec les correctifs, faire 4 triangles aux orientations variées, 2 cercles, 2 hexagones, 2 étoiles. Retirer chaque pièce après le bilan. Garder les refus, sans remise à zéro pendant la série.
+- [ ] Le lendemain : remettre la DJI en portrait et au même champ/zoom, environ 26 cm ; carré vide, bras au repos ; lancer le guide et chercher le vert. Fermer avec Q avant le comparatif.
+- [ ] Confirmer quelques positions connues à la règle et l’orientation du triangle au rapporteur avant utilisation de la proposition combinée avec Pierre.
+
+- [x] Série réelle comparative : Logitech 6/10, DJI 8/10 ; secours de reconnaissance Logitech et coordonnées explicites dans les logs ajoutés.
+- [x] Confirmer en direct le secours Logitech : deuxième série réelle Logitech 6/10, DJI 9/10, combinaison 10/10.
+- [ ] Comparer à des positions et orientations connues pour la précision absolue.
+
+- [x] Préparer la commande `dji_compare.py measure CONFIG --shape triangle`, caméra seule, et les preuves locales `outputs/pia-dji-2026-12-07.zip`. La photo triangle possède une pose mesurée, pas une vérité terrain indépendante.

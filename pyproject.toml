@@ -12,6 +12,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+comparison = [
+    "av",
+    "scipy",
+]
 dev = [
     "pytest",
 ]

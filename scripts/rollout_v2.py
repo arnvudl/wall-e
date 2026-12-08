@@ -391,10 +391,16 @@ def run_session(args, rest: list[str]) -> int:
         state.log("Bras raide demandé (Garder comme défaut) : gain P 48 sur l'épaule et le coude à la connexion. Essai comparatif, non validé.")
     from robot_control.link.service import RomoLink, camera_measure
 
-    romo = RomoLink(bridge, camera_measure(log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
     from robot_control.link.automation import RomoAutomation
 
-    controller.coordinator = RomoAutomation(romo, controller, state)
+    romo = None
+    if args.compare_dji:
+        from robot_control.auto.camera_comparison import for_session
+        controller.delivery_comparison = for_session(args.compare_dji, bridge, state)
+        state.log('MODE COMPARATIF DJI : Romo indisponible, aucune connexion TCP ; pause après chaque dépose conforme.')
+    else:
+        romo = RomoLink(bridge, camera_measure(log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
+        controller.coordinator = RomoAutomation(romo, controller, state)
     finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
                            f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT), romo=romo)
     from lerobot.scripts.lerobot_rollout import main as rollout_main
@@ -413,6 +419,7 @@ def main() -> int:
     from robot_control.auto.noise import DEFAULT_AUTO_NOISE, NoiseProfile
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--compare-dji', default=None, help='configuration du comparatif local DJI, sans Romo')
     parser.add_argument("--case", default="case_1_1", help="case de la zone d'échange (calibration/depose)")
     parser.add_argument("--rrd", type=Path, default=None, help="garder l'essai pour Rerun")
     parser.add_argument("--target-xy", type=float, nargs=2, default=None, metavar=("X", "Y"), help="position de la pièce (m, repère ArUco 0)")

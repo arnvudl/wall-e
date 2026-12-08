@@ -1,0 +1,137 @@
+"""Saved photo and live overlay for returning the DJI to its calibrated view. Camera only."""
+from __future__ import annotations
+
+import hashlib
+import json
+import unicodedata
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from robot_control.vision.camera_alignment import estimate_alignment, overlay, reference_edges
+
+
+def save_reference(config_file):
+    config_file=Path(config_file).resolve()
+    config=json.loads(config_file.read_text(encoding='utf-8'))
+    source=Path(config['folder'])/'empty.png'
+    data=source.read_bytes()
+    folder=Path(config['folder'])/'alignment'
+    folder.mkdir(parents=True,exist_ok=True)
+    target=folder/'reference.png'
+    if target.exists() and target.read_bytes()!=data:
+        raise ValueError('La référence enregistrée diffère : utiliser une nouvelle préparation, sans écraser celle-ci.')
+    if not target.exists():
+        target.write_bytes(data)
+    metadata=target.with_suffix('.json')
+    if not metadata.exists():
+        metadata.write_text(json.dumps({
+            'saved_at':datetime.now().astimezone().isoformat(timespec='seconds'),
+            'reference_source':str(source.resolve()),'config':str(config_file),
+            'reference_sha256':hashlib.sha256(data).hexdigest(),
+            'height_cm':config.get('height_cm'),'transport_size':config.get('transport_size'),
+            'crop':config.get('crop'),'square_mm':config.get('square_mm'),
+            'device':'OsmoAction6','orientation':'portrait',
+            'instructions':'Reprendre le même champ/zoom et mode webcam ; superposer le ruban et le marqueur. '
+                           'Le guide ne modifie ni cette référence ni la calibration.'
+        },ensure_ascii=False,indent=2),encoding='utf-8')
+    return target
+
+
+def _roi(config,shape):
+    height,width=shape[:2]
+    points=config.get('square_pixels',[])+config.get('anchor_pixels',[])
+    if not points:
+        return (0,0,width,height)
+    points=np.asarray(points,float)
+    low=np.maximum(np.floor(points.min(0)-30),0).astype(int)
+    high=np.minimum(np.ceil(points.max(0)+30),[width,height]).astype(int)
+    return int(low[0]),int(low[1]),int(high[0]),int(high[1])
+
+
+def estimate_guide_alignment(reference,current,config):
+    if reference.shape!=current.shape:
+        return None
+    x0,y0,x1,y1=_roi(config,reference.shape)
+    # Match the mat, not cables or the floor whose parallax/position can change.
+    return estimate_alignment(reference[y0:y1,x0:x1],current[y0:y1,x0:x1])
+
+
+def guide_ok(alignment,metric_guard):
+    return bool(metric_guard and alignment is not None and
+                max(abs(alignment.dx),abs(alignment.dy))<=2 and
+                abs(alignment.angle)<=.4 and abs(alignment.scale-1)<=.01)
+
+
+def render_guide(reference,current,config,alignment,metric_guard,reason,mode='contours'):
+    edges=reference_edges(reference)
+    x0,y0,x1,y1=_roi(config,reference.shape)
+    mask=np.zeros(edges.shape,np.uint8);mask[y0:y1,x0:x1]=1
+    edges*=mask
+    view=overlay(current,reference,edges,mode)
+    result=np.zeros((view.shape[0]+110,view.shape[1],3),np.uint8)
+    result[110:]=view
+    green=guide_ok(alignment,metric_guard)
+    colour=(80,220,80) if green else (0,180,255)
+    status='EN PLACE - repere et guides conformes' if green else 'A AJUSTER - superposer les contours'
+    delta='Vue non reconnue : viser le carre et le marqueur.' if alignment is None else (
+        f'dx {alignment.dx:+.1f}px  dy {alignment.dy:+.1f}px  '
+        f'rotation {alignment.angle:+.2f}deg  echelle {alignment.scale:.3f}')
+    lines=[f'DJI {config.get("height_cm",26):g} cm | Espace : vue | Q : quitter',status,delta,
+           'Repere valide.' if metric_guard else reason]
+    for i,line in enumerate(lines):
+        text=unicodedata.normalize('NFKD',line).encode('ascii','ignore').decode()[:82]
+        cv2.putText(result,text,(8,20+25*i),cv2.FONT_HERSHEY_SIMPLEX,.45,colour if i else (230,230,230),1,cv2.LINE_AA)
+    return result
+
+
+def run_guide(config_file):
+    import av
+    from robot_control.auto.dji_fixed_square import fixed_batch_camera
+
+    config=json.loads(Path(config_file).read_text(encoding='utf-8'))
+    if config.get('mode')!='fixed_square':
+        raise ValueError('Le guide DJI attend un profil de carré fixe.')
+    reference=cv2.imread(str(save_reference(config_file)))
+    x0,y0,x1,y1=config['crop']
+    window='DJI - retrouver la position de reference'
+    cv2.namedWindow(window,cv2.WINDOW_NORMAL)
+    cv2.resizeWindow(window,520,950)
+    frames=deque(maxlen=7)
+    modes=['contours','melange','direct'];mode=0
+    alignment=None;valid=False;reason='Attente de sept images fraiches.'
+    print('GUIDE DJI SEUL : aucun moteur ni TCP. Fermer ce guide avant le comparatif.')
+    print('Conserver portrait et meme champ/zoom. Espace : contours/melange/direct ; Q : quitter.')
+    print('La reference et la calibration restent inchangees.')
+    try:
+        with av.open('video=OsmoAction6',format='dshow',options={'video_size':'1920x1080','framerate':'30'}) as capture:
+            for number,frame in enumerate(capture.decode(video=0)):
+                raw=frame.to_ndarray(format='bgr24')
+                if [raw.shape[1],raw.shape[0]]!=config['transport_size']:
+                    raise ValueError('Résolution DJI différente de la référence enregistrée.')
+                current=raw[y0:y1,x0:x1]
+                frames.append(current)
+                if number%10==0:
+                    alignment=estimate_guide_alignment(reference,current,config)
+                    valid=False
+                    if len(frames)==7:
+                        try:
+                            fixed_batch_camera(list(frames),config)
+                            valid=True;reason='Repère conforme.'
+                        except Exception as error:
+                            reason=str(error)
+                cv2.imshow(window,render_guide(reference,current,config,alignment,valid,reason,modes[mode]))
+                key=cv2.waitKey(1)&0xff
+                if key in (ord('q'),ord('Q'),27) or cv2.getWindowProperty(window,cv2.WND_PROP_VISIBLE)<1:
+                    break
+                if key==32:
+                    mode=(mode+1)%len(modes)
+    finally:
+        try:
+            cv2.destroyWindow(window)
+        except cv2.error:
+            pass
+    return 0

@@ -163,3 +163,16 @@ def test_failed_pick_notifies_pierre_only_after_measured_return(clear):
             assert read_until(romo, b'@') == b'STOP_OK@'
     worker.join(timeout=5)
     assert not worker.is_alive()
+
+
+def test_actual_pose_send_is_logged_with_units_and_origin():
+    messages=[]
+    with tcp.listen(port=0) as server:
+        port=server.getsockname()[1]
+        ia=threading.Thread(target=lambda: tcp.run_session(tcp.accept_one(server), auto=True, log=messages.append),daemon=True)
+        ia.start()
+        with socket.create_connection(('127.0.0.1',port),timeout=2) as client:
+            romo_fake.play(client,puzzles=1,log=lambda line:None)
+        ia.join(timeout=5)
+    assert not ia.is_alive()
+    assert any('Coordonnées transmises à Pierre' in line and 'X=50 mm' in line and 'Y=50 mm' in line and 'angle=0°' in line and 'point rouge' in line for line in messages)

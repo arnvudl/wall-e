@@ -179,3 +179,10 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   .cams.multi{grid-template-columns:minmax(0,1fr)}
 }
 @media(hover:none){.tip::after{position:fixed;left:16px;right:16px;top:auto;bottom:calc(var(--bottom-h) + 16px)}}
+
+/* Keep queue decisions and the operator action visible in the narrow side panel. */
+.info table{table-layout:fixed;width:100%}
+.info th:nth-child(1){width:7%}.info th:nth-child(2){width:29%}.info th:nth-child(3){width:42%}.info th:nth-child(4){width:22%}
+.info td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.info .pill{display:inline-block;max-width:100%;white-space:normal}
+.info .validate-piece{display:block;width:100%;max-width:100%;min-height:44px;margin-top:8px;padding:8px 4px;white-space:normal;font-size:12px}

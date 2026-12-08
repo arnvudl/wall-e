@@ -1,6 +1,6 @@
 # Stratégie : la version simple
 
-Pôle IA, état au 4 décembre 2026. Ce qu'on construit et pourquoi, sans jargon. Le « comment » est dans les
+Pôle IA, état au 7 décembre 2026. Ce qu'on construit et pourquoi, sans jargon. Le « comment » est dans les
 [schémas par processus](architecture/00-carte.md). Le détail et les mesures sont dans [rapport-technique.md](rapport-technique.md).
 L'ancienne version longue, celle d'octobre, est [archivée](archive/strategie-2026-10.md).
 
@@ -23,18 +23,18 @@ Le modèle ne sait pas, seul, où sont nos pièces : il imite des gestes. Lui do
 autres pièces des images lui retire le plus dur. Le reste (quoi prendre, où poser, quoi dire à Romo) est du calcul
 vérifiable, qu'on peut tester sans le bras.
 
-## Où on en est (04/12)
+## Où on en est
 
 - Le tri complet tourne dans un seul programme (`so101 auto`), avec une page de réglages en direct.
-- **Rien n'est encore mesuré en taux de réussite sur le bras.** Le 23/11 : 3 prises sur 17 approches. La piste en cours
-  est le serrage v4, réglé par défaut mais jamais essayé en séance.
+- Les séances réelles incluent désormais le serrage v4 et le comparatif DJI ; les taux ci-dessous
+  concernent la mesure après dépose. Le journal conserve les prises ratées séparément.
 - Le tri orchestré par Romo et l'angle lu sur tout le contour ne sont validés qu'en simulation.
 
 ## Les règles qui ne bougent pas
 
 - On teste sans le bras d'abord ([08-tester-sans-bras](architecture/08-tester-sans-bras.md)). On change une seule chose à
   la fois sur le bras.
-- Un doute arrête, il ne devine pas : pas de coordonnées inventées, pas de mesure de secours.
+- Un doute arrête, il ne devine pas : pas de coordonnées inventées. En production, pas de mesure de secours ; le comparatif sans TCP peut sélectionner une mesure complète indépendante de l’autre caméra.
 - Le repère de Romo est le point rouge ([06-echanger-romo](architecture/06-echanger-romo.md)).
 
 Après dépose Romo, un refus caméra entraîne une nouvelle mesure deux secondes plus tard, sans abandon ni nouvelle prise. Les mesures cessent après l’envoi ; le bras reste verrouillé pour laisser la zone à Romo.
@@ -44,3 +44,30 @@ Pour limiter les calculs, la vision de prise est suspendue pendant la mesure de 
 Une pièce réservée perdue par la vision est recherchée pendant six secondes avant d’être signalée indisponible à Pierre, sans abandonner la session. Le bouton de remise à zéro des compteurs est indépendant du journal et des limites de tentatives.
 
 Un opérateur peut valider une pièce refusée pour sa prochaine prise. L’image et le verdict initial sont gardés comme exemples ; les critères automatiques ne changent pas et aucun réentraînement ne se déclenche.
+
+Les prises ratées et les déposes non confirmées par la caméra sont comptées séparément : un trajet terminé avec une mesure refusée est « à vérifier », pas un échec de prise.
+
+Une démo locale (2 min, 5 min, continu) permet d’enchaîner le tri Auto habituel : conformes à leur case et non-conformes à la poubelle ni calcul de coordonnées après dépose. Romo doit être éteint ; la démo attend si la zone est pleine et termine la pièce en cours avant l’arrêt chronométré.
+
+Les compteurs suivent les trajets terminés, pas la reconnaissance caméra après dépose. Le contrôle des coordonnées pour Pierre reste indépendant.
+
+## DJI : gain observé et limite actuelle (7 décembre)
+
+La DJI Osmo Action 6, à 26 cm, filme seulement le carré de Pierre. Elle est lue en USB Webcam
+1920 × 1088, dont 608 × 1080 pixels utiles en portrait. Sa calibration est séparée : carré
+100 × 100 mm et un marqueur, hauteur mesurée ; précision absolue non certifiée.
+
+Le mode comparatif ne communique pas avec Pierre : position Logitech quand valide, angle DJI
+quand valide, DJI seule si besoin, et Logitech complète si la DJI ne reconnaît pas la forme.
+Un désaccord ou une panne technique n’est pas masqué. En production, la Logitech fournit
+encore X/Y et angle à Romo ; le branchement de la sélection combinée à ce dialogue reste à faire.
+
+Deux séries réelles de dix déposes : première Logitech 6/10, DJI 8/10 ; deuxième Logitech 6/10,
+DJI 9/10 et combinaison 10/10. C’est un gain de disponibilité après dépose, pas une preuve
+que toutes les prises réussissent ou que toutes les coordonnées sont justes. La deuxième
+série donne 0,1–2,2 mm d’accord entre caméras ; la règle et le rapporteur doivent encore servir
+de référence indépendante.
+
+La commande de mesure DJI seule, sans connecter les bras, et le profil exact sont dans
+[le guide](guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).
+La référence vide et les guides de superposition permettent de retrouver son montage le lendemain.

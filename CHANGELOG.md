@@ -4,6 +4,51 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-07
+
+- Corrigé : secours Logitech complet en comparatif lorsque la DJI refuse la reconnaissance, sans masquer les défauts de calibration ni les objets multiples. Coordonnées candidates explicitement non envoyées ; coordonnées réelles journalisées après écriture TCP, avec unités et origine. — comparatif DJI
+
+### Ajouté
+- Diagnostic DJI seul `dji_compare.py measure CONFIG --shape ...` : aucun moteur/TCP, sept captures, profil et SHA-256, dimensions réellement lues, mesure/refus persistés. Guide PIA 26 cm (1920 × 1088 transport, 608 × 1080 utile), repère et sources exacts ; preuves locales hors Git. Deuxième série réelle : Logitech 6/10, DJI 9/10, combinaison 10/10 après dépose, sans certification de précision absolue.
+- Refus DJI sans réponse explicite après 15 s ; production Romo toujours sur Logitech, aucune intégration TCP DJI revendiquée.
+- Référence DJI de remise en place et guide caméra seul `dji_compare.py align CONFIG` : photo calibrée, contours superposés, écarts et contrôle strict, sans moteurs. Proposition combinée de test : X/Y natifs quand valides, angle DJI et repli explicite, sans moyenne ni envoi à Pierre.
+
+### Corrigé
+- Petites translations DJI compensées explicitement sur le marqueur, avec bornes de déplacement/déformation/stabilité et captures originales conservées. Le ruban masqué après dépôt ne bloque plus la mesure ; extraction du vert robuste à la grille. Rejeu des huit lots : 8/8 DJI, cinq écarts XY entre 0,47 et 2,45 mm ; série neuve de dix cas et précision absolue restant à confirmer.
+
+
+### Corrigé
+- Cercle DJI : reconnaissance ronde robuste aux points saillants et à une légère projection elliptique, sans changer le centre métrique ; distinction hexagone conservée. Contrôle du ruban agrégé sur sept images, tous les marqueurs toujours contrôlés. Rejeu des quatre formes : 4/4 DJI après correction contre 3/4 avant ; dessus 1/4. Trois écarts XY 2,18 à 4,21 mm, précision absolue et nouvelle acquisition encore à vérifier.
+
+
+### Corrigé
+- Garde DJI : un pire coin à 3,003–3,045 px ne bloque plus un marqueur cohérent dont la médiane reste sous 3 px ; plafond individuel 5 px et déformation 1,5 px. Rejeu du cycle : DJI et dessus mesurent, écart réel 3,36 mm / 3° ; pas de compensation ni de recalage automatique. Tests de déplacement cohérent conservés, nouveau cycle réel à retester.
+
+
+### Corrigé
+- Mesure DJI fixe : reconnaissance par géométrie de la face supérieure, sans transformer la face orange et les flancs rouges d’un triangle en plusieurs objets. Ajustement des côtés/pointe et comparaison X/Y conservée si l’angle natif manque ; garde du ruban robuste aux variations d’un coin, contrôle ArUco conservé. Trois lots réels rejoués et un nouveau lot direct passent ; exactitude absolue et cycle automatique restant à vérifier. Commande `dji_compare.py replay` pour reproduire le diagnostic hors matériel.
+
+
+### Ajouté
+- Variante DJI fixe `--fixed-square` : carré mesuré 100 × 100 mm + un ArUco, à 26 cm. Ajustement des lignes du ruban, calibration perspective séparée et refus si le cadrage change. Référence vide dédiée et tests géométriques ; les images réelles passent le contrôle du repère mais la détection du triangle reste découpée et refusée. Aucun gain global ou envoi à Pierre validé.
+
+
+### Corrigé
+- Synchronisation après dépose : le comparatif attend le prochain état de repos mesuré et 1 s stable, pendant 5 s au plus. Un repos non confirmé devient « non acquis » et ne compte plus comme échec des deux caméras. Régression reproduite et corrigée sans matériel ; cycle réel à retester.
+
+
+### Hors dépôt
+- Branchement DJI sur le PC de Tim : indice 2 désormais OsmoAction6, caméra PC réidentifiée à 3 (dessus 1, paysage 0). Correspondance confirmée aux trois références et flux 640 × 360 ; configuration locale corrigée, sans toucher aux références ni au bras. Le cycle robot reste à relancer par les opérateurs.
+
+
+### Ajouté
+- Mode explicite `so101 auto --compare-dji CONFIG` : prise/dépose normale puis deux mesures indépendantes au repos, sans lien TCP ni envoi à Pierre, et pause. Référence/calibration DJI séparées à hauteur mesurée ; images, refus, bilan et écarts X/Y/angle conservés hors Git. Préparation et bilan via `scripts/dji_compare.py`. Validation logicielle et caméra seule ; cycle robot non essayé. Premier triangle DJI refusé par le vrai détecteur, malgré le repérage rouge stable : amélioration non démontrée.
+
+## 2026-12-07 — corrections cellule
+
+### Corrigé
+- Démo : tri Auto continu avec cases de forme habituelles et non-conformes à la poubelle, sans forcer la conformité. Compteurs de trajets terminés indépendants des mesures caméra, sans double comptage Romo. Bouton « Valider conforme » visible dans la file étroite. Validation logicielle uniquement, essai matériel restant à faire.
+
 ## 2026-12-07 (site de présentation)
 
 - **Identité du site (lot 9)** : accueil refait autour des deux mains de La Création d'Adam (Michel-Ange, domaine public) dessinées en points, robot gris et humain chair, avec un point rouge entre les doigts ; logo et favicon propres ; barre de navigation, boutons et cadres en traits fins façon HUD ; la scène 3D passe en deuxième écran ; portraits tramés en points. Sans halos ni verre. Voir DESIGN.md §13.10.
@@ -28,6 +73,12 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 - Règle écrite dans `AGENTS.md` : avant un commit touchant `presentation/`, `npm test` puis `npm run build`.
 
 ## 2026-12-07
+
+### Ajouté
+- Démo locale sur la page Cellule : 2 minutes, 5 minutes ou continu, toutes les formes reconnues vers les cases libres sans tri de conformité. Fin après la pièce en cours, attente si vide/plein, limite d’essais conservée ; Romo doit être éteint. Trajets démo distingués des mesures confirmées dans les journaux.
+
+### Corrigé
+- Compteurs : une dépose non confirmée visuellement ne compte plus comme une prise ratée ; état « à vérifier » séparé, également remis à zéro par le bouton des compteurs.
 
 ### Ajouté
 - **Nouvelle page du mode automatique** (demande d'Arnaud, moodboard Qintara / ChainGPT / ARC), toujours en local :

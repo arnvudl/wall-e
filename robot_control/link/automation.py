@@ -191,8 +191,6 @@ class RomoAutomation:
         if done:
             self._sent = token
             if self._pending_case is not None:
-                self.controller.delivered += 1
-                self.controller.case_index += 1
                 self._pending_case = None
             link.log('Romo : FORME_PRESENTE envoyée. Mesures arrêtées ; attente de Romo, bras verrouillé.')
         else:
