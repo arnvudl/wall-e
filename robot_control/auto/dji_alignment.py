@@ -95,7 +95,7 @@ def guide_key_action(key,alignment,metric_guard,require_confirmation):
     if key in (ord('q'),ord('Q'),27):return 'quitter'
     if key in (32,ord('o')):return 'affichage'
     if require_confirmation and key in (13,10):
-        return 'valider' if guide_ok(alignment,metric_guard) else 'refuser'
+        return 'valider'
     return None
 
 
@@ -128,7 +128,7 @@ def run_guide(config_file,require_confirmation=False):
           'GUIDE DJI SEUL : aucun moteur ni TCP. Fermer ce guide avant de lancer la cellule.')
     print('Conserver le cadrage du profil et le meme champ/zoom. Espace/O : contours/melange/direct ; Q : quitter.')
     if require_confirmation:
-        print('4e camera : DJI de mesure. Carre vide, bras au repos. Entree valide uniquement si le repere et les guides sont conformes. Q annule le demarrage.')
+        print('4e camera : DJI de mesure. Entree confirme votre placement meme si le statut n est pas vert. Q annule le demarrage.')
     print('La reference et la calibration restent inchangees.')
     try:
         with av.open('video=OsmoAction6',format='dshow',options={'video_size':'1920x1080','framerate':'30'}) as capture:
@@ -149,21 +149,10 @@ def run_guide(config_file,require_confirmation=False):
                             reason=str(error)
                 cv2.imshow(window,render_guide(reference,current,config,alignment,valid,reason,modes[mode],require_confirmation))
                 key=cv2.waitKey(1)&0xff
-                if require_confirmation and key in (13,10):
-                    alignment=estimate_guide_alignment(reference,current,config)
-                    valid=False
-                    if len(frames)==7:
-                        try:
-                            fixed_batch_camera(list(frames),config)
-                            valid=True
-                        except Exception as error:
-                            reason=str(error)
                 action=guide_key_action(key,alignment,valid,require_confirmation)
                 if action=='valider':
                     confirmed=True
                     break
-                if action=='refuser':
-                    print('DJI non validee : attendre les images puis corriger le cadrage ; le repere et les guides doivent etre conformes.')
                 if action=='quitter' or cv2.getWindowProperty(window,cv2.WND_PROP_VISIBLE)<1:
                     break
                 if action=='affichage':

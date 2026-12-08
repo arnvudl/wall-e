@@ -6,6 +6,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Modifié
+- Démarrage DJI : Entrée confirme le placement choisi par l’opérateur même sans statut vert, à sa demande. Les métriques restent indicatives dans le guide ; contrôles de la mesure de production et gestion des erreurs caméra inchangés.
+
 ### Corrigé
 - DJI : un paquet vidéo invalide isolé ne coupe plus le guide ni la capture ; décodage par paquet, tampon du guide remis à zéro, sept nouvelles images exigées. Corruption persistante et erreur matérielle restent refusées, délai de capture inchangé. Correction testée sur paquets simulés, reprise matérielle restant à confirmer.
 

@@ -185,3 +185,5 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 
 - [x] Diagnostiquer le premier lancement 4 caméras : trois natives validées, DJI ouverte puis erreur de paquet vidéo ; récupération bornée ajoutée sans réutiliser les anciennes images du guide.
 - [ ] Confirmer que le contrôle DJI reprend après une erreur vidéo isolée, puis valider avec Entrée.
+
+- [x] Simplifier le démarrage DJI : Entrée confirme manuellement le placement, sans blocage sur les indicateurs du guide ; contrôles de mesure production conservés.

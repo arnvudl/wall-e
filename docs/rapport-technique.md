@@ -957,9 +957,10 @@ Validation finale du 8 décembre : suite complète `.venv\Scripts\python.exe -m 
 
 Le recalage de démarrage (`modes/camera_check.py:run_align`) vérifie désormais la DJI après les
 vues dessus/paysage/PC, lorsque le même profil local que la production est activé. Le guide
-`auto/dji_alignment.py:run_guide(require_confirmation=True)` n’accepte Entrée que si l’alignement
-(dx/dy ≤2 px, rotation ≤0,4°, échelle ±1 %) et le contrôle métrique du lot sont valides. Une
-nouvelle vérification est faite à la pression d’Entrée. Annulation, fermeture, défaut de flux ou
+`auto/dji_alignment.py:run_guide(require_confirmation=True)` affiche les indicateurs d’alignement
+(dx/dy ≤2 px, rotation ≤0,4°, échelle ±1 %) et du repère à titre d’aide. Sur demande des opérateurs,
+Entrée confirme manuellement le placement même si ces indicateurs ne sont pas verts. Les contrôles
+métrologiques de production ne sont pas modifiés. Annulation, fermeture, défaut de flux ou
 profil illisible renvoient un code non nul : le menu 1 ne photographie ni ne démarre alors la cellule.
 Le flux DJI est libéré avant la suite. Les trois références natives et le profil DJI sont séparés ;
 aucune référence n’est automatiquement remplacée par cette validation. Les contrôles moteurs

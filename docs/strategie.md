@@ -81,3 +81,5 @@ Le lancement normal par le menu vérifie maintenant les trois vues du modèle pu
 Une erreur de paquet vidéo DJI isolée est désormais récupérable : seules des images valides
 sont affichées ou mesurées. Le guide recommence son lot après cette erreur ; une panne
 persistante reste signalée et empêche la validation.
+
+Sur demande des opérateurs, le placement DJI au démarrage est confirmé manuellement par Entrée, même si les indicateurs du guide ne sont pas verts. La mesure envoyée à Pierre reste soumise à ses contrôles existants.

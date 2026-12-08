@@ -191,7 +191,7 @@ inventer de pose ni basculer silencieusement pour une panne technique.
 Choisir **1 Lancer la cellule**. Valider successivement dessus, paysage et PC, puis la DJI
 activée sur ce PC. Sur la fenêtre DJI : carré vide, superposer les guides et vérifier le repère,
 puis **Entrée**. **Espace/O** change la vue ; **Q/Échap** ou fermer la fenêtre annule le lancement.
-Une vue DJI non conforme n’est pas validée par Entrée. Les caméras sont ouvertes une à une pour
+Entrée confirme le placement même sans indicateur vert ; les contrôles de mesure de production restent actifs. Les caméras sont ouvertes une à une pour
 libérer l’USB, puis le menu propose la photo vide et démarre la cellule. La DJI est une quatrième
 caméra de contrôle/mesure, pas une quatrième entrée du modèle. Pour refaire seulement le contrôle :
 `.\.venv\Scripts\so101.exe cameras --align`.

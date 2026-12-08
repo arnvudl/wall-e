@@ -2,7 +2,7 @@
 
 Le menu « 1 Lancer la cellule » fait trois choses dans l'ordre :
 1. recaler et valider les trois caméras du modèle, puis la DJI de mesure si son profil de production est activé :
-   chaque vue passe en direct avec sa référence. La DJI exige une validation Entrée après contrôle des guides et du repère ;
+   chaque vue passe en direct avec sa référence. La DJI attend une confirmation manuelle Entrée, sans exiger le statut vert ;
 2. photographier le tapis vide. Cette photo sert de fond à la détection et à la correction d'éclairage, d'où une
    photo neuve à chaque démarrage ;
 3. démarrer le mode automatique.
@@ -69,11 +69,11 @@ Les étapes exactes à 26 cm sont dans [le guide des outils](../guides/outils.md
 Le menu `so101` → **1 Lancer la cellule** appelle `so101 cameras --align`. Après validation des
 vues dessus, paysage et PC, `modes/camera_check.py:align_production_dji` lit le même fichier local
 `robot_control_data/link/dji.json` que le fournisseur de production. Si la DJI est activée, elle
-s’ouvre seule, avec son profil et sa référence dédiée : repère et superposition doivent être conformes,
-puis l’opérateur presse **Entrée**. Espace ou O change l’affichage. Q/Échap, fermeture de fenêtre,
+s’ouvre seule, avec son profil et sa référence dédiée : les indicateurs sont une aide,
+puis l’opérateur presse **Entrée** pour confirmer son placement même sans statut vert. Espace ou O change l’affichage. Q/Échap, fermeture de fenêtre,
 caméra indisponible ou vue non validée renvoient un échec et le menu ne lance pas la cellule.
-Les sept images et le repère sont revérifiés au moment d’Entrée ; Entrée sur une vue non conforme
-ne valide rien. La capture est libérée avant la photo vide et le lancement automatique.
+Entrée est une confirmation visuelle manuelle, pas une acceptation métrologique. Les contrôles
+de fraîcheur, repère et coordonnées sont conservés dans la mesure de production. La capture est libérée avant la photo vide et le lancement automatique.
 
 Sans DJI activée sur ce PC, le contrôle garde ses trois vues et le dit explicitement. Les trois
 entrées SmolVLA, le fichier des indices caméra et les tests moteurs de Plus → 4 restent indépendants.
@@ -87,6 +87,6 @@ et gestes de l’opérateur est encore à confirmer en séance ; aucun bras dép
 
 Le lecteur DJI partage désormais `hardware/dji.py:decoded_frames` avec la mesure : un paquet
 vidéo invalide est ignoré, sans produire d’image. Le guide efface alors son tampon et sa validation
-antérieure ; sept nouvelles images valides sont requises avant Entrée. Trente paquets invalides
+antérieure ; sept nouvelles images valides sont requises pour rétablir les indicateurs. Entrée reste une confirmation manuelle. Trente paquets invalides
 consécutifs ou une erreur du périphérique restent bloquants. Cette récupération est testée avec
 paquets simulés ; la reprise du vrai flux après l’erreur observée reste à confirmer.

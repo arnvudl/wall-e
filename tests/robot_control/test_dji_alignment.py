@@ -57,18 +57,19 @@ def test_overlay_contains_guides_without_mutating_current_image():
     assert result.shape[1]==240 and result.shape[0]>200
     assert np.array_equal(image,before)
     assert np.any(np.all(result==[255,0,255],axis=2))
-def test_startup_guide_enter_requires_valid_alignment():
+def test_startup_guide_enter_accepts_operator_placement_even_without_green_status():
     from types import SimpleNamespace
     from robot_control.auto.dji_alignment import guide_key_action
     aligned=SimpleNamespace(dx=0,dy=0,angle=0,scale=1)
     assert guide_key_action(13,aligned,True,True)=='valider'
-    assert guide_key_action(13,aligned,False,True)=='refuser'
+    assert guide_key_action(13,aligned,False,True)=='valider'
+    assert guide_key_action(13,None,False,True)=='valider'
     assert guide_key_action(ord('q'),aligned,True,True)=='quitter'
     assert guide_key_action(27,aligned,True,True)=='quitter'
     assert guide_key_action(ord('o'),aligned,True,True)=='affichage'
 
 
-@pytest.mark.parametrize('metric_valid,expected,corrupt',[(True,0,False),(False,1,False),(True,0,True)])
+@pytest.mark.parametrize('metric_valid,expected,corrupt',[(True,0,False),(False,0,False),(True,0,True)])
 def test_required_guide_confirms_or_cancels_and_releases_capture(tmp_path,monkeypatch,metric_valid,expected,corrupt):
     import sys
     from av.error import InvalidDataError
@@ -103,4 +104,4 @@ def test_required_guide_confirms_or_cancels_and_releases_capture(tmp_path,monkey
     monkeypatch.setattr(dji_fixed_square,'fixed_batch_camera',metric)
     assert dji_alignment.run_guide(profile,require_confirmation=True)==expected
     assert closed==[True]
-    if corrupt:assert len(seen)==13  # The first Enter after corruption must not use the six old frames.
+    assert len(seen)==7  # Startup is an operator confirmation, not a metrology acceptance.
