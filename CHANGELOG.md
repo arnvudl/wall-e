@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Hors dépôt
+- Dernier cours avant examen : les dix commits locaux sont poussés sur `origin/dev`, jusqu’à `2f3920a`. Sauvegarde complète locale séparée dans `C:\HELMo\BLOC_3\B3Q1\sauvegardes_robotique\avant-examen-20261208-132930` : 143 505 fichiers, 18,918 Gio, environnement, calibrations, réglages, données, outputs et caches modèles disponibles. Fichiers vérifiés par SHA256, Git et bundle valides ; seuls deux suivis distants Git ont changé après push. Empreintes et restauration documentées dans `docs/guides/outils.md`. Aucun backup volumineux envoyé dans le cloud.
+
+
 ### Corrigé
 - À la demande de l’opérateur après essai réel dégradé, annulation de la méthode des médianes (dafae45) : retour au calcul des scores des trois pointes et au rendu d’e83846c. Autres corrections conservées ; aucune calibration ni donnée de caméra modifiée.
 
