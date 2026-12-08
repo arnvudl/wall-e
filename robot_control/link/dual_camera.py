@@ -1,0 +1,94 @@
+"""Fresh dual-camera metrology for the normal Romo service; no motion or TCP here."""
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import cv2
+
+from robot_control.auto.camera_comparison import SHAPES, hybrid_proposal, measure_dji, measure_images
+from robot_control.link.protocol import valid_pose
+from robot_control.link.service import PROJECT, camera_measure, fresh_pictures
+from robot_control.target.live_scene import load_empty_cells
+from robot_control.twin.camera import Camera
+from robot_control.twin.store import load_twin_cameras
+
+CONFIG_FILE=PROJECT/'robot_control_data/link/dji.json'
+
+
+class CombinedMeasure:
+    def __init__(self, folder, top, dji, rest, log, profile_metadata=None):
+        self.folder,self.top,self.dji,self.rest,self.log=Path(folder),top,dji,rest,log
+        self.profile_metadata=profile_metadata or {}
+
+    def fresh(self, requested, after):
+        """Every call acquires both sources anew, including the confirmation call."""
+        if not self.rest():
+            raise ValueError('Mesure combinée refusée : bras pas au repos.')
+        shape=next(key for key,value in SHAPES.items() if value==requested)
+        folder=self.folder/uuid.uuid4().hex
+        folder.mkdir(parents=True)
+        def guarded(callback,*args):
+            try:return callback(*args)
+            except Exception as error:return {'ok':False,'reason':str(error)}
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            a=pool.submit(guarded,self.top,shape,folder/'top',after)
+            b=pool.submit(guarded,self.dji,shape,folder/'dji')
+            top,dji=a.result(),b.result()
+        selection=hybrid_proposal(top,dji,shape)
+        if not self.rest():
+            selection={'valid':False,'reason':'repos du bras perdu pendant la mesure'}
+        event={'frame_id':'romo_red_dot','shape':requested,'after_frame':after,
+               'top':top,'dji':dji,'selection':selection,'sent_to_romo':False,
+               'profile':self.profile_metadata}
+        (folder/'measurement.json').write_text(json.dumps(event,ensure_ascii=False,indent=2),encoding='utf-8')
+        for label,result in [('Logitech',top),('DJI',dji)]:
+            detail=f"X={result['pose'][0]} Y={result['pose'][1]} mm, angle={result['pose'][2]}°" if result.get('ok') else result.get('reason','mesure incomplète')
+            self.log(f'Romo mesure {label} : {detail}')
+        if not selection['valid']:
+            raise ValueError(f"Mesure combinée refusée : {selection['reason']}")
+        pose=tuple(selection['pose'])
+        if not valid_pose(pose):
+            raise ValueError('Mesure combinée hors du repère Romo.')
+        self.log(f'Romo mesure retenue : X={pose[0]} mm, Y={pose[1]} mm, angle={pose[2]}° ; '
+                 f"origine=point rouge ; position={selection['position_source']}, angle={selection['angle_source']}. "
+                 'Pas encore envoyée : confirmation fraîche et zone requises.')
+        return pose
+
+
+def production_camera_measure(bridge, log=print, config_file=CONFIG_FILE):
+    """A per-PC opt-in profile, shared by so101 auto and the menu; never guess a calibration."""
+    config_file=Path(config_file)
+    if not config_file.exists():
+        log('Romo mesure : Logitech seule (aucun profil DJI de production activé sur ce PC).')
+        return camera_measure(log=log)
+    settings=json.loads(config_file.read_text(encoding='utf-8'))
+    if settings.get('enabled') is not True:
+        log('Romo mesure : Logitech seule (DJI désactivée sur ce PC).')
+        return camera_measure(log=log)
+    profile=Path(settings['profile'])
+    if not profile.is_absolute():profile=PROJECT/profile
+    raw=profile.read_bytes()
+    config=json.loads(raw)
+    if config.get('schema')!=1 or config.get('mode')!='fixed_square' or not Path(config['folder'],'empty.png').exists():
+        raise ValueError('Profil DJI production invalide : préparer le carré fixe et sa référence vide.')
+    Camera.from_dict(config['camera'])
+    stored=load_twin_cameras(PROJECT/'calibration/twin/cameras.json')
+    def top(shape,folder,after):
+        pictures=fresh_pictures(bridge,after)
+        empty=load_empty_cells().get('dessus')
+        if empty is None:raise ValueError('Photo vide Logitech absente.')
+        folder.mkdir(parents=True)
+        images=[cv2.cvtColor(p,cv2.COLOR_RGB2BGR) for p in pictures]
+        for i,picture in enumerate(images):cv2.imwrite(str(folder/f'{i:02}.png'),picture)
+        return measure_images(shape,images,empty,stored.cameras['dessus'],stored.layout)
+    metadata={'config':str(profile),'sha256':hashlib.sha256(raw).hexdigest(),
+              'height_cm':config['height_cm'],'transport_size':config['transport_size'],'crop':config['crop']}
+    log(f"Romo mesure combinée DJI/Logitech activée : {profile} ; hauteur={config['height_cm']} cm ; "
+        f"transport attendu={config['transport_size']}, recadrage={config['crop']}. Deux lots frais avant envoi.")
+    return CombinedMeasure(PROJECT/'robot_control_data/link/measurements',top,
+                           lambda shape,folder:measure_dji(shape,folder,config),
+                           lambda:bool(bridge.arm_at_rest),log,metadata)

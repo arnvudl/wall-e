@@ -175,3 +175,7 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [ ] Comparer à des positions et orientations connues pour la précision absolue.
 
 - [x] Préparer la commande `dji_compare.py measure CONFIG --shape triangle`, caméra seule, et les preuves locales `outputs/pia-dji-2026-12-07.zip`. La photo triangle possède une pose mesurée, pas une vérité terrain indépendante.
+
+- [x] 8 décembre : nouvelle référence DJI à 26 cm, paysage 1920 × 1080 utile, profil `176edf3b175247689a8d4ecba25fbb1b` et lot triangle live 7/7.
+- [x] Raccorder la sélection combinée aux propositions et confirmations fraîches Romo ; activer le profil local pour `so101 auto`.
+- [ ] Tester le cycle complet des deux bras avec le fournisseur combiné, en observant les logs de sources et l’envoi unique à Pierre.

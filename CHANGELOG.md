@@ -4,6 +4,14 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-08
+
+### Ajouté
+- Mode normal Romo : mesure DJI/Logitech sur profil local explicite, acquisitions indépendantes et nouveaux lots à la proposition puis confirmation ; sources et refus conservés sans changer les contrôles de zone ou le protocole.
+
+### Hors dépôt
+- Nouvelle référence DJI 26 cm paysage, profil `176edf3b175247689a8d4ecba25fbb1b` : 1920 × 1088 reçus, 1920 × 1080 utiles, carré 100 × 100 mm, résidu 0,984 px. Triangle immobile reconnu 7/7, pose [72,71,−37] ; profil local activé, cycle réel avec Pierre restant à tester. Ancien profil conservé.
+
 ## 2026-12-07
 
 - Corrigé : secours Logitech complet en comparatif lorsque la DJI refuse la reconnaissance, sans masquer les défauts de calibration ni les objets multiples. Coordonnées candidates explicitement non envoyées ; coordonnées réelles journalisées après écriture TCP, avec unités et origine. — comparatif DJI

@@ -299,6 +299,9 @@ class RomoLink:
         return False, "La commande n'a pas été prise en compte."
 
     def _measured(self, shape: str, after: int) -> Pose:
+        fresh = getattr(self.measure, 'fresh', None)
+        if callable(fresh):
+            return fresh(shape, after)
         return self.measure(shape, fresh_pictures(self.bridge, after))
 
     def _dialogue(self, command: PanelCommand) -> tuple[bool, str]:

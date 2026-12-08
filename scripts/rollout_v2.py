@@ -389,7 +389,8 @@ def run_session(args, rest: list[str]) -> int:
     if load_saved_settings(state.folder).get("stiff_arm"):
         install_stiff_arm(state.log)
         state.log("Bras raide demandé (Garder comme défaut) : gain P 48 sur l'épaule et le coude à la connexion. Essai comparatif, non validé.")
-    from robot_control.link.service import RomoLink, camera_measure
+    from robot_control.link.service import RomoLink
+    from robot_control.link.dual_camera import production_camera_measure
 
     from robot_control.link.automation import RomoAutomation
 
@@ -399,7 +400,7 @@ def run_session(args, rest: list[str]) -> int:
         controller.delivery_comparison = for_session(args.compare_dji, bridge, state)
         state.log('MODE COMPARATIF DJI : Romo indisponible, aucune connexion TCP ; pause après chaque dépose conforme.')
     else:
-        romo = RomoLink(bridge, camera_measure(log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
+        romo = RomoLink(bridge, production_camera_measure(bridge, log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
         controller.coordinator = RomoAutomation(romo, controller, state)
     finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
                            f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT), romo=romo)

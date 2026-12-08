@@ -909,3 +909,45 @@ précision absolue. La commande statique a été testée avec acquisition simul�
 Le SHA du commit est fourni avec la livraison ; `git show --stat <SHA>` retrouve les sources.
 Aucun bras ni caméra live n’a été commandé lors de cette préparation de commit ; les séries réelles
 ci-dessus ont été exécutées auparavant par les opérateurs et les images enregistrées ont été inspectées.
+
+
+## Production DJI/Logitech et nouvelle référence — 8 décembre 2026
+
+La section PIA du 7 décembre décrit l’état historique avant intégration TCP. Depuis ce commit,
+`rollout_v2.py` construit le fournisseur `link/dual_camera.py:production_camera_measure` pour
+le mode normal. Un profil local explicite active la sélection commune au comparatif. Sans
+profil activé, le journal indique Logitech seule. La production ne dépend pas du fichier de
+référence de remise en place : elle lit le profil fixe et sa propre image vide.
+Le fichier local `robot_control_data/link/dji.json` choisit le nouveau profil
+`robot_control_data/dji-comparison/176edf3b175247689a8d4ecba25fbb1b/config.json`.
+
+Nouvelle référence capturée avec confirmation humaine (tapis vide, 26 cm, bras immobiles) :
+1920 × 1088 reçus, recadrage [0,0,1920,1080], 1920 × 1080 utiles en paysage, ArUco 1,
+carré 100 × 100 mm, résidu 0,984 px. L’ancien profil portrait reste intact. Le modèle reste
+expérimental et `calibration_validated=false` : l’exactitude absolue n’est pas certifiée.
+Un nouveau lot live triangle donne X=72,33 Y=71,05 mm, pose arrondie [72,71,−37] ; sept images
+reconnues, dispersion 0,0776 mm / 0,2078°. Résultat local :
+`robot_control_data/dji-comparison/static/edeb976ff6db47d187070d6537ae5305/measurement.json`.
+Ce sont des variations internes, pas une erreur par rapport à une vérité terrain.
+
+La mesure native n’est plus un préalable obligatoire à la DJI : les acquisitions se font en
+parallèle. Un défaut de la Logitech peut donc laisser une mesure DJI valide. Les règles de
+sélection restent celles testées : X/Y Logitech si valides, angle DJI si valide ; DJI seule
+si nécessaire ; Logitech complète en secours de non-reconnaissance DJI, pas de panne technique.
+Deux positions présentes doivent s’accorder à 3 mm et deux angles à 5° selon la symétrie.
+Un angle absent n’est jamais remplacé par zéro, sauf cercle. Le repère et les unités ne changent pas.
+
+Le service Romo appelle `fresh` à la proposition puis à la confirmation : chaque appel écrit un
+nouveau lot dans `robot_control_data/link/measurements/`, avec sources, refus et SHA-256 du profil.
+La pose proposée reste non envoyée dans ces fichiers ; seul le journal du transport confirme
+une écriture `FORME_PRESENTE`. Le contrôle de session/demande, la limite de fraîcheur 30 s,
+la cohérence entre les deux propositions à 2 mm / 5°, le repos mesuré et la zone restent ceux
+de `service.py`/`panel.py`. En cas de refus, l’automate retente après deux secondes sans nouvelle
+prise. La capture DJI a un délai maximum de 15 s ; une panne laisse l’échange en attente.
+
+Tests sans matériel : indépendance des acquisitions, secours validé, refus technique/désaccord/
+angle absent, repos avant/après, deux acquisitions au service avant mise en file de la pose,
+configuration locale absente et profil activé introuvable. Le lot triangle live ne connecte aucun
+bras ni TCP. Le cycle réel complet avec Pierre après ce changement reste à valider.
+
+Validation finale du 8 décembre : suite complète `.venv\Scripts\python.exe -m pytest -q`, **1 075 réussis, 9 ignorés**, code 0. Le fournisseur de production rejoué sur les dix événements réels du 7 décembre retrouve les dix poses sélectionnées du comparatif, sans TCP ni moteurs. Les sources live du nouveau profil ne sont pas une validation du cycle complet des deux bras.

@@ -192,7 +192,7 @@ def compare_poses(top, dji, shape):
 
 
 def hybrid_proposal(top,dji,shape):
-    """Shadow-only selection of validated sources, never an average or a network command."""
+    """Select validated sources without averaging or sending network commands."""
     result={'valid':False,'sent_to_romo':False,'reason':'position DJI non confirmée'}
     if not (dji.get('position_ok') or dji.get('ok')):
         # A recognition refusal can use the independently complete native pose.
@@ -224,7 +224,7 @@ def hybrid_proposal(top,dji,shape):
         angle,angle_source=top['pose'][2],'dessus'
     else:
         return {**result,'reason':'orientation absente sur les deux caméras'}
-    return {**result,'valid':True,'reason':'proposition de test, aucun pilotage',
+    return {**result,'valid':True,'reason':'proposition de mesure, aucun envoi à ce stade',
             'pose':[round(xy[0]),round(xy[1]),angle],'position_mm':list(xy),
             'position_source':position_source,'angle_source':angle_source}
 

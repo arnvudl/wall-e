@@ -1,6 +1,6 @@
 # Stratégie : la version simple
 
-Pôle IA, état au 7 décembre 2026. Ce qu'on construit et pourquoi, sans jargon. Le « comment » est dans les
+Pôle IA, état au 8 décembre 2026. Ce qu'on construit et pourquoi, sans jargon. Le « comment » est dans les
 [schémas par processus](architecture/00-carte.md). Le détail et les mesures sont dans [rapport-technique.md](rapport-technique.md).
 L'ancienne version longue, celle d'octobre, est [archivée](archive/strategie-2026-10.md).
 
@@ -34,7 +34,7 @@ vérifiable, qu'on peut tester sans le bras.
 
 - On teste sans le bras d'abord ([08-tester-sans-bras](architecture/08-tester-sans-bras.md)). On change une seule chose à
   la fois sur le bras.
-- Un doute arrête, il ne devine pas : pas de coordonnées inventées. En production, pas de mesure de secours ; le comparatif sans TCP peut sélectionner une mesure complète indépendante de l’autre caméra.
+- Un doute arrête, il ne devine pas : pas de coordonnées inventées. Une mesure complète indépendante de l’autre caméra peut servir de secours explicite, sans cacher une panne technique.
 - Le repère de Romo est le point rouge ([06-echanger-romo](architecture/06-echanger-romo.md)).
 
 Après dépose Romo, un refus caméra entraîne une nouvelle mesure deux secondes plus tard, sans abandon ni nouvelle prise. Les mesures cessent après l’envoi ; le bras reste verrouillé pour laisser la zone à Romo.
@@ -54,13 +54,15 @@ Les compteurs suivent les trajets terminés, pas la reconnaissance caméra aprè
 ## DJI : gain observé et limite actuelle (7 décembre)
 
 La DJI Osmo Action 6, à 26 cm, filme seulement le carré de Pierre. Elle est lue en USB Webcam
-1920 × 1088, dont 608 × 1080 pixels utiles en portrait. Sa calibration est séparée : carré
+1920 × 1088 ; la nouvelle référence du 8 décembre utilise 1920 × 1080 pixels utiles en paysage
+(ancienne référence portrait : 608 × 1080). Sa calibration est séparée : carré
 100 × 100 mm et un marqueur, hauteur mesurée ; précision absolue non certifiée.
 
 Le mode comparatif ne communique pas avec Pierre : position Logitech quand valide, angle DJI
 quand valide, DJI seule si besoin, et Logitech complète si la DJI ne reconnaît pas la forme.
-Un désaccord ou une panne technique n’est pas masqué. En production, la Logitech fournit
-encore X/Y et angle à Romo ; le branchement de la sélection combinée à ce dialogue reste à faire.
+Un désaccord ou une panne technique n’est pas masqué. Depuis le 8 décembre, cette sélection est aussi branchée au mode normal sur les PC avec profil
+DJI activé. La proposition et sa confirmation refont chacune leurs acquisitions, puis le dialogue
+Romo existant envoie la pose si le bras et la zone sont sûrs. Sans profil activé, Logitech seule.
 
 Deux séries réelles de dix déposes : première Logitech 6/10, DJI 8/10 ; deuxième Logitech 6/10,
 DJI 9/10 et combinaison 10/10. C’est un gain de disponibilité après dépose, pas une preuve
@@ -71,3 +73,5 @@ de référence indépendante.
 La commande de mesure DJI seule, sans connecter les bras, et le profil exact sont dans
 [le guide](guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).
 La référence vide et les guides de superposition permettent de retrouver son montage le lendemain.
+
+Le 8 décembre, une nouvelle référence DJI à 26 cm a été prise au cadrage paysage : 1920 × 1080 pixels utiles. Un triangle immobile est reconnu sur 7/7 images ; le cycle réel avec Pierre reste à tester après cette intégration.

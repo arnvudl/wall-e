@@ -5,10 +5,13 @@ terminés par `@`, détaillés dans [communication/README.md](../../communicatio
 (`REQUEST`/`READY`…) imaginé en novembre n'a jamais été codé ; il est [archivé](../archive/depose-orientee-et-tcp-ip.md).
 On ne garde qu'un seul robot dans la zone à la fois.
 
-**DJI, état au 7 décembre :** la source du dialogue de production reste la Logitech du dessus pour
-X/Y et angle. `--compare-dji CONFIG` produit seulement une proposition de test, sans service TCP.
-Une réussite du comparatif n’est donc pas une validation d’envoi DJI à Romo. Voir les sources,
-le repère et les refus dans [le processus de mesure](05-deposer-verifier.md#origine-source-et-défaillance--comportement-réellement-codé).
+**DJI, état au 8 décembre :** le mode normal `so101 auto` et le menu utilisent désormais une
+mesure combinée si `robot_control_data/link/dji.json` active explicitement un profil DJI local.
+Sans ce fichier (ou avec `enabled=false`), la Logitech seule reste sélectionnée et le journal le dit.
+Avec DJI activée, chaque lot acquiert les deux caméras indépendamment en parallèle, même si la
+Logitech ne donne pas d’images. La confirmation relance un second lot complet ; seuls une pose
+cohérente, un bras mesuré au repos et une zone autorisée permettent l’envoi TCP existant.
+Le comparatif `--compare-dji CONFIG` reste séparé, sans TCP ni envoi.
 
 La ligne Romo s'allume sur la page, avec l'adresse et le port, demandés une fois par PC. Tant qu'elle est allumée,
 aucun bouton de la page ne fait bouger le bras.
@@ -29,7 +32,7 @@ flowchart TD
   LIBRE["LIBRE : tri des<br/>non-conformes"] -- "DEMANDE,forme" --> DISPO{"Forme conforme<br/>sur le tapis ?"}
   DISPO -- "non : FORME_ABSENTE" --> LIBRE
   DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : prise et dépose<br/>ou absence après 6 s<br/>puis bras verrouillé"]
-  POSE --> MES["Repos + stabilisation 1 s<br/>mesure du carré complet<br/>refus dès image invalide"]
+  POSE --> MES["Repos + stabilisation 1 s<br/>carré complet : DJI + Logitech<br/>si profil local activé"]
   MES --> CLIC{"2 lots frais cohérents ?"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle<br/>coordonnées journalisées après TCP<br/>compteur déjà incrémenté"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
@@ -48,7 +51,7 @@ droite, +Y vers le haut sur la vue du dessus, millimètres entiers de 0 à 100, 
 `calibration/twin/scene.json` est mesurée **16 mm plus bas en Y** que ce point rouge, d'après la photo et la caméra du dessus.
 Cet écart est **non vérifié à la règle**.
 
-**La mesure.** 7 images neuves sont prises. Sur chacune, la pose de la caméra est recalée sur 3 repères ArUco au moins.
+**La mesure native Logitech.** 7 images neuves sont prises. Sur chacune, la pose de la caméra est recalée sur 3 repères ArUco au moins.
 Le centre doit être vu sur les 7 images, à 2 mm près. Il faut un angle sur 5 images au moins, qui concordent à 5° près.
 L'angle donné est celui que veut Pierre :
 
@@ -63,7 +66,7 @@ Un seuil de netteté refuse un contour ambigu : 0,015 pour l'hexagone, 0,05 pour
 enregistrements du 23/11.
 
 **Fichiers sources** : `robot_control/link/protocol.py` (machine à états), `robot_control/link/tcp.py`,
-`robot_control/link/service.py` (`RomoLink`, `camera_measure`), `robot_control/link/panel.py` (`Offer`, `confirmable`),
+`robot_control/link/service.py` (`RomoLink`, `camera_measure`), `robot_control/link/dual_camera.py`, `robot_control/link/panel.py` (`Offer`, `confirmable`),
 `robot_control/link/automation.py` (`RomoAutomation`), `robot_control/link/camera_pose.py` (`contour_angle`,
 `pose_from_detections`), `scripts/camera_romo.py`, `calibration/link/romo_frame.json`.
 
@@ -89,3 +92,28 @@ Une observation manquante après une prise ratée ne déclenche plus de défaut 
 Le trajet terminé est déjà compté avant la mesure : `FORME_PRESENTE` ne réincrémente pas les compteurs. Mesure et autorisation d’envoi restent indépendantes des statistiques.
 
 Après une écriture TCP réussie de FORME_PRESENTE, le journal affiche la forme, X/Y en mm, angle et origine point rouge. Ce message décrit une écriture réussie, pas un accusé de réception de Pierre. Le journal brut du protocole est conservé.
+
+
+### Production combinée (8 décembre)
+
+`link/dual_camera.py:production_camera_measure` est appelé par `scripts/rollout_v2.py` en mode
+normal. Le profil actif de ce PC est `176edf3b175247689a8d4ecba25fbb1b` (référence neuve à 26 cm,
+1920 × 1088 reçus, image utile 1920 × 1080). Les X/Y natifs valides et l’angle DJI sont préférés ;
+DJI seule si la position native manque ; Logitech complète en secours d’un refus de reconnaissance
+DJI. Les désaccords >3 mm ou >5° selon la symétrie, objets multiples et défauts techniques DJI
+restent refusés selon les règles de sélection du comparatif. Aucun angle n’est inventé.
+
+La méthode `fresh(shape, after_frame)` contourne l’attente préalable de la seule Logitech :
+chaque caméra est tentée indépendamment. Repos exigé avant et après le lot. La méthode est appelée
+à la proposition **et** à la confirmation : aucune mesure mise en cache n’est réutilisée pour envoyer.
+Les règles existantes de fraîcheur (30 s), cohérence entre propositions (2 mm / 5°), session,
+demande, verrou de zone et envoi unique restent dans `service.py`/`panel.py`.
+Chaque lot conserve ses sources, refus, sélection et empreinte de profil sous
+`robot_control_data/link/measurements/`. Les journaux distinguent « mesure retenue, pas encore envoyée »
+et « coordonnées transmises » après écriture TCP réussie.
+Une panne DJI laisse l’échange en attente et déclenche les nouvelles mesures habituelles ; elle
+ne provoque pas un basculement technique silencieux sur la Logitech.
+
+**Validation :** tests avec caméras simulées, service Romo et dialogue local. Nouveau profil vérifié
+sur un lot live triangle, bras immobiles : [72,71,−37], 7/7 images ; variation 0,078 mm / 0,208°.
+Le cycle réel entre les deux bras avec cette nouvelle intégration reste à essayer par les opérateurs.

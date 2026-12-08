@@ -111,8 +111,8 @@ projette au-dessus de la pièce, et non sur le tapis. La calibration est expéri
 La DJI n’est plus recalée à chaque mesure sur trois marqueurs : sa pose est figée. Le marqueur de
 contrôle doit rester visible : déplacement médian ≤ 3 px, maximum ≤ 5 px et déformation résiduelle ≤ 1,5 px ; les quatre coins du carré
 ajustés par lignes doivent rester stables (écart médian ≤ 4 px, aucun coin au-delà de 8 px). Sinon refus explicite, sans recalage silencieux.
-Ce chemin est réservé au comparatif sans lien Romo, par `mode=fixed_square` dans sa configuration.
-La caméra actuelle et les règles de production Romo restent inchangées.
+Ce chemin `mode=fixed_square`, initialement réservé au comparatif, peut depuis le 8 décembre
+être activé explicitement dans le fournisseur de production. La calibration native reste séparée.
 
 Les premières images réelles à 26 cm passent le contrôle du repère fixe, mais le détecteur couleur
 compte encore plusieurs parties du triangle (surface orange et flancs rouges). Le lot est refusé :
@@ -210,8 +210,8 @@ Le comparatif accepte aussi une mesure complète Logitech seule lorsque la DJI r
 
 ### Origine, source et défaillance : comportement réellement codé
 
-- Production Romo normale : X, Y **et** angle viennent de la Logitech du dessus, via
-  `link/service.py:camera_measure`. La DJI n’est pas branchée à ce chemin de production.
+- Production Romo normale : si un profil local DJI est activé, la sélection combinée ci-dessous
+  fournit la pose via `link/dual_camera.py`. Sans profil activé, Logitech seule explicitement journalisée.
 - Comparatif : X/Y Logitech s’ils sont valides et confirmés par la position DJI ; angle DJI si
   lisible, sinon angle Logitech valide. DJI seule si la Logitech n’a pas de position valide.
   Une mesure Logitech complète est aussi admise si la DJI ne reconnaît aucune pièce ou une forme
@@ -229,8 +229,10 @@ Le comparatif accepte aussi une mesure complète Logitech seule lorsque la DJI r
   et est retentée toutes les deux secondes, sans annoncer une pose à Pierre.
 - Une DJI sans réponse interrompt sa capture après 15 s et produit un refus explicite. Le comparatif
   garde l’autre résultat mais ne fabrique pas une proposition à partir d’une panne technique ; il
-  reste en pause, sans nouvelle prise. La production Logitech actuelle n’utilise pas la DJI.
+  reste en pause, sans nouvelle prise. Le mode volontairement Logitech seule reste indépendant de la DJI.
 
 La dernière série réelle a sept paires XY à **0,1–2,2 mm** d’écart et quatre paires d’angles non
 circulaires à **1–2°**. La case cercle est comptée dans `paired` mais n’a pas d’orientation à comparer.
 Ces écarts sont des accords entre capteurs ; ils ne sont pas des erreurs mesurées à une vérité terrain.
+
+Depuis le 8 décembre, la sélection validée en comparatif est aussi utilisée par la production explicitement activée sur ce PC ; voir [le dialogue Romo](06-echanger-romo.md#production-combinée-8-décembre). Le comparatif reste sans TCP. La nouvelle référence paysage est séparée des profils du 7 décembre.
