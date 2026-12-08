@@ -85,14 +85,15 @@ def prism(name, pts, h, m, at, yaw=0.0):
 t = spec['table']
 TABLE_TOP_RGB = (0.40, 0.365, 0.29)             # cream top, darkened (same colour as the 3D scene, src/site/hero3d.js: 0x665d4a)
 TABLE_LEG_RGB = (0.05, 0.11, 0.28)             # blue legs (0x0d1c47)
-TABLE_X1 = 0.63                                    # the table ends here: Romo's cart stands next to it (photos), 50 cm from the SO-101 base
-box('table', (-0.20, TABLE_X1), (-0.52, 0.30), -0.04, t['top_z'], mat('table', TABLE_TOP_RGB, rough=0.5, bump=0.05, bump_scale=900), bevel=0.003)
+TABLE_X0, TABLE_Y0, TABLE_Y1 = -0.14, -0.46, 0.09          # the real table is only a little larger than the mat: ~10 cm left, ~5 cm front, ~3 cm right, the clamp at the back (said by Arnaud)
+TABLE_X1 = 0.60                                    # the table ends here: Romo's cart stands next to it (photos), 50 cm from the SO-101 base
+box('table', (TABLE_X0, TABLE_X1), (TABLE_Y0, TABLE_Y1), -0.04, t['top_z'], mat('table', TABLE_TOP_RGB, rough=0.5, bump=0.05, bump_scale=900), bevel=0.003)
 box('sol', (-8, 8), (-8, 8), -1.1, -0.62, mat('sol', (0.006, 0.006, 0.007), rough=1.0))
 # table legs: four 40 mm aluminium profiles with levelling feet (the table was floating)
 _leg = mat('table-pied', TABLE_LEG_RGB, rough=0.55)
 _foot = mat('table-patin', (0.05, 0.05, 0.055), rough=0.6)
-for _lx in (-0.20 + 0.03, TABLE_X1 - 0.07):
-    for _ly in (-0.52 + 0.03, 0.30 - 0.07):
+for _lx in (TABLE_X0 + 0.03, TABLE_X1 - 0.07):
+    for _ly in (TABLE_Y0 + 0.03, TABLE_Y1 - 0.07):
         box('table-pied', (_lx, _lx + 0.04), (_ly, _ly + 0.04), -0.60, -0.04, _leg, bevel=0.0015)
         box('table-patin', (_lx - 0.012, _lx + 0.052), (_ly - 0.012, _ly + 0.052), -0.62, -0.60, _foot, bevel=0.002)
 
@@ -311,7 +312,7 @@ tole = mat('alu-tole', (0.82, 0.83, 0.85), rough=0.35, metal=0.9)
 pneu = mat('pneu', (0.16, 0.16, 0.17), rough=0.75)
 rim = mat('jante', (0.48, 0.49, 0.52), rough=0.45, metal=0.8)                  # tyre: dark grey, so that it is read against the dark floor
 noir_pl = mat('socle-noir', (0.025, 0.025, 0.028), rough=0.55, bump=0.06, bump_scale=700)
-CX0, CX1, CY0, CY1 = TABLE_X1 + 0.01, TABLE_X1 + 0.01 + 0.52, cy - 0.40, cy + 0.40
+CX0, CX1, CY0, CY1 = TABLE_X1 + 0.015, TABLE_X1 + 0.015 + 0.58, -0.50, 0.12       # about 58 x 62 cm (estimated from the photos)
 ZT, ZB, P = -0.030, -0.530, 0.040                       # top of the cart (below the mat), bottom of the profiles, profile section
 def profile(name, x, y, z):                              # a 40 x 40 profile as a box with a T-slot groove on each face
     ob = box(name, x, y, z[0], z[1], alu, bevel=0.0015)
@@ -364,9 +365,69 @@ for z0 in (ZT - 0.012 - P, ZB + 0.10):                   # two levels of rails: 
         profile('chariot-rail-x', (corners[a][0] + P, corners[b][0]), (corners[a][1], corners[a][1] + P), (z0, z0 + P))
     for (a, b) in ((0, 2), (1, 3)):
         profile('chariot-rail-y', (corners[a][0], corners[a][0] + P), (corners[a][1] + P, corners[b][1]), (z0, z0 + P))
-box('chariot-plateau', (CX0, CX1), (CY0, CY1), ZT - 0.012, ZT, tole, bevel=0.002)                         # aluminium top
+box('chariot-plateau', (CX0, CX1), (CY0, CY1), ZT - 0.012, ZT - 0.004, tole, bevel=0.002)                # aluminium top, under the yellow plate
 box('chariot-etagere', (CX0 + 0.03, CX1 - 0.03), (CY0 + 0.03, CY1 - 0.03), ZB + 0.10 + P, ZB + 0.10 + P + 0.008, tole, bevel=0.001)
-box('socle-romo', (cx - 0.15, cx + 0.15), (cy - 0.15, cy + 0.15), ZT, ZT + 0.03, noir_pl, bevel=0.003)    # the black block under the robot
+box('chariot-profil-table', (TABLE_X1 + 0.001, CX0 - 0.001), (CY0, CY1), ZT - 0.03, ZT + 0.004, alu, bevel=0.001)       # aluminium profile between our table and the cart (photo 9355)
+# the big yellow plate that covers the whole top of the cart (photos 9349, 9351, 9353): Romo is bolted on it, via his black block
+jaune = mat('chariot-jaune', (0.86, 0.66, 0.06), rough=0.45, bump=0.05, bump_scale=900)
+box('chariot-plaque-jaune', (CX0 - 0.004, CX1 + 0.004), (CY0 - 0.004, CY1 + 0.004), ZT - 0.004, ZT + 0.008, jaune, bevel=0.002)
+ZY = ZT + 0.008                                                       # top of the yellow plate
+for sx_ in (CX0 + 0.012, CX1 - 0.012):                                # four black corner brackets
+    for sy_ in (CY0 + 0.012, CY1 - 0.012):
+        box('chariot-equerre', (sx_ - 0.012, sx_ + 0.012), (sy_ - 0.012, sy_ + 0.012), ZY, ZY + 0.004, noir_pl, bevel=0.0008)
+box('socle-romo', (cx - 0.14, cx + 0.14), (cy - 0.14, cy + 0.14), ZY, ZT + 0.03, noir_pl, bevel=0.003)      # the black block under the robot
+# the puzzle plate (photos 9350, 9351): a yellow plate with four recessed pockets, in the shapes of our pieces, the pieces sitting in them
+PZ = 1.7                                                              # the real shapes are bigger than our 3 cm pieces (ESTIMATED): scale of the pockets and the pieces
+PX0, PX1, PY0, PY1 = CX0 + 0.025, CX0 + 0.025 + 0.285, CY0 + 0.025, CY0 + 0.025 + 0.27
+PH = 0.012
+pl = box('chariot-plaque-puzzle', (PX0, PX1), (PY0, PY1), ZY, ZY + PH, mat('chariot-jaune-clair', (0.92, 0.72, 0.08), rough=0.4, bump=0.05, bump_scale=900), bevel=0.0015)
+for md in list(pl.modifiers): pl.modifiers.remove(md)                  # no bevel before the boolean cuts
+bpy.context.view_layer.objects.active = pl
+tall = [(-0.016, -0.016), (0.016, -0.016), (0.016, 0.016), (-0.016, 0.016)]
+wells = [('circle', piece_pts('circle'), 0.0, 'chariot-p-cercle', (0.82, 0.36, 0.08), hpiece * 1.2),
+         ('triangle', piece_pts('triangle'), 0.0, 'chariot-p-triangle', (0.58, 0.11, 0.10), hpiece * 1.2),
+         ('star', piece_pts('star'), 0.0, 'chariot-p-etoile', (0.10, 0.42, 0.27), hpiece * 1.2),
+         ('tall', [(x / PZ, y / PZ) for x, y in tall], 0.0, 'chariot-p-haute', (0.12, 0.46, 0.30), hpiece * 3.4)]
+WY = PY0 + 0.058
+for k, (nm, pts, yaw, oname, col, hh) in enumerate(wells):
+    wx = PX0 + 0.045 + k * 0.065
+    big = [(x * PZ, y * PZ) for x, y in pts]
+    grown = [(x * PZ * 1.12, y * PZ * 1.12) for x, y in pts]
+    cut = prism('cut', grown, 0.02, pl.data.materials[0], (wx, WY), yaw); cut.location.z = ZY + PH - 0.007
+    for md in list(cut.modifiers): cut.modifiers.remove(md)
+    bo = pl.modifiers.new('cut%d' % k, 'BOOLEAN'); bo.object = cut; bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = pl; bpy.ops.object.modifier_apply(modifier=bo.name)
+    bpy.data.objects.remove(cut, do_unlink=True)
+    pc = prism(oname, big, hh, mat(oname, col, rough=0.5, bump=0.25, bump_scale=1200, layers=0.5), (wx, WY), yaw); pc.location.z = ZY + PH - 0.007 + 0.0005
+# black supports with a slot, and the black pendant (Staubli tablet) lying on them
+supp = mat('chariot-support', (0.02, 0.02, 0.022), rough=0.5)
+for sx_ in (PX0 + 0.05, PX1 - 0.05):
+    sp_ = box('chariot-support', (sx_ - 0.012, sx_ + 0.012), (PY0 + 0.105, PY1 - 0.02), ZY + PH, ZY + PH + 0.022, supp, bevel=0.002)
+    box('chariot-support-fente', (sx_ - 0.004, sx_ + 0.004), (PY0 + 0.13, PY1 - 0.045), ZY + PH + 0.0215, ZY + PH + 0.0225, slot)
+TZ = ZY + PH + 0.022
+box('chariot-tablette', (PX0 + 0.025, PX1 - 0.025), (PY0 + 0.115, PY1 - 0.025), TZ, TZ + 0.022, supp, bevel=0.004)
+box('chariot-ecran', (PX0 + 0.04, PX1 - 0.04), (PY0 + 0.13, PY1 - 0.05), TZ + 0.0215, TZ + 0.0225, mat('chariot-ecran', (0.03, 0.06, 0.12), rough=0.15, emit=(0.10, 0.25, 0.50), strength=0.25))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.012, depth=0.014, location=(PX1 - 0.034, PY1 - 0.036, TZ + 0.029), vertices=24)
+es = bpy.context.active_object; es.name = 'chariot-arret'; es.data.materials.append(mat('chariot-rouge', (0.62, 0.05, 0.04), rough=0.35))
+# a stack of black trays with blue handles, on the right of the cart (photos 9349, 9353)
+bleu = mat('chariot-poignee', (0.05, 0.22, 0.72), rough=0.45)
+bac = mat('chariot-bac', (0.035, 0.035, 0.04), rough=0.6, bump=0.05, bump_scale=700)
+for k, yaw_ in enumerate((0.0, 0.05, -0.04)):
+    z0_ = ZY + k * 0.034
+    tx, ty_ = CX1 - 0.115, CY0 + 0.13
+    tr = box('chariot-bac', (-0.095, 0.095), (-0.125, 0.125), z0_, z0_ + 0.032, bac, bevel=0.003)
+    tr.location = (tx, ty_, (z0_ + z0_ + 0.032) / 2); tr.rotation_euler = (0, 0, yaw_)
+    hd_ = box('chariot-poignee', (-0.035, 0.035), (-0.130, -0.122), z0_ + 0.018, z0_ + 0.028, bleu, bevel=0.002)
+    hd_.location = (tx, ty_, (2 * z0_ + 0.046) / 2); hd_.rotation_euler = (0, 0, yaw_)
+# the signal tower, red / orange / green / blue, next to Romo
+LX, LY = CX1 - 0.07, CY1 - 0.07
+bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=0.02, location=(LX, LY, ZY + 0.010), vertices=32)
+lb = bpy.context.active_object; lb.name = 'chariot-colonne-pied'; lb.data.materials.append(supp)
+for k, (nm, col) in enumerate((('bleu', (0.04, 0.20, 0.85)), ('vert', (0.05, 0.62, 0.20)), ('orange', (0.90, 0.38, 0.04)), ('rouge', (0.85, 0.06, 0.05)))):
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.026, depth=0.04, location=(LX, LY, ZY + 0.02 + 0.020 + k * 0.04), vertices=32)
+    seg = bpy.context.active_object; seg.name = 'chariot-colonne-' + nm; seg.data.materials.append(mat('chariot-lampe-' + nm, col, rough=0.3, emit=col, strength=0.8))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.028, depth=0.012, location=(LX, LY, ZY + 0.02 + 0.16 + 0.006), vertices=32)
+lc = bpy.context.active_object; lc.name = 'chariot-colonne-tete'; lc.data.materials.append(supp)
 ROMO_Z = ZT + 0.03
 rm_root.location = (cx, cy, ROMO_Z)
 

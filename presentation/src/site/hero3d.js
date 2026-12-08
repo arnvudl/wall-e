@@ -143,7 +143,7 @@ export async function mountHero(section, { reduced = false } = {}) {
     m.position.set((mx0 + mx1) / 2, (y0 + y1) / 2, -(my0 + my1) / 2); m.receiveShadow = true; m.castShadow = cast; parent.add(m); return m;
   };
   const MAT_TOP = 0.0021;                                                                    // top of the printed mat above the table
-  const T = { x0: -0.14, x1: 0.63, y0: -0.54, y1: 0.22 };                                     // the part of the table that is drawn (the real one is bigger: cell-twin.json)
+  const T = { x0: -0.14, x1: 0.60, y0: -0.46, y1: 0.09 };                                     // the table of the photos: ~10 cm of margin left of the mat, ~5 cm in front, ~3 cm right, the clamp at the back (same numbers as tools/render-cell.py)
   box3(mat, T.x0, T.x1, T.y0, T.y1, -0.03, -0.0004, M.table);                                // cream top, as on the photos
   for (const [lx, ly] of [[T.x0 + 0.03, T.y0 + 0.03], [T.x1 - 0.03, T.y0 + 0.03], [T.x0 + 0.03, T.y1 - 0.03], [T.x1 - 0.03, T.y1 - 0.03]]) box3(mat, lx - 0.02, lx + 0.02, ly - 0.02, ly + 0.02, -0.58, -0.03, M.leg, true);   // blue legs
   const matG = new THREE.Group(); mat.add(matG);
@@ -218,7 +218,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   const ROMO_REST = { joint_1: 0.229, joint_2: 0.15, joint_3: 0.55, joint_5: 0.5 };         // waiting, hand raised
   const ROMO_REACH = { joint_1: 0.229, joint_2: 0.87, joint_3: 1.691, joint_5: 0.7035 };    // the tool over the exchange zone, 10 cm above the mat (inverse kinematics, src/scene/romo-real.js)
   const ROMO_LOAD_AT = 0.4;                                                                 // scroll position from which the files are fetched: well before he comes down, so that he never pops in
-  const ROMO_DROP = { from: 0.615, to: 0.715, height: 1.9 };                                // he comes down from above the screen, tied to the scroll, and settles softly
+  const ROMO_DROP = { from: 0.615, to: 0.715, height: 1.9, side: 0.9 };                                // he comes down from above the screen, tied to the scroll, and settles softly
   let romo = null; let romoLoading = false; let romoPoseKey = -1;
   async function loadRomo() {
     romoLoading = true;
@@ -237,10 +237,11 @@ export async function mountHero(section, { reduced = false } = {}) {
         let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
         for (let i = 0; i < 700; i += 1) { const v = Math.floor(90 + rnd() * 110); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.floor(rnd() * 64), 0, 1, 256); }
         const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); t.anisotropy = 4; return t; })();
-      const TONES = { alu: 0xb4b8c0, 'alu-tole': 0x6a6d74, jante: 0x5a5c62, 'alu-rainure': 0x020203, pneu: 0x1d1d20, 'socle-noir': 0x08080a };
+      const TONES = { alu: 0xb4b8c0, 'alu-tole': 0x4c4f56, jante: 0x5a5c62, 'alu-rainure': 0x020203, pneu: 0x1d1d20, 'socle-noir': 0x08080a, 'chariot-jaune': 0x6e5204, 'chariot-jaune-clair': 0x785a05 };
       cartMats.forEach((m) => {
         if (TONES[m.name] !== undefined) m.color.setHex(TONES[m.name]); else m.color.multiplyScalar(0.46);
-        if (m.name === 'alu' || m.name === 'alu-tole') { m.metalness = 0.92; m.roughness = 0.5; m.roughnessMap = brushed; m.bumpMap = brushed; m.bumpScale = 0.35; m.envMapIntensity = 0.9; m.needsUpdate = true; }
+        if (m.name === 'alu' || m.name === 'alu-tole') { m.metalness = 0.92; m.roughness = 0.6; m.roughnessMap = brushed; m.bumpMap = brushed; m.bumpScale = 0.35; m.envMapIntensity = 0.4; m.needsUpdate = true; }
+        if ((m.name.startsWith('chariot-') || m.name === 'socle-noir') && !/lampe|ecran/.test(m.name)) { m.metalness = 0; m.roughness = Math.max(m.roughness, 0.85); m.envMapIntensity = 0.3; m.needsUpdate = true; }   // painted plates and plastic: matte, no pink glint of the key light
         mats.add(m);
       });
       mats.forEach((m) => { fading.push(m); baseOpacity.set(m, 1); });
@@ -258,7 +259,8 @@ export async function mountHero(section, { reduced = false } = {}) {
   function updateRomo(p) {
     if (!romo) { if (p > ROMO_LOAD_AT && !romoLoading) loadRomo(); return; }
     const d = clamp((p - ROMO_DROP.from) / (ROMO_DROP.to - ROMO_DROP.from), 0, 1);
-    romo.group.position.y = ROMO_DROP.height * (1 - d) ** 3;                  // ease-out cubic: fast at the top, gentle landing; the same curve back up when scrolling up
+    romo.group.position.y = ROMO_DROP.height * (1 - d) ** 3;
+    romo.group.position.x = ROMO_AT[0] + ROMO_DROP.side * (1 - d) ** 3;       // he comes down on the right of the table, never above it                  // ease-out cubic: fast at the top, gentle landing; the same curve back up when scrolling up
     romo.group.visible = d > 0.0005;                                                        // above the frame while d is small: nothing appears out of thin air
     if (!romo.group.visible) return;
     const k = smooth(0.7, 0.745, p); if (k === romoPoseKey) return; romoPoseKey = k;
