@@ -28,6 +28,12 @@ describe('hero motion', () => {
     let prev = stateAt(0, [0.3, 0.2], wps).q;
     for (let p = 0.005; p <= 1.0001; p += 0.005) { const q = stateAt(p, [0.3, 0.2], wps).q; expect(joints(prev, q), `p=${p.toFixed(3)}`).toBeLessThan(0.12); prev = q; }
   });
+  it('step 6: the SO-101 folds up and moves its tool away from the exchange square, in its limits', () => {
+    const end = forward(stateAt(0.68, [0, 0], wps).q).tip; const folded = stateAt(0.77, [0, 0], wps).q; const tip = forward(folded).tip;
+    expect(inside(folded)).toBe(true);
+    expect(Math.hypot(tip[0] - end[0], tip[1] - end[1])).toBeGreaterThan(0.1);                            // the tool left the zone
+    expect(Math.hypot(tip[0], tip[1])).toBeLessThan(Math.hypot(end[0], end[1]));                          // and the arm is folded closer to its base
+  });
   it('follows the cursor at the start and ignores it once the gesture is under way', () => {
     expect(joints(stateAt(0, [-1, 0], wps).q, stateAt(0, [1, 0], wps).q)).toBeGreaterThan(1);
     expect(joints(stateAt(0.2, [-1, 0], wps).q, stateAt(0.2, [1, 0], wps).q)).toBeGreaterThan(1);        // still steering while the cell is built, scanned, chosen

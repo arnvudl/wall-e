@@ -82,7 +82,7 @@ describe('hero: Romo in the 3D scene, on his cart', () => {
   });
   it('the cart in the render has four swivel casters and the render script can export it', () => {
     const py = readFileSync('tools/render-cell.py', 'utf8');
-    expect(py).toContain("chariot-roue{k}"); expect(py).toContain("chariot-fourche"); expect(py).toContain("for k, (px, py) in enumerate(corners)");
+    expect(py).toContain("chariot-pneu{k}"); expect(py).toContain("chariot-jante{k}"); expect(py).toContain("chariot-tete{k}"); expect(py).toContain("box('table-pied'"); expect(py).toContain("chariot-fourche"); expect(py).toContain("for k, (px, py) in enumerate(corners)");
     expect(py).toContain("CART_GLB");
   });
   it('the bin of the render is the open cardboard with its two flaps, as in the 3D scene', () => {

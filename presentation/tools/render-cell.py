@@ -86,6 +86,13 @@ t = spec['table']
 TABLE_X1 = 0.63                                    # the table ends here: Romo's cart stands next to it (photos), 50 cm from the SO-101 base
 box('table', (-0.20, TABLE_X1), (-0.52, 0.30), -0.04, t['top_z'], mat('table', (0.20, 0.18, 0.16), rough=0.42, bump=0.05, bump_scale=900), bevel=0.003)
 box('sol', (-8, 8), (-8, 8), -1.1, -0.62, mat('sol', (0.006, 0.006, 0.007), rough=1.0))
+# table legs: four 40 mm aluminium profiles with levelling feet (the table was floating)
+_leg = mat('table-pied', (0.10, 0.10, 0.11), rough=0.5, metal=0.8)
+_foot = mat('table-patin', (0.05, 0.05, 0.055), rough=0.6)
+for _lx in (-0.20 + 0.03, TABLE_X1 - 0.07):
+    for _ly in (-0.52 + 0.03, 0.30 - 0.07):
+        box('table-pied', (_lx, _lx + 0.04), (_ly, _ly + 0.04), -0.60, -0.04, _leg, bevel=0.0015)
+        box('table-patin', (_lx - 0.012, _lx + 0.052), (_ly - 0.012, _ly + 0.052), -0.62, -0.60, _foot, bevel=0.002)
 
 MX0, MX1, MY0, MY1 = -0.049, 0.577, -0.408, 0.049          # printed mat = crop of mat_top_view.png (1 px = 1 mm)
 mm = bpy.data.materials.new('tapis'); mm.use_nodes = True
@@ -299,10 +306,11 @@ cx, cy = ROMO_AT
 alu = mat('alu', (0.74, 0.75, 0.77), rough=0.38, metal=1.0, bump=0.04, bump_scale=1500)
 slot = mat('alu-rainure', (0.03, 0.03, 0.035), rough=0.6)
 tole = mat('alu-tole', (0.82, 0.83, 0.85), rough=0.35, metal=0.9)
-pneu = mat('pneu', (0.16, 0.16, 0.17), rough=0.75)                  # tyre: dark grey, so that it is read against the dark floor
+pneu = mat('pneu', (0.16, 0.16, 0.17), rough=0.75)
+rim = mat('jante', (0.48, 0.49, 0.52), rough=0.45, metal=0.8)                  # tyre: dark grey, so that it is read against the dark floor
 noir_pl = mat('socle-noir', (0.025, 0.025, 0.028), rough=0.55, bump=0.06, bump_scale=700)
 CX0, CX1, CY0, CY1 = TABLE_X1 + 0.01, TABLE_X1 + 0.01 + 0.52, cy - 0.40, cy + 0.40
-ZT, ZB, P = -0.030, -0.560, 0.040                       # top of the cart (below the mat), bottom of the profiles, profile section
+ZT, ZB, P = -0.030, -0.530, 0.040                       # top of the cart (below the mat), bottom of the profiles, profile section
 def profile(name, x, y, z):                              # a 40 x 40 profile as a box with a T-slot groove on each face
     ob = box(name, x, y, z[0], z[1], alu, bevel=0.0015)
     dx, dy, dz = x[1] - x[0], y[1] - y[0], z[1] - z[0]; g = 0.009
@@ -325,15 +333,30 @@ for k, (px, py) in enumerate(corners):
     profile(f'chariot-montant{k}', (px, px + P), (py, py + P), (ZB, ZT - 0.012))
     box(f'chariot-roulette-plaque{k}', (px - 0.01, px + P + 0.01), (py - 0.01, py + P + 0.01), ZB - 0.008, ZB, tole, bevel=0.001)
     cyl_x, cyl_y = px + P / 2, py + P / 2
-    RW = 0.035; ZW = ZB - 0.008 - 0.012 - RW             # swivel caster: plate, fork (two cheeks), axle, wheel with its black tyre and a steel hub
-    bpy.ops.mesh.primitive_cylinder_add(radius=RW, depth=0.024, location=(cyl_x, cyl_y, ZW), rotation=(math.pi / 2, 0, 0))
-    wh = bpy.context.active_object; wh.name = f'chariot-roue{k}'; wh.data.materials.append(pneu)
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.016, depth=0.026, location=(cyl_x, cyl_y, ZW), rotation=(math.pi / 2, 0, 0))
-    hub = bpy.context.active_object; hub.name = f'chariot-moyeu{k}'; hub.data.materials.append(tole)
-    for sy in (-1, 1): box(f'chariot-fourche{k}{sy}', (cyl_x - 0.016, cyl_x + 0.016), (cyl_y + sy * 0.0155 - 0.002, cyl_y + sy * 0.0155 + 0.002), ZW - 0.005, ZB - 0.008, tole, bevel=0.0008)
-    box(f'chariot-pivot{k}', (cyl_x - 0.02, cyl_x + 0.02), (cyl_y - 0.02, cyl_y + 0.02), ZB - 0.020, ZB - 0.008, tole, bevel=0.001)
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.003, depth=0.04, location=(cyl_x, cyl_y, ZW), rotation=(math.pi / 2, 0, 0))
-    ax = bpy.context.active_object; ax.name = f'chariot-axe{k}'; ax.data.materials.append(tole)
+    # swivel caster: bolted plate, swivel head, fork (two cheeks + bridge), offset wheel (rubber tyre torus, grey rim, steel hub), axle bolt
+    RW = 0.035; ZW = ZB - 0.008 - 0.012 - RW; WX = cyl_x + 0.026
+    for bx_ in (-1, 1):
+        for by_ in (-1, 1):
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.003, depth=0.003, location=(cyl_x + bx_ * 0.026, cyl_y + by_ * 0.026, ZB - 0.0095), vertices=12)
+            bpy.context.active_object.name = f'chariot-vis{k}'; bpy.context.active_object.data.materials.append(tole)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.017, depth=0.010, location=(cyl_x, cyl_y, ZB - 0.013), vertices=32)
+    hd = bpy.context.active_object; hd.name = f'chariot-tete{k}'; hd.data.materials.append(tole)
+    for sy in (-1, 1):                                   # fork: two slanted straps from the swivel head to the axle, the wheel stays fully visible
+        x0_, z0_, x1_, z1_ = cyl_x, ZB - 0.018, WX, ZW
+        L_ = math.hypot(x1_ - x0_, z1_ - z0_) + 0.012
+        st = box(f'chariot-fourche{k}{sy}', (-0.007, 0.007), (-0.0015, 0.0015), -L_ / 2, L_ / 2, tole, bevel=0.0006)
+        st.location = ((x0_ + x1_) / 2, cyl_y + sy * 0.0185, (z0_ + z1_) / 2); st.rotation_euler = (0, math.atan2(x1_ - x0_, z1_ - z0_), 0)
+    box(f'chariot-pont{k}', (cyl_x - 0.016, cyl_x + 0.016), (cyl_y - 0.0200, cyl_y + 0.0200), ZB - 0.021, ZB - 0.017, tole, bevel=0.0008)
+    bpy.ops.mesh.primitive_torus_add(major_radius=RW - 0.010, minor_radius=0.010, location=(WX, cyl_y, ZW), rotation=(math.pi / 2, 0, 0), major_segments=40, minor_segments=14)
+    ty = bpy.context.active_object; ty.name = f'chariot-pneu{k}'; ty.data.materials.append(pneu)
+    for sm in ty.data.polygons: sm.use_smooth = True
+    bpy.ops.mesh.primitive_cylinder_add(radius=RW - 0.010, depth=0.020, location=(WX, cyl_y, ZW), rotation=(math.pi / 2, 0, 0), vertices=32)
+    rm_ = bpy.context.active_object; rm_.name = f'chariot-jante{k}'; rm_.data.materials.append(rim)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.009, depth=0.035, location=(WX, cyl_y, ZW), rotation=(math.pi / 2, 0, 0), vertices=20)
+    hb = bpy.context.active_object; hb.name = f'chariot-moyeu{k}'; hb.data.materials.append(tole)
+    for sy in (-1, 1):
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.005, depth=0.003, location=(WX, cyl_y + sy * 0.0215, ZW), rotation=(math.pi / 2, 0, 0), vertices=6)
+        bpy.context.active_object.name = f'chariot-axe{k}'; bpy.context.active_object.data.materials.append(tole)
 for z0 in (ZT - 0.012 - P, ZB + 0.10):                   # two levels of rails: under the top and above the casters
     for (a, b) in ((0, 1), (2, 3)):
         profile('chariot-rail-x', (corners[a][0] + P, corners[b][0]), (corners[a][1], corners[a][1] + P), (z0, z0 + P))
@@ -380,7 +403,7 @@ area('fill', (0.0, -0.9, 0.5), (0.3, -0.12, 0.05), 1.2, 30, (0.8, 0.86, 1.0))
 spot('romo', (ROMO_AT[0] + 0.02, ROMO_AT[1] - 0.78, 0.8), (ROMO_AT[0] - 0.08, ROMO_AT[1] + 0.02, 0.2), 75, (1, 1, 1), 0.7)        # neutral light for Romo
 area('chariot', (ROMO_AT[0] - 0.30, ROMO_AT[1] - 1.0, -0.30), (ROMO_AT[0] + 0.1, ROMO_AT[1], -0.62), 0.8, 70, (0.85, 0.88, 1.0))   # lets the aluminium cart and its casters be read in the dark
 
-cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(ENV('LENS', '20')); cam_d.sensor_width = 36
+cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(ENV('LENS', '29')); cam_d.sensor_width = 36
 cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = float(ENV('FSTOP', '2.2'))
 cam = bpy.data.objects.new('cam', cam_d); scn.collection.objects.link(cam); scn.camera = cam
 focus = bpy.data.objects.new('focus', None); scn.collection.objects.link(focus)
@@ -392,8 +415,8 @@ def place_camera(k=None):
         c = Vector((0.55, -0.10, 0.0)); cam.location = c + Vector((math.cos(ang) * 1.25, math.sin(ang) * 1.25, 0.50 - 0.12 * k))
         tgt = Vector((0.58, -0.10, 0.20)); focus.location = (0.10 + 0.5 * k, -0.12, 0.03)
     else:
-        tgt = Vector(json.loads(ENV('TARGET', '[0.60, -0.10, -0.10]')))
-        cam.location = tuple(json.loads(ENV('CAM', '[0.55, -1.78, 1.05]')))
+        tgt = Vector(json.loads(ENV('TARGET', '[0.62, -0.05, -0.15]')))
+        cam.location = tuple(json.loads(ENV('CAM', '[0.62, -2.47, 1.04]')))
     cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
 
 place_camera()
@@ -465,7 +488,7 @@ if ENV('MOVE'):                                        # draft: the SO-101 picks
         else: star.location = star_home
         ring.hide_render = k >= 0.40; go.hide_render = k >= 0.40
         build_wires()
-        cam.location = tuple(Vector(json.loads(ENV('CAM', '[0.55, -1.78, 1.05]'))) + Vector((0.10 * k, 0.10 * k, -0.04 * k)))
+        cam.location = tuple(Vector(json.loads(ENV('CAM', '[0.62, -2.47, 1.04]'))) + Vector((0.10 * k, 0.10 * k, -0.04 * k)))
         scn.render.filepath = '%s-%03d.webp' % (OUT, i); bpy.ops.render.render(write_still=True)
     print('MOVE_SECONDS', round(time.time() - t0, 1), 'frames', n)
     sys.exit(0)

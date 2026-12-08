@@ -33,6 +33,8 @@ const JOINTS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wr
 export const JAW_REST = 0.6;                                                  // opening of the jaw while the cursor steers (radians, a little open)
 export const HERO_POSE =Object.freeze({ shoulder_pan: 0, shoulder_lift: -0.75, elbow_flex: 0.95, wrist_flex: 0.55, wrist_roll: 0 });
 /** Pose of the close-up: the tool points sideways, in the plane facing the camera, so the head can be taken apart. */
+/** Pose of step 6: the arm folds up and turns its back to Romo, so that only one robot is in the exchange zone. */
+export const FOLD_POSE = Object.freeze({ shoulder_pan: 0.45, shoulder_lift: -1.5, elbow_flex: 1.5, wrist_flex: 0.6, wrist_roll: 0 });
 export const HEAD_POSE = Object.freeze({ shoulder_pan: 0.0, shoulder_lift: -0.1, elbow_flex: 0.75, wrist_flex: -0.75, wrist_roll: 0 });
 
 // Twin frame (calibration/twin: origin = ArUco 0, x right, y up on the top view) -> arm frame (x forward, y left), from arm_base.json.
@@ -93,7 +95,7 @@ export function stateAt(p, mouse, waypoints, floorZ = 0) {
   const own = smooth(0.22, GRASP[0], p);
   let q = mixPose(m, g0.q, own);
   let jaw = lerp(JAW_REST, g0.jaw, own);
-  if (p > 0.73) { q = mixPose(g(1).q, HEAD_POSE, smooth(0.73, 0.87, p)); jaw = g(1).jaw; }
+  if (p > 0.68) { q = mixPose(mixPose(g(1).q, FOLD_POSE, smooth(0.685, 0.775, p)), HEAD_POSE, smooth(0.785, 0.88, p)); jaw = g(1).jaw; }
   return {
     q,
     jaw,

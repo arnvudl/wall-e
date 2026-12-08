@@ -231,9 +231,22 @@ export async function mountHero(section, { reduced = false } = {}) {
       group.add(cart.scene);
       const mats = new Set([M.romoBody, M.romoGrey, M.romoSheath]);
       const cartMats = new Set(); cart.scene.traverse((o) => { if (o.isMesh) cartMats.add(o.material); });
-      cartMats.forEach((m) => { m.color.multiplyScalar(0.46); m.metalness = Math.min(m.metalness, 0.7); mats.add(m); });   // darker: he is in the half dark
+      // brushed aluminium, darkened like the table (he is in the half dark): fine streaks in the roughness and the bump, black T-slot grooves that stay readable
+      const brushed = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 64, 256);
+        let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        for (let i = 0; i < 700; i += 1) { const v = Math.floor(90 + rnd() * 110); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.floor(rnd() * 64), 0, 1, 256); }
+        const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); t.anisotropy = 4; return t; })();
+      const TONES = { alu: 0xb4b8c0, 'alu-tole': 0x6a6d74, jante: 0x5a5c62, 'alu-rainure': 0x020203, pneu: 0x1d1d20, 'socle-noir': 0x08080a };
+      cartMats.forEach((m) => {
+        if (TONES[m.name] !== undefined) m.color.setHex(TONES[m.name]); else m.color.multiplyScalar(0.46);
+        if (m.name === 'alu' || m.name === 'alu-tole') { m.metalness = 0.92; m.roughness = 0.5; m.roughnessMap = brushed; m.bumpMap = brushed; m.bumpScale = 0.35; m.envMapIntensity = 0.9; m.needsUpdate = true; }
+        mats.add(m);
+      });
       mats.forEach((m) => { fading.push(m); baseOpacity.set(m, 0); });
       const joints = Object.fromEntries(['joint_1', 'joint_2', 'joint_3', 'joint_5'].map((n) => { const o = ur.getObjectByName(`rot_${n}`); return [n, { node: o, axis: new THREE.Vector3(...(o.userData.axis ?? [0, 0, 1])) }]; }));
+      { // the tool on the flange (its z axis is the tool direction): a palm and two fingers, ROMO_TOOL long, so that the tip can be seen over the exchange square
+        const j6 = ur.getObjectByName('rot_joint_6'); const bit = (w, h, d, m, x, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, 0, z); o.castShadow = true; j6.add(o); };
+        bit(0.056, 0.024, 0.014, M.romoGrey, 0, 0.007); bit(0.010, 0.016, 0.064, M.romoSheath, 0.014, 0.046); bit(0.010, 0.016, 0.064, M.romoSheath, -0.014, 0.046); }
       const sheath = new THREE.Mesh(new THREE.BufferGeometry(), M.romoSheath); group.add(sheath);   // the black corrugated sheath along the arm, rebuilt from the joints
       group.visible = false; mat.add(group);
       romo = { group, joints, sheath, mats };

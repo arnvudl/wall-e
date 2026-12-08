@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
+  // The Romo/SO-101 tests parse GLB files and take ~1.5 s idle; the 5 s default can be crossed on a loaded machine.
+  test: { testTimeout: 30000, hookTimeout: 30000 },
   build: {
     rollupOptions: {
       input: {
