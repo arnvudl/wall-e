@@ -239,7 +239,7 @@ GP_T = json.loads(ENV('GP_T', '[0.0, 0.0, 0.0]'))              # extra tuning, f
 # then put the fixed tip (centre of EmboutFixe) on the tool point of the stock gripper (ESTIMATED mounting)
 E_F = Vector((0.1796, 0.0, 0.0040)); T_TOOL = Vector((-0.0079, 0.0, -0.088)) + Vector(GP_T)
 Cm = Matrix.Rotation(math.pi / 2, 4, 'X')
-MOUNT_FIT = Vector((-0.0081, -0.0170, 0.0130))             # shift on the tool frame, FITTED on the six grasps of the recording of 2026-12-08 (same numbers as src/site/hero3d.js)
+MOUNT_FIT = Vector((0.0014, -0.0048, -0.0077))   # was (-0.0081, -0.0170, 0.0130): that fit left the gripper motor 2 cm off its two plates; now the hub of the moving jaw sits on the axis of the stock servo. #             # shift on the tool frame, FITTED on the six grasps of the recording of 2026-12-08 (same numbers as src/site/hero3d.js)
 Mf = Matrix.Translation(MOUNT_FIT) @ Matrix.Translation(T_TOOL) @ Matrix.Rotation(math.radians(float(ENV('GP_ALPHA', '36.5'))), 4, 'Y') @ Matrix.Translation(-E_F)
 JAW_PIVOT = Vector((0.158, 0.0, 0.078)); JAW_CAD = 0.11; JAW = float(ENV('JAW', '0.15'))   # hub of the moving jaw (CAD frame), jaw angle of the CAD file, jaw angle of the picture (holding the star)
 Rjaw = Matrix.Translation(JAW_PIVOT) @ Matrix.Rotation(-(JAW - JAW_CAD), 4, 'Y') @ Matrix.Translation(-JAW_PIVOT)

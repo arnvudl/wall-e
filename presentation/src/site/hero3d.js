@@ -25,7 +25,7 @@ const E_F = new THREE.Vector3(0.1796, 0, 0.004); const T_TOOL = new THREE.Vector
 // the hub of the moving jaw in the CAD frame (x, z measured on the four screw holes of the support, y free) and the jaw angle the CAD file is drawn at (radians, stock gripper joint)
 // shift of the gripper on the stock tool frame (metres, in that frame), FITTED on the six grasps of the recording of 2026-12-08: it brings the middle of the two plates onto the
 // piece each time (mean of six; spread 20 mm along x, 8 mm along y and z, so the fit is good to about a centimetre). Close to tool_offset_m of calibration/twin/arm_base.json.
-const MOUNT_FIT = new THREE.Vector3(-0.0081, -0.0170, 0.0130);
+const MOUNT_FIT = new THREE.Vector3(0.0014, -0.0048, -0.0077);   // was (-0.0081, -0.0170, 0.0130): that fit left the motor of the gripper 2 cm off its two plates; now the hub of the moving jaw sits on the axis of the stock servo
 const JAW_PIVOT = new THREE.Vector3(0.158, 0, 0.078); const JAW_CAD = 0.11;
 // the labels of the taken-apart head: node, text, offset along the tool axis (a) and across the arm plane (s), in metres
 const EXPLODE = [
