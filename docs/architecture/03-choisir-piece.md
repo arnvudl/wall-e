@@ -20,7 +20,7 @@ flowchart TD
   ATTENTE{"Dépose Romo<br/>en attente de mesure ?"} -- oui --> REPOS["Mesure dédiée (6)<br/>vue brute, sans vision de prise"]
   ATTENTE -- non --> PIECES["Pièces vues (2)"]
   PIECES --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
-  FILE --> MODE{"Qui choisit ?<br/>démo ou validation possibles"}
+  FILE --> MODE{"Qui choisit ?<br/>premier verdict mémorisé<br/>corrigeable sur la page"}
   MODE -- "page : Auto, démo, forme, poubelle" --> MIS
   MODE -- "Romo actif" --> ROMO["LIBRE / ROMO_EN_ZONE option → poubelle<br/>DEPOSE → forme demandée<br/>absente : observer 6 s<br/>sinon : on attend"]
   MIS{"Mise de côté ?<br/>essais max atteints"}

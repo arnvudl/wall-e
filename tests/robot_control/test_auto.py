@@ -679,3 +679,31 @@ def test_latest_operator_decision_replaces_previous_on_same_piece(tmp_path, monk
         {**common,'id':'accept','operator_conform':True},{**common,'id':'reject','operator_conform':False}]})
     assert loop._manual_conformity(world)[0].conform is False
     assert list(loop._manual_pending)==['reject']
+
+def test_first_verdict_stays_fixed_and_manual_decision_persists(tmp_path, monkeypatch):
+    from robot_control.auto.state import write_json
+    import time
+    world=[piece(1,(.10,-.10),conform=True)]
+    loop,runner,state=controller(tmp_path,monkeypatch,world)
+    first=loop._stable_conformity(world)
+    world[0].conform=False
+    assert loop._stable_conformity(world)[0].conform is True
+    write_json(tmp_path/'manual-validations.json',{'requests':[{'id':'reject','created':time.time(),
+        'shape':'hexagon','colour':'jaune','x_mm':100,'y_mm':-100,'operator_conform':False}]})
+    changed=loop._manual_conformity(loop._stable_conformity(world))
+    assert changed[0].conform is False
+    loop._manual_pending.clear()
+    world[0].conform=True
+    assert loop._stable_conformity(world)[0].conform is False
+    world[0].centre_m=(.104,-.101)
+    assert loop._stable_conformity(world)[0].centre_m==(.104,-.101)
+
+
+def test_verdict_expires_after_absence_and_is_not_shared_between_nearby_pieces(tmp_path, monkeypatch):
+    world=[piece(1,(.10,-.10),conform=True),piece(2,(.14,-.10),conform=False)]
+    loop,runner,state=controller(tmp_path,monkeypatch,world)
+    loop._stable_conformity(world)
+    world[0].conform=False;world[1].conform=True
+    assert [p.conform for p in loop._stable_conformity(world)]==[True,False]
+    for _ in range(3):loop._stable_conformity([])
+    assert [p.conform for p in loop._stable_conformity(world)]==[False,True]

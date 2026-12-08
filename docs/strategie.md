@@ -91,3 +91,9 @@ après confirmation des trajets séparés des deux bras. Il commence après l’
 pendant la mesure ni dans le carré d’échange. Les deux verdicts de conformité sont corrigeables sur
 la page, pour la prochaine prise seulement. La mesure DJI est accélérée en limitant les calculs aux
 pixels utiles ; les durées réelles sont affichées, les contrôles géométriques restent identiques.
+
+Le premier verdict d’une pièce reste fixé pendant son suivi ; l’opérateur peut le modifier dans les
+deux sens. Sa position reste actualisée. Pour envoyer plus vite à Pierre, une mesure Logitech complète
+sur sept images est prioritaire ; la DJI sert de secours si elle échoue. En automatique, un seul lot
+stable suffit, envoyé immédiatement sous contrôle de repos, de zone et de session. Le mode manuel
+conserve sa seconde mesure. Si les deux caméras refusent la pose, le motif précis reste affiché.

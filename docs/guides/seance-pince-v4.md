@@ -196,3 +196,7 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [x] Activer localement le tri parallèle après confirmation Pierre/Tim des trajets séparés ; échanges TCP simulés testés.
 - [x] Envoyer et vérifier l’enregistrement brut `20261208-101835` sur le dataset privé du 8 décembre.
 - [ ] Relancer la cellule, contrôler le délai fin de dépose → envoi et le tri poubelle pendant la prise de Pierre avec le montage validé.
+
+- [x] Diagnostiquer les refus de 11 h 18 et rejouer le lot Logitech [18,10,39] ; priorité native complète et envoi automatique sur un lot stable testés sans matériel.
+- [x] Figer le premier verdict, conserver les corrections opérateur et actualiser les positions ; tests de présence, absence et remplacement de verdict.
+- [ ] Relancer la cellule et vérifier le temps complet dépose → réception Pierre, puis le verdict fixe en séance.

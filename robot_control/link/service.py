@@ -305,7 +305,7 @@ class RomoLink:
             return fresh(shape, after)
         return self.measure(shape, fresh_pictures(self.bridge, after))
 
-    def _dialogue(self, command: PanelCommand) -> tuple[bool, str]:
+    def _dialogue(self, command: PanelCommand, *, use_stable_batch=False) -> tuple[bool, str]:
         with self._lock:
             state = self.state
         if not self.on or not self.connected or state is None or state.phase in TERMINAL:
@@ -323,11 +323,17 @@ class RomoLink:
             return self.measure_offer()
         if not self.bridge.arm_at_rest:                         # Romo may enter after this: our arm must be out
             return self._refuse("Bras pas au repos : rien envoyé à Romo.")
-        offer = self.offer                                      # "confirm": the piece is measured once more first
+        offer = self.offer                                      # Manual confirmation remeasures; automatic stable batches are consumed immediately.
         if offer is None or offer.offer_id != command.offer_id or offer.offer_id in self.used:
             return False, "Cette mesure n'est plus valable : mesurez de nouveau."
         try:
-            again: Pose | None = self._measured(shape, self.bridge.frame_count)
+            if use_stable_batch:
+                if (self.automation is None or not getattr(self.measure,'automatic_single_batch',False)
+                        or not 0 <= self.clock()-offer.taken_at <= 1.):
+                    return self._refuse('Lot automatique périmé : nouvelle acquisition nécessaire.')
+                again = offer.pose
+            else:
+                again: Pose | None = self._measured(shape, self.bridge.frame_count)
         except Exception as error:  # noqa: BLE001 - any doubt: nothing is sent
             self.log(f"Romo : seconde mesure refusée ({error})")
             again = None
@@ -344,12 +350,14 @@ class RomoLink:
         return self._send(" ".join([word, *map(str, offer.pose)]), offer.phase)
 
     def confirm_offer(self) -> tuple[bool, str]:
-        """Automatic counterpart of the confirm click; use the same fresh-picture checks."""
+        """Consume an immediate stable automatic batch, or remeasure for manual confirmation."""
         with self._command_lock:
             offer = self.offer
             if offer is None:
                 return False, "Aucune mesure à envoyer."
-            return self._dialogue(PanelCommand(self.session, self.last_seq, "confirm", offer.offer_id))
+            return self._dialogue(PanelCommand(self.session, self.last_seq, "confirm", offer.offer_id),
+                                  use_stable_batch=self.automation is not None and
+                                  getattr(self.measure,'automatic_single_batch',False))
 
     def measure_offer(self) -> tuple[bool, str]:
         """Measure the piece and show its coordinates on the page as an offer. Nothing is sent to Romo."""

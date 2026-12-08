@@ -1046,3 +1046,18 @@ Enregistrement brut `20261208-101835` envoyé sur le dataset privé
 Archive ZIP sans transformation de 1 034 171 166 octets, SHA256
 `a39df34de5ed4061f9231fa0180c1d5f5113cc252d3c7d4357172169c2a1f54d` ; taille et empreinte distantes vérifiées.
 Format WALL-ERecorder natif : conversion nécessaire avant entraînement LeRobot ; originaux locaux intacts.
+
+### Verdict mémorisé et mesure rapide après refus réels (8 décembre)
+
+Association unique couleur/position (15 mm), premier verdict mémorisé, correction humaine persistante.
+Les coordonnées ne sont pas mémorisées pour la prise. Fin du suivi après succès ou trois observations
+absentes. Une substitution au même endroit entre images reste indiscernable.
+Production `prefer_native=True` : sept images Logitech fraîches, pose complète/stable prioritaire,
+sinon DJI et sélection combinée. Le comparatif demeure à deux sources. La confirmation automatique
+réutilise le lot immédiatement (âge ≤1 s) et revalide repos/zone/session/demande/unicité ; les clics
+manuels gardent leur seconde mesure. Ce changement retire une confirmation visuelle indépendante,
+puisque la stabilité temporelle est déjà vérifiée dans le lot ; il ne retire pas les contrôles de zone.
+Journal réel : lots à 5,6–5,8 s, refus du second lot après première pose valide [18,10,39]. Rejeu
+b6146d9072844463b8c62bfd7a521a8d : même pose calculée en 0,413 s ; pas de caméra ouverte ni TCP.
+Ce temps exclut l’acquisition et ne mesure pas un cycle réel. Sources : `auto/controller.py`,
+`link/dual_camera.py`, `link/service.py`. Tests de non-envoi sur lot périmé, bras mobile et demande changée.

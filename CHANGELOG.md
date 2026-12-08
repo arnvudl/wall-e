@@ -6,6 +6,10 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Corrigé
+- Verdict de conformité fixé à la première détection, corrigeable manuellement tant que la pièce est suivie ; positions fraîches conservées, suivi terminé après succès ou trois observations absentes.
+- Envoi Romo rapide : lot Logitech complet prioritaire, sinon secours DJI ; en automatique, envoi immédiat du lot stable sans seconde acquisition, avec âge maximal 1 s et contrôles repos/zone/session/demande/unicité. Confirmation manuelle inchangée. Rejeu du blocage réel : [18,10,39], calcul 0,413 s hors acquisition, cycle réel restant à confirmer.
+
 ### Ajouté
 - Correction de conformité dans les deux sens, limitée à une prise avec photo et verdicts conservés ; tri parallèle des non-conformes pendant ROMO_EN_ZONE sur option locale et après confirmation des trajets séparés par Pierre/Tim.
 

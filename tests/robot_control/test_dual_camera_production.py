@@ -91,3 +91,31 @@ def test_missing_profile_keeps_explicit_native_mode_and_bad_enabled_profile_refu
     assert 'Logitech seule' in logs[-1]
     file.write_text(json.dumps({'enabled':True,'profile':str(tmp_path/'absent.json')}),encoding='utf-8')
     with pytest.raises(OSError):dual_camera.production_camera_measure(None,logs.append,file)
+
+def test_native_priority_does_not_open_dji_for_a_complete_stable_pose(tmp_path):
+    def forbidden(*args):raise AssertionError('DJI should not be opened')
+    measure=CombinedMeasure(tmp_path,lambda *a:{'ok':True,'pose':[18,10,39]},forbidden,
+                            lambda:True,lambda line:None,prefer_native=True)
+    assert measure.fresh('HEXAGONE',1)==(18,10,39)
+    assert measure.automatic_single_batch
+
+@pytest.mark.parametrize('change', ['none','stale','moving','demand'])
+def test_automatic_stable_batch_is_sent_once_without_a_second_acquisition(tmp_path, change):
+    import threading
+    from robot_control.link.protocol import Phase, State
+    calls=[]
+    measure=CombinedMeasure(tmp_path,lambda *a:(calls.append(1) or {'ok':True,'pose':[18,10,39]}),
+                            lambda *a:None,lambda:True,lambda line:None,prefer_native=True)
+    bridge=SimpleNamespace(frame_count=10,arm_at_rest=True,motion_locked=threading.Event())
+    bridge.motion_locked.set()
+    link=RomoLink(bridge,measure,lambda:None,config_file=tmp_path/'link.json')
+    link.on=link.connected=True
+    link.state=State(Phase.DEPOSE,'HEXAGONE');link.connection_id='test';link.automation=object()
+    sent=[];link._send=lambda line,phase:(sent.append(line) is None,'')
+    assert link.measure_offer()==(True,'')
+    if change=='stale':link.clock=lambda:link.offer.taken_at+2
+    if change=='moving':bridge.arm_at_rest=False
+    if change=='demand':link.demand+=1
+    assert link.confirm_offer()[0] is (change=='none')
+    assert calls==[1] and sent==(['posee 18 10 39'] if change=='none' else [])
+    assert not link.confirm_offer()[0]

@@ -21,9 +21,11 @@ CONFIG_FILE=PROJECT/'robot_control_data/link/dji.json'
 
 
 class CombinedMeasure:
-    def __init__(self, folder, top, dji, rest, log, profile_metadata=None):
+    def __init__(self, folder, top, dji, rest, log, profile_metadata=None, *, prefer_native=False):
         self.folder,self.top,self.dji,self.rest,self.log=Path(folder),top,dji,rest,log
         self.profile_metadata=profile_metadata or {}
+        self.prefer_native=prefer_native
+        self.automatic_single_batch=prefer_native
 
     def fresh(self, requested, after):
         """Every call acquires both sources anew, including the confirmation call."""
@@ -38,18 +40,27 @@ class CombinedMeasure:
             try:result=callback(*args)
             except Exception as error:result={'ok':False,'reason':str(error)}
             return {**result,'elapsed_s':round(time.perf_counter()-start,3)}
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            a=pool.submit(guarded,self.top,shape,folder/'top',after)
-            b=pool.submit(guarded,self.dji,shape,folder/'dji')
-            top,dji=a.result(),b.result()
-        selection=hybrid_proposal(top,dji,shape)
+        if self.prefer_native:
+            top=guarded(self.top,shape,folder/'top',after)
+            if top.get('ok') and valid_pose(tuple(top['pose'])):
+                dji={'ok':False,'reason':'Non sollicitée : lot Logitech complet et stable.', 'elapsed_s':0.}
+                selection={'valid':True,'pose':top['pose'],'position_source':'dessus','angle_source':'dessus'}
+            else:
+                dji=guarded(self.dji,shape,folder/'dji')
+                selection=hybrid_proposal(top,dji,shape)
+        else:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                a=pool.submit(guarded,self.top,shape,folder/'top',after)
+                b=pool.submit(guarded,self.dji,shape,folder/'dji')
+                top,dji=a.result(),b.result()
+            selection=hybrid_proposal(top,dji,shape)
         if not self.rest():
             selection={'valid':False,'reason':'repos du bras perdu pendant la mesure'}
         event={'frame_id':'romo_red_dot','shape':requested,'after_frame':after,
                'top':top,'dji':dji,'selection':selection,'sent_to_romo':False,
                'profile':self.profile_metadata,'elapsed_s':round(time.perf_counter()-started,3)}
         (folder/'measurement.json').write_text(json.dumps(event,ensure_ascii=False,indent=2),encoding='utf-8')
-        self.log(f"Romo durée mesure : {event['elapsed_s']:.2f} s (Logitech {top['elapsed_s']:.2f} s, DJI {dji['elapsed_s']:.2f} s, en parallèle).")
+        self.log(f"Romo durée mesure : {event['elapsed_s']:.2f} s (Logitech {top['elapsed_s']:.2f} s, DJI {dji['elapsed_s']:.2f} s).")
         for label,result in [('Logitech',top),('DJI',dji)]:
             detail=f"X={result['pose'][0]} Y={result['pose'][1]} mm, angle={result['pose'][2]}°" if result.get('ok') else result.get('reason','mesure incomplète')
             self.log(f'Romo mesure {label} : {detail}')
@@ -60,7 +71,8 @@ class CombinedMeasure:
             raise ValueError('Mesure combinée hors du repère Romo.')
         self.log(f'Romo mesure retenue : X={pose[0]} mm, Y={pose[1]} mm, angle={pose[2]}° ; '
                  f"origine=point rouge ; position={selection['position_source']}, angle={selection['angle_source']}. "
-                 'Pas encore envoyée : confirmation fraîche et zone requises.')
+                 + ('Lot stable ; contrôle de zone avant envoi.' if self.prefer_native else
+                  'Pas encore envoyée : confirmation fraîche et zone requises.'))
         return pose
 
 
@@ -93,7 +105,7 @@ def production_camera_measure(bridge, log=print, config_file=CONFIG_FILE):
     metadata={'config':str(profile),'sha256':hashlib.sha256(raw).hexdigest(),
               'height_cm':config['height_cm'],'transport_size':config['transport_size'],'crop':config['crop']}
     log(f"Romo mesure combinée DJI/Logitech activée : {profile} ; hauteur={config['height_cm']} cm ; "
-        f"transport attendu={config['transport_size']}, recadrage={config['crop']}. Deux lots frais avant envoi.")
+        f"transport attendu={config['transport_size']}, recadrage={config['crop']}. Production rapide : Logitech complète prioritaire, sinon DJI ; un lot de sept images stables en automatique.")
     return CombinedMeasure(PROJECT/'robot_control_data/link/measurements',top,
                            lambda shape,folder:measure_dji(shape,folder,config),
-                           lambda:bool(bridge.arm_at_rest),log,metadata)
+                           lambda:bool(bridge.arm_at_rest),log,metadata,prefer_native=True)

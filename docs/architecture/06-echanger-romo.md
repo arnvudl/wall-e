@@ -8,9 +8,11 @@ On ne garde qu'un seul robot dans la zone à la fois.
 **DJI, état au 8 décembre :** le mode normal `so101 auto` et le menu utilisent désormais une
 mesure combinée si `robot_control_data/link/dji.json` active explicitement un profil DJI local.
 Sans ce fichier (ou avec `enabled=false`), la Logitech seule reste sélectionnée et le journal le dit.
-Avec DJI activée, chaque lot acquiert les deux caméras indépendamment en parallèle, même si la
-Logitech ne donne pas d’images. La confirmation relance un second lot complet ; seuls une pose
-cohérente, un bras mesuré au repos et une zone autorisée permettent l’envoi TCP existant.
+Avec DJI activée, la production essaie d’abord un lot Logitech de sept images fraîches :
+une pose complète stable est prioritaire et évite l’ouverture DJI. Sinon, elle mesure la DJI et
+applique la sélection combinée existante. En automatique, ce lot validé est envoyé immédiatement,
+sans recommencer un second lot : offre âgée d’au plus une seconde, bras au repos, verrou de zone,
+demande et session inchangées. Le mode manuel conserve une seconde acquisition à la confirmation.
 Le comparatif `--compare-dji CONFIG` reste séparé, sans TCP ni envoi.
 
 La ligne Romo s'allume sur la page, avec l'adresse et le port, demandés une fois par PC. Tant qu'elle est allumée,
@@ -19,7 +21,7 @@ aucun bouton de la page ne fait bouger le bras.
 Après `START`, notre bras trie les non-conformes vers la poubelle. Une `DEMANDE` attend la fin de la pièce en cours.
 Notre bras ne pose la forme demandée qu'après `ZONE_OK`. Après le trajet de dépose, il reste verrouillé.
 Il faut un repos mesuré continu et une seconde de stabilisation avant la première mesure. La caméra cherche la
-forme dans tout le carré Romo, sans imposer son quart de case. Deux lots frais cohérents valident X/Y et angle,
+forme dans tout le carré Romo, sans imposer son quart de case. Un lot frais de sept images stables valide X/Y et angle en automatique,
 puis `FORME_PRESENTE` part automatiquement une seule fois : aucun clic « Mesurer / Envoyer » en mode automatique.
 Une mesure refusée ou instable laisse la dépose en attente ; nouvelle tentative deux secondes après la précédente.
 Aucun abandon pour ce seul refus caméra, aucune autre prise pendant l'attente. Après l'envoi, les mesures s'arrêtent
@@ -32,8 +34,8 @@ flowchart TD
   LIBRE["LIBRE : tri des<br/>non-conformes"] -- "DEMANDE,forme" --> DISPO{"Forme conforme<br/>sur le tapis ?"}
   DISPO -- "non : FORME_ABSENTE" --> LIBRE
   DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : prise et dépose<br/>ou absence après 6 s<br/>puis bras verrouillé"]
-  POSE --> MES["Repos + stabilisation 1 s<br/>carré complet : DJI + Logitech<br/>si profil local activé"]
-  MES --> CLIC{"2 lots frais cohérents ?"}
+  POSE --> MES["Repos + stabilisation 1 s<br/>carré complet : Logitech<br/>sinon secours DJI<br/>si profil local activé"]
+  MES --> CLIC{"Lot frais stable complet ?"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle<br/>coordonnées journalisées après TCP<br/>compteur déjà incrémenté"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
   ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>option : tri poubelle hors zone<br/>ZONE_LIBRE → ACK"]
@@ -142,3 +144,17 @@ Sans option, le comportement reste séquentiel. Changer de montage impose de rev
 Rejeu hors matériel de six lots réels : calcul DJI 3,46–4,04 s → 0,61–0,73 s ; mêmes trois poses
 valides et mêmes trois refus. Ce gain CPU ne certifie pas encore le délai total en séance.
 Le tri simultané a été testé en dialogue TCP simulé, pas exécuté par l’agent sur les robots.
+
+### Correction du blocage réel à 11 h 18 (8 décembre)
+
+Le journal donnait 5,6–5,8 s par lot : le gain CPU précédent ne supprimait pas le coût d’ouverture
+et d’acquisition DJI. Une première pose Logitech [18,10,39] était valide, puis le second lot refusait
+les contours fragmentés de l’hexagone ; la DJI refusait la forme ou perdait son ArUco. Aucun envoi TCP
+n’avait lieu. En production rapide, `CombinedMeasure(prefer_native=True)` accepte directement une
+Logitech complète (sept positions stables et cinq angles cohérents). Sinon le secours DJI conserve
+les refus techniques et géométriques. La confirmation automatique consomme le lot valide, sous une
+seconde, et recontrôle repos/zone/demande/session/unicité ; aucun second lot n’annule un premier lot
+stable. Un clic manuel exige toujours une nouvelle acquisition. Pas d’envoi de coordonnées inventées.
+Rejeu du lot b6146d9 : même pose [18,10,39], calcul 0,413 s, sans acquisition matérielle ni TCP.
+Le délai complet en séance reste à vérifier. Les règles plus anciennes à deux lots ci-dessus
+hors description courante retracent la méthode précédente.
