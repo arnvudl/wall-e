@@ -20,6 +20,38 @@ from robot_control.twin.store import load_twin_cameras
 CONFIG_FILE=PROJECT/'robot_control_data/link/dji.json'
 
 
+ATTEMPTS=3            # fresh pictures again before giving the hand back (the automatic mode then retries every 2 s)
+REFINE_MM=5.0         # the DJI refines the Logitech position only when both agree within this distance
+
+
+def _xy(result):
+    if result.get('position_ok') and result.get('position_mm') is not None:return [float(v) for v in result['position_mm']]
+    if result.get('ok') and result.get('pose') is not None:return [float(v) for v in result['pose'][:2]]
+    return None
+
+
+def production_selection(top,dji,shape):
+    """Position from the Logitech, refined by the DJI (sharper) when they agree; angle from the DJI, else Logitech."""
+    top_xy,dji_xy=_xy(top),_xy(dji)
+    if top_xy is not None and dji_xy is not None:
+        gap=((top_xy[0]-dji_xy[0])**2+(top_xy[1]-dji_xy[1])**2)**0.5
+        if gap<=REFINE_MM:xy,position_source=dji_xy,f'Logitech affinée par la DJI (écart {gap:.1f} mm)'
+        else:xy,position_source=top_xy,f'Logitech (DJI écartée : {gap:.1f} mm de désaccord)'
+    elif top_xy is not None:xy,position_source=top_xy,'Logitech (DJI sans position)'
+    elif dji_xy is not None:xy,position_source=dji_xy,'DJI (Logitech sans position)'
+    else:
+        return {'valid':False,'reason':'aucune position : '+'; '.join(
+            f"{name} : {result.get('reason','sans pièce')}" for name,result in (('Logitech',top),('DJI',dji)))}
+    if shape=='circle':angle,angle_source=0,'sans orientation'
+    elif dji.get('ok'):angle,angle_source=dji['pose'][2],'DJI'
+    elif top.get('ok'):angle,angle_source=top['pose'][2],'Logitech (DJI sans angle)'
+    else:return {'valid':False,'reason':'orientation absente sur les deux caméras'}
+    pose=[round(xy[0]),round(xy[1]),int(angle)]
+    if not valid_pose(tuple(pose)):
+        return {'valid':False,'reason':f'pose hors du carré de Romo : {pose}'}
+    return {'valid':True,'pose':pose,'position_mm':xy,'position_source':position_source,'angle_source':angle_source}
+
+
 class CombinedMeasure:
     def __init__(self, folder, top, dji, rest, log, profile_metadata=None, *, prefer_native=False):
         self.folder,self.top,self.dji,self.rest,self.log=Path(folder),top,dji,rest,log
@@ -41,20 +73,19 @@ class CombinedMeasure:
             except Exception as error:result={'ok':False,'reason':str(error)}
             return {**result,'elapsed_s':round(time.perf_counter()-start,3)}
         if self.prefer_native:
-            # DJI first (sharp, nearly vertical: position and angle), Logitech only when the DJI has no valid pose.
-            dji=guarded(self.dji,shape,folder/'dji')
-            if dji.get('ok') and valid_pose(tuple(dji['pose'])):
-                top={'ok':False,'reason':'Non sollicitée : mesure DJI complète.','elapsed_s':0.}
-                angle=0 if shape=='circle' else dji['pose'][2]
-                selection={'valid':True,'pose':[dji['pose'][0],dji['pose'][1],angle],'position_source':'dji',
-                           'angle_source':'sans orientation' if shape=='circle' else 'dji'}
-            else:
-                top=guarded(self.top,shape,folder/'top',after)
-                if top.get('ok') and valid_pose(tuple(top['pose'])):
-                    selection={'valid':True,'pose':top['pose'],'position_source':'dessus (secours)',
-                               'angle_source':'dessus (secours)'}
-                else:
-                    selection=hybrid_proposal(top,dji,shape)
+            # Both cameras at once (time of the slower one, not the sum). Position: Logitech, refined by the DJI when
+            # they agree; angle: DJI, Logitech when the DJI has none. No pose: new pictures, up to ATTEMPTS times.
+            for attempt in range(1,ATTEMPTS+1):
+                suffix='' if attempt==1 else str(attempt)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    a=pool.submit(guarded,self.top,shape,folder/f'top{suffix}',after)
+                    b=pool.submit(guarded,self.dji,shape,folder/f'dji{suffix}')
+                    top,dji=a.result(),b.result()
+                selection=production_selection(top,dji,shape)
+                if selection['valid'] or attempt==ATTEMPTS or not self.rest():
+                    break
+                self.log(f"Romo mesure essai {attempt}/{ATTEMPTS} sans pose ({selection['reason']}) : nouvelles images.")
+            selection['attempts']=attempt
         else:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 a=pool.submit(guarded,self.top,shape,folder/'top',after)
@@ -67,7 +98,8 @@ class CombinedMeasure:
                'top':top,'dji':dji,'selection':selection,'sent_to_romo':False,
                'profile':self.profile_metadata,'elapsed_s':round(time.perf_counter()-started,3)}
         (folder/'measurement.json').write_text(json.dumps(event,ensure_ascii=False,indent=2),encoding='utf-8')
-        self.log(f"Romo durée mesure : {event['elapsed_s']:.2f} s (Logitech {top['elapsed_s']:.2f} s, DJI {dji['elapsed_s']:.2f} s).")
+        self.log(f"Romo durée mesure : {event['elapsed_s']:.2f} s (Logitech {top['elapsed_s']:.2f} s, DJI {dji['elapsed_s']:.2f} s"
+                 + (f", {selection['attempts']} essais" if selection.get('attempts',1)>1 else '') + ').')
         for label,result in [('Logitech',top),('DJI',dji)]:
             detail=f"X={result['pose'][0]} Y={result['pose'][1]} mm, angle={result['pose'][2]}°" if result.get('ok') else result.get('reason','mesure incomplète')
             self.log(f'Romo mesure {label} : {detail}')
@@ -122,7 +154,7 @@ def production_camera_measure(bridge, log=print, config_file=CONFIG_FILE):
     metadata={'config':str(profile),'sha256':hashlib.sha256(raw).hexdigest(),
               'height_cm':config['height_cm'],'transport_size':config['transport_size'],'crop':config['crop']}
     log(f"Romo mesure combinée DJI/Logitech activée : {profile} ; hauteur={config['height_cm']} cm ; "
-        f"transport attendu={config['transport_size']}, recadrage={config['crop']}. Production : DJI prioritaire (position et angle), Logitech en secours ; un lot de sept images stables en automatique.")
+        f"transport attendu={config['transport_size']}, recadrage={config['crop']}. Production : les deux caméras en même temps, position Logitech affinée par la DJI, angle DJI, jusqu'à 3 essais ; un lot de sept images stables en automatique.")
     return CombinedMeasure(PROJECT/'robot_control_data/link/measurements',top,
                            lambda shape,folder:measure_dji(shape,folder,config),
                            lambda:bool(bridge.arm_at_rest),log,metadata,prefer_native=True)
