@@ -7,6 +7,12 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-12-08
 
 ### Modifié
+- Marges de recalage DJI par profil : nouveaux profils à 12 px de translation stable, 2,5 px de déformation et 1,5 px de variation, avec validation des bornes et journal des limites ; anciens profils sans paramètres inchangés. Motif DJI explicite dans le refus combiné.
+
+### Hors dépôt
+- Après une dérive de 33,8 px, nouvelle préparation vide à 26 cm, profil `a0800855df3340ae98b61fd73ce01ad5` activé localement. Deux lots hexagone [21,21,12] passent, dont une sélection DJI seule face au refus Logitech ; aucun envoi TCP pendant les tests, cycle réel restant à relancer.
+
+### Modifié
 - Démarrage DJI : Entrée confirme le placement choisi par l’opérateur même sans statut vert, à sa demande. Les métriques restent indicatives dans le guide ; contrôles de la mesure de production et gestion des erreurs caméra inchangés.
 
 ### Corrigé

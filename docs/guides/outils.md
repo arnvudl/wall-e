@@ -79,12 +79,12 @@ Les dimensions effectivement décodées figurent dans `measurement.transport_siz
 Sur le PC de Tim, le profil utilisé est :
 
 ```text
-robot_control_data/dji-comparison/176edf3b175247689a8d4ecba25fbb1b/config.json
+robot_control_data/dji-comparison/a0800855df3340ae98b61fd73ce01ad5/config.json
 ```
 
 Ce fichier local ignoré par Git contient `mode=fixed_square`, `height_cm=26`, les coins du carré,
 l’ArUco 1, focale/distorsion/pose et la référence `empty.png` du même dossier. L’ajustement sur le carré,
-le marqueur et la hauteur donne **0,984 px** d’erreur de reprojection ; `calibration_validated=false`
+le marqueur et la hauteur donne **1,84 px** d’erreur de reprojection ; `calibration_validated=false`
 reste volontaire : ce n’est pas une calibration métrologique indépendante sur mire.
 Il ne faut utiliser ni le profil ancien à 63 cm, ni les paramètres Logitech pour la DJI.
 
@@ -110,7 +110,7 @@ Sur un autre chemin d’installation, adapter le dossier de projet et le chemin 
 
 ```powershell
 cd "C:\HELMo\BLOC_3\B3Q1\projet_robotique_v2\wall-e"
-$djiProfile = ".\robot_control_data\dji-comparison\176edf3b175247689a8d4ecba25fbb1b\config.json"
+$djiProfile = ".\robot_control_data\dji-comparison\a0800855df3340ae98b61fd73ce01ad5\config.json"
 .\.venv\Scripts\python.exe scripts\dji_compare.py measure "$djiProfile" --shape triangle
 ```
 
@@ -120,11 +120,11 @@ bruts et `measurement.json` : profil et son SHA-256, dimensions, mesure ou refus
 Code de sortie **0** si mesure complète ; **2** si refus caméra. Le programme ne fait pas bouger les bras.
 Il ne vérifie pas électroniquement leur immobilité : l’opérateur assure cette condition pour cet essai seul.
 
-Exemple de champs de résultat (nouvelle mesure live du 8 décembre, bras immobiles) :
+Exemple de champs de résultat (hexagone, `--shape hexagon`, profil actif et bras immobiles le 8 décembre) :
 
 ```json
 {"frame_id":"romo_red_dot","sent_to_romo":false,
- "measurement":{"ok":true,"pose":[72,71,-37],
+ "measurement":{"ok":true,"pose":[21,21,12],
  "transport_size":[1920,1088],"active_size":[1920,1080]}}
 ```
 
@@ -162,7 +162,7 @@ Repositionnement DJI : `python scripts/dji_compare.py save-reference CONFIG` con
 Ce PC est configuré par `robot_control_data/link/dji.json` (ignoré par Git) :
 
 ```json
-{"enabled":true,"profile":"robot_control_data/dji-comparison/176edf3b175247689a8d4ecba25fbb1b/config.json"}
+{"enabled":true,"profile":"robot_control_data/dji-comparison/a0800855df3340ae98b61fd73ce01ad5/config.json"}
 ```
 
 La configuration est chargée au démarrage : arrêter et relancer la cellule si elle change.
@@ -195,3 +195,12 @@ Entrée confirme le placement même sans indicateur vert ; les contrôles de mes
 libérer l’USB, puis le menu propose la photo vide et démarre la cellule. La DJI est une quatrième
 caméra de contrôle/mesure, pas une quatrième entrée du modèle. Pour refaire seulement le contrôle :
 `.\.venv\Scripts\so101.exe cameras --align`.
+
+
+Dernière préparation du 8 décembre : profil `a0800855df3340ae98b61fd73ce01ad5`, après constat
+d’un déplacement de 33,8 px depuis la référence précédente. Les marges du recalage sont dans
+`registration_limits_px` : translation 12 px, déformation 2,5 px, variation 1,5 px. Les anciens
+profils sont conservés. Une ouverture de cellule en cours doit être arrêtée puis relancée pour
+charger ce nouveau profil ; le script n’édite pas les paramètres d’un processus déjà lancé.
+Deux lots réels hexagone passent, dont une sélection DJI seule lorsque la Logitech refuse ;
+exemple prêt à encoder (non envoyé par le test) : `FORME_PRESENTE,HEXAGONE,21,21,12@`.

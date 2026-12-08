@@ -130,3 +130,35 @@ def test_registration_refuses_motion_during_the_batch(monkeypatch):
     monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda im:next(found))
     with pytest.raises(MeasureRefused,match='pendant'):
         register_fixed_batch([np.zeros((1080,608,3),np.uint8)]*7,config)
+def test_profile_can_tolerate_few_pixel_jitter_without_changing_calibration(monkeypatch):
+    from robot_control.auto.dji_fixed_square import register_fixed_batch
+    original,layout,square,observed=geometry()
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),
+            'registration_limits_px':{'translation':12,'deformation':2.5,'variation':1.5}}
+    marker=observed[1]+[8.,0.];marker[0]+=[0.,2.]
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda im:{1:marker})
+    _,info=register_fixed_batch([np.zeros((1080,608,3),np.uint8)]*7,config)
+    assert info['translation_px']==pytest.approx([8,0])
+    assert info['limits_px']==config['registration_limits_px']
+    assert config['anchor_pixels']==observed[1].tolist()
+
+
+def test_looser_profile_still_refuses_a_large_camera_move(monkeypatch):
+    from robot_control.auto.dji_fixed_square import register_fixed_batch
+    original,layout,square,observed=geometry()
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),
+            'registration_limits_px':{'translation':12,'deformation':2.5,'variation':1.5}}
+    monkeypatch.setattr('robot_control.auto.dji_fixed_square.detect_markers',lambda im:{1:observed[1]+[34.,0.]})
+    with pytest.raises(MeasureRefused,match='maximum 12'):
+        register_fixed_batch([np.zeros((1080,608,3),np.uint8)]*7,config)
+
+
+@pytest.mark.parametrize('key,value',[('translation',21),('deformation',4.1),('variation',3.1),
+                                      ('translation',0),('translation',float('nan')),('translation',True)])
+def test_registration_limits_remain_finite_positive_and_bounded(key,value):
+    from robot_control.auto.dji_fixed_square import register_fixed_batch
+    original,layout,square,observed=geometry()
+    config={'camera':original.to_dict(),'anchor_id':1,'anchor_pixels':observed[1].tolist(),
+            'registration_limits_px':{key:value}}
+    with pytest.raises(MeasureRefused,match='Marge'):
+        register_fixed_batch([np.zeros((1080,608,3),np.uint8)]*7,config)

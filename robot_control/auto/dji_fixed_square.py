@@ -175,6 +175,12 @@ def register_fixed_batch(images,config):
         raise MeasureRefused('Sept images sont nécessaires pour recaler la DJI.')
     nominal=Camera.from_dict(config['camera'])
     anchor=config['anchor_id'];reference=np.asarray(config['anchor_pixels'],float)
+    limits=dict(config.get('registration_limits_px',{}))
+    for key,default,maximum in [('translation',6.,20.),('deformation',1.,4.),('variation',.75,3.)]:
+        value=limits.get(key,default)
+        if isinstance(value,bool) or not isinstance(value,(int,float)) or not np.isfinite(value) or not 0<value<=maximum:
+            raise MeasureRefused(f'Marge de recalage DJI invalide : {key}.')
+        limits[key]=float(value)
     shifts=[];deformations=[]
     for image in images:
         if (image.shape[1],image.shape[0])!=(nominal.width,nominal.height):
@@ -190,13 +196,13 @@ def register_fixed_batch(images,config):
     magnitude=float(np.linalg.norm(shift))
     variation=float(np.linalg.norm(np.asarray(shifts)-shift,axis=1).max())
     deformation=max(deformations)
-    if variation>.75:
-        raise MeasureRefused(f'DJI instable pendant les images : variation de translation {variation:.2f} px.')
-    if magnitude>6 or deformation>1:
-        raise MeasureRefused(f'Recalage DJI refusé : translation {magnitude:.2f} px (maximum 6), '
-                             f'déformation {deformation:.2f} px (maximum 1). Replacer la caméra avec le guide.')
+    if variation>limits['variation']:
+        raise MeasureRefused(f"DJI instable pendant les images : variation de translation {variation:.2f} px (maximum {limits['variation']:g}).")
+    if magnitude>limits['translation'] or deformation>limits['deformation']:
+        raise MeasureRefused(f"Recalage DJI refusé : translation {magnitude:.2f} px (maximum {limits['translation']:g}), "
+                             f"déformation {deformation:.2f} px (maximum {limits['deformation']:g}). Refaire la préparation à la position actuelle.")
     matrix=np.array([[1.,0.,-shift[0]],[0.,1.,-shift[1]]],np.float32)
     aligned=[cv2.warpAffine(image,matrix,(nominal.width,nominal.height),flags=cv2.INTER_LINEAR,
                             borderMode=cv2.BORDER_CONSTANT) for image in images]
     return aligned,{'translation_px':np.round(shift,3).tolist(),'magnitude_px':round(magnitude,3),
-                    'variation_px':round(variation,3),'deformation_px':round(deformation,3)}
+                    'variation_px':round(variation,3),'deformation_px':round(deformation,3),'limits_px':limits}

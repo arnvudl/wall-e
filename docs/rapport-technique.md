@@ -988,3 +988,37 @@ statut vert dès qu’un paquet est rejeté : sept nouvelles images valides pré
 Tests : corruption isolée puis reprise, remise à zéro du budget, corruption persistante,
 erreur matérielle propagée et contrôles du guide. Aucun nouveau flux matériel ouvert ni
 mouvement commandé pendant cette correction ; reprise réelle à confirmer par l’opérateur.
+
+
+### Recalibration après dérive de référence et marges en pixels (8 décembre)
+
+Le journal du premier échange réel confirme la communication et la dépose de l’hexagone ;
+la DJI refuse ensuite une translation stable 33,80–33,87 px, déformation 4,05–4,08 px. Ce refus
+n’est pas un échec TCP. La référence a été reprise à vide sur confirmation des opérateurs,
+bras immobiles, objectif toujours à 26 cm : profil `a0800855df3340ae98b61fd73ce01ad5`, image utile
+1920 × 1080, ArUco 1, carré 100 × 100 mm, résidu de reprojection 1,84 px. Le précédent profil
+reste conservé ; le fichier local de production choisit le nouveau et impose un redémarrage.
+
+Les nouveaux profils fixes enregistrent `registration_limits_px` : translation stable 12 px,
+déformation 2,5 px et variation inter-images 1,5 px, contre 6/1/0,75 dans les anciens profils.
+Le lecteur vérifie des nombres finis strictement positifs, plafonnés à 20/4/3 ; le résultat
+conserve les marges effectivement appliquées. Ces choix opérationnels tolèrent davantage de
+bruit à la résolution de 1920 pixels ; ils ne sont pas un certificat d’erreur métrique ni une
+compensation numérique choisie pour faire coïncider les caméras. Le déplacement de 34 px reste
+refusé, même avec ces marges : la nouvelle préparation traite la dérive observée. La géométrie,
+les exigences de forme/angle et l’absence de coordonnées fictives sont conservées.
+
+Premier test live hexagone avec le nouveau profil : 7/7, [21,21,12], centre [20,84;21,34] mm,
+dispersion 0,0643 mm/0,5494°, translation résiduelle 0,709 px, déformation 0,214 px.
+Second test statique des deux caméras : Logitech refusée (deux objets), DJI 7/7, [21,21,12],
+centre [20,78;21,35] mm, dispersion 0,1117 mm/0,4209°, translation 1,06 px, déformation 0,298 px.
+La sélection combinée retient position et angle DJI. Aucun bras ni TCP n’a été ouvert par ces
+tests caméra ; aucune mesure envoyée à Pierre. Les deux poses arrondies sont identiques, mais
+une vérité terrain indépendante et le nouveau cycle réel de production restent à valider.
+Les résultats sont sous `robot_control_data/dji-comparison/static/1c88a62c03a049bdb8d067dbb44b96a3/`
+et `outputs/dji-recalibration-check/` (hors Git).
+
+Tests TDD des marges : cas 8 px de translation/2 px de bruit auparavant refusé, déplacement
+34 px toujours refusé, valeurs invalides/non finies/excessives rejetées ; tests de sélection
+et production conservés. Le motif d’échec DJI est propagé dans le refus combiné pour permettre
+un diagnostic sans rechercher une autre ligne du journal.

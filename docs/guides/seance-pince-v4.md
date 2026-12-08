@@ -187,3 +187,6 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [ ] Confirmer que le contrôle DJI reprend après une erreur vidéo isolée, puis valider avec Entrée.
 
 - [x] Simplifier le démarrage DJI : Entrée confirme manuellement le placement, sans blocage sur les indicateurs du guide ; contrôles de mesure production conservés.
+
+- [x] Refaire la référence DJI après dérive observée 33,8 px, profil `a0800855df3340ae98b61fd73ce01ad5`, marges 12/2,5/1,5 px ; deux lots hexagone live passent, sélection DJI seule valide sans TCP.
+- [ ] Redémarrer la production avec ce nouveau profil et confirmer l’envoi effectif à Pierre après deux mesures fraîches.

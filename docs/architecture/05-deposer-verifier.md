@@ -19,7 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe possible,<br/>deux lots frais, paquets filtrés,<br/>secours Logitech, sans TCP, pause" --> JOURNAL
+  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe, marges du profil,<br/>deux lots frais, paquets filtrés,<br/>secours Logitech, sans TCP, pause" --> JOURNAL
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
@@ -241,3 +241,27 @@ La capture DJI de mesure utilise aussi le décodage paquet par paquet (`hardware
 les données invalides isolées ne deviennent jamais des images de mesure. Une corruption
 persistante (30 paquets invalides sans image valide) reste un refus, et la limite de capture
 de 15 s reste inchangée. Aucun repli technique silencieux n’est ajouté.
+
+
+### Marges de recalage par profil et nouvelle référence (8 décembre, après échange Romo)
+
+Le vrai échange TCP a reçu ROMO_ONLINE/START/DEMANDE/ZONE_OK et effectué la dépose. Le blocage
+suivant était un écart de l’ancienne référence DJI : translation 33,8 px et déformation 4,1 px.
+Une nouvelle préparation a donc été capturée carré vide, bras immobiles, à 26 cm : profil local
+`a0800855df3340ae98b61fd73ce01ad5`. L’ancien profil reste intact.
+
+`registration_limits_px` dans le profil porte maintenant les marges. Les nouveaux profils fixes
+préparés par le script utilisent translation stable ≤12 px (au lieu de 6), déformation ≤2,5 px
+(au lieu de 1), variation inter-images ≤1,5 px (au lieu de 0,75). Les profils anciens sans ce champ
+conservent leurs limites initiales. Les valeurs sont positives et finies, bornées respectivement
+à 20/4/3 px. Les limites effectivement employées figurent dans `registration.limits_px` du résultat.
+La translation est toujours mesurée sur le marqueur et compensée dans l’image de calcul ; aucune
+coordonnée cible n’est substituée à une mesure. Cette évolution concerne le recalage, pas le masque
+de forme ou les règles d’orientation. Le cadrage 1920 × 1080 utile est inchangé.
+
+Essai réel après préparation : hexagone DJI reconnu 7/7, pose [21,21,12], variation 0,064 mm/0,549°,
+translation résiduelle 0,71 px. Second lot : même pose, variation 0,112 mm/0,421°, translation
+1,06 px. La Logitech refuse ce second essai pour objets multiples ; la sélection combinée valide
+la DJI seule, sans envoi TCP. La précision absolue reste non certifiée. Le cycle réel après
+redémarrage avec ce profil est encore à confirmer. Un refus de position affiche désormais le
+motif DJI précis, au lieu du seul « position DJI non confirmée ».

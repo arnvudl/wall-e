@@ -97,7 +97,7 @@ Après une écriture TCP réussie de FORME_PRESENTE, le journal affiche la forme
 ### Production combinée (8 décembre)
 
 `link/dual_camera.py:production_camera_measure` est appelé par `scripts/rollout_v2.py` en mode
-normal. Le profil actif de ce PC est `176edf3b175247689a8d4ecba25fbb1b` (référence neuve à 26 cm,
+normal. Le profil actif de ce PC est `a0800855df3340ae98b61fd73ce01ad5` (référence neuve à 26 cm,
 1920 × 1088 reçus, image utile 1920 × 1080). Les X/Y natifs valides et l’angle DJI sont préférés ;
 DJI seule si la position native manque ; Logitech complète en secours d’un refus de reconnaissance
 DJI. Les désaccords >3 mm ou >5° selon la symétrie, objets multiples et défauts techniques DJI
@@ -114,6 +114,9 @@ et « coordonnées transmises » après écriture TCP réussie.
 Une panne DJI laisse l’échange en attente et déclenche les nouvelles mesures habituelles ; elle
 ne provoque pas un basculement technique silencieux sur la Logitech.
 
-**Validation :** tests avec caméras simulées, service Romo et dialogue local. Nouveau profil vérifié
-sur un lot live triangle, bras immobiles : [72,71,−37], 7/7 images ; variation 0,078 mm / 0,208°.
+**Validation :** tests avec caméras simulées, service Romo et dialogue local. Le profil initial du 8 décembre avait été vérifié
+sur triangle immobile [72,71,−37]. Le profil actif après recalibration est vérifié sur deux lots
+hexagone [21,21,12], 7/7 chacun.
 Le cycle réel entre les deux bras avec cette nouvelle intégration reste à essayer par les opérateurs.
+
+Après le blocage de recalage à 33,8 px, une nouvelle référence vide a remplacé le profil actif (ancien conservé). Le recalage accepte désormais les petites variations selon les marges 12/2,5/1,5 px du profil ; les refus remontent la cause DJI détaillée. Voir [la mesure](05-deposer-verifier.md#marges-de-recalage-par-profil-et-nouvelle-référence-8-décembre-après-échange-romo).

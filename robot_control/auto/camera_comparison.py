@@ -195,6 +195,8 @@ def compare_poses(top, dji, shape):
 def hybrid_proposal(top,dji,shape):
     """Select validated sources without averaging or sending network commands."""
     result={'valid':False,'sent_to_romo':False,'reason':'position DJI non confirmée'}
+    if dji.get('reason'):
+        result['reason']+=f" : {dji['reason']}"
     if not (dji.get('position_ok') or dji.get('ok')):
         # A recognition refusal can use the independently complete native pose.
         # Technical/calibration failures and ambiguous multiple objects stay explicit.
