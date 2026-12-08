@@ -242,11 +242,12 @@ export async function mountHero(section, { reduced = false } = {}) {
   measureG.position.set(dropped.mid.x, MAT_TOP + 0.012, dropped.mid.z);                    // the gauge is where the star was really put down
   const fh = forward(HEAD_POSE); const headMid = [(fh.tip[0] + fh.wrist[0]) / 2, (fh.tip[1] + fh.wrist[1]) / 2, (fh.tip[2] + fh.wrist[2]) / 2];
   const wa3 = (u) => toWorld(u).toArray();
+  const SHIFT = -0.13;                                                                     // metres along the arm's x: moves the whole picture to the right on screen
   const camKeys = [
     { p: 0, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
     { p: 0.05, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
-    { p: 0.2, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
-    { p: 0.72, pos: wa3([0.5, -1.15, floorZ + 0.62]), target: wa3([0.12, 0.04, floorZ + 0.04]), fov: 28 },
+    { p: 0.2, pos: wa3([0.5 + SHIFT, -1.15, floorZ + 0.62]), target: wa3([0.12 + SHIFT, 0.04, floorZ + 0.04]), fov: 28 },    // the arm sits right of the frame: the text column keeps the left
+    { p: 0.72, pos: wa3([0.5 + SHIFT, -1.15, floorZ + 0.62]), target: wa3([0.12 + SHIFT, 0.04, floorZ + 0.04]), fov: 28 },
     { p: 0.84, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
     { p: 1, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
   ];

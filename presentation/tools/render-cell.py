@@ -83,8 +83,9 @@ def prism(name, pts, h, m, at, yaw=0.0):
 
 # --- table (a real edge that fades into the dark) and the mat ----------------------------------------------------------------
 t = spec['table']
-box('table', t['x'], t['y'], -0.04, t['top_z'], mat('table', (0.20, 0.18, 0.16), rough=0.42, bump=0.05, bump_scale=900), bevel=0.003)
-box('sol', (-8, 8), (-8, 8), -0.9, -0.62, mat('sol', (0.006, 0.006, 0.007), rough=1.0))
+TABLE_X1 = 0.63                                    # the table ends here: Romo's cart stands next to it (photos), 50 cm from the SO-101 base
+box('table', (t['x'][0], TABLE_X1), (-0.60, t['y'][1]), -0.04, t['top_z'], mat('table', (0.20, 0.18, 0.16), rough=0.42, bump=0.05, bump_scale=900), bevel=0.003)
+box('sol', (-8, 8), (-8, 8), -1.1, -0.76, mat('sol', (0.006, 0.006, 0.007), rough=1.0))
 
 MX0, MX1, MY0, MY1 = -0.049, 0.577, -0.408, 0.049          # printed mat = crop of mat_top_view.png (1 px = 1 mm)
 mm = bpy.data.materials.new('tapis'); mm.use_nodes = True
@@ -231,12 +232,13 @@ build_wires()
 ROMO_AT = json.loads(ENV('ROMO_AT', '[0.7613, -0.0589]'))        # 50 cm from the base of the SO-101 (arm_base.json), centre to centre, in the direction it had (estimated from photos); the direction stays to be measured
 ROMO_YAW = float(ENV('ROMO_YAW', '180'))
 rm_root, rm = import_glb('romo.glb')
-rm_root.location = (ROMO_AT[0], ROMO_AT[1], 0.012); rm_root.rotation_euler = (0, 0, math.radians(ROMO_YAW))
+ROMO_SCALE = float(ENV('ROMO_SCALE', '0.77'))                     # the source model is a TX2-60 (reach 670 mm); Romo is a TX2-40 (reach 515 mm): 515 / 670
+rm_root.location = (ROMO_AT[0], ROMO_AT[1], 0.0); rm_root.rotation_euler = (0, 0, math.radians(ROMO_YAW)); rm_root.scale = (ROMO_SCALE,) * 3
 RJ = {o.name: o for o in rm if o.name.startswith('rot_joint_')}
 ROMO_POSE = json.loads(ENV('ROMO_POSE', '{"joint_1":0.0,"joint_2":0.9,"joint_3":1.0,"joint_4":0.0,"joint_5":0.3,"joint_6":0.0}'))
 axes = {'joint_1': (0, 0, 1), 'joint_2': (0, 1, 0), 'joint_3': (0, 1, 0), 'joint_4': (0, 0, 1), 'joint_5': (0, 1, 0), 'joint_6': (0, 0, 1)}
 for j, a in ROMO_POSE.items(): rotq(RJ['rot_' + j], axes[j], a)
-yellow = mat('romo-jaune', (0.95, 0.56, 0.0), rough=0.38, coat=0.2, bump=0.05, bump_scale=500)   # Staubli yellow-orange
+yellow = mat('romo-jaune', (0.95, 0.72, 0.0), rough=0.42, coat=0.15, bump=0.05, bump_scale=500)   # Staubli signal yellow (hue about 45 deg: the lit parts of the photos, not the orange of their shadows)
 grey = mat('romo-gris', (0.62, 0.63, 0.66), rough=0.3, metal=0.7)
 for o in rm:
     if o.type == 'MESH':
@@ -254,13 +256,54 @@ bpy.ops.object.select_all(action='DESELECT')
 sheath = mat('gaine', (0.015, 0.015, 0.016), rough=0.55, bump=0.5, bump_scale=2500, layers=1.0)
 rpts = [world(RJ['rot_joint_%d' % i]) for i in (1, 2, 3, 5)]
 rside = Vector((0, 0, 0))
-dirv = (rpts[2] - rpts[0]); rside = Vector((dirv.y, -dirv.x, 0)).normalized() * 0.055
-sp = [rpts[0] + Vector((0, 0, -0.1)) + rside, rpts[0] + Vector((0, 0, 0.12)) + rside, rpts[1] + rside * 1.3, rpts[2] + rside * 1.2, rpts[3] + rside * 0.8]
-wire('gaine', sp, 0.011, sheath)
-# Romo stands 50 cm from the base of the SO-101 (said by Arnaud on 2026-12-08), so he is on the table: a flat yellow base plate under him (its size is ESTIMATED), no cart
-plate = mat('plateau-jaune', (0.90, 0.80, 0.08), rough=0.5, bump=0.1, bump_scale=800)
+dirv = (rpts[2] - rpts[0]); rside = Vector((dirv.y, -dirv.x, 0)).normalized() * 0.042
+sp = [rpts[0] + Vector((0, 0, -0.08)) + rside, rpts[0] + Vector((0, 0, 0.09)) + rside, rpts[1] + rside * 1.3, rpts[2] + rside * 1.2, rpts[3] + rside * 0.8]
+wire('gaine', sp, 0.0085, sheath)
+# Romo stands 50 cm from the base of the SO-101 (said by Arnaud on 2026-12-08), on his own cart next to the mat table
 cx, cy = ROMO_AT
-box('socle-romo', (cx - 0.17, cx + 0.17), (cy - 0.17, cy + 0.17), -0.002, 0.012, plate, bevel=0.002)
+# the aluminium cart of the photos (IMG_9349, 9351, 9353): 40 mm T-slot profiles, an aluminium top, a lower shelf, four swivel casters, and the black block Romo is bolted to.
+# Sizes are ESTIMATED from the photos (about 52 x 80 cm top); the real cart is next to the mat table, its top a little below the mat.
+alu = mat('alu', (0.74, 0.75, 0.77), rough=0.38, metal=1.0, bump=0.04, bump_scale=1500)
+slot = mat('alu-rainure', (0.03, 0.03, 0.035), rough=0.6)
+tole = mat('alu-tole', (0.82, 0.83, 0.85), rough=0.35, metal=0.9)
+noir_pl = mat('socle-noir', (0.025, 0.025, 0.028), rough=0.55, bump=0.06, bump_scale=700)
+CX0, CX1, CY0, CY1 = TABLE_X1 + 0.01, TABLE_X1 + 0.01 + 0.52, cy - 0.40, cy + 0.40
+ZT, ZB, P = -0.030, -0.700, 0.040                       # top of the cart (below the mat), bottom of the profiles, profile section
+def profile(name, x, y, z):                              # a 40 x 40 profile as a box with a T-slot groove on each face
+    ob = box(name, x, y, z[0], z[1], alu, bevel=0.0015)
+    dx, dy, dz = x[1] - x[0], y[1] - y[0], z[1] - z[0]; g = 0.009
+    if dz >= dx and dz >= dy:                            # vertical: grooves on the four sides
+        mx, my = (x[0] + x[1]) / 2, (y[0] + y[1]) / 2
+        for sx in (-1, 1): box(name + 'gx', (mx + sx * dx / 2 - 0.0008, mx + sx * dx / 2 + 0.0008), (my - g, my + g), z[0], z[1], slot)
+        for sy in (-1, 1): box(name + 'gy', (mx - g, mx + g), (my + sy * dy / 2 - 0.0008, my + sy * dy / 2 + 0.0008), z[0], z[1], slot)
+    elif dx >= dy:                                       # along x: grooves on the two vertical faces and on the top
+        mz = (z[0] + z[1]) / 2; my = (y[0] + y[1]) / 2
+        for sy in (-1, 1): box(name + 'gy', x, (my + sy * dy / 2 - 0.0008, my + sy * dy / 2 + 0.0008), mz - g, mz + g, slot)
+        box(name + 'gz', x, (my - g, my + g), z[1] - 0.0008, z[1] + 0.0008, slot)
+    else:                                                # along y
+        mz = (z[0] + z[1]) / 2; mx = (x[0] + x[1]) / 2
+        for sx in (-1, 1): box(name + 'gx', (mx + sx * dx / 2 - 0.0008, mx + sx * dx / 2 + 0.0008), y, mz - g, mz + g, slot)
+        box(name + 'gz', (mx - g, mx + g), y, z[1] - 0.0008, z[1] + 0.0008, slot)
+    return ob
+ins = 0.012
+corners = [(CX0 + ins, CY0 + ins), (CX1 - ins - P, CY0 + ins), (CX0 + ins, CY1 - ins - P), (CX1 - ins - P, CY1 - ins - P)]
+for k, (px, py) in enumerate(corners):
+    profile(f'chariot-montant{k}', (px, px + P), (py, py + P), (ZB, ZT - 0.012))
+    box(f'chariot-roulette-plaque{k}', (px - 0.01, px + P + 0.01), (py - 0.01, py + P + 0.01), ZB - 0.008, ZB, tole, bevel=0.001)
+    cyl_x, cyl_y = px + P / 2, py + P / 2
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.035, depth=0.026, location=(cyl_x, cyl_y, ZB - 0.008 - 0.035 - 0.01), rotation=(math.pi / 2, 0, 0))
+    wh = bpy.context.active_object; wh.name = f'chariot-roue{k}'; wh.data.materials.append(noir_pl)
+    box(f'chariot-fourche{k}', (cyl_x - 0.004, cyl_x + 0.004), (cyl_y - 0.02, cyl_y + 0.02), ZB - 0.008 - 0.07, ZB - 0.008, tole)
+for z0 in (ZT - 0.012 - P, ZB + 0.10):                   # two levels of rails: under the top and above the casters
+    for (a, b) in ((0, 1), (2, 3)):
+        profile('chariot-rail-x', (corners[a][0] + P, corners[b][0]), (corners[a][1], corners[a][1] + P), (z0, z0 + P))
+    for (a, b) in ((0, 2), (1, 3)):
+        profile('chariot-rail-y', (corners[a][0], corners[a][0] + P), (corners[a][1] + P, corners[b][1]), (z0, z0 + P))
+box('chariot-plateau', (CX0, CX1), (CY0, CY1), ZT - 0.012, ZT, tole, bevel=0.002)                         # aluminium top
+box('chariot-etagere', (CX0 + 0.03, CX1 - 0.03), (CY0 + 0.03, CY1 - 0.03), ZB + 0.10 + P, ZB + 0.10 + P + 0.008, tole, bevel=0.001)
+box('socle-romo', (cx - 0.15, cx + 0.15), (cy - 0.15, cy + 0.15), ZT, ZT + 0.03, noir_pl, bevel=0.003)    # the black block under the robot
+ROMO_Z = ZT + 0.03
+rm_root.location = (cx, cy, ROMO_Z)
 
 # --- light, world, camera ------------------------------------------------------------------------------------------------------
 wd = bpy.data.worlds.new('w'); scn.world = wd; wd.use_nodes = True
@@ -280,9 +323,10 @@ def area(name, loc, target, size, energy, color):
 spot('cle', (0.05, 0.40, 1.15), (0.28, -0.15, 0.0), 330, (1, 0.97, 0.93), 0.80)        # key light: the table fades out around it
 area('rim-saumon', (0.20, 0.70, 0.45), (0.30, -0.1, 0.1), 0.6, 45, SALMON)
 area('fill', (0.0, -0.9, 0.5), (0.3, -0.12, 0.05), 1.2, 30, (0.8, 0.86, 1.0))
-spot('romo', (ROMO_AT[0] + 0.02, ROMO_AT[1] - 0.78, 0.8), (ROMO_AT[0] - 0.08, ROMO_AT[1] + 0.02, 0.2), 115, (1, 1, 1), 0.7)        # neutral light for Romo
+spot('romo', (ROMO_AT[0] + 0.02, ROMO_AT[1] - 0.78, 0.8), (ROMO_AT[0] - 0.08, ROMO_AT[1] + 0.02, 0.2), 75, (1, 1, 1), 0.7)        # neutral light for Romo
+area('chariot', (ROMO_AT[0] - 0.30, ROMO_AT[1] - 1.0, -0.25), (ROMO_AT[0] + 0.1, ROMO_AT[1], -0.30), 0.8, 22, (0.85, 0.88, 1.0))   # lets the aluminium cart be read in the dark
 
-cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(ENV('LENS', '26')); cam_d.sensor_width = 36
+cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(ENV('LENS', '25')); cam_d.sensor_width = 36
 cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = float(ENV('FSTOP', '2.2'))
 cam = bpy.data.objects.new('cam', cam_d); scn.collection.objects.link(cam); scn.camera = cam
 focus = bpy.data.objects.new('focus', None); scn.collection.objects.link(focus)
@@ -294,8 +338,8 @@ def place_camera(k=None):
         c = Vector((0.55, -0.10, 0.0)); cam.location = c + Vector((math.cos(ang) * 1.25, math.sin(ang) * 1.25, 0.50 - 0.12 * k))
         tgt = Vector((0.58, -0.10, 0.20)); focus.location = (0.10 + 0.5 * k, -0.12, 0.03)
     else:
-        tgt = Vector(json.loads(ENV('TARGET', '[0.58, -0.10, 0.22]')))
-        cam.location = tuple(json.loads(ENV('CAM', '[0.40, -1.32, 0.52]')))
+        tgt = Vector(json.loads(ENV('TARGET', '[0.58, -0.10, 0.12]')))
+        cam.location = tuple(json.loads(ENV('CAM', '[0.45, -1.50, 0.47]')))
     cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
 
 place_camera()
@@ -367,7 +411,7 @@ if ENV('MOVE'):                                        # draft: the SO-101 picks
         else: star.location = star_home
         ring.hide_render = k >= 0.40; go.hide_render = k >= 0.40
         build_wires()
-        cam.location = tuple(Vector(json.loads(ENV('CAM', '[0.40, -1.32, 0.52]'))) + Vector((0.10 * k, 0.10 * k, -0.04 * k)))
+        cam.location = tuple(Vector(json.loads(ENV('CAM', '[0.45, -1.50, 0.47]'))) + Vector((0.10 * k, 0.10 * k, -0.04 * k)))
         scn.render.filepath = '%s-%03d.webp' % (OUT, i); bpy.ops.render.render(write_still=True)
     print('MOVE_SECONDS', round(time.time() - t0, 1), 'frames', n)
     sys.exit(0)
