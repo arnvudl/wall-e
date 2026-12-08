@@ -217,7 +217,8 @@ export async function mountHero(section, { reduced = false } = {}) {
   const ROMO_AT = [0.7613, -0.0589];                                                        // twin frame, metres: 50 cm from the base of the SO-101, on the exchange side
   const ROMO_REST = { joint_1: 0.229, joint_2: 0.15, joint_3: 0.55, joint_5: 0.5 };         // waiting, hand raised
   const ROMO_REACH = { joint_1: 0.229, joint_2: 0.87, joint_3: 1.691, joint_5: 0.7035 };    // the tool over the exchange zone, 10 cm above the mat (inverse kinematics, src/scene/romo-real.js)
-  const ROMO_LOAD_AT = 0.58;                                                                // scroll position from which the files are fetched
+  const ROMO_LOAD_AT = 0.4;                                                                 // scroll position from which the files are fetched: well before he comes down, so that he never pops in
+  const ROMO_DROP = { from: 0.615, to: 0.715, height: 1.9 };                                // he comes down from above the screen, tied to the scroll, and settles softly
   let romo = null; let romoLoading = false; let romoPoseKey = -1;
   async function loadRomo() {
     romoLoading = true;
@@ -242,7 +243,7 @@ export async function mountHero(section, { reduced = false } = {}) {
         if (m.name === 'alu' || m.name === 'alu-tole') { m.metalness = 0.92; m.roughness = 0.5; m.roughnessMap = brushed; m.bumpMap = brushed; m.bumpScale = 0.35; m.envMapIntensity = 0.9; m.needsUpdate = true; }
         mats.add(m);
       });
-      mats.forEach((m) => { fading.push(m); baseOpacity.set(m, 0); });
+      mats.forEach((m) => { fading.push(m); baseOpacity.set(m, 1); });
       const joints = Object.fromEntries(['joint_1', 'joint_2', 'joint_3', 'joint_5'].map((n) => { const o = ur.getObjectByName(`rot_${n}`); return [n, { node: o, axis: new THREE.Vector3(...(o.userData.axis ?? [0, 0, 1])) }]; }));
       { // the tool on the flange (its z axis is the tool direction): a palm and two fingers, ROMO_TOOL long, so that the tip can be seen over the exchange square
         const j6 = ur.getObjectByName('rot_joint_6'); const bit = (w, h, d, m, x, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, 0, z); o.castShadow = true; j6.add(o); };
@@ -256,8 +257,9 @@ export async function mountHero(section, { reduced = false } = {}) {
   const sp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; const sn = new THREE.Vector3(); const sd = new THREE.Vector3();
   function updateRomo(p) {
     if (!romo) { if (p > ROMO_LOAD_AT && !romoLoading) loadRomo(); return; }
-    const show = smooth(0.62, 0.69, p); romo.group.visible = show > 0.001;
-    romo.mats.forEach((m) => baseOpacity.set(m, show));
+    const d = clamp((p - ROMO_DROP.from) / (ROMO_DROP.to - ROMO_DROP.from), 0, 1);
+    romo.group.position.y = ROMO_DROP.height * (1 - d) ** 3;                  // ease-out cubic: fast at the top, gentle landing; the same curve back up when scrolling up
+    romo.group.visible = d > 0.0005;                                                        // above the frame while d is small: nothing appears out of thin air
     if (!romo.group.visible) return;
     const k = smooth(0.7, 0.745, p); if (k === romoPoseKey) return; romoPoseKey = k;
     for (const [n, j] of Object.entries(romo.joints)) j.node.quaternion.setFromAxisAngle(j.axis, lerp(ROMO_REST[n], ROMO_REACH[n], k));
