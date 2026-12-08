@@ -35,6 +35,8 @@ bras est écrit dans chaque fichier. L'historique de chaque changement est dans 
 - [DJI à 26 cm : activation, profil et mesure bras immobiles](guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia), avec résolution effective et exemples pour les livrables PIA.
 - [guides/seance-pince-v4.md](guides/seance-pince-v4.md) : la séance de comparaison de la pince v4 sur le PC de Tim.
 
+- [Sauvegarde locale du dernier cours avant examen](guides/outils.md#sauvegarde-locale-avant-examen--8-décembre-2026) : version `2f3920a`, copie complète sur le PC de Tim et procédure de restauration.
+
 ## Archive
 
 [archive/](archive/) garde les documents dépassés, pour mémoire. Ils ne décrivent plus le programme actuel :

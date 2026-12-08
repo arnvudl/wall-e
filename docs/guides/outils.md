@@ -204,3 +204,56 @@ profils sont conservés. Une ouverture de cellule en cours doit être arrêtée 
 charger ce nouveau profil ; le script n’édite pas les paramètres d’un processus déjà lancé.
 Deux lots réels hexagone passent, dont une sélection DJI seule lorsque la Logitech refuse ;
 exemple prêt à encoder (non envoyé par le test) : `FORME_PRESENTE,HEXAGONE,21,21,12@`.
+
+## Sauvegarde locale avant examen — 8 décembre 2026
+
+Point de reprise du dernier cours : **`2f3920ad69bdbffda06cf7246ce2004974d94698`**, sur `dev`.
+La méthode des médianes est annulée ; le calcul des scores précédent est restauré. Les autres
+corrections de la séance sont conservées. Validation de cette version : **1 139 tests réussis,
+9 ignorés**, sans nouveau mouvement du bras pour la sauvegarde.
+
+La sauvegarde **reste sur le PC de Tim** :
+`C:\HELMo\BLOC_3\B3Q1\sauvegardes_robotique\avant-examen-20261208-132930`.
+C’est un dossier complet restaurable, pas un ZIP : **143 505 fichiers**, **18,918 Gio**.
+Il est séparé du dossier de travail. Aucun modèle, enregistrement ni environnement n’est ajouté à GitHub.
+Seuls le code et cette note de restauration sont poussés sur `origin/dev`.
+
+- `wall-e/` : projet complet, historique `.git`, environnement `.venv`, calibrations, réglages locaux,
+  profils DJI, photos, enregistrements locaux et `outputs` ; les fichiers de travail de cette sauvegarde sont exclus.
+- `modeles-huggingface/` : caches Wall-E-Romo présents sur ce PC, dont le modèle utilisé
+  `smolvla_formes_v2_cible_reg_step2000`. Les modèles jamais téléchargés et datasets externes au projet ne sont pas inclus.
+- `wall-e-historique.bundle` : copie autonome de toutes les références et de l’historique Git.
+- `manifest.json`, `fichiers-sha256.jsonl` : version, périmètre et empreintes des fichiers sauvegardés.
+- `versions-environnement.txt` : versions de Python et des 102 paquets installés.
+- `RESTAURATION.txt` : instructions locales de reprise.
+
+Tous les fichiers sont présents et ont été lus pour calculer leur SHA256, puis comparés aux sources.
+Seuls deux fichiers de suivi distant Git diffèrent après le push (`refs/remotes/origin/dev` et son journal) ;
+le snapshot Git reste valide au commit ci-dessus. `git fsck` et `git bundle verify` passent.
+Les identifiants, pilotes et installation Windows ne font pas partie de cette copie du projet.
+
+Empreinte SHA256 de l’inventaire :
+`2318be8608234c8f966f3823c4d03c2b6b0329ae3fa60074f7a63ec5e4414934`.
+Empreinte SHA256 du bundle :
+`26e51b42c4397edcffe7b86facb1b80121f453fa7f86090e1da282808774f6d6`.
+
+Pour vérifier ces deux fichiers dans PowerShell :
+
+```powershell
+$backupRobot = "C:\HELMo\BLOC_3\B3Q1\sauvegardes_robotique\avant-examen-20261208-132930"
+Get-FileHash -Algorithm SHA256 -LiteralPath "$backupRobot\fichiers-sha256.jsonl"
+Get-FileHash -Algorithm SHA256 -LiteralPath "$backupRobot\wall-e-historique.bundle"
+```
+
+Pour restaurer le projet complet sur ce PC, garder d’abord de côté la version courante, puis recopier
+`wall-e/` au chemin original `C:\HELMo\BLOC_3\B3Q1\projet_robotique_v2\wall-e`.
+Recopier les dossiers de `modeles-huggingface/` dans `C:\Users\timde\.cache\huggingface\hub`.
+Sur un autre PC ou chemin, recréer `.venv` selon [README.md](../../README.md) et réinstaller les pilotes.
+Le bundle permet aussi de récupérer seulement le code et son historique, dans un nouveau dossier :
+
+```powershell
+git clone "$backupRobot\wall-e-historique.bundle" "C:\HELMo\BLOC_3\B3Q1\wall-e-restaure"
+```
+
+La sauvegarde n’ouvre ni moteurs, ni caméras, ni liaison Romo. Avant tout mouvement après restauration,
+refaire les contrôles caméra et `so101 check` décrits dans le projet.

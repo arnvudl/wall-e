@@ -205,3 +205,5 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [ ] Relancer la cellule, comparer les flèches des photos à la pointe attendue et vérifier l’angle réellement reçu et transformé chez Pierre.
 
 - [x] Annuler les médianes après retour négatif en séance ; restaurer la méthode par scores d’e83846c.
+
+- [x] Dernier cours avant examen : pousser tous les commits sur dev et conserver localement le point de reprise 2f3920a, projet complet et modèles disponibles, avec manifeste SHA256 et instructions de restauration.
