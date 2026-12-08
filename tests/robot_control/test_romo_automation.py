@@ -341,3 +341,14 @@ def test_missed_pick_without_rest_after_grace_is_a_fault(monkeypatch):
     now[0] = 5.1
     auto.select([piece()])
     assert auto._faulted and link.sent == ['defaut']
+
+def test_parallel_trash_requires_opt_in_and_reservation_ack():
+    auto, link, running = setup()
+    auto.parallel_trash = True
+    link.state = State(Phase.ATTENTE_RESERVATION, 'TRIANGLE')
+    assert auto.select([piece(False)]) == (False, None)
+    link.state = State(Phase.ROMO_EN_ZONE, 'TRIANGLE')
+    assert auto.parallel_trash_allowed(link.state)
+    assert auto.select([piece(), piece(False)]) == (True, 'trash')
+    link.state = State(Phase.CORRECTION, 'TRIANGLE')
+    assert not auto.parallel_trash_allowed(link.state)

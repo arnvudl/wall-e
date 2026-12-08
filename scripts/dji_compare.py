@@ -135,7 +135,8 @@ def main():
         camera,error=fit_fixed_square({anchor:observed[anchor]},layout,world,pixels,(empty.shape[1],empty.shape[0]),args.height_cm/100)
         extra={'mode':'fixed_square','anchor_id':anchor,'anchor_pixels':observed[anchor].tolist(),
                'square_pixels':pixels.tolist(),'square_world':world.tolist(),'square_mm':args.square_mm,
-               'origin_mat_mm':list(origin)}
+               'origin_mat_mm':list(origin),
+               'registration_limits_px':{'translation':12.,'deformation':2.5,'variation':1.5}}
     else:
         camera,error=fit_dji_camera(observed,layout,(empty.shape[1],empty.shape[0]),args.height_cm/100)
     if not cv2.imwrite(str(folder/'empty.png'),empty):

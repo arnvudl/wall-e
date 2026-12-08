@@ -175,3 +175,33 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [ ] Comparer à des positions et orientations connues pour la précision absolue.
 
 - [x] Préparer la commande `dji_compare.py measure CONFIG --shape triangle`, caméra seule, et les preuves locales `outputs/pia-dji-2026-12-07.zip`. La photo triangle possède une pose mesurée, pas une vérité terrain indépendante.
+
+- [x] 8 décembre : nouvelle référence DJI à 26 cm, paysage 1920 × 1080 utile, profil `176edf3b175247689a8d4ecba25fbb1b` et lot triangle live 7/7.
+- [x] Raccorder la sélection combinée aux propositions et confirmations fraîches Romo ; activer le profil local pour `so101 auto`.
+- [ ] Tester le cycle complet des deux bras avec le fournisseur combiné, en observant les logs de sources et l’envoi unique à Pierre.
+
+- [x] Intégrer la DJI activée comme quatrième vue à valider dans le contrôle du menu 1 ; annulation bloquante, capture libérée avant démarrage.
+- [ ] Confirmer en séance les quatre validations successives et le lancement après Entrée sur la DJI.
+
+- [x] Diagnostiquer le premier lancement 4 caméras : trois natives validées, DJI ouverte puis erreur de paquet vidéo ; récupération bornée ajoutée sans réutiliser les anciennes images du guide.
+- [ ] Confirmer que le contrôle DJI reprend après une erreur vidéo isolée, puis valider avec Entrée.
+
+- [x] Simplifier le démarrage DJI : Entrée confirme manuellement le placement, sans blocage sur les indicateurs du guide ; contrôles de mesure production conservés.
+
+- [x] Refaire la référence DJI après dérive observée 33,8 px, profil `a0800855df3340ae98b61fd73ce01ad5`, marges 12/2,5/1,5 px ; deux lots hexagone live passent, sélection DJI seule valide sans TCP.
+- [ ] Redémarrer la production avec ce nouveau profil et confirmer l’envoi effectif à Pierre après deux mesures fraîches.
+
+- [x] Accélérer la métrologie DJI (rejeu six lots avec mêmes poses/refus), ajouter les durées aux logs.
+- [x] Ajouter les corrections opérateur conforme ↔ non conforme, testées sans matériel.
+- [x] Activer localement le tri parallèle après confirmation Pierre/Tim des trajets séparés ; échanges TCP simulés testés.
+- [x] Envoyer et vérifier l’enregistrement brut `20261208-101835` sur le dataset privé du 8 décembre.
+- [ ] Relancer la cellule, contrôler le délai fin de dépose → envoi et le tri poubelle pendant la prise de Pierre avec le montage validé.
+
+- [x] Diagnostiquer les refus de 11 h 18 et rejouer le lot Logitech [18,10,39] ; priorité native complète et envoi automatique sur un lot stable testés sans matériel.
+- [x] Figer le premier verdict, conserver les corrections opérateur et actualiser les positions ; tests de présence, absence et remplacement de verdict.
+- [ ] Relancer la cellule et vérifier le temps complet dépose → réception Pierre, puis le verdict fixe en séance.
+
+- [x] Ajouter les scores des trois pointes, les diagnostics par image et la photo numérotée ; tests synthétiques et rejeu de cinq poses enregistrées.
+- [ ] Relancer la cellule, comparer les flèches des photos à la pointe attendue et vérifier l’angle réellement reçu et transformé chez Pierre.
+
+- [x] Annuler les médianes après retour négatif en séance ; restaurer la méthode par scores d’e83846c.

@@ -210,13 +210,14 @@ def to_depose(link):
     return romo, port
 
 
-def test_automatic_link_start_request_zone_and_camera_handover(link):
+@pytest.mark.parametrize('parallel', [False, True])
+def test_automatic_link_start_request_zone_and_camera_handover(link, parallel):
     from types import SimpleNamespace
     from robot_control.link.automation import RomoAutomation
 
     controller = SimpleNamespace(retry_target=None, retry_count=0,
                                  attempts=SimpleNamespace(abandoned=lambda xy: False))
-    auto = RomoAutomation(link, controller, SimpleNamespace(set_run=lambda value: None))
+    auto = RomoAutomation(link, controller, SimpleNamespace(set_run=lambda value: None), parallel_trash=parallel)
     port = free_port()
     assert do(link, 'on', host='127.0.0.1', port=port)[0]
     romo = Romo(port)
@@ -248,7 +249,9 @@ def test_automatic_link_start_request_zone_and_camera_handover(link):
         assert link.bridge.motion_locked.is_set()
         romo.send('RESERVE_ZONE')
         assert romo.read() == 'ZONE_OK'
-        assert auto.select([piece]) == (False, None)
+        assert wait_for(lambda: link.status()['phase'] == 'ROMO_EN_ZONE')
+        assert link.bridge.motion_locked.is_set() is (not parallel)
+        assert auto.select([piece]) == ((True, 'trash') if parallel else (False, None))
         romo.send('PIECE_NON_DETECTEE,TRIANGLE')
         assert wait_for(lambda: link.status()['phase'] == 'CORRECTION')
         link._measured = lambda shape, after: (32, 41, 90)

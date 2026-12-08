@@ -19,7 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe possible,<br/>deux lots frais + secours Logitech, sans TCP, pause" --> JOURNAL
+  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe, marges du profil,<br/>deux lots frais, paquets filtrés,<br/>secours Logitech, sans TCP, pause" --> JOURNAL
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
@@ -111,8 +111,8 @@ projette au-dessus de la pièce, et non sur le tapis. La calibration est expéri
 La DJI n’est plus recalée à chaque mesure sur trois marqueurs : sa pose est figée. Le marqueur de
 contrôle doit rester visible : déplacement médian ≤ 3 px, maximum ≤ 5 px et déformation résiduelle ≤ 1,5 px ; les quatre coins du carré
 ajustés par lignes doivent rester stables (écart médian ≤ 4 px, aucun coin au-delà de 8 px). Sinon refus explicite, sans recalage silencieux.
-Ce chemin est réservé au comparatif sans lien Romo, par `mode=fixed_square` dans sa configuration.
-La caméra actuelle et les règles de production Romo restent inchangées.
+Ce chemin `mode=fixed_square`, initialement réservé au comparatif, peut depuis le 8 décembre
+être activé explicitement dans le fournisseur de production. La calibration native reste séparée.
 
 Les premières images réelles à 26 cm passent le contrôle du repère fixe, mais le détecteur couleur
 compte encore plusieurs parties du triangle (surface orange et flancs rouges). Le lot est refusé :
@@ -210,8 +210,8 @@ Le comparatif accepte aussi une mesure complète Logitech seule lorsque la DJI r
 
 ### Origine, source et défaillance : comportement réellement codé
 
-- Production Romo normale : X, Y **et** angle viennent de la Logitech du dessus, via
-  `link/service.py:camera_measure`. La DJI n’est pas branchée à ce chemin de production.
+- Production Romo normale : si un profil local DJI est activé, la sélection combinée ci-dessous
+  fournit la pose via `link/dual_camera.py`. Sans profil activé, Logitech seule explicitement journalisée.
 - Comparatif : X/Y Logitech s’ils sont valides et confirmés par la position DJI ; angle DJI si
   lisible, sinon angle Logitech valide. DJI seule si la Logitech n’a pas de position valide.
   Une mesure Logitech complète est aussi admise si la DJI ne reconnaît aucune pièce ou une forme
@@ -229,8 +229,39 @@ Le comparatif accepte aussi une mesure complète Logitech seule lorsque la DJI r
   et est retentée toutes les deux secondes, sans annoncer une pose à Pierre.
 - Une DJI sans réponse interrompt sa capture après 15 s et produit un refus explicite. Le comparatif
   garde l’autre résultat mais ne fabrique pas une proposition à partir d’une panne technique ; il
-  reste en pause, sans nouvelle prise. La production Logitech actuelle n’utilise pas la DJI.
+  reste en pause, sans nouvelle prise. Le mode volontairement Logitech seule reste indépendant de la DJI.
 
 La dernière série réelle a sept paires XY à **0,1–2,2 mm** d’écart et quatre paires d’angles non
 circulaires à **1–2°**. La case cercle est comptée dans `paired` mais n’a pas d’orientation à comparer.
 Ces écarts sont des accords entre capteurs ; ils ne sont pas des erreurs mesurées à une vérité terrain.
+
+Depuis le 8 décembre, la sélection validée en comparatif est aussi utilisée par la production explicitement activée sur ce PC ; voir [le dialogue Romo](06-echanger-romo.md#production-combinée-8-décembre). Le comparatif reste sans TCP. La nouvelle référence paysage est séparée des profils du 7 décembre.
+
+La capture DJI de mesure utilise aussi le décodage paquet par paquet (`hardware/dji.py`) :
+les données invalides isolées ne deviennent jamais des images de mesure. Une corruption
+persistante (30 paquets invalides sans image valide) reste un refus, et la limite de capture
+de 15 s reste inchangée. Aucun repli technique silencieux n’est ajouté.
+
+
+### Marges de recalage par profil et nouvelle référence (8 décembre, après échange Romo)
+
+Le vrai échange TCP a reçu ROMO_ONLINE/START/DEMANDE/ZONE_OK et effectué la dépose. Le blocage
+suivant était un écart de l’ancienne référence DJI : translation 33,8 px et déformation 4,1 px.
+Une nouvelle préparation a donc été capturée carré vide, bras immobiles, à 26 cm : profil local
+`a0800855df3340ae98b61fd73ce01ad5`. L’ancien profil reste intact.
+
+`registration_limits_px` dans le profil porte maintenant les marges. Les nouveaux profils fixes
+préparés par le script utilisent translation stable ≤12 px (au lieu de 6), déformation ≤2,5 px
+(au lieu de 1), variation inter-images ≤1,5 px (au lieu de 0,75). Les profils anciens sans ce champ
+conservent leurs limites initiales. Les valeurs sont positives et finies, bornées respectivement
+à 20/4/3 px. Les limites effectivement employées figurent dans `registration.limits_px` du résultat.
+La translation est toujours mesurée sur le marqueur et compensée dans l’image de calcul ; aucune
+coordonnée cible n’est substituée à une mesure. Cette évolution concerne le recalage, pas le masque
+de forme ou les règles d’orientation. Le cadrage 1920 × 1080 utile est inchangé.
+
+Essai réel après préparation : hexagone DJI reconnu 7/7, pose [21,21,12], variation 0,064 mm/0,549°,
+translation résiduelle 0,71 px. Second lot : même pose, variation 0,112 mm/0,421°, translation
+1,06 px. La Logitech refuse ce second essai pour objets multiples ; la sélection combinée valide
+la DJI seule, sans envoi TCP. La précision absolue reste non certifiée. Le cycle réel après
+redémarrage avec ce profil est encore à confirmer. Un refus de position affiche désormais le
+motif DJI précis, au lieu du seul « position DJI non confirmée ».

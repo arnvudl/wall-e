@@ -57,3 +57,51 @@ def test_overlay_contains_guides_without_mutating_current_image():
     assert result.shape[1]==240 and result.shape[0]>200
     assert np.array_equal(image,before)
     assert np.any(np.all(result==[255,0,255],axis=2))
+def test_startup_guide_enter_accepts_operator_placement_even_without_green_status():
+    from types import SimpleNamespace
+    from robot_control.auto.dji_alignment import guide_key_action
+    aligned=SimpleNamespace(dx=0,dy=0,angle=0,scale=1)
+    assert guide_key_action(13,aligned,True,True)=='valider'
+    assert guide_key_action(13,aligned,False,True)=='valider'
+    assert guide_key_action(13,None,False,True)=='valider'
+    assert guide_key_action(ord('q'),aligned,True,True)=='quitter'
+    assert guide_key_action(27,aligned,True,True)=='quitter'
+    assert guide_key_action(ord('o'),aligned,True,True)=='affichage'
+
+
+@pytest.mark.parametrize('metric_valid,expected,corrupt',[(True,0,False),(False,0,False),(True,0,True)])
+def test_required_guide_confirms_or_cancels_and_releases_capture(tmp_path,monkeypatch,metric_valid,expected,corrupt):
+    import sys
+    from av.error import InvalidDataError
+    from types import SimpleNamespace
+    from robot_control.auto import dji_alignment,dji_fixed_square
+    frame=np.zeros((80,80,3),np.uint8)
+    cv2.imwrite(str(tmp_path/'empty.png'),frame)
+    profile=tmp_path/'config.json'
+    profile.write_text(json.dumps({'mode':'fixed_square','folder':str(tmp_path),'crop':[0,0,80,80],
+                                  'transport_size':[80,80]}),encoding='utf-8')
+    closed=[]
+    class Capture:
+        def __enter__(self):return self
+        def __exit__(self,*args):closed.append(True)
+        def demux(self,**kwargs):
+            def invalid():raise InvalidDataError(1094995529,'invalid packet')
+            for i in range(14 if corrupt else 8):
+                if corrupt and i==6:yield SimpleNamespace(decode=invalid)
+                yield SimpleNamespace(decode=lambda:[SimpleNamespace(to_ndarray=lambda **k:frame)])
+    monkeypatch.setitem(sys.modules,'av',SimpleNamespace(open=lambda *a,**k:Capture()))
+    for name in ['namedWindow','resizeWindow','imshow','destroyWindow']:
+        monkeypatch.setattr(cv2,name,lambda *a,**k:None)
+    keys=iter([255]*6+[13]+[255]*5+[13,ord('q')] if corrupt else [255]*6+[13,ord('q')])
+    seen=[]
+    def key(*args):
+        value=next(keys);seen.append(value);return value
+    monkeypatch.setattr(cv2,'waitKey',key)
+    monkeypatch.setattr(cv2,'getWindowProperty',lambda *a:1)
+    monkeypatch.setattr(dji_alignment,'estimate_guide_alignment',lambda *a:SimpleNamespace(dx=0,dy=0,angle=0,scale=1))
+    def metric(*args):
+        if not metric_valid:raise ValueError('marker moved')
+    monkeypatch.setattr(dji_fixed_square,'fixed_batch_camera',metric)
+    assert dji_alignment.run_guide(profile,require_confirmation=True)==expected
+    assert closed==[True]
+    assert len(seen)==7  # Startup is an operator confirmation, not a metrology acceptance.

@@ -1,8 +1,8 @@
 """The loop of the automatic mode.
 
 Each turn: look at the mat (source), outline and judge every piece (conformity), drop the pieces already delivered,
-order the rest (queue), take the first one that is not abandoned (runner), note how it went, look again. Nothing is
-decided from memory: the camera is the only truth, so a piece pushed away or put back by hand is simply seen again.
+order the rest (queue), take the first one that is not abandoned (runner), note how it went, look again.
+Positions come from fresh images; the first conformity verdict is retained while a piece is tracked.
 
 The loop only runs while the page (or the terminal) says "marche". "Arrêter" lets the piece in progress end
 (the arm goes back to rest by itself) and holds the next one.
@@ -61,6 +61,8 @@ class AutoController:
         self._manual_started = time.time()
         self._manual_seen = set()
         self._manual_pending = {}
+        self._verdicts = {}
+        self._verdict_seq = 0
         self._demo_id, self._demo_until = None, None
         self.coordinator = None                 # optional Romo scheduler, called only at task boundaries
         self.delivery_comparison = None         # optional local experiment; never connected to Romo
@@ -149,7 +151,7 @@ class AutoController:
                  "distance_mm": round(float(np.linalg.norm(centre - base)) * 1000), "outcome": outcome,
                  "seconds": round(float(result.seconds), 1), "note": result.note,
                  "demo": bool(getattr(target, "demo", False)),
-                 "automatic_conform": getattr(target, "demo_original_conform", target.conform), **(result.details or {})}
+                 "automatic_conform": getattr(target, "manual_automatic_conform", getattr(target, "demo_original_conform", target.conform)), **(result.details or {})}
         try:
             record(event)
         except (OSError, TypeError, ValueError) as error:          # the journal must never stop the cell
@@ -175,6 +177,40 @@ class AutoController:
         self.rejected = rejected[:6]                    # what was seen but not taken for a piece, with the reason (page: « Écartées »)
         return image, pieces
 
+    def _stable_conformity(self, pieces):
+        """Latch the verdict, not coordinates; expire only after three absent observations."""
+        result=[]
+        for track in self._verdicts.values():track['missed'] += 1
+        matched=set()
+        for original in pieces:
+            piece=original
+            candidates=[(key,t) for key,t in self._verdicts.items() if key not in matched
+                        and t['colour']==piece.colour
+                        and np.linalg.norm(np.asarray(t['xy'])-piece.centre_m)<=.015]
+            if len(candidates)==1:
+                key,track=candidates[0]
+                unique=sum(p.colour==track['colour'] and
+                           np.linalg.norm(np.asarray(track['xy'])-p.centre_m)<=.015 for p in pieces)==1
+            else:unique=False
+            if not unique:
+                self._verdict_seq += 1
+                key=self._verdict_seq
+                track={'colour':piece.colour,'conform':piece.conform,'automatic':piece.conform,
+                       'reasons':list(piece.reasons),'manual':None}
+                self._verdicts[key]=track
+            track.update(xy=piece.centre_m,missed=0)
+            matched.add(key)
+            if piece.conform != track['conform'] or piece.reasons != track['reasons'] or track['manual']:
+                piece=copy.copy(piece)
+            piece.conform,piece.reasons=track['conform'],list(track['reasons'])
+            piece.verdict_id=key
+            if track['manual']:
+                piece.manual_validation=track['manual']
+                piece.manual_automatic_conform=track['automatic']
+            result.append(piece)
+        self._verdicts={k:t for k,t in self._verdicts.items() if t['missed']<3}
+        return result
+
     def _manual_conformity(self, pieces):
         """One short-lived operator correction, matched to a unique fresh detection, never a global threshold."""
         now = time.time()
@@ -182,6 +218,12 @@ class AutoController:
             if event['id'] not in self._manual_seen:
                 self._manual_seen.add(event['id'])
                 if self._manual_started <= event['created'] <= now:
+                    # The most recent correction replaces an earlier decision on this same piece.
+                    for key, previous in list(self._manual_pending.items()):
+                        if (previous['shape'] == event['shape'] and previous['colour'] == event['colour']
+                                and np.linalg.norm(np.array([previous['x_mm'], previous['y_mm']])
+                                                   - [event['x_mm'], event['y_mm']]) <= 10):
+                            self._manual_pending.pop(key)
                     self._manual_pending[event['id']] = event
         result = list(pieces)
         for key, event in list(self._manual_pending.items()):
@@ -194,8 +236,15 @@ class AutoController:
                 continue
             index, piece = candidates[0]
             piece = copy.copy(piece)
-            piece.conform, piece.reasons = True, []
+            piece.manual_automatic_conform = piece.conform
+            piece.conform = event.get('operator_conform', True)
+            piece.reasons = [] if piece.conform else ['non conforme : décision opérateur']
             piece.manual_validation = key
+            track=self._verdicts.get(getattr(piece,'verdict_id',None))
+            if track is not None:
+                track.update(conform=piece.conform,reasons=list(piece.reasons),manual=key)
+                piece.manual_automatic_conform=track['automatic']
+                self._manual_pending.pop(key,None)
             result[index] = piece
         return result
 
@@ -292,7 +341,7 @@ class AutoController:
                            delivered=self.delivered, trashed=self.trashed, failed=self.failed, unconfirmed=self.unconfirmed)
             return "stopped"
         image, pieces = self.look()
-        pieces = self._manual_conformity(pieces)
+        pieces = self._manual_conformity(self._stable_conformity(pieces))
         queue_pieces = pieces
         if demo:
             queue_pieces = [copy.copy(p) for p in pieces]
@@ -400,10 +449,12 @@ class AutoController:
                 if (event['shape'], event['colour']) == (target.shape, target.colour) and np.linalg.norm(
                         np.asarray(target.centre_m) * 1000 - [event['x_mm'], event['y_mm']]) <= 10:
                     self._manual_pending.pop(key)
-            self.state.log(f'{target.label} : conforme validée par l’opérateur pour cette prise ; critères automatiques inchangés.')
+            verdict = 'conforme' if target.conform else 'non conforme'
+            self.state.log(f'{target.label} : {verdict} selon l’opérateur pour cette prise ; critères automatiques inchangés.')
         result = self.runner.run(target, case)
         self._record_attempt(target, case, attempt, result)
         if result.success:
+            self._verdicts.pop(getattr(target,'verdict_id',None),None)
             self.retry_target, self.retry_count = None, 0
             # Count the completed route once, independently of camera metrology.
             if target.conform:
@@ -472,4 +523,5 @@ class AutoController:
             if outcome == "idle" and stop_when_empty:
                 return
             if outcome != "ran":
-                self.sleep(self.idle_s)
+                pending = self.coordinator is not None and self.coordinator.awaiting()
+                self.sleep(min(self.idle_s, 0.1) if pending else self.idle_s)

@@ -13,6 +13,7 @@ Not exercised against the real cameras yet — see docs/archive/v1.md.
 from __future__ import annotations
 
 import time
+import json
 from pathlib import Path
 from typing import Callable
 
@@ -201,7 +202,35 @@ def run_align(config_path: Path, refs_dir: Path) -> int:
     finally:
         cv2.destroyAllWindows()
     print("\n" + align_summary(views, results))
-    return 0 if all(results.get(view, ("",))[0] == "validée" for view in views) else 1
+    if not all(results.get(view, ("",))[0] == "validée" for view in views):
+        return 1
+    return align_production_dji()
+
+
+def align_production_dji(settings_file=None) -> int:
+    """The fourth startup view uses its own profile, never a fourth SmolVLA input."""
+    from robot_control.auto.dji_alignment import run_guide
+
+    project=Path(__file__).resolve().parents[2]
+    settings_file=Path(settings_file) if settings_file is not None else project/'robot_control_data/link/dji.json'
+    try:
+        if not settings_file.exists():
+            print('DJI non configurée : contrôle des trois vues du modèle terminé.')
+            return 0
+        settings=json.loads(settings_file.read_text(encoding='utf-8'))
+        if settings.get('enabled') is not True:
+            print('DJI désactivée sur ce PC : contrôle des trois vues du modèle terminé.')
+            return 0
+        profile=Path(settings['profile'])
+        if not profile.is_absolute():profile=project/profile
+        print('\n--- 4e caméra : DJI Osmo Action 6 (mesure Romo) ---')
+        print('Validez la vue avec Entrée ; Q ou fermeture de la fenêtre annule le démarrage.')
+        code=run_guide(profile,require_confirmation=True)
+        print('DJI : validée ; les quatre caméras sont prêtes.' if code==0 else 'DJI : non validée. Démarrage annulé.')
+        return code
+    except Exception as error:
+        print(f'DJI : contrôle impossible ({error}). Vérifiez Webcam/USB et le profil. Démarrage annulé.')
+        return 1
 
 
 def run_references_from_dataset(dataset_root: Path, refs_dir: Path, episode: int = 0) -> int:

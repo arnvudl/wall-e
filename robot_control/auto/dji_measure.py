@@ -75,17 +75,9 @@ def _triangle(points_mm, apex_gap=.10):
     measured=abs(cv2.contourArea(points))
     if not .8<=area/max(measured,1e-6)<=1.5:
         return None,None
-    sides=np.linalg.norm(corners-np.roll(corners,-1,axis=0),axis=1)
-    wanted=np.array([31.,31.,28.])/30
-    errors=[]
-    for apex in range(3):
-        reference=np.empty(3)
-        reference[(apex-1)%3],reference[apex],reference[(apex+1)%3]=wanted
-        errors.append(float(np.linalg.norm(sides/sides.mean()-reference)))
-    best,second=np.argsort(errors)[:2]
-    # Never modulo 120°. The caller may use the higher-resolution margin,
-    # while the default remains the conservative low-resolution one.
-    tip=None if errors[second]-errors[best]<apex_gap else corners[best]
+    from robot_control.target.triangle_scores import score_triangle
+    report=score_triangle(corners,apex_gap)
+    tip=None if report['chosen'] is None else corners[report['chosen']-1]
     return corners,tip
 
 
@@ -121,6 +113,18 @@ def _round_shape(points,features):
 def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
     if picture_bgr.shape!=empty_rgb.shape:
         raise ValueError('Référence vide DJI incompatible avec la résolution courante.')
+    origin=np.asarray(origin_mm,float)
+    low,high=(origin-5)/1000,(origin+105)/1000
+    square=np.array([[low[0],low[1]],[high[0],low[1]],[high[0],high[1]],[low[0],high[1]]])
+    polygon=camera.project(np.c_[square,np.full(4,PIECE_TOP_Z)])
+    # Crop computation, not the camera model: restore the pixel origin before backprojection.
+    height,width=picture_bgr.shape[:2]
+    x0,y0=np.maximum(np.floor(polygon.min(0)-8),0).astype(int)
+    x1,y1=np.minimum(np.ceil(polygon.max(0)+8),[width,height]).astype(int)
+    if x1<=x0 or y1<=y0:return []
+    offset=np.array([x0,y0])
+    picture_bgr=picture_bgr[y0:y1,x0:x1]
+    empty_rgb=empty_rgb[y0:y1,x0:x1]
     rgb=cv2.cvtColor(picture_bgr,cv2.COLOR_BGR2RGB).astype(float)
     empty=empty_rgb.astype(float)
     hsv=cv2.cvtColor(picture_bgr,cv2.COLOR_BGR2HSV)
@@ -134,11 +138,8 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
     background_s=cv2.medianBlur(empty_hsv[:,:,1],7)
     green=(hsv[:,:,0]>42)&(hsv[:,:,0]<110)&(hsv[:,:,1]>60)&(hsv[:,:,1]>1.2*background_s)&(hsv[:,:,2]>.75*background_v)
     mask=((changed&warm)|((chroma_change>.07)&green)).astype(np.uint8)
-    origin=np.asarray(origin_mm,float)
-    low,high=(origin-5)/1000,(origin+105)/1000
-    square=np.array([[low[0],low[1]],[high[0],low[1]],[high[0],high[1]],[low[0],high[1]]])
     roi=np.zeros(mask.shape,np.uint8)
-    cv2.fillPoly(roi,[np.round(camera.project(np.c_[square,np.full(4,PIECE_TOP_Z)])).astype(np.int32)],1)
+    cv2.fillPoly(roi,[np.round(polygon-offset).astype(np.int32)],1)
     mask &= roi
     mask=cv2.morphologyEx(mask,cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
     mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
@@ -154,7 +155,7 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
         if not faces:
             continue
         face_contour=max(faces,key=cv2.contourArea).reshape(-1,2)
-        world=camera.backproject_to_plane(face_contour,z=PIECE_TOP_Z)[:,:2]*1000
+        world=camera.backproject_to_plane(face_contour+offset,z=PIECE_TOP_Z)[:,:2]*1000
         centre=_area_centre(world)
         if centre is None:
             continue
@@ -166,6 +167,7 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
             continue
         features=contour_features(local)
         shape,angle,strength=None,None,None
+        triangle_report=None
         if features['fill']<.62 and features['solidity']>.75:
             _,_,width,height=cv2.boundingRect(face_contour)
             # The old 0.10 margin was measured on ~20 px pieces. Quantisation
@@ -173,6 +175,8 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
             margin=max(.05,.10*min(1.,20/min(width,height)))
             corners,tip=_triangle(local,margin)
             if corners is not None:
+                from robot_control.target.triangle_scores import score_triangle
+                triangle_report=score_triangle(corners+np.asarray(centre),margin)
                 shape='triangle'
                 centre=np.asarray(centre)+corners.mean(0)
                 if tip is not None:
@@ -184,5 +188,5 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
                 shape='star'
         else:
             shape,angle,strength=_round_shape(local,features)
-        result.append(Detection(shape,tuple(float(v) for v in centre),angle,strength))
+        result.append(Detection(shape,tuple(float(v) for v in centre),angle,strength,triangle_report))
     return result

@@ -56,28 +56,14 @@ def fit_dji_camera(observed, layout, size, height_m):
 
 
 def capture_worker(folder):
-    """Read only the named USB camera, in a disposable process (driver stalls cannot block the controller)."""
-    import av
-
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    saved = 0
-    with av.open('video=OsmoAction6', format='dshow',
-                 options={'video_size':'1920x1080', 'framerate':'30'}) as camera:
-        for i, frame in enumerate(camera.decode(video=0)):
-            if i < 15 or i % 6:
-                continue
-            image = frame.to_ndarray(format='bgr24')
-            if not cv2.imwrite(str(folder / f'{saved:02}.png'), image):
-                raise OSError('Image DJI non enregistrée.')
-            saved += 1
-            if saved == camera_pose.PICTURES:
-                break
+    """Compatibility entry point; production starts the minimal hardware module directly."""
+    from robot_control.hardware.dji import capture_worker as read
+    return read(folder)
 
 
 def capture_dji(folder):
     try:
-        subprocess.run([sys.executable, '-m', 'robot_control.auto.camera_comparison', 'capture', str(folder)],
+        subprocess.run([sys.executable, '-m', 'robot_control.hardware.dji', 'capture', str(folder)],
                        cwd=ROOT, check=True, timeout=15, capture_output=True)
     except subprocess.TimeoutExpired as error:
         raise RuntimeError('DJI sans réponse après 15 s : vérifier USB, mode webcam et autres aperçus caméra. Aucun envoi à Pierre.') from error
@@ -125,7 +111,7 @@ def measure_dji(shape, folder, config):
         camera_for_picture=lambda image:nominal
         detector=detect_dji_pieces
     result=measure_images(shape, cropped,
-                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector)
+                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector,folder)
     result['detector']='geometry_topface_v1' if detector else 'colour_baseline'
     result['transport_size']=[images[0].shape[1],images[0].shape[0]]
     result['active_size']=[cropped[0].shape[1],cropped[0].shape[0]]
@@ -134,22 +120,34 @@ def measure_dji(shape, folder, config):
     return result
 
 
-def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture=None, detector=None):
+def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture=None, detector=None, diagnostic_folder=None):
     """Keep the existing seven-image acceptance rules; position and main-apex validity are independent."""
     origin = camera_pose.load_origin()
     frames = []
     seen = []
     errors = []
-    for image in images:
+    triangle_reports=[]
+    diagnostic_choice=None
+    for image_index,image in enumerate(images):
         try:
             camera_pose.check_resolution((image.shape[1],image.shape[0]), (nominal.width,nominal.height))
             camera = camera_for_picture(image) if camera_for_picture is not None else camera_pose.camera_from_picture(image, nominal, layout)
             frame = (detector or camera_pose.detect_pieces)(image, empty_rgb, camera, origin)
+            if shape=='triangle' and len(frame)==1 and getattr(frame[0],'triangle_report',None):
+                report={'image_index':image_index,**frame[0].triangle_report}
+                triangle_reports.append(report)
+                if diagnostic_choice is None or (not diagnostic_choice[2]['accepted'] and report['accepted']):
+                    diagnostic_choice=(image,camera,report)
         except Exception as error:
             errors.append(str(error))
             frame=[]
         frames.append(frame)
         seen.append(len(frame)==1 and frame[0].shape==shape)
+    if diagnostic_folder is not None and diagnostic_choice is not None:
+        from robot_control.target.triangle_scores import save_overlay
+        image,camera,report=diagnostic_choice
+        try:report['overlay']=save_overlay(image,camera,report,diagnostic_folder)
+        except (OSError,cv2.error) as error:report['overlay_error']=str(error)
     position={'position_ok':False,'position_mm':None}
     if not errors and len(frames)==camera_pose.PICTURES and all(seen):
         centres=np.array([frame[0].centre_mat_mm for frame in frames],float)
@@ -158,6 +156,7 @@ def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture
         local=middle-np.asarray(origin)
         if np.isfinite(centres).all() and spread<=camera_pose.MAX_SPREAD_MM and np.all(local>=0) and np.all(local<=100):
             position={'position_ok':True,'position_mm':np.round(local,2).tolist(),'position_spread_mm':spread}
+    if triangle_reports:position['triangle_diagnostics']=triangle_reports
     try:
         if errors:
             raise camera_pose.MeasureRefused(errors[0])
@@ -192,8 +191,10 @@ def compare_poses(top, dji, shape):
 
 
 def hybrid_proposal(top,dji,shape):
-    """Shadow-only selection of validated sources, never an average or a network command."""
+    """Select validated sources without averaging or sending network commands."""
     result={'valid':False,'sent_to_romo':False,'reason':'position DJI non confirmée'}
+    if dji.get('reason'):
+        result['reason']+=f" : {dji['reason']}"
     if not (dji.get('position_ok') or dji.get('ok')):
         # A recognition refusal can use the independently complete native pose.
         # Technical/calibration failures and ambiguous multiple objects stay explicit.
@@ -224,7 +225,7 @@ def hybrid_proposal(top,dji,shape):
         angle,angle_source=top['pose'][2],'dessus'
     else:
         return {**result,'reason':'orientation absente sur les deux caméras'}
-    return {**result,'valid':True,'reason':'proposition de test, aucun pilotage',
+    return {**result,'valid':True,'reason':'proposition de mesure, aucun envoi à ce stade',
             'pose':[round(xy[0]),round(xy[1]),angle],'position_mm':list(xy),
             'position_source':position_source,'angle_source':angle_source}
 

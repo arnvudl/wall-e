@@ -597,26 +597,28 @@ def test_manual_validation_does_not_follow_moved_or_ambiguous_piece(tmp_path, mo
         assert not runner.calls
 
 
-def test_manual_validation_endpoint_saves_matching_image_without_starting_robot(tmp_path):
+@pytest.mark.parametrize('automatic,decision', [(False,True),(True,False)])
+def test_manual_validation_endpoint_saves_matching_image_without_starting_robot(tmp_path, automatic, decision):
     import json, threading, urllib.request, urllib.error, time
     from types import SimpleNamespace
     from robot_control.auto.web import serve
     from robot_control.auto.state import AutoState
     state = AutoState(tmp_path)
     state.set_run(False)
-    state.set(queue=[{'n':1,'shape':'triangle','colour':'rouge','conform':False,'raisons':['taille'],
+    state.set(queue=[{'n':1,'shape':'triangle','colour':'rouge','conform':automatic,'raisons':['taille'],
                      'observation_id':'frame-one','etat':'attend','x_mm':100,'y_mm':-120}])
     snapshot={'image_id':'frame-one','captured_at':time.time(),'jpeg':b'image-exacte'}
     server=serve(tmp_path,0,observation=lambda:snapshot)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     def post(observed):
         request=urllib.request.Request(f'http://127.0.0.1:{server.server_address[1]}/validate-piece',
-            data=json.dumps({'n':1,'observation_id':observed}).encode(),headers={'Content-Type':'application/json'})
+            data=json.dumps({'n':1,'observation_id':observed,'conform':decision}).encode(),headers={'Content-Type':'application/json'})
         return urllib.request.urlopen(request)
     try:
         with post('frame-one') as response: assert response.status==200
         record=json.loads((tmp_path/'manual-validations'/'labels.jsonl').read_text(encoding='utf-8'))
-        assert record['raisons']==['taille'] and record['operator_conform']
+        assert record['raisons']==['taille'] and record['operator_conform'] is decision
+        assert record['automatic_conform'] is automatic
         assert (tmp_path/'manual-validations'/record['image']).read_bytes()==b'image-exacte'
         assert not state.wants_to_run()
         with pytest.raises(urllib.error.HTTPError) as error: post('old-frame')
@@ -633,3 +635,75 @@ def test_operator_validation_carries_to_deposit_but_not_to_another_shape():
     assert not delivery_measurement([deposited],'case_1_1','circle',SCENE)['measurement_valid']
     assert delivery_measurement([deposited],'case_1_1','circle',SCENE,operator_validated=True)['measurement_valid']
     assert not delivery_measurement([deposited],'case_1_1','triangle',SCENE,operator_validated=True)['measurement_valid']
+
+def test_operator_can_mark_a_conform_piece_as_defective(tmp_path, monkeypatch):
+    from robot_control.auto.state import write_json
+    import time
+    world = [piece(1, (.10, -.10), conform=True)]
+    loop, runner, state = controller(tmp_path, monkeypatch, world)
+    write_json(tmp_path / 'manual-validations.json', {'requests':[{'id':'reject', 'shape':'hexagon',
+        'colour':'jaune','x_mm':100,'y_mm':-100,'created':time.time(),'operator_conform':False}]})
+    corrected = loop._manual_conformity(world)
+    assert corrected[0].conform is False
+    assert corrected[0].manual_automatic_conform is True
+    assert world[0].conform is True
+    def run(target, case):
+        runner.calls.append((target.tag, case))
+        world.clear()
+        return RunResult(True)
+    runner.run = run
+    state.request('trash')
+    loop.turn()
+    assert len(runner.calls) == 1 and loop.trashed == 1
+    assert any('→ poubelle' in line for line in state.data['log'])
+    assert any('non conforme selon l’opérateur' in line for line in state.data['log'])
+
+def test_pending_measurement_polls_without_two_second_rounding(tmp_path, monkeypatch):
+    loop, runner, state = controller(tmp_path, monkeypatch, [])
+    from types import SimpleNamespace
+    sleeps=[]
+    loop.turn=lambda:'stopped'
+    loop.sleep=sleeps.append
+    loop.coordinator=SimpleNamespace(awaiting=lambda:True)
+    loop.run(max_turns=1)
+    assert sleeps==[.1]
+
+
+def test_latest_operator_decision_replaces_previous_on_same_piece(tmp_path, monkeypatch):
+    from robot_control.auto.state import write_json
+    import time
+    world=[piece(1,(.10,-.10),conform=False)]
+    loop, runner, state=controller(tmp_path,monkeypatch,world)
+    common={'shape':'hexagon','colour':'jaune','x_mm':100,'y_mm':-100,'created':time.time()}
+    write_json(tmp_path/'manual-validations.json',{'requests':[
+        {**common,'id':'accept','operator_conform':True},{**common,'id':'reject','operator_conform':False}]})
+    assert loop._manual_conformity(world)[0].conform is False
+    assert list(loop._manual_pending)==['reject']
+
+def test_first_verdict_stays_fixed_and_manual_decision_persists(tmp_path, monkeypatch):
+    from robot_control.auto.state import write_json
+    import time
+    world=[piece(1,(.10,-.10),conform=True)]
+    loop,runner,state=controller(tmp_path,monkeypatch,world)
+    first=loop._stable_conformity(world)
+    world[0].conform=False
+    assert loop._stable_conformity(world)[0].conform is True
+    write_json(tmp_path/'manual-validations.json',{'requests':[{'id':'reject','created':time.time(),
+        'shape':'hexagon','colour':'jaune','x_mm':100,'y_mm':-100,'operator_conform':False}]})
+    changed=loop._manual_conformity(loop._stable_conformity(world))
+    assert changed[0].conform is False
+    loop._manual_pending.clear()
+    world[0].conform=True
+    assert loop._stable_conformity(world)[0].conform is False
+    world[0].centre_m=(.104,-.101)
+    assert loop._stable_conformity(world)[0].centre_m==(.104,-.101)
+
+
+def test_verdict_expires_after_absence_and_is_not_shared_between_nearby_pieces(tmp_path, monkeypatch):
+    world=[piece(1,(.10,-.10),conform=True),piece(2,(.14,-.10),conform=False)]
+    loop,runner,state=controller(tmp_path,monkeypatch,world)
+    loop._stable_conformity(world)
+    world[0].conform=False;world[1].conform=True
+    assert [p.conform for p in loop._stable_conformity(world)]==[True,False]
+    for _ in range(3):loop._stable_conformity([])
+    assert [p.conform for p in loop._stable_conformity(world)]==[False,True]

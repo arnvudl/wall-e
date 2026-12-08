@@ -58,6 +58,7 @@ class Detection:
     centre_mat_mm: tuple[float, float]
     angle_deg: float | None
     angle_strength: float | None = None          # hexagon and star: how clear the bumps of the outline are
+    triangle_report: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -260,12 +261,21 @@ def detect_pieces(picture_bgr: Image, empty_rgb: Image, camera: Camera,
         if centre is None or not np.isfinite(outline).all():
             raise MeasureRefused("contour de pièce inexploitable")
         strength: float | None = None
+        triangle_report=None
         if piece.shape in BUMPS:                 # the whole outline, not a count of corners (too few pixels for that)
             angle, strength = contour_angle(piece.shape, outline, centre)
-        else:                                    # triangle: the main apex, over 360 degrees
+        elif piece.shape == 'triangle':
+            from robot_control.target.triangle_scores import score_triangle
+            pixel_outline=np.asarray(piece.outline_px,np.float32).reshape(-1,1,2)
+            _,fitted=cv2.minEnclosingTriangle(pixel_outline)
+            corners=camera.backproject_to_plane(fitted.reshape(-1,2),z=PIECE_TOP_Z)[:,:2]*1000
+            triangle_report=score_triangle(corners)
+            chosen=triangle_report['chosen']
+            angle=None if chosen is None else triangle_report['candidates'][chosen-1]['angle_deg']
+        else:
             angle = piece_orientation(piece, np.asarray(centre), outline)["yaw_deg"]
         detections.append(Detection(piece.shape, (centre[0] * 1000, centre[1] * 1000),
-                                    None if angle is None else float(angle), strength))
+                                    None if angle is None else float(angle), strength,triangle_report))
     return detections
 
 

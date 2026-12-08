@@ -909,3 +909,179 @@ précision absolue. La commande statique a été testée avec acquisition simul�
 Le SHA du commit est fourni avec la livraison ; `git show --stat <SHA>` retrouve les sources.
 Aucun bras ni caméra live n’a été commandé lors de cette préparation de commit ; les séries réelles
 ci-dessus ont été exécutées auparavant par les opérateurs et les images enregistrées ont été inspectées.
+
+
+## Production DJI/Logitech et nouvelle référence — 8 décembre 2026
+
+La section PIA du 7 décembre décrit l’état historique avant intégration TCP. Depuis ce commit,
+`rollout_v2.py` construit le fournisseur `link/dual_camera.py:production_camera_measure` pour
+le mode normal. Un profil local explicite active la sélection commune au comparatif. Sans
+profil activé, le journal indique Logitech seule. La production ne dépend pas du fichier de
+référence de remise en place : elle lit le profil fixe et sa propre image vide.
+Le fichier local `robot_control_data/link/dji.json` choisit le nouveau profil
+`robot_control_data/dji-comparison/176edf3b175247689a8d4ecba25fbb1b/config.json`.
+
+Nouvelle référence capturée avec confirmation humaine (tapis vide, 26 cm, bras immobiles) :
+1920 × 1088 reçus, recadrage [0,0,1920,1080], 1920 × 1080 utiles en paysage, ArUco 1,
+carré 100 × 100 mm, résidu 0,984 px. L’ancien profil portrait reste intact. Le modèle reste
+expérimental et `calibration_validated=false` : l’exactitude absolue n’est pas certifiée.
+Un nouveau lot live triangle donne X=72,33 Y=71,05 mm, pose arrondie [72,71,−37] ; sept images
+reconnues, dispersion 0,0776 mm / 0,2078°. Résultat local :
+`robot_control_data/dji-comparison/static/edeb976ff6db47d187070d6537ae5305/measurement.json`.
+Ce sont des variations internes, pas une erreur par rapport à une vérité terrain.
+
+La mesure native n’est plus un préalable obligatoire à la DJI : les acquisitions se font en
+parallèle. Un défaut de la Logitech peut donc laisser une mesure DJI valide. Les règles de
+sélection restent celles testées : X/Y Logitech si valides, angle DJI si valide ; DJI seule
+si nécessaire ; Logitech complète en secours de non-reconnaissance DJI, pas de panne technique.
+Deux positions présentes doivent s’accorder à 3 mm et deux angles à 5° selon la symétrie.
+Un angle absent n’est jamais remplacé par zéro, sauf cercle. Le repère et les unités ne changent pas.
+
+Le service Romo appelle `fresh` à la proposition puis à la confirmation : chaque appel écrit un
+nouveau lot dans `robot_control_data/link/measurements/`, avec sources, refus et SHA-256 du profil.
+La pose proposée reste non envoyée dans ces fichiers ; seul le journal du transport confirme
+une écriture `FORME_PRESENTE`. Le contrôle de session/demande, la limite de fraîcheur 30 s,
+la cohérence entre les deux propositions à 2 mm / 5°, le repos mesuré et la zone restent ceux
+de `service.py`/`panel.py`. En cas de refus, l’automate retente après deux secondes sans nouvelle
+prise. La capture DJI a un délai maximum de 15 s ; une panne laisse l’échange en attente.
+
+Tests sans matériel : indépendance des acquisitions, secours validé, refus technique/désaccord/
+angle absent, repos avant/après, deux acquisitions au service avant mise en file de la pose,
+configuration locale absente et profil activé introuvable. Le lot triangle live ne connecte aucun
+bras ni TCP. Le cycle réel complet avec Pierre après ce changement reste à valider.
+
+Validation finale du 8 décembre : suite complète `.venv\Scripts\python.exe -m pytest -q`, **1 075 réussis, 9 ignorés**, code 0. Le fournisseur de production rejoué sur les dix événements réels du 7 décembre retrouve les dix poses sélectionnées du comparatif, sans TCP ni moteurs. Les sources live du nouveau profil ne sont pas une validation du cycle complet des deux bras.
+
+
+### Validation DJI intégrée au démarrage (8 décembre)
+
+Le recalage de démarrage (`modes/camera_check.py:run_align`) vérifie désormais la DJI après les
+vues dessus/paysage/PC, lorsque le même profil local que la production est activé. Le guide
+`auto/dji_alignment.py:run_guide(require_confirmation=True)` affiche les indicateurs d’alignement
+(dx/dy ≤2 px, rotation ≤0,4°, échelle ±1 %) et du repère à titre d’aide. Sur demande des opérateurs,
+Entrée confirme manuellement le placement même si ces indicateurs ne sont pas verts. Les contrôles
+métrologiques de production ne sont pas modifiés. Annulation, fermeture, défaut de flux ou
+profil illisible renvoient un code non nul : le menu 1 ne photographie ni ne démarre alors la cellule.
+Le flux DJI est libéré avant la suite. Les trois références natives et le profil DJI sont séparés ;
+aucune référence n’est automatiquement remplacée par cette validation. Les contrôles moteurs
+restent dans Plus → 4 et aucune quatrième entrée n’est ajoutée au modèle entraîné.
+
+Tests TDD : validation explicite du profil activé, annulation/erreur, configuration absente ou
+désactivée, ordre des trois vues puis DJI, touches et simulation de la boucle GUI sur sept images
+avec contrôle de la fermeture du flux. L’essai réel de cette nouvelle étape avec Entrée par
+l’opérateur reste à faire ; pas de mouvement ni de GUI matériel lancé pendant les tests.
+
+Validation logicielle de cette étape : suite complète **1 082 tests réussis, 9 ignorés**, code 0. Le contrôle visuel par l’opérateur sur les quatre caméras réelles reste à confirmer ; les tests GUI emploient un flux simulé.
+
+
+### Paquet vidéo DJI invalide au démarrage (8 décembre)
+
+Le journal réel confirme les trois vues natives validées et l’ouverture de la quatrième DJI,
+puis `Invalid data found when processing input: avcodec_send_packet()`. Le lancement est
+correctement annulé, mais un paquet isolé pouvait donc interrompre tout le guide. PyAV installé
+15.1.0 expose `InputContainer.demux` et `Packet.decode` ainsi que `av.error.InvalidDataError`.
+Le lecteur partagé `hardware/dji.py:decoded_frames` décode désormais chaque paquet, ignore
+uniquement `InvalidDataError` et laisse remonter les autres erreurs. Trente paquets invalides
+sans image valide font échouer le flux. Le compteur est remis à zéro après une image valide.
+La capture de mesure garde en plus son délai externe de 15 s. Le guide efface tampon et
+statut vert dès qu’un paquet est rejeté : sept nouvelles images valides précèdent la validation.
+Tests : corruption isolée puis reprise, remise à zéro du budget, corruption persistante,
+erreur matérielle propagée et contrôles du guide. Aucun nouveau flux matériel ouvert ni
+mouvement commandé pendant cette correction ; reprise réelle à confirmer par l’opérateur.
+
+
+### Recalibration après dérive de référence et marges en pixels (8 décembre)
+
+Le journal du premier échange réel confirme la communication et la dépose de l’hexagone ;
+la DJI refuse ensuite une translation stable 33,80–33,87 px, déformation 4,05–4,08 px. Ce refus
+n’est pas un échec TCP. La référence a été reprise à vide sur confirmation des opérateurs,
+bras immobiles, objectif toujours à 26 cm : profil `a0800855df3340ae98b61fd73ce01ad5`, image utile
+1920 × 1080, ArUco 1, carré 100 × 100 mm, résidu de reprojection 1,84 px. Le précédent profil
+reste conservé ; le fichier local de production choisit le nouveau et impose un redémarrage.
+
+Les nouveaux profils fixes enregistrent `registration_limits_px` : translation stable 12 px,
+déformation 2,5 px et variation inter-images 1,5 px, contre 6/1/0,75 dans les anciens profils.
+Le lecteur vérifie des nombres finis strictement positifs, plafonnés à 20/4/3 ; le résultat
+conserve les marges effectivement appliquées. Ces choix opérationnels tolèrent davantage de
+bruit à la résolution de 1920 pixels ; ils ne sont pas un certificat d’erreur métrique ni une
+compensation numérique choisie pour faire coïncider les caméras. Le déplacement de 34 px reste
+refusé, même avec ces marges : la nouvelle préparation traite la dérive observée. La géométrie,
+les exigences de forme/angle et l’absence de coordonnées fictives sont conservées.
+
+Premier test live hexagone avec le nouveau profil : 7/7, [21,21,12], centre [20,84;21,34] mm,
+dispersion 0,0643 mm/0,5494°, translation résiduelle 0,709 px, déformation 0,214 px.
+Second test statique des deux caméras : Logitech refusée (deux objets), DJI 7/7, [21,21,12],
+centre [20,78;21,35] mm, dispersion 0,1117 mm/0,4209°, translation 1,06 px, déformation 0,298 px.
+La sélection combinée retient position et angle DJI. Aucun bras ni TCP n’a été ouvert par ces
+tests caméra ; aucune mesure envoyée à Pierre. Les deux poses arrondies sont identiques, mais
+une vérité terrain indépendante et le nouveau cycle réel de production restent à valider.
+Les résultats sont sous `robot_control_data/dji-comparison/static/1c88a62c03a049bdb8d067dbb44b96a3/`
+et `outputs/dji-recalibration-check/` (hors Git).
+
+Tests TDD des marges : cas 8 px de translation/2 px de bruit auparavant refusé, déplacement
+34 px toujours refusé, valeurs invalides/non finies/excessives rejetées ; tests de sélection
+et production conservés. Le motif d’échec DJI est propagé dans le refus combiné pour permettre
+un diagnostic sans rechercher une autre ligne du journal.
+
+### Optimisation et concurrence du 8 décembre
+
+Le calcul couleur/forme DJI est limité au rectangle entourant le carré projeté, avec marge de
+filtrage et restitution des coordonnées pixels originales avant projection. Aucun redimensionnement
+ni changement d’intrinsèques. Six lots de production rejoués : 3,46–4,04 s avant, 0,61–0,73 s après,
+poses identiques pour les trois lots acceptés et mêmes trois refus. Mesures CPU locales, pas un taux
+de réussite indépendant. Le worker vidéo est séparé des imports lourds de métrologie et acquiert
+sept images consécutives après quinze images valides de chauffe ; deux acquisitions fraîches distinctes
+restent requises. Le journal mesure chaque caméra en parallèle et le délai avant envoi effectif.
+Sources : `auto/dji_measure.py`, `hardware/dji.py`, `link/dual_camera.py`, `link/automation.py`.
+
+`parallel_trash` est une option locale désactivée par défaut, activée ici après confirmation de
+Pierre et Tim de la séparation des trajets des bras. Elle autorise le choix « poubelle » en phase
+`ROMO_EN_ZONE`, après réservation et accord au repos. Une correction rétablit le verrou des nouvelles
+prises ; le tri courant finit avant la mesure. Aucun bras piloté par l’agent pour cette validation.
+La correction de conformité conserve la photo et les deux verdicts ; elle ne réentraîne pas le modèle.
+
+Enregistrement brut `20261208-101835` envoyé sur le dataset privé
+[Wall-E-Romo/sessions-auto-2026-12-08](https://huggingface.co/datasets/Wall-E-Romo/sessions-auto-2026-12-08) :
+14 791 fichiers, 9 860 lignes de contrôle, 4 930 groupes d’images à trois vues, 348,6 s et six débuts de prise.
+Archive ZIP sans transformation de 1 034 171 166 octets, SHA256
+`a39df34de5ed4061f9231fa0180c1d5f5113cc252d3c7d4357172169c2a1f54d` ; taille et empreinte distantes vérifiées.
+Format WALL-ERecorder natif : conversion nécessaire avant entraînement LeRobot ; originaux locaux intacts.
+
+### Verdict mémorisé et mesure rapide après refus réels (8 décembre)
+
+Association unique couleur/position (15 mm), premier verdict mémorisé, correction humaine persistante.
+Les coordonnées ne sont pas mémorisées pour la prise. Fin du suivi après succès ou trois observations
+absentes. Une substitution au même endroit entre images reste indiscernable.
+Production `prefer_native=True` : sept images Logitech fraîches, pose complète/stable prioritaire,
+sinon DJI et sélection combinée. Le comparatif demeure à deux sources. La confirmation automatique
+réutilise le lot immédiatement (âge ≤1 s) et revalide repos/zone/session/demande/unicité ; les clics
+manuels gardent leur seconde mesure. Ce changement retire une confirmation visuelle indépendante,
+puisque la stabilité temporelle est déjà vérifiée dans le lot ; il ne retire pas les contrôles de zone.
+Journal réel : lots à 5,6–5,8 s, refus du second lot après première pose valide [18,10,39]. Rejeu
+b6146d9072844463b8c62bfd7a521a8d : même pose calculée en 0,413 s ; pas de caméra ouverte ni TCP.
+Ce temps exclut l’acquisition et ne mesure pas un cycle réel. Sources : `auto/controller.py`,
+`link/dual_camera.py`, `link/service.py`. Tests de non-envoi sur lot périmé, bras mobile et demande changée.
+
+### Scores explicables du triangle (8 décembre)
+
+`target/triangle_scores.py` évalue pour chaque sommet les côtés normalisés face au modèle 31/31/28,
+les rayons depuis le barycentre géométrique (18,44 mm à l’apex, 16,76 mm ailleurs), l’asymétrie des
+côtés adjacents et une base qui ne doit pas être plus longue. Coût combiné : 0,60 erreur de côtés²,
+0,25 erreur de rayons², 0,15 (asymétrie² + pénalité de base²). Les scores relatifs utilisent
+exp(-(coût−coût_min)/0,0025), normalisé sur 100. Température et poids heuristiques : aucun étalonnage
+probabiliste ni indépendance des indices revendiqués. Un score dominant peut rester refusé si
+l’ajustement absolu est mauvais ou l’ancien critère d’écart échoue.
+
+Acceptation : meilleur coût et meilleur ajustement des côtés désignent le même sommet, ancien
+écart minimal conservé (0,10 natif, minimum 0,05 haute résolution DJI), écart de score ≥15,
+erreur de côtés ≤0,18. Puis contrôle inchangé sur le lot : sept positions, cinq angles, dispersion
+maximale 2 mm / 5°. La DJI garde ses droites de côtés robustes ; la Logitech garde son triangle
+englobant. L’angle de mesure native utilise désormais le centre du triangle ajusté plutôt que
+celui du contour bruité ; la prise du SO-101 ne change pas.
+
+Diagnostics : candidats et choix par image dans measurement.json, photo triangle-pointes.png et
+scores/chemin dans les logs. Photo et JSON restent hors Git. Une erreur d’image diagnostique ne
+bloque pas la métrologie. Tests synthétiques sur 24 rotations, permutations des sommets et refus
+d’équivalence/dégénérescence. Rejeu de cinq poses réelles : angles DJI 112,109,−173,57 inchangés,
+natif −66 → −67. Seul l’apex de la pose à 112° a été confirmé par l’utilisateur ; pas de nouvelle
+validation matérielle ni certitude sur l’interprétation du repère outil de Pierre.

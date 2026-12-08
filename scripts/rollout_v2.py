@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -389,7 +390,8 @@ def run_session(args, rest: list[str]) -> int:
     if load_saved_settings(state.folder).get("stiff_arm"):
         install_stiff_arm(state.log)
         state.log("Bras raide demandé (Garder comme défaut) : gain P 48 sur l'épaule et le coude à la connexion. Essai comparatif, non validé.")
-    from robot_control.link.service import RomoLink, camera_measure
+    from robot_control.link.service import RomoLink
+    from robot_control.link.dual_camera import production_camera_measure
 
     from robot_control.link.automation import RomoAutomation
 
@@ -399,8 +401,13 @@ def run_session(args, rest: list[str]) -> int:
         controller.delivery_comparison = for_session(args.compare_dji, bridge, state)
         state.log('MODE COMPARATIF DJI : Romo indisponible, aucune connexion TCP ; pause après chaque dépose conforme.')
     else:
-        romo = RomoLink(bridge, camera_measure(log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
-        controller.coordinator = RomoAutomation(romo, controller, state)
+        romo = RomoLink(bridge, production_camera_measure(bridge, log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
+        parallel_file = ROOT / 'robot_control_data/link/automation.json'
+        parallel_trash = (json.loads(parallel_file.read_text(encoding='utf-8')).get('parallel_trash') is True
+                          if parallel_file.exists() else False)
+        controller.coordinator = RomoAutomation(romo, controller, state, parallel_trash=parallel_trash)
+        if parallel_trash:
+            state.log('Romo : tri des non-conformes pendant la prise de Pierre activé (trajets séparés confirmés).')
     finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
                            f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT), romo=romo)
     from lerobot.scripts.lerobot_rollout import main as rollout_main

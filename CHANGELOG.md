@@ -4,6 +4,51 @@ Toutes les évolutions notables du projet, les plus récentes en haut. À compl�
 programme, des commandes ou de la méthode (voir [AGENTS.md](AGENTS.md)). « Hors dépôt » liste ce qui s'est
 passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements.
 
+## 2026-12-08
+
+### Corrigé
+- À la demande de l’opérateur après essai réel dégradé, annulation de la méthode des médianes (dafae45) : retour au calcul des scores des trois pointes et au rendu d’e83846c. Autres corrections conservées ; aucune calibration ni donnée de caméra modifiée.
+
+### Modifié
+- Pointe du triangle choisie par médianes dans le plan réel à Z=13,5 mm : sommet le plus éloigné du barycentre, distances en mm et médianes visibles sur la photo. Coûts/softmax précédents retirés ; ambiguïté contrôlée par écart des rayons. Rendu corrigé : centre et milieux rétroprojetés, pas de moyenne des pixels sous perspective. Quatre lots DJI rejoués, mêmes angles ; essai réel restant à faire.
+
+### Ajouté
+- Scores géométriques des trois pointes du triangle (côtés, symétrie, rayons au centre), diagnostics par image et photo numérotée avec flèche dans les lots de mesure Romo. Scores relatifs non probabilistes ; ambiguïté et stabilité du lot restent contrôlées. Rejeu de cinq poses, sans moteurs/TCP : quatre angles DJI inchangés, natif −66 → −67° par centrage ajusté. Essai réel restant à faire.
+
+### Corrigé
+- Verdict de conformité fixé à la première détection, corrigeable manuellement tant que la pièce est suivie ; positions fraîches conservées, suivi terminé après succès ou trois observations absentes.
+- Envoi Romo rapide : lot Logitech complet prioritaire, sinon secours DJI ; en automatique, envoi immédiat du lot stable sans seconde acquisition, avec âge maximal 1 s et contrôles repos/zone/session/demande/unicité. Confirmation manuelle inchangée. Rejeu du blocage réel : [18,10,39], calcul 0,413 s hors acquisition, cycle réel restant à confirmer.
+
+### Ajouté
+- Correction de conformité dans les deux sens, limitée à une prise avec photo et verdicts conservés ; tri parallèle des non-conformes pendant ROMO_EN_ZONE sur option locale et après confirmation des trajets séparés par Pierre/Tim.
+
+### Modifié
+- Métrologie DJI : calcul sur le carré utile sans redimensionnement, worker vidéo léger, sept images consécutives après chauffe, attente du repos sondée à 0,1 s ; deux lots frais et seuils géométriques conservés. Durées par caméra et fin de dépose → envoi journalisées. Rejeu six lots : 3,46–4,04 s → 0,61–0,73 s de calcul avec mêmes poses/refus.
+
+### Hors dépôt
+- Enregistrement brut 20261208-101835 envoyé et vérifié sur le dataset privé Wall-E-Romo/sessions-auto-2026-12-08 (14 791 fichiers, archive 1,03 Go). Format natif WALL-ERecorder, non converti en LeRobotDataset.
+
+### Modifié
+- Marges de recalage DJI par profil : nouveaux profils à 12 px de translation stable, 2,5 px de déformation et 1,5 px de variation, avec validation des bornes et journal des limites ; anciens profils sans paramètres inchangés. Motif DJI explicite dans le refus combiné.
+
+### Hors dépôt
+- Après une dérive de 33,8 px, nouvelle préparation vide à 26 cm, profil `a0800855df3340ae98b61fd73ce01ad5` activé localement. Deux lots hexagone [21,21,12] passent, dont une sélection DJI seule face au refus Logitech ; aucun envoi TCP pendant les tests, cycle réel restant à relancer.
+
+### Modifié
+- Démarrage DJI : Entrée confirme le placement choisi par l’opérateur même sans statut vert, à sa demande. Les métriques restent indicatives dans le guide ; contrôles de la mesure de production et gestion des erreurs caméra inchangés.
+
+### Corrigé
+- DJI : un paquet vidéo invalide isolé ne coupe plus le guide ni la capture ; décodage par paquet, tampon du guide remis à zéro, sept nouvelles images exigées. Corruption persistante et erreur matérielle restent refusées, délai de capture inchangé. Correction testée sur paquets simulés, reprise matérielle restant à confirmer.
+
+### Ajouté
+- Quatrième caméra de contrôle au lancement du menu : DJI du profil de production après les trois vues du modèle, validation explicite par Entrée avec repère/guides conformes, Q/erreur/fermeture bloquant le lancement. Flux libéré avant la photo vide et le mode automatique ; références séparées et entrées SmolVLA inchangées.
+
+### Ajouté
+- Mode normal Romo : mesure DJI/Logitech sur profil local explicite, acquisitions indépendantes et nouveaux lots à la proposition puis confirmation ; sources et refus conservés sans changer les contrôles de zone ou le protocole.
+
+### Hors dépôt
+- Nouvelle référence DJI 26 cm paysage, profil `176edf3b175247689a8d4ecba25fbb1b` : 1920 × 1088 reçus, 1920 × 1080 utiles, carré 100 × 100 mm, résidu 0,984 px. Triangle immobile reconnu 7/7, pose [72,71,−37] ; profil local activé, cycle réel avec Pierre restant à tester. Ancien profil conservé.
+
 ## 2026-12-07
 
 - Corrigé : secours Logitech complet en comparatif lorsque la DJI refuse la reconnaissance, sans masquer les défauts de calibration ni les objets multiples. Coordonnées candidates explicitement non envoyées ; coordonnées réelles journalisées après écriture TCP, avec unités et origine. — comparatif DJI

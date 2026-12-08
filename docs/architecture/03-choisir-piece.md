@@ -13,16 +13,16 @@ Façons de choisir la cible :
 - **poubelle** : les non-conformes, l'une après l'autre.
 
 Quand Romo est actif, c'est lui qui décide (6) : il impose « poubelle » en phase `LIBRE` et la forme demandée en phase
-`DEPOSE`. Dans les autres phases, notre bras attend. Après dépose ou pendant une correction, le contrôleur actualise seulement la vue brute et les compteurs ; il ne recalcule plus la file ni la vision de prise. La mesure dédiée Romo continue selon sa cadence (6).
+`DEPOSE`. Avec l’option locale `parallel_trash`, `ROMO_EN_ZONE` autorise aussi seulement les non-conformes vers la poubelle ; les trajets complets des deux bras doivent être séparés et confirmés par les opérateurs. Dans les autres phases, notre bras attend. Après dépose ou pendant une correction, le contrôleur actualise seulement la vue brute et les compteurs ; il ne recalcule plus la file ni la vision de prise. La mesure dédiée Romo continue selon sa cadence (6).
 
 ```mermaid
 flowchart TD
   ATTENTE{"Dépose Romo<br/>en attente de mesure ?"} -- oui --> REPOS["Mesure dédiée (6)<br/>vue brute, sans vision de prise"]
   ATTENTE -- non --> PIECES["Pièces vues (2)"]
   PIECES --> FILE["File : hors zone d'échange<br/>et poubelle, la plus proche d'abord"]
-  FILE --> MODE{"Qui choisit ?<br/>démo ou validation possibles"}
+  FILE --> MODE{"Qui choisit ?<br/>premier verdict mémorisé<br/>corrigeable sur la page"}
   MODE -- "page : Auto, démo, forme, poubelle" --> MIS
-  MODE -- "Romo actif" --> ROMO["LIBRE → poubelle<br/>DEPOSE → forme demandée<br/>absente : observer 6 s<br/>sinon : on attend"]
+  MODE -- "Romo actif" --> ROMO["LIBRE / ROMO_EN_ZONE option → poubelle<br/>DEPOSE → forme demandée<br/>absente : observer 6 s<br/>sinon : on attend"]
   MIS{"Mise de côté ?<br/>essais max atteints"}
   ROMO --> MIS
   MIS -- non --> CIBLE["Cible + case de sa forme"]
