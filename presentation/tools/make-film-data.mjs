@@ -14,13 +14,13 @@ try {
   const { stateAt, cameraAt, buildGesture, clamp, smooth, lerp } = await server.ssrLoadModule('/src/site/hero-motion.js');
   const { STEPS } = await server.ssrLoadModule('/src/site/steps-film.js');
   const waypoints = buildGesture(); const r5 = (x) => Math.round(x * 1e5) / 1e5; const out = [];
-  for (let i = 0; i < STEPS.frames; i += 1) {
-    const p = STEPS.from + ((STEPS.to - STEPS.from) * i) / (STEPS.frames - 1);
+  for (const sg of STEPS.segs) for (let i = 0; i < sg.n; i += 1) {
+    const p = sg.from + sg.step * i;                       // tag o: opening, s: the six steps, e: the head approached and taken apart
     const st = stateAt(p, [0, 0], waypoints, C.floorZ); const S = st.stage; const cam = cameraAt(C.camKeys, p);
     const d = clamp((p - C.romo.drop.from) / (C.romo.drop.to - C.romo.drop.from), 0, 1); const k = smooth(0.7, 0.745, p);
     const mode = st.carry ? 'carry' : st.placed ? 'placed' : 'rest';
     out.push({
-      p: r5(p), cam: { pos: cam.pos.map(r5), target: cam.target.map(r5), fov: r5(cam.fov) },
+      tag: sg.tag, idx: i, p: r5(p), arm: r5(st.arm), explode: r5(st.explode), headDim: r5(st.dim), cam: { pos: cam.pos.map(r5), target: cam.target.map(r5), fov: r5(cam.fov) },
       q: Object.fromEntries(Object.entries(st.q).map(([n, v]) => [n, r5(v)])), jaw: r5(st.jaw),
       star: { mode, pos: mode === 'placed' ? C.placed.pos : [0.1372, -0.1466, C.matTop], yaw: mode === 'placed' ? C.placed.yaw : r5(0.4 + (1 - S.pieces[3]) * 4 - C.matYaw) },
       stage: { mat: r5(S.mat), bin: r5(S.bin), pieces: S.pieces.map(r5) },

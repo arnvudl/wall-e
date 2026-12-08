@@ -1,13 +1,18 @@
-// The Blender film of the six steps (src/site/hero3d.js plays it): 180 pictures calculated with Cycles (tools/render-cell.py FILM_DATA=..., tools/make-film.py),
-// drawn on a canvas under the Three.js canvas, one picture per step of the scroll. The pictures follow the very camera keys and arm poses of the Three.js scene
-// (tools/film-data.json is exported from it), so that what Three.js still draws on top (the beams of the cameras, the scan, the boxes round the pieces,
-// the measure, the exchange square) stays glued to the picture.
-// - Progressive loading, coarse to fine (every 16th picture first): any scroll position has a picture close by, and the canvas keeps the last picture it drew, so nothing is white.
-// - One picture per step of the scroll (about 30 px each): no blending between two pictures, it would double the arm while it moves fast.
-// - Not ready in 10 s, reduced motion, data saver or a 2G connection: no film at all, the full Three.js scene stays (the old and complete rendering).
-export const STEPS = { frames: 180, width: 1600, height: 900, from: 0.05, to: 0.8, ready: 10000, ramp: [0.05, 0.065, 0.765, 0.795], base: './cell/steps/s-' };
+// The Blender film of the section #robot (src/site/hero3d.js plays it): 244 pictures calculated with Cycles (tools/render-cell.py FILM_DATA=..., tools/make-film.py), one per step of the scroll,
+// from the opening (the arm at rest) to the head taken apart. They follow the very camera keys and arm poses of the Three.js scene (tools/film-data.json is exported from it).
+// While the film plays Three.js draws nothing at all: the arm, the cell, Romo, the beams, the boxes, the head and its seven parts are all in the pictures (the labels are HTML).
+// - Decoding is off the main thread: createImageBitmap, in a sliding window around the picture shown (ahead of the scroll first), the others are closed; every 8th picture also stays as a
+//   small thumbnail, so that a fast jump always has something close to draw. Drawing a ready bitmap is a copy, no decoding on the main thread.
+// - Progressive loading, coarse to fine (every 16th picture first). Before anything is decoded the canvas is dark; the first picture is the still of the opening.
+// - One picture at a time: no blending between two pictures, it would double the arm while it moves fast.
+// - Not ready in 10 s, reduced motion, data saver, a 2G connection or no createImageBitmap: no film at all, the full Three.js scene does it all (the old and complete rendering).
+export const STEPS = { frames: 244, width: 1600, height: 900, ready: 10000, base: './cell/steps/s-',
+  // the film covers the whole section: opening (arm at rest), the six steps (180 pictures), then the head approached and taken apart
+  segs: [{ tag: 'o', from: 0, n: 8, step: 0.05 / 8 }, { tag: 's', from: 0.05, n: 180, step: 0.75 / 179 }, { tag: 'e', from: 0.8 + 0.2 / 56, n: 56, step: 0.2 / 56 }],
+  cache: { back: 8, ahead: 16, every: 8, inflight: 3, thumb: [640, 360] } };
 
-const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** Scroll position of every picture of the film, in order (opening, steps, end). */
+export const positions = (() => { const out = []; for (const sg of STEPS.segs) for (let k = 0; k < sg.n; k += 1) out.push(sg.from + sg.step * k); return out; })();
 
 /** Order of loading: first and last, then every 16th, 8th, 4th, 2nd, and the rest. */
 export function loadOrder(n) {
@@ -24,14 +29,12 @@ export function nearest(have, want) {
   return -1;
 }
 
-/** Position in the film for the scroll p of the section: picture i and the share k of the next one. */
+/** Position in the film for the scroll p of the section (0 to 1): picture i and the share k of the next one. */
 export function frameAt(p, n = STEPS.frames) {
-  const t = Math.min(1, Math.max(0, (p - STEPS.from) / (STEPS.to - STEPS.from))) * (n - 1); const i = Math.min(n - 2, Math.floor(t));
-  return { i, k: t - i };
+  const ps = positions; let lo = 0; let hi = ps.length - 1; const x = Math.min(1, Math.max(0, p));
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ps[m] <= x) lo = m; else hi = m - 1; }
+  const i = Math.min(lo, n - 2); return { i, k: Math.min(1, Math.max(0, (x - ps[i]) / (ps[i + 1] - ps[i]))) };
 }
-
-/** How much of the film is shown at scroll p (0 to 1): it fades in after the cursor opening, and out when the head is taken apart. */
-export function alphaAt(p) { const r = STEPS.ramp; return smooth(r[0], r[1], p) * (1 - smooth(r[2], r[3], p)); }
 
 /** The picture is as large as the stage allows, 16:9, centred (the sides of a wide window stay dark, the edges are feathered by the stylesheet). */
 export function layout(w, h) {
@@ -39,53 +42,125 @@ export function layout(w, h) {
   return { x: (w - fw) / 2, y: (h - fh) / 2, w: fw, h: fh };
 }
 
+/** The pictures kept decoded around picture i, in the order they are wanted: i, then alternately the ones ahead (in the direction of the scroll, more of them) and behind. */
+export function windowAround(i, dir, n, back = STEPS.cache.back, ahead = STEPS.cache.ahead) {
+  const fwd = dir >= 0 ? 1 : -1; const out = [i]; const ok = (j) => j >= 0 && j < n;
+  for (let d = 1; d <= Math.max(ahead, back); d += 1) {
+    if (d <= ahead && ok(i + fwd * d)) out.push(i + fwd * d);
+    if (d <= back && ok(i - fwd * d)) out.push(i - fwd * d);
+  }
+  return out;
+}
+
+/**
+ * Sliding cache of decoded pictures. blobOf(i): the file of picture i once it is loaded (else null). decode(blob, thumb): promise of a bitmap (full size, or a small one).
+ * want(i, dir) says which picture is shown and which way the visitor scrolls: the window around it is decoded, every bitmap outside is close()d.
+ * best(i): the bitmap to draw for picture i: its own when decoded, else the nearest one (full size or thumbnail).
+ */
+export function createBitmapCache({ count, blobOf, decode, onChange = () => {}, back = STEPS.cache.back, ahead = STEPS.cache.ahead, every = STEPS.cache.every, inflight = STEPS.cache.inflight }) {
+  const full = new Map(); const thumbs = new Map(); const pending = new Set(); const failed = new Set();
+  let cur = 0; let dir = 1; let busy = 0; let dead = false;
+  const shut = (b) => { try { b.close?.(); } catch { /* already closed */ } };
+  const keep = () => new Set(windowAround(cur, dir, count, back, ahead));
+  const thumbIds = []; for (let i = 0; i < count; i += every) thumbIds.push(i); if (thumbIds[thumbIds.length - 1] !== count - 1) thumbIds.push(count - 1);
+  function evict() { const k = keep(); for (const [i, b] of full) if (!k.has(i)) { shut(b); full.delete(i); } }
+  function nextJob() {
+    for (const i of windowAround(cur, dir, count, back, ahead)) if (!full.has(i) && !pending.has(`f${i}`) && !failed.has(`f${i}`) && blobOf(i)) return ['f', i];
+    const order = thumbIds.slice().sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));
+    for (const i of order) if (!thumbs.has(i) && !pending.has(`t${i}`) && !failed.has(`t${i}`) && blobOf(i)) return ['t', i];
+    return null;
+  }
+  function pump() {
+    while (!dead && busy < inflight) {
+      const job = nextJob(); if (!job) return;
+      const [kind, i] = job; const key = `${kind}${i}`; busy += 1; pending.add(key);
+      const done = (bm) => {
+        busy -= 1; pending.delete(key);
+        if (!bm) failed.add(key);
+        else if (dead) shut(bm);
+        else if (kind === 'f') { if (keep().has(i)) full.set(i, bm); else shut(bm); }
+        else thumbs.set(i, bm);
+        if (bm && !dead) onChange();
+        pump();
+      };
+      let q; try { q = decode(blobOf(i), kind === 't'); } catch { q = Promise.reject(new Error('decode')); }
+      Promise.resolve(q).then(done, () => done(null));
+    }
+  }
+  return {
+    want(i, d) { cur = i; if (d) dir = d > 0 ? 1 : -1; evict(); pump(); },
+    poke: pump,
+    best(i) {
+      const f = full.get(i); if (f) return { bitmap: f, index: i, exact: true, thumb: false };
+      for (let d = 1; d < count; d += 1) for (const j of [i - d, i + d]) { const b = full.get(j) ?? thumbs.get(j); if (b) return { bitmap: b, index: j, exact: false, thumb: !full.has(j) }; }
+      return null;
+    },
+    stats: () => ({ full: full.size, thumbs: thumbs.size, pending: busy, failed: failed.size }),
+    has: (i) => full.has(i), keys: () => [...full.keys()],
+    dispose() { dead = true; for (const b of full.values()) shut(b); for (const b of thumbs.values()) shut(b); full.clear(); thumbs.clear(); },
+  };
+}
+
 export function createStepsFilm(stage, threeCanvas) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const conn = navigator.connection;
   if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) return null;
+  if (typeof createImageBitmap !== 'function') return null;
   const n = STEPS.frames;
   const canvas = document.createElement('canvas'); canvas.width = STEPS.width; canvas.height = STEPS.height; canvas.className = 'film-canvas'; canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.display = 'none'; stage.insertBefore(canvas, threeCanvas);
+  stage.insertBefore(canvas, threeCanvas);
   const tag = document.createElement('span'); tag.className = 'film-tag'; tag.textContent = 'Rendu Blender Cycles'; tag.setAttribute('aria-hidden', 'true'); tag.style.opacity = '0'; stage.appendChild(tag);
   const g = canvas.getContext('2d', { alpha: false });
-  const images = new Array(n).fill(null); let ready = false; let dead = false; let mix = 0; let lastT = 0; let lastKey = ''; let rect = layout(800, 450);
+  g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, STEPS.width, STEPS.height);
+  const blobs = new Array(n).fill(null); const tried = new Array(n).fill(false);
+  let ready = false; let dead = false; let rect = layout(800, 450); let cur = 0; let dir = 1; let exact = false; let lastKey = ''; let timer = 0; let fetched = 0; let ok = 0;
   const stat = { drawn: 0 };
   const url = (i) => `${STEPS.base}${String(i).padStart(3, '0')}.webp`;
-  const order = loadOrder(n); const first = new Set(order.slice(0, 2 + Math.ceil(n / 16)));
-  let next = 0; let firstDone = 0; let timer = 0;
+  const [tw, th] = STEPS.cache.thumb;
+  const api = { onChange: null };
+  const cache = createBitmapCache({ count: n, blobOf: (i) => blobs[i], onChange: () => api.onChange?.(),
+    decode: (blob, thumb) => (thumb ? createImageBitmap(blob, { resizeWidth: tw, resizeHeight: th, resizeQuality: 'medium' }) : createImageBitmap(blob)) });
+  const order = loadOrder(n); const coarse = new Set(order.slice(0, 2 + Math.ceil(n / 16)));
+  const nextToFetch = () => {                                                      // the coarse set first, then the pictures nearest to the one shown
+    if (fetched < coarse.size) { for (const i of order) if (coarse.has(i) && !tried[i]) return i; }
+    let best = -1; for (let i = 0; i < n; i += 1) if (!tried[i] && (best < 0 || Math.abs(i - cur) < Math.abs(best - cur))) best = i;
+    return best;
+  };
   const worker = async () => {
-    while (!dead && next < order.length) {
-      const i = order[next]; next += 1;
-      try { const im = new Image(); im.decoding = 'async'; im.src = url(i); await im.decode(); images[i] = im; } catch { /* a missing picture is skipped: its neighbours stand in */ }
-      if (first.has(i)) { firstDone += 1; if (firstDone >= first.size && !dead) { ready = true; clearTimeout(timer); } }
+    for (;;) {
+      if (dead) return; const i = nextToFetch(); if (i < 0) return; tried[i] = true;
+      try { const r = await fetch(url(i)); if (r.ok) { blobs[i] = await r.blob(); ok += 1; cache.poke(); } } catch { /* a missing picture is skipped: its neighbours stand in */ }
+      if (coarse.has(i)) fetched += 1;
+      if (!ready && !dead && fetched >= coarse.size && ok >= coarse.size / 2) { ready = true; clearTimeout(timer); api.onChange?.(); }
     }
   };
-  timer = setTimeout(() => { if (!ready) dead = true; }, STEPS.ready);                  // too slow: no film, the Three.js scene does it all
+  const die = () => { if (dead) return; dead = true; clearTimeout(timer); cache.dispose(); canvas.style.display = 'none'; tag.style.opacity = '0'; threeCanvas.style.visibility = ''; api.onChange?.(); };
+  timer = setTimeout(() => { if (!ready) die(); }, STEPS.ready);                  // too slow: no film, the Three.js scene does it all
+  cache.want(0, 1);
   for (let w = 0; w < 4; w += 1) worker();
 
-  const api = {
+  Object.assign(api, {
+    /** True while the film is the picture (loading included): Three.js draws nothing. False once it gave up (the full Three.js scene takes over). */
+    get active() { return !dead; },
     get ready() { return ready && !dead; },
     get rect() { return rect; },
-    /** True while the film is still fading in after it became ready (the loop must keep drawing, even when the visitor does not scroll). */
-    get busy() { return ready && !dead && mix < 1; },
-    stat, images,
-    resize(w, h) { rect = layout(w, h); Object.assign(canvas.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px`, inset: 'auto' }); canvas.style.left = `${rect.x}px`; canvas.style.top = `${rect.y}px`; },
-    /** Share of the film shown at p, eased in time when the pictures have just become ready (no sudden jump when the visitor is already far). */
-    alpha(p) {
-      const now = performance.now(); const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0; lastT = now;
-      mix = ready && !dead ? Math.min(1, mix + dt / 0.6) : 0;
-      return alphaAt(p) * mix;
+    /** True while the picture drawn is not yet the exact one of the scroll (the loop keeps going until the bitmap arrives). */
+    get busy() { return !dead && !exact && !(tried[cur] && !blobs[cur]); },
+    stat, cache,
+    resize(w, h) { rect = layout(w, h); Object.assign(canvas.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px`, inset: 'auto' }); },
+    /** Draws the picture of the scroll p (the nearest decoded one when its own is not there yet). */
+    show(p) {
+      if (dead) return;
+      const { i, k } = frameAt(p, n); const idx = k >= 0.5 ? i + 1 : i;
+      if (idx !== cur) dir = idx > cur ? 1 : -1; cur = idx;
+      cache.want(idx, dir);
+      if (threeCanvas.style.visibility !== 'hidden') threeCanvas.style.visibility = 'hidden';
+      const b = cache.best(idx); exact = !!b?.exact; if (!b) return;
+      tag.style.opacity = '1';
+      const key = `${b.index}${b.thumb ? 't' : 'f'}`; if (key === lastKey) return; lastKey = key;
+      g.drawImage(b.bitmap, 0, 0, STEPS.width, STEPS.height); stat.drawn += 1;
     },
-    /** Draws the picture of the scroll p, shows the canvas with the opacity a, above (a < 1) or under (a = 1) the Three.js canvas. */
-    show(p, a) {
-      tag.style.opacity = a >= 0.999 ? '1' : '0'; canvas.style.display = a > 0.001 ? 'block' : 'none'; canvas.style.opacity = a >= 0.999 ? '1' : a.toFixed(3); canvas.style.zIndex = a >= 0.999 ? '0' : '1';
-      if (a <= 0.001) return;
-      const { i, k } = frameAt(p, n); const a0 = nearest(images, Math.round(i + k)); if (a0 < 0) return;   // one picture at a time: blending two of them would double the arm while it moves fast
-      const key = `${a0}`; if (key === lastKey) return; lastKey = key;
-      g.globalAlpha = 1; g.drawImage(images[a0], 0, 0, STEPS.width, STEPS.height);
-      stat.drawn += 1;
-    },
-    dispose() { dead = true; clearTimeout(timer); canvas.remove(); tag.remove(); },
-  };
+    dispose() { dead = true; clearTimeout(timer); cache.dispose(); canvas.remove(); tag.remove(); threeCanvas.style.visibility = ''; },
+  });
   return api;
 }

@@ -272,7 +272,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .robot.static canvas { position: relative; height: min(70svh, 56vw); }
 .robot.static .robot-caps { position: relative; left: auto; bottom: auto; width: auto; max-width: var(--page); margin: var(--s-6) auto; padding: 0 var(--gutter); display: grid; gap: var(--s-6); }
 .robot.static .robot-caps [data-cap] { position: relative; opacity: 1; visibility: visible; }
-.robot.static .robot-tags, .robot.static .hint, .robot.static .mouse-only { display: none; }
+.robot.static .robot-tags, .robot.static .hint { display: none; }
 @media (max-width: 1099px) { .robot-caps { width: min(32rem, calc(100% - 2 * var(--gutter))); } }
 
 /* 11 · the floating menu steps aside while reading; the modules of the technique pages ------------------- */

@@ -562,22 +562,60 @@ if ENV('FILM_DATA'):
         rp = [world(RJ['rot_joint_%d' % i]) for i in (1, 2, 3, 5)]
         dv = rp[2] - rp[0]; rs = Vector((dv.y, -dv.x, 0)).normalized() * 0.042
         wire('gaine', [rp[0] + Vector((0, 0, -0.08)) + rs, rp[0] + Vector((0, 0, 0.09)) + rs, rp[1] + rs * 1.3, rp[2] + rs * 1.2, rp[3] + rs * 0.8], 0.0085, sheath)
-    lo, hi = int(ENV('FRAME_FROM', '0')), int(ENV('FRAME_TO', str(len(data) - 1)))
-    t0 = time.time()
-    for i, d in enumerate(data):
-        if i < lo or i > hi: continue
+    # FILM_ONLY="o:0-7,s:175-179,e:0-55": which pictures of which part (o opening, s the six steps, e the head approached and taken apart); default: all
+    only = {}
+    for part in ENV('FILM_ONLY', 'o:0-9999,s:0-9999,e:0-9999').split(','):
+        tg, rg = part.split(':'); a_, b_ = rg.split('-'); only.setdefault(tg, []).append((int(a_), int(b_)))
+    # the head: the three SO-101 meshes of the wrist and the gripper, and the V gripper with its screws (the same seven parts as the labels of src/site/hero3d.js, EXPLODE)
+    GROUPS = {'wrist_link_v0': ('Moteur du poignet', -0.075, 0.085, ['wrist_link_v0']), 'wrist_link_v1': ('Support du poignet', -0.085, -0.02, ['wrist_link_v1']),
+              'gripper_link_v0': ('Moteur de la pince', -0.02, -0.085, ['gripper_link_v0']), 'support_fixe': ('', 0.075, 0.075, ['support_fixe']),
+              'embout_fixe': ('', 0.12, 0.07, ['embout_fixe', 'vis_embout_fixe']), 'support_mobile': ('', 0.075, -0.075, ['support_mobile', 'vis_support_mobile']),
+              'embout_mobile': ('', 0.12, -0.07, ['embout_mobile', 'vis_embout_mobile'])}
+    EXPLODE_SCALE = 0.85
+    head_obj = {o.name: o for o in so if o.name in ('wrist_link_v0', 'wrist_link_v1', 'gripper_link_v0')}; head_obj.update({o.name: o for o in gp if o.type == 'MESH'})
+    head_set = set(head_obj.values()); mb0 = {n: o.matrix_basis.copy() for n, o in head_obj.items()}
+    for o in so:
+        if o.name == 'gripper_link_v1': o.hide_render = True            # the stock fixed jaw: the V gripper replaces it (both overlap), as in the 3D scene
+    others = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and o not in head_set and not o.hide_render]
+    need_fade = any(d['arm'] < 0.999 for d in data if d['tag'] in only and any(a_ <= d['idx'] <= b_ for a_, b_ in only[d['tag']]))
+    if need_fade:
+        # the arm, the table and Romo fade out by the alpha of the object colour: every material mixes its surface with a transparent one (the head keeps alpha 1)
+        for m_ in bpy.data.materials:
+            if not m_.use_nodes: continue
+            nt = m_.node_tree; out_ = next((nd for nd in nt.nodes if nd.type == 'OUTPUT_MATERIAL' and nd.is_active_output), None)
+            if out_ is None or not out_.inputs['Surface'].links: continue
+            src_ = out_.inputs['Surface'].links[0].from_socket
+            tr_ = nt.nodes.new('ShaderNodeBsdfTransparent'); mx_ = nt.nodes.new('ShaderNodeMixShader'); oi_ = nt.nodes.new('ShaderNodeObjectInfo')
+            nt.links.new(oi_.outputs['Alpha'], mx_.inputs['Fac']); nt.links.new(tr_.outputs['BSDF'], mx_.inputs[1]); nt.links.new(src_, mx_.inputs[2]); nt.links.new(mx_.outputs['Shader'], out_.inputs['Surface'])
+    bg_strength = bg.inputs['Strength'].default_value
+    t0 = time.time(); done = 0
+    for d in data:
+        i = d['idx']
+        if d['tag'] not in only or not any(a_ <= i <= b_ for a_, b_ in only[d['tag']]): continue
+        done += 1
         # camera: the very keys of the 3D scene (vertical field of view)
         pos, tgt = Vector(d['cam']['pos']), Vector(d['cam']['target'])
         cam.location = pos; cam_d.lens = 12.0 / math.tan(math.radians(d['cam']['fov']) / 2); focus.location = tgt
         cam.rotation_euler = (tgt - pos).to_track_quat('-Z', 'Y').to_euler()
         # light: the steps play in the half dark (the picture of the cell is the darkest look; before it is brighter, like the 3D scene)
-        b = (1 - 0.38 * d['dim']) / 0.62
+        b = (1 - 0.38 * d['dim']) / 0.62 * d['headDim']
         for n, e in lights.items(): bpy.data.objects[n].data.energy = e * b
+        bg.inputs['Strength'].default_value = bg_strength * d['headDim']
         # SO-101
         for n, a in d['q'].items(): rotq(J[n], (0, 0, 1), a)
         Rj = Matrix.Translation(JAW_PIVOT) @ Matrix.Rotation(-(d['jaw'] - JAW_CAD), 4, 'Y') @ Matrix.Translation(-JAW_PIVOT)
         for o in gp_mobile: o.matrix_basis = Cm @ (Mf @ Rj) @ Cm.inverted()
         build_wires()
+        # the head taken apart (end of the film): every part leaves the head along the tool axis and across the arm plane, as in the 3D scene (offsets in metres at full explosion)
+        for n, o in head_obj.items():
+            if 'mobile' not in n: o.matrix_basis = mb0[n]
+        ex = d['explode']
+        if ex > 0.001:
+            wr_ = world(J['wrist_roll']); ax_ = (tip() - wr_).normalized(); sd_ = (Vector((0, 0, 1)) - ax_ * ax_.z).normalized()
+            for gid, (_, ga, gs, names) in GROUPS.items():
+                T_ = Matrix.Translation(ax_ * (ga * ex * EXPLODE_SCALE) + sd_ * (gs * ex * EXPLODE_SCALE))
+                for nm_ in names: head_obj[nm_].matrix_world = T_ @ head_obj[nm_].matrix_world
+            bpy.context.view_layer.update()
         # the cell is built like Lego: the mat, the bin, then the pieces fall one after the other
         k = d['stage']['mat']; mat_ob.hide_render = k <= 0.001; mat_ob.location.z = 0.0004 + (1 - ease(k)) * 0.14
         k = d['stage']['bin']
@@ -599,8 +637,13 @@ if ENV('FILM_DATA'):
         build_sheath()
         for o in bpy.data.objects:
             if o.name.startswith('gaine'): o.hide_render = not r['visible']
-        scn.render.filepath = '%s-%03d.png' % (OUT, i); bpy.ops.render.render(write_still=True)
-    print('FILM_SECONDS', round(time.time() - t0, 1), 'frames', hi - lo + 1)
+        # the arm, the table, Romo fade out (alpha of the object colour), then are gone: only the head is left
+        for o in [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and o not in head_set]:
+            o.color = (1, 1, 1, d['arm'])
+            if d['arm'] <= 0.01: o.hide_render = True
+        scn.render.filepath = os.path.join(os.path.dirname(OUT), '%s-%03d.png' % (d['tag'], i)); bpy.ops.render.render(write_still=True)
+        print('FILM_FRAME', d['tag'], i, round(time.time() - t0, 1), flush=True)
+    print('FILM_SECONDS', round(time.time() - t0, 1), 'frames', done)
     sys.exit(0)
 
 if ENV('MOVE'):                                        # draft: the SO-101 picks the star and carries it to the exchange zone
