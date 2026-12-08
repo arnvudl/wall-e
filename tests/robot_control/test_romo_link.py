@@ -507,3 +507,45 @@ def test_tim_script_two_puzzles_with_absent_piece_and_correction():
     sent.clear()
     romo("STOP")
     assert sent == ["STOP_OK"] and state.phase.name == "ARRET"
+
+
+def test_pierres_zero_is_edited_from_the_page_any_whole_degree_and_used_for_the_next_send(tmp_path, bridge):
+    frame = tmp_path / "romo_frame.json"
+    frame.write_text(json.dumps({"origin_mat_mm": [438.8, -172.8], "pierre": {"triangle_centre_shift_mm": 4.6}}),
+                     encoding="utf-8")
+    value = RomoLink(bridge, measure=lambda shape, pictures: (36, 36, 0), config_file=tmp_path / "config.json",
+                     stop_robot=lambda: None, log=lambda line: None, zero_file=frame)
+    assert value.status()["zero"]["offsets"]["TRIANGLE"] == -90
+    offsets = {"TRIANGLE": 270, "ETOILE": -36, "HEXAGONE": 30, "ROND": -360}
+    assert do(value, "zero", offsets=offsets, mode="pince") == (True, "")
+    assert value.status()["zero"] == {"offsets": offsets, "mode": "pince", "problem": None}
+    stored = json.loads(frame.read_text(encoding="utf-8"))
+    assert stored["origin_mat_mm"] == [438.8, -172.8] and stored["pierre"]["triangle_centre_shift_mm"] == 4.6
+    assert '"origin_mat_mm": [438.8, -172.8]' in frame.read_text(encoding="utf-8")
+    for bad in ({**offsets, "TRIANGLE": 361}, {**offsets, "TRIANGLE": 1.5}, {**offsets, "TRIANGLE": True},
+                {k: v for k, v in offsets.items() if k != "ROND"}, "x"):
+        ok, why = do(value, "zero", offsets=bad, mode="pose")
+        assert not ok and why
+    assert not do(value, "zero", offsets=offsets, mode="autre")[0]
+    assert value.status()["zero"]["offsets"] == offsets                  # a refusal changes nothing
+
+
+def test_the_romo_test_button_reports_our_port_and_pings_romo(link, monkeypatch):
+    from robot_control.link import service
+    pinged = []
+    monkeypatch.setattr(service, "_icmp_ping", lambda host: pinged.append(host) or host == "10.0.0.2")
+    assert do(link, "ping")[0]
+    assert not link.status()["diagnostic"]["ok"] and "aucune adresse" in link.status()["diagnostic"]["text"]
+    port = free_port()
+    assert do(link, "on", host="127.0.0.1", port=port)[0]
+    assert do(link, "ping", romo_host="10.0.0.2")[0]
+    report = link.status()["diagnostic"]
+    assert not report["ok"] and "pas encore connecté" in report["text"] and "10.0.0.2 : répond" in report["text"]
+    romo = Romo(port)
+    assert wait_for(lambda: link.status()["connected"])
+    assert do(link, "ping")[0]                                           # Romo's address is now known from its connection
+    report = link.status()["diagnostic"]
+    assert "connecté depuis 127.0.0.1" in report["text"] and pinged[-1] == "127.0.0.1"
+    assert do(link, "off")[0]
+    assert do(link, "ping", romo_host="romo")[0] and "IPv4" in link.status()["diagnostic"]["text"]
+    del romo

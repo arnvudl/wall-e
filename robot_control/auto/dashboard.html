@@ -80,7 +80,16 @@
 <button id="romoFault" class="recbtn danger" type="button" title="Arrête le dialogue et prévient Romo. Ce n'est pas un arrêt d'urgence." hidden>Défaut</button>
 <button id="romoEdit" class="recbtn" type="button" hidden>Adresse</button><button id="romoPower" class="recbtn" type="button">Activer</button></span>
 <p id="romoProblem" class="romo-problem" role="alert" hidden></p></div>
-<p id="romoNone" class="mute">Romo n’est pas disponible dans cette page (jumeau numérique ou mode sans liaison).</p></div></section>
+<p id="romoNone" class="mute">Romo n’est pas disponible dans cette page (jumeau numérique ou mode sans liaison).</p></div>
+<div class="panel" id="romoTools" hidden><h3>Tester Romo</h3>
+<div class="romo-actions"><input id="romoPeer" aria-label="Adresse IP de Romo (facultatif)" placeholder="IP de Romo (facultatif)" size="16"><button id="romoPing" class="recbtn" type="button" title="Vérifie notre port, la connexion de Romo et envoie un ping réseau à son PC. Ne bouge rien.">Tester Romo (ping)</button></div>
+<p id="romoDiag" class="mute" role="status" aria-live="polite">Pas encore testé.</p>
+<h3>Angle envoyé à Romo (zéro de Pierre)</h3>
+<p class="hint">Décalage ajouté à l’angle mesuré avant l’envoi, en degrés entiers, positif ou négatif (−360 à 360). Pris en compte au prochain envoi.</p>
+<div class="field"><label for="zeroTRIANGLE">Triangle</label><div class="row"><input id="zeroTRIANGLE" type="number" min="-360" max="360" step="1" required><span class="unit">°</span></div></div><div class="field"><label for="zeroETOILE">Étoile</label><div class="row"><input id="zeroETOILE" type="number" min="-360" max="360" step="1" required><span class="unit">°</span></div></div><div class="field"><label for="zeroHEXAGONE">Hexagone</label><div class="row"><input id="zeroHEXAGONE" type="number" min="-360" max="360" step="1" required><span class="unit">°</span></div></div><div class="field"><label for="zeroROND">Rond</label><div class="row"><input id="zeroROND" type="number" min="-360" max="360" step="1" required><span class="unit">°</span></div></div>
+<div class="field"><label for="zeroMode">Angle envoyé</label><select id="zeroMode"><option value="pose">pose de la pièce</option><option value="pince">rotation de la pince (signe inversé)</option></select></div>
+<div class="romo-actions"><button id="zeroSave" class="recbtn primary" type="button">Enregistrer</button><button id="zeroReload" class="recbtn" type="button">Annuler</button></div>
+<p id="zeroInfo" class="mute" role="status" aria-live="polite"></p></div></section>
 </main></div>
 <dialog id="keepDialog" aria-labelledby="keepTitle"><h2 id="keepTitle">Garder cet enregistrement ?</h2><p id="keepInfo" class="mute"></p>
 <div class="actions"><button id="keepYes" class="primary">Garder</button><button id="keepNo" class="danger">Supprimer</button></div><p class="hint">Supprimer envoie l'enregistrement à la corbeille.</p></dialog>

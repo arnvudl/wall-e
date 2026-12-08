@@ -72,3 +72,13 @@ def test_conversion_is_negligible_next_to_the_send():
     for _ in range(1000):
         to_pierre("TRIANGLE", (58, 72, -107), settings()[0])
     assert (time.perf_counter() - start) / 1000 < 0.002      # file read + arithmetic: well under 2 ms per send
+
+
+def test_saved_offsets_are_read_back_and_any_sign_works(tmp_path):
+    from robot_control.link.romo_zero import save
+    frame = tmp_path / "frame.json"
+    assert save({"TRIANGLE": 45, "ETOILE": -72, "HEXAGONE": 0, "ROND": 0}, "pose", frame) is None
+    config, problem = settings(frame)
+    assert problem is None and config["angle_offset_deg"]["TRIANGLE"] == 45
+    assert to_pierre("TRIANGLE", (50, 50, 170), config)[2] == -145
+    assert to_pierre("ETOILE", (50, 50, 10), config)[2] == -62

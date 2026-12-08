@@ -20,7 +20,7 @@ OFFER_LIFE_S = 30.0
 SAME_PLACE_MM = 2.0
 SAME_ANGLE_DEG = 5
 ANGLE_PERIOD = {"TRIANGLE": 360, "ETOILE": 72, "HEXAGONE": 60, "ROND": 360}
-COMMAND_KINDS = frozenset({"on", "off", "available", "absent", "measure", "confirm", "fault"})
+COMMAND_KINDS = frozenset({"on", "off", "available", "absent", "measure", "confirm", "fault", "zero", "ping"})
 MOVING_REQUESTS = frozenset({"run", "shape", "trash", "off"})
 REST_TOLERANCE_DEG = 15.0
 

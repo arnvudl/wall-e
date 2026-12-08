@@ -205,7 +205,32 @@ async function romoCommand(kind,extra={}){
   finally{romoSending=false;showRomo();}
 }
 function romoButton(id,label,action){const button=$(id);button.hidden=!label;button.textContent=label||'';button.onclick=action||null;button.disabled=romoSending;}
+const ZERO_SHAPES=['TRIANGLE','ETOILE','HEXAGONE','ROND'];
+let zeroDirty=false,zeroNote='';
+function showRomoTools(){
+  $('romoTools').hidden=!romo;if(!romo)return;
+  const diagnostic=romo.diagnostic;$('romoPing').disabled=romoSending;
+  $('romoDiag').textContent=diagnostic?(diagnostic.ok?'OK · ':'À vérifier · ')+diagnostic.text:'Pas encore testé.';
+  $('romoDiag').className=diagnostic&&!diagnostic.ok?'romo-problem':'mute';
+  const zero=romo.zero;if(!zero)return;
+  if(!zeroDirty){ZERO_SHAPES.forEach(shape=>{$('zero'+shape).value=zero.offsets[shape];});$('zeroMode').value=zero.mode;}
+  $('zeroSave').disabled=romoSending;$('zeroInfo').textContent=zeroDirty?(zeroNote||'Modifié, pas encore enregistré.'):(zero.problem||zeroNote);
+}
+async function saveZero(){
+  const offsets={};
+  for(const shape of ZERO_SHAPES){const value=Number($('zero'+shape).value);
+    if(!Number.isInteger(value)||value<-360||value>360){zeroNote=`${shape} : un nombre entier entre -360 et 360.`;$('zeroInfo').textContent=zeroNote;return;}
+    offsets[shape]=value;}
+  await romoCommand('zero',{offsets,mode:$('zeroMode').value});
+  if(romoError){zeroNote='Non enregistré : '+romoError;$('zeroInfo').textContent=zeroNote;return;}
+  zeroDirty=false;zeroNote='Enregistré : appliqué au prochain envoi.';showRomoTools();
+}
+ZERO_SHAPES.forEach(shape=>{$('zero'+shape).oninput=()=>{zeroDirty=true;zeroNote='';showRomoTools();};});
+$('zeroMode').onchange=()=>{zeroDirty=true;zeroNote='';showRomoTools();};
+$('zeroSave').onclick=saveZero;$('zeroReload').onclick=()=>{zeroDirty=false;zeroNote='';showRomoTools();};
+$('romoPing').onclick=()=>romoCommand('ping',{romo_host:$('romoPeer').value.trim()});
 function showRomo(){
+  showRomoTools();
   $('romoBox').hidden=!romo;if(!romo)return;
   const phase=romo.phase,offer=romo.offer,live=romo.on&&romo.connected&&phase!=='ARRET'&&phase!=='DEFAUT';
   const needsAddress=!romo.on&&(romoEditing||!romo.config.host);

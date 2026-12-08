@@ -41,13 +41,20 @@ class CombinedMeasure:
             except Exception as error:result={'ok':False,'reason':str(error)}
             return {**result,'elapsed_s':round(time.perf_counter()-start,3)}
         if self.prefer_native:
-            top=guarded(self.top,shape,folder/'top',after)
-            if top.get('ok') and valid_pose(tuple(top['pose'])):
-                dji={'ok':False,'reason':'Non sollicitée : lot Logitech complet et stable.', 'elapsed_s':0.}
-                selection={'valid':True,'pose':top['pose'],'position_source':'dessus','angle_source':'dessus'}
+            # DJI first (sharp, nearly vertical: position and angle), Logitech only when the DJI has no valid pose.
+            dji=guarded(self.dji,shape,folder/'dji')
+            if dji.get('ok') and valid_pose(tuple(dji['pose'])):
+                top={'ok':False,'reason':'Non sollicitée : mesure DJI complète.','elapsed_s':0.}
+                angle=0 if shape=='circle' else dji['pose'][2]
+                selection={'valid':True,'pose':[dji['pose'][0],dji['pose'][1],angle],'position_source':'dji',
+                           'angle_source':'sans orientation' if shape=='circle' else 'dji'}
             else:
-                dji=guarded(self.dji,shape,folder/'dji')
-                selection=hybrid_proposal(top,dji,shape)
+                top=guarded(self.top,shape,folder/'top',after)
+                if top.get('ok') and valid_pose(tuple(top['pose'])):
+                    selection={'valid':True,'pose':top['pose'],'position_source':'dessus (secours)',
+                               'angle_source':'dessus (secours)'}
+                else:
+                    selection=hybrid_proposal(top,dji,shape)
         else:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 a=pool.submit(guarded,self.top,shape,folder/'top',after)
@@ -115,7 +122,7 @@ def production_camera_measure(bridge, log=print, config_file=CONFIG_FILE):
     metadata={'config':str(profile),'sha256':hashlib.sha256(raw).hexdigest(),
               'height_cm':config['height_cm'],'transport_size':config['transport_size'],'crop':config['crop']}
     log(f"Romo mesure combinée DJI/Logitech activée : {profile} ; hauteur={config['height_cm']} cm ; "
-        f"transport attendu={config['transport_size']}, recadrage={config['crop']}. Production rapide : Logitech complète prioritaire, sinon DJI ; un lot de sept images stables en automatique.")
+        f"transport attendu={config['transport_size']}, recadrage={config['crop']}. Production : DJI prioritaire (position et angle), Logitech en secours ; un lot de sept images stables en automatique.")
     return CombinedMeasure(PROJECT/'robot_control_data/link/measurements',top,
                            lambda shape,folder:measure_dji(shape,folder,config),
                            lambda:bool(bridge.arm_at_rest),log,metadata,prefer_native=True)

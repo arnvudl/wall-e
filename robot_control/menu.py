@@ -27,7 +27,8 @@ def paint(kind: str, text: str) -> str:
 HELP_TEXT = """
 Tapez le numéro puis Entrée. Entrée vide ou q : retour.
 
-1 Lancer la cellule     Recale les caméras, photo de la cellule vide, puis démarre le mode automatique et sa page.
+1 Lancer la cellule     Teste le bras (moteurs, puis petit mouvement seul), recale les caméras, photo de la cellule vide,
+                        puis démarre le mode automatique et sa page.
 2 Calibrer les caméras  Vérifier les 3 vues du modèle et la DJI de mesure activée, puis photographier la cellule vide.
 3 Annoter               Photos guidées de l'étoile verte, scènes à plusieurs pièces, annotation.
 4 Plus                  Téléopération, installer ce PC, réglages avancés, tester le bras (moteurs et pince).
@@ -67,10 +68,15 @@ def _pick(input_fn, run_command, title: str, entries: list[tuple[str, list[str]]
 PREPARE_STEPS = [
     ("Caméras : 3 vues du modèle + DJI de mesure si activée", ["cameras", "--align"]),
 ]
-# Motor and gripper tests, no longer run at every start (decided 23 Nov): menu Plus → 4.
+# Motor and gripper tests: menu Plus → 4 (asks before moving), and again at every start (Arnaud, 08/12) without a question.
 ARM_TEST_STEPS = [
     ("Moteurs du bras", ["motors", "--id", DEFAULT_FOLLOWER_ID]),
     ("Garde-fou du bras (petit mouvement de chaque articulation et de la pince)", ["check", "--id", DEFAULT_FOLLOWER_ID]),
+]
+LAUNCH_ARM_STEPS = [
+    ("Moteurs du bras", ["motors", "--id", DEFAULT_FOLLOWER_ID]),
+    ("Garde-fou du bras : il bouge seul (petit mouvement de chaque articulation et de la pince), gardez la zone libre",
+     ["check", "--id", DEFAULT_FOLLOWER_ID, "--yes"]),
 ]
 
 
@@ -84,10 +90,10 @@ def _steps(run_command, steps, again: str) -> bool:
 
 
 def _launch(input_fn, run_command) -> None:
-    """Align the cameras, photograph the empty cell, then start the automatic mode. The leader arm is never needed here.
-    The empty-cell photo is the background of the detection and of the lighting correction: a fresh one at every start keeps both right.
-    The arm tests are in Plus → 4."""
-    if not _steps(run_command, PREPARE_STEPS, "1"):
+    """Test the arm (motors, then a small movement on its own), align the cameras, photograph the empty cell, then start
+    the automatic mode. The leader arm is never needed here.
+    The empty-cell photo is the background of the detection and of the lighting correction: a fresh one at every start keeps both right."""
+    if not _steps(run_command, LAUNCH_ARM_STEPS + PREPARE_STEPS, "1"):
         return
     print(paint("step", "\nPhoto de la cellule vide…"))
     answer = input_fn("Photo de la cellule vide au démarrage : Entrée = oui, s = garder l'ancienne : ").strip().lower()

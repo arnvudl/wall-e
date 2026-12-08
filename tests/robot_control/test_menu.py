@@ -35,9 +35,13 @@ def test_help_and_unknown_choices_run_nothing():
     assert _run(["h", "zzz", "q"]) == []
 
 
-def test_launch_aligns_the_cameras_photographs_the_empty_cell_then_starts_without_moving_the_arm_first():
-    # Motor and gripper tests moved to Plus: the cell starts straight away (decided by Arnaud, 23 Nov).
+ARM_START = [["motors", "--id", "mon_bras_follower"], ["check", "--id", "mon_bras_follower", "--yes"]]
+
+
+def test_launch_tests_the_arm_alone_then_aligns_the_cameras_photographs_the_empty_cell_and_starts():
+    # Arnaud, 08/12: the motor test and the small movement are back at every start, without a question.
     assert _run(["1", "", "q"]) == [
+        *ARM_START,
         ["cameras", "--align"],
         ["vide"],
         ["auto", *FOLLOWER],
@@ -45,13 +49,15 @@ def test_launch_aligns_the_cameras_photographs_the_empty_cell_then_starts_withou
 
 
 def test_launch_can_keep_the_old_empty_cell_photo_and_stops_if_the_new_one_fails():
-    assert _run(["1", "s", "q"]) == [["cameras", "--align"], ["auto", *FOLLOWER]]
+    assert _run(["1", "s", "q"]) == [*ARM_START, ["cameras", "--align"], ["auto", *FOLLOWER]]
     calls = _run(["1", "", "q"], codes={"vide": 1})
     assert calls[-1] == ["vide"]                                   # a failed photo: the cell does not start on a stale background without being told
 
 
 def test_launch_stops_at_the_first_failure_and_does_not_start():
-    assert _run(["1", "", "q"], codes={"cameras": 1}) == [["cameras", "--align"]]
+    assert _run(["1", "", "q"], codes={"cameras": 1}) == [*ARM_START, ["cameras", "--align"]]
+    assert _run(["1", "", "q"], codes={"motors": 1}) == [ARM_START[0]]
+    assert _run(["1", "", "q"], codes={"check": 1}) == ARM_START
 
 
 def test_arm_tests_are_one_entry_in_plus():
