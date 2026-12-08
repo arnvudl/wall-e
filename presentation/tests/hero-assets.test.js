@@ -76,9 +76,15 @@ describe('hero: Romo in the 3D scene, on his cart', () => {
   });
   it('the arm and the cart are light files, fetched only when step 6 is near', () => {
     expect(statSync('public/romo.glb').size).toBeLessThan(250_000); expect(statSync('public/romo-chariot.glb').size).toBeLessThan(150_000);
-    const load = Number(src.match(/const ROMO_LOAD_AT = ([\d.]+);/)[1]); expect(load).toBeGreaterThan(0.5); expect(load).toBeLessThan(0.7);
+    const load = Number(src.match(/const ROMO_LOAD_AT = ([\d.]+);/)[1]); const from = Number(src.match(/const ROMO_DROP = \{ from: ([\d.]+)/)[1]); expect(load).toBeGreaterThan(0.3); expect(load).toBeLessThan(from - 0.1);   // lazy, but finished well before he comes down
     expect(src).toMatch(/if \(p > ROMO_LOAD_AT && !romoLoading\) loadRomo\(\)/);
     expect(src.split('so101.glb')[1].split(']);')[0]).not.toContain('romo');   // not part of the first load
+  });
+  it('Romo comes down from above the screen, tied to the scroll, with a soft landing and no pop', () => {
+    expect(src).toContain('romo.group.position.y = ROMO_DROP.height * (1 - d) ** 3');             // ease-out cubic, same curve when scrolling up
+    expect(src).toContain('romo.group.visible = d > 0.0005');
+    expect(src).not.toMatch(/baseOpacity\.set\(m, show\)/);                                        // no fade-in: he travels, he does not appear
+    const h = Number(src.match(/height: ([\d.]+) \}/)[1]); expect(h).toBeGreaterThan(1.2);        // starts well above the top of the frame
   });
   it('the cart in the render has four swivel casters and the render script can export it', () => {
     const py = readFileSync('tools/render-cell.py', 'utf8');
