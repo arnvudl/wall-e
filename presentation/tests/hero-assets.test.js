@@ -67,3 +67,30 @@ describe('gripper, clamp and texts after the photos and the recording of 2026-12
     expect(py).toContain("'socle-romo'");
   });
 });
+
+describe('hero: Romo in the 3D scene, on his cart', () => {
+  it('his place in the scene is the one of the render: 50 cm from the base of the SO-101', () => {
+    const m = src.match(/const ROMO_AT = \[([-\d.]+), ([-\d.]+)\];/); expect(m).not.toBeNull();
+    expect(Math.hypot(Number(m[1]) - 0.2702, Number(m[2]) - 0.0353)).toBeCloseTo(0.5, 2);
+    const py = readFileSync('tools/render-cell.py', 'utf8'); expect(py).toContain(`'[${m[1]}, ${m[2]}]'`);
+  });
+  it('the arm and the cart are light files, fetched only when step 6 is near', () => {
+    expect(statSync('public/romo.glb').size).toBeLessThan(250_000); expect(statSync('public/romo-chariot.glb').size).toBeLessThan(150_000);
+    const load = Number(src.match(/const ROMO_LOAD_AT = ([\d.]+);/)[1]); expect(load).toBeGreaterThan(0.5); expect(load).toBeLessThan(0.7);
+    expect(src).toMatch(/if \(p > ROMO_LOAD_AT && !romoLoading\) loadRomo\(\)/);
+    expect(src.split('so101.glb')[1].split(']);')[0]).not.toContain('romo');   // not part of the first load
+  });
+  it('the cart in the render has four swivel casters and the render script can export it', () => {
+    const py = readFileSync('tools/render-cell.py', 'utf8');
+    expect(py).toContain("chariot-roue{k}"); expect(py).toContain("chariot-fourche"); expect(py).toContain("for k, (px, py) in enumerate(corners)");
+    expect(py).toContain("CART_GLB");
+  });
+  it('the bin of the render is the open cardboard with its two flaps, as in the 3D scene', () => {
+    const py = readFileSync('tools/render-cell.py', 'utf8'); expect(py).toContain("'boite-rabat-av'"); expect(py).toContain("'boite-rabat-d'");
+    expect(py).not.toContain("box('boite-fond', bx['x'], bx['y'], 0, w, cardboard)");
+  });
+  it('the scroll hint leaves the picture after the opening and sits in a corner, never on the mat', () => {
+    expect(src).toMatch(/hint\.style\.opacity = \(1 - smooth\(0\.045, 0\.075, p\)\)/);
+    expect(readFileSync('src/site/site.css', 'utf8')).toMatch(/\.robot \.hint \{[^}]*top: clamp/);
+  });
+});

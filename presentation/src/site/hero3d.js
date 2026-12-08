@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -53,7 +54,7 @@ function starGeometry() {
 
 export async function mountHero(section, { reduced = false } = {}) {
   const stage = section.querySelector('.robot-stage'); const canvas = section.querySelector('canvas');
-  const caps = [...section.querySelectorAll('[data-cap]')]; const tagsBox = section.querySelector('.robot-tags');
+  const hint = section.querySelector('.hint'); const caps = [...section.querySelectorAll('[data-cap]')]; const tagsBox = section.querySelector('.robot-tags');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { throw new HeroUnavailable('webgl'); }
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -80,6 +81,7 @@ export async function mountHero(section, { reduced = false } = {}) {
     table: std(0x47433c, 0.9), leg: std(0x0c1630, 0.8), matEdge: std(0x0e2e26, 0.8), card: std(0xb9ada0, 0.92), cardIn: std(0x6f665d, 0.95),
     metal: new THREE.MeshStandardMaterial({ color: 0x7b8087, roughness: 0.32, metalness: 0.9 }), inox: std(0xc9ccd1, 0.28, { metalness: 1 }),
     clamp: std(0x0f0f12, 0.5, { clearcoat: 0.15 }), redPad: std(0x8f1d18, 0.5),
+    romoBody: std(0xf2b800, 0.42, { clearcoat: 0.15 }), romoGrey: std(0xa4a7ad, 0.32, { metalness: 0.45 }), romoSheath: std(0x090a0b, 0.55),
     marks: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff, alphaTest: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     star: std(GREEN, 0.5), circle: std(0xff8c14, 0.5), hexagon: std(0xffe23c, 0.5), triangle: std(0xd7232d, 0.5), ring: new THREE.MeshBasicMaterial({ color: SALMON, transparent: true }),
     shadow: new THREE.ShadowMaterial({ opacity: 0.5 }),
@@ -141,7 +143,7 @@ export async function mountHero(section, { reduced = false } = {}) {
     m.position.set((mx0 + mx1) / 2, (y0 + y1) / 2, -(my0 + my1) / 2); m.receiveShadow = true; m.castShadow = cast; parent.add(m); return m;
   };
   const MAT_TOP = 0.0021;                                                                    // top of the printed mat above the table
-  const T = { x0: -0.14, x1: 0.7, y0: -0.54, y1: 0.22 };                                     // the part of the table that is drawn (the real one is bigger: cell-twin.json)
+  const T = { x0: -0.14, x1: 0.63, y0: -0.54, y1: 0.22 };                                     // the part of the table that is drawn (the real one is bigger: cell-twin.json)
   box3(mat, T.x0, T.x1, T.y0, T.y1, -0.03, -0.0004, M.table);                                // cream top, as on the photos
   for (const [lx, ly] of [[T.x0 + 0.03, T.y0 + 0.03], [T.x1 - 0.03, T.y0 + 0.03], [T.x0 + 0.03, T.y1 - 0.03], [T.x1 - 0.03, T.y1 - 0.03]]) box3(mat, lx - 0.02, lx + 0.02, ly - 0.02, ly + 0.02, -0.58, -0.03, M.leg, true);   // blue legs
   const matG = new THREE.Group(); mat.add(matG);
@@ -210,6 +212,49 @@ export async function mountHero(section, { reduced = false } = {}) {
     const knob = part(new THREE.CylinderGeometry(0.0125, 0.0125, 0.006, 28), M.redPad, 0.014, 0.077, 0.0125); knob.rotation.x = Math.PI / 2;   // the big round red knob on its side
     c.position.set(-0.03, 0, 0.062); world.add(c); }
 
+  // --- Romo, the Stäubli arm of the lab, on his aluminium cart, in the half dark at the back (the same arm and cart as the Blender picture, tools/render-cell.py).
+  // Loaded only when the visitor is about to reach step 6 (about 250 kB); he waits with his hand up, then holds his tool over the exchange zone.
+  const ROMO_AT = [0.7613, -0.0589];                                                        // twin frame, metres: 50 cm from the base of the SO-101, on the exchange side
+  const ROMO_REST = { joint_1: 0.229, joint_2: 0.15, joint_3: 0.55, joint_5: 0.5 };         // waiting, hand raised
+  const ROMO_REACH = { joint_1: 0.229, joint_2: 0.87, joint_3: 1.691, joint_5: 0.7035 };    // the tool over the exchange zone, 10 cm above the mat (inverse kinematics, src/scene/romo-real.js)
+  const ROMO_LOAD_AT = 0.58;                                                                // scroll position from which the files are fetched
+  let romo = null; let romoLoading = false; let romoPoseKey = -1;
+  async function loadRomo() {
+    romoLoading = true;
+    try {
+      const [arm, cart] = await Promise.all([load.loadAsync(String(new URL('romo.glb', document.baseURI))), load.loadAsync(String(new URL('romo-chariot.glb', document.baseURI)))]);
+      const group = new THREE.Group(); group.position.set(ROMO_AT[0], 0, -ROMO_AT[1]);       // in the twin frame (x, up, -y) of `mat`
+      const facing = new THREE.Group(); facing.rotation.y = Math.PI; group.add(facing);       // he faces the mat (towards -x of the twin)
+      const up = new THREE.Group(); up.rotation.x = -Math.PI / 2; facing.add(up);            // file z up -> scene y up
+      const ur = arm.scene.getObjectByName('romo_urdf'); up.add(ur);
+      ur.traverse((o) => { if (!o.isMesh) return; o.material = /link_[456]/.test(o.name) ? M.romoGrey : M.romoBody; o.geometry = toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(38)); });
+      group.add(cart.scene);
+      const mats = new Set([M.romoBody, M.romoGrey, M.romoSheath]);
+      const cartMats = new Set(); cart.scene.traverse((o) => { if (o.isMesh) cartMats.add(o.material); });
+      cartMats.forEach((m) => { m.color.multiplyScalar(0.46); m.metalness = Math.min(m.metalness, 0.7); mats.add(m); });   // darker: he is in the half dark
+      mats.forEach((m) => { fading.push(m); baseOpacity.set(m, 0); });
+      const joints = Object.fromEntries(['joint_1', 'joint_2', 'joint_3', 'joint_5'].map((n) => { const o = ur.getObjectByName(`rot_${n}`); return [n, { node: o, axis: new THREE.Vector3(...(o.userData.axis ?? [0, 0, 1])) }]; }));
+      const sheath = new THREE.Mesh(new THREE.BufferGeometry(), M.romoSheath); group.add(sheath);   // the black corrugated sheath along the arm, rebuilt from the joints
+      group.visible = false; mat.add(group);
+      romo = { group, joints, sheath, mats };
+    } catch { romoLoading = false; return; }                                                // the page works without him
+    wake();
+  }
+  const sp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; const sn = new THREE.Vector3(); const sd = new THREE.Vector3();
+  function updateRomo(p) {
+    if (!romo) { if (p > ROMO_LOAD_AT && !romoLoading) loadRomo(); return; }
+    const show = smooth(0.62, 0.69, p); romo.group.visible = show > 0.001;
+    romo.mats.forEach((m) => baseOpacity.set(m, show));
+    if (!romo.group.visible) return;
+    const k = smooth(0.7, 0.745, p); if (k === romoPoseKey) return; romoPoseKey = k;
+    for (const [n, j] of Object.entries(romo.joints)) j.node.quaternion.setFromAxisAngle(j.axis, lerp(ROMO_REST[n], ROMO_REACH[n], k));
+    romo.group.updateMatrixWorld(true);
+    ['joint_1', 'joint_2', 'joint_3', 'joint_5'].forEach((n, i) => romo.group.worldToLocal(romo.joints[n].node.getWorldPosition(sp[i])));
+    sd.copy(sp[2]).sub(sp[0]); sn.set(sd.z, 0, -sd.x).normalize().multiplyScalar(0.042);
+    const pts = [sp[0].clone().add(sn).setY(sp[0].y - 0.08), sp[0].clone().add(sn).setY(sp[0].y + 0.09), sp[1].clone().addScaledVector(sn, 1.3), sp[2].clone().addScaledVector(sn, 1.2), sp[3].clone().addScaledVector(sn, 0.8)];
+    romo.sheath.geometry.dispose(); romo.sheath.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0085, 6, false);
+  }
+
   // --- wires: red, along the arm, rebuilt from the joint positions at each frame
   const wires = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), i === 1 ? M.black : M.wire); m.castShadow = true; world.add(m); return m; });
   const wirePts = ['joint_shoulder_pan', 'joint_shoulder_lift', 'joint_elbow_flex', 'joint_wrist_flex', 'joint_wrist_roll'];
@@ -242,12 +287,15 @@ export async function mountHero(section, { reduced = false } = {}) {
   measureG.position.set(dropped.mid.x, MAT_TOP + 0.012, dropped.mid.z);                    // the gauge is where the star was really put down
   const fh = forward(HEAD_POSE); const headMid = [(fh.tip[0] + fh.wrist[0]) / 2, (fh.tip[1] + fh.wrist[1]) / 2, (fh.tip[2] + fh.wrist[2]) / 2];
   const wa3 = (u) => toWorld(u).toArray();
+  const ROMO_VIEW = { pos: [1.75, 0.45, floorZ + 1.0], target: [0.1, 0.34, floorZ - 0.1], fov: 38 };                    // same view as the Blender picture of the cell (tools/render-cell.py)
   const SHIFT = -0.13;                                                                     // metres along the arm's x: moves the whole picture to the right on screen
   const camKeys = [
     { p: 0, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
     { p: 0.05, pos: wa3([0.46, -1.2, floorZ + 0.46]), target: wa3([0.08, -0.02, floorZ + 0.1]), fov: 28 },
     { p: 0.2, pos: wa3([0.5 + SHIFT, -1.15, floorZ + 0.62]), target: wa3([0.12 + SHIFT, 0.04, floorZ + 0.04]), fov: 28 },    // the arm sits right of the frame: the text column keeps the left
-    { p: 0.72, pos: wa3([0.5 + SHIFT, -1.15, floorZ + 0.62]), target: wa3([0.12 + SHIFT, 0.04, floorZ + 0.04]), fov: 28 },
+    { p: 0.66, pos: wa3([0.5 + SHIFT, -1.15, floorZ + 0.62]), target: wa3([0.12 + SHIFT, 0.04, floorZ + 0.04]), fov: 28 },
+    { p: 0.715, pos: wa3(ROMO_VIEW.pos), target: wa3(ROMO_VIEW.target), fov: ROMO_VIEW.fov },                          // step 6: the camera turns to the side of the two robots (Romo is 50 cm to the left of the arm, at the back)
+    { p: 0.78, pos: wa3(ROMO_VIEW.pos), target: wa3(ROMO_VIEW.target), fov: ROMO_VIEW.fov },
     { p: 0.84, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
     { p: 1, pos: wa3([headMid[0] - 0.07, -0.84, headMid[2]]), target: wa3([headMid[0] - 0.07, headMid[1], headMid[2]]), fov: 22 },
   ];
@@ -287,7 +335,7 @@ export async function mountHero(section, { reduced = false } = {}) {
     else if (st.placed) { star.position.copy(dropped.mid).setY(MAT_TOP); star.rotation.y = 0.4 + dropped.yaw - picked.yaw; }
     else { star.position.copy(starAt(ZONES.star)); star.position.y += (1 - ease(S.pieces[3])) * 0.22; star.rotation.y = 0.4 + (1 - S.pieces[3]) * 4; }
     ring.visible = !st.carry && !st.placed && S.choose > 0.01; baseOpacity.set(M.ring, S.choose);
-    setFade(st.arm); updateWires();
+    updateRomo(p); setFade(st.arm); updateWires();
     // the scan, the boxes, the measure and the exchange square belong to their step
     const a = st.arm;
     camsG.forEach((g, i) => { const k = S.cams[i]; g.userData.line.opacity = Math.min(1, 0.22 * k + 0.5 * S.beams) * k * a; g.userData.fill.opacity = (0.018 * k + 0.06 * S.beams) * k * a; g.userData.lens.material.opacity = k * a; });
@@ -318,6 +366,7 @@ export async function mountHero(section, { reduced = false } = {}) {
     key.target.position.copy(toWorld([0.12, 0, floorZ])); key.position.copy(key.target.position).add(new THREE.Vector3(0.5, 1.1, 0.7));
     renderer.render(scene, camera);
     // captions and labels
+    if (hint) hint.style.opacity = (1 - smooth(0.045, 0.075, p)).toFixed(3);                  // the scroll hint is for the opening only: it never lands on the cell
     caps.forEach((c) => { const [a, b] = [Number(c.dataset.from), Number(c.dataset.to)]; const f = Math.min(0.04, (b - a) / 3); const k = Math.min(a <= 0 ? 1 : smooth(a, a + f, p), 1 - smooth(b - f, b, p)); c.style.opacity = k.toFixed(3); c.style.transform = `translateY(${((1 - k) * 18).toFixed(1)}px)`; c.style.visibility = k < 0.01 ? 'hidden' : 'visible'; });
     const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     tags.forEach((t, i) => {                                                  // the labels come one after the other, not all at once
