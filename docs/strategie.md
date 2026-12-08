@@ -85,3 +85,9 @@ persistante reste signalée et empêche la validation.
 Sur demande des opérateurs, le placement DJI au démarrage est confirmé manuellement par Entrée, même si les indicateurs du guide ne sont pas verts. La mesure envoyée à Pierre reste soumise à ses contrôles existants.
 
 Après un refus réel à 33,8 px, la DJI a été préparée à nouveau à sa position actuelle (profil `a0800855df3340ae98b61fd73ce01ad5`). Les marges de recalage sont assouplies à 12 px de translation stable, 2,5 px de déformation et 1,5 px de variation. Deux lots hexagone passent, la sélection peut utiliser la DJI seule. Le redémarrage du cycle réel avec Pierre reste à tester.
+
+Le tri des non-conformes peut continuer pendant la prise de Pierre, sur option locale explicite et
+après confirmation des trajets séparés des deux bras. Il commence après l’accord `ZONE_OK`, jamais
+pendant la mesure ni dans le carré d’échange. Les deux verdicts de conformité sont corrigeables sur
+la page, pour la prochaine prise seulement. La mesure DJI est accélérée en limitant les calculs aux
+pixels utiles ; les durées réelles sont affichées, les contrôles géométriques restent identiques.

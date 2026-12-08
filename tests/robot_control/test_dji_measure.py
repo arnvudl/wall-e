@@ -125,3 +125,14 @@ def test_green_star_is_not_cut_by_bright_background_grid_lines():
     result=detect_dji_pieces(cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR),grid,camera,ORIGIN)
     assert len(result)==1 and result[0].shape=='star'
     assert result[0].angle_deg is not None
+def test_colour_processing_is_limited_to_square_without_resizing(monkeypatch):
+    import robot_control.auto.dji_measure as module
+    image,empty,camera=scene([('triangle',[.49,-.13],90)])
+    sizes=[]
+    original=module._top_face
+    def measured(picture,body):sizes.append(picture.shape[:2]);return original(picture,body)
+    monkeypatch.setattr(module,'_top_face',measured)
+    found=module.detect_dji_pieces(image,empty,camera,ORIGIN)
+    assert len(found)==1 and found[0].shape=='triangle'
+    assert np.linalg.norm(np.asarray(found[0].centre_mat_mm)-[490,-130])<2
+    assert sizes and all(h*w<image.shape[0]*image.shape[1]/3 for h,w in sizes)

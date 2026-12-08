@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -28,12 +29,15 @@ class CombinedMeasure:
         """Every call acquires both sources anew, including the confirmation call."""
         if not self.rest():
             raise ValueError('Mesure combinée refusée : bras pas au repos.')
+        started=time.perf_counter()
         shape=next(key for key,value in SHAPES.items() if value==requested)
         folder=self.folder/uuid.uuid4().hex
         folder.mkdir(parents=True)
         def guarded(callback,*args):
-            try:return callback(*args)
-            except Exception as error:return {'ok':False,'reason':str(error)}
+            start=time.perf_counter()
+            try:result=callback(*args)
+            except Exception as error:result={'ok':False,'reason':str(error)}
+            return {**result,'elapsed_s':round(time.perf_counter()-start,3)}
         with ThreadPoolExecutor(max_workers=2) as pool:
             a=pool.submit(guarded,self.top,shape,folder/'top',after)
             b=pool.submit(guarded,self.dji,shape,folder/'dji')
@@ -43,8 +47,9 @@ class CombinedMeasure:
             selection={'valid':False,'reason':'repos du bras perdu pendant la mesure'}
         event={'frame_id':'romo_red_dot','shape':requested,'after_frame':after,
                'top':top,'dji':dji,'selection':selection,'sent_to_romo':False,
-               'profile':self.profile_metadata}
+               'profile':self.profile_metadata,'elapsed_s':round(time.perf_counter()-started,3)}
         (folder/'measurement.json').write_text(json.dumps(event,ensure_ascii=False,indent=2),encoding='utf-8')
+        self.log(f"Romo durée mesure : {event['elapsed_s']:.2f} s (Logitech {top['elapsed_s']:.2f} s, DJI {dji['elapsed_s']:.2f} s, en parallèle).")
         for label,result in [('Logitech',top),('DJI',dji)]:
             detail=f"X={result['pose'][0]} Y={result['pose'][1]} mm, angle={result['pose'][2]}°" if result.get('ok') else result.get('reason','mesure incomplète')
             self.log(f'Romo mesure {label} : {detail}')

@@ -10,9 +10,11 @@ from robot_control.link.protocol import Phase, SHAPES
 
 
 class RomoAutomation:
-    def __init__(self, link, controller, state):
+    def __init__(self, link, controller, state, *, parallel_trash=False):
         self.link, self.controller, self.state = link, controller, state
+        self.parallel_trash = parallel_trash
         link.automation = self
+        self._delivery_started = None
         self._selection = None
         self._handed = None                 # (connection, demand) whose piece is placed: automatic measure/send pending
         self._faulted = False
@@ -23,6 +25,10 @@ class RomoAutomation:
         self._sent = None
         self._missing_since = None
         self._absent = None                 # (reason, since): FORME_ABSENTE owed to Pierre once the arm is measured at rest
+
+    def parallel_trash_allowed(self, state):
+        """Opt-in only after Pierre has received ZONE_OK; never enter the exchange square."""
+        return self.parallel_trash and state.phase is Phase.ROMO_EN_ZONE
 
     def select(self, pieces):
         """Called only between runs, after a fresh observation. None means ordinary manual cell operation."""
@@ -56,7 +62,7 @@ class RomoAutomation:
             self.state.set_run(False)
             self._offer()
             return False, None
-        want = 'trash' if phase is Phase.LIBRE else SHAPES.get(state.shape) if phase is Phase.DEPOSE else None
+        want = 'trash' if phase is Phase.LIBRE or self.parallel_trash_allowed(state) else SHAPES.get(state.shape) if phase is Phase.DEPOSE else None
         if want != self._selection:
             self.controller.retry_target, self.controller.retry_count = None, 0
             self._selection = want
@@ -64,7 +70,7 @@ class RomoAutomation:
             available = any(p.conform and p.shape == SHAPES[state.shape]
                             and not self.controller.attempts.abandoned(p.centre_m) for p in pieces)
             link._send('dispo' if available else 'absente', phase)
-        running = phase in (Phase.LIBRE, Phase.DEPOSE)
+        running = phase in (Phase.LIBRE, Phase.DEPOSE) or self.parallel_trash_allowed(state)
         if phase is Phase.DEPOSE:
             available = any(p.conform and p.shape == want
                             and not self.controller.attempts.abandoned(p.centre_m) for p in pieces)
@@ -154,6 +160,7 @@ class RomoAutomation:
         return False
 
     def _begin_delivery(self):
+        self._delivery_started = time.monotonic()
         link = self.link
         self._handed = (getattr(link, 'connection_id', ''), link.demand)
         self._rest_since = time.monotonic() if link.bridge.arm_at_rest else None
@@ -192,7 +199,8 @@ class RomoAutomation:
             self._sent = token
             if self._pending_case is not None:
                 self._pending_case = None
-            link.log('Romo : FORME_PRESENTE envoyée. Mesures arrêtées ; attente de Romo, bras verrouillé.')
+            elapsed = '' if self._delivery_started is None else f' ({time.monotonic()-self._delivery_started:.2f} s après la fin de dépose)'
+            link.log(f'Romo : FORME_PRESENTE envoyée{elapsed}. Mesures arrêtées ; attente de réservation de Pierre.')
         else:
             link.log(f'Romo : mesure en attente ({why}). Nouvelle tentative dans 2 secondes, '
                      'sans reprendre de pièce et sans abandon pour ce refus caméra.')

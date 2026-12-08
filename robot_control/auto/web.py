@@ -172,7 +172,8 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None, observation
                         write_json(folder / 'record.json', current)
                     return self._json(200, {})
                 if self.path == '/validate-piece':
-                    if set(body) != {'n', 'observation_id'} or type(body['n']) is not int:
+                    if (set(body) not in ({'n', 'observation_id'}, {'n', 'observation_id', 'conform'})
+                            or type(body['n']) is not int or type(body.get('conform', True)) is not bool):
                         raise ValueError('Choisissez une pièce de la file affichée.')
                     with control_lock:
                         current = read_json(folder / 'state.json', {})
@@ -180,7 +181,7 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None, observation
                                     and p.get('observation_id') == body['observation_id']]
                         snapshot = observation() if observation is not None else None
                         if (len(selected) != 1 or snapshot is None or snapshot['image_id'] != body['observation_id']
-                                or selected[0]['conform'] or selected[0].get('shape') not in SHAPES
+                                or selected[0]['conform'] == body.get('conform', True) or selected[0].get('shape') not in SHAPES
                                 or selected[0]['etat'] != 'attend'):
                             return self._json(409, {'error': 'La vue a changé ou la prise a commencé. Attendez la prochaine image puis validez.'})
                         item = selected[0]
@@ -189,7 +190,7 @@ def make_handler(folder: Path, camera=None, romo=None, journal=None, observation
                             return self._json(409, {'error':'Cette pièce a déjà été validée sur cette image.'})
                         key = uuid.uuid4().hex
                         event = {**item, 'id':key, 'created':time.time(), 'captured_at':snapshot['captured_at'],
-                                 'automatic_conform':False, 'operator_conform':True, 'image':f'{key}.jpg'}
+                                 'automatic_conform':item['conform'], 'operator_conform':body.get('conform', True), 'image':f'{key}.jpg'}
                         evidence = folder / 'manual-validations'
                         evidence.mkdir(parents=True, exist_ok=True)
                         (evidence / event['image']).write_bytes(snapshot['jpeg'])

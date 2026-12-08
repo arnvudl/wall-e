@@ -33,3 +33,17 @@ def test_persistent_corruption_still_refuses_capture():
 def test_device_io_failure_is_not_swallowed():
     capture=SimpleNamespace(demux=lambda **k:iter([packet(OSError('device gone'))]))
     with pytest.raises(OSError,match='device gone'):list(decoded_frames(capture))
+
+
+def test_capture_worker_keeps_seven_consecutive_frames_after_warmup(tmp_path,monkeypatch):
+    import cv2,numpy as np
+    from robot_control.hardware import dji
+    saved=[]
+    class Capture:
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+    monkeypatch.setattr(av,'open',lambda *a,**k:Capture())
+    monkeypatch.setattr(dji,'decoded_frames',lambda *a:(SimpleNamespace(to_ndarray=lambda format,i=i:np.full((2,2,3),i,np.uint8)) for i in range(60)))
+    monkeypatch.setattr(cv2,'imwrite',lambda path,image:saved.append(int(image[0,0,0])) or True)
+    dji.capture_worker(tmp_path)
+    assert saved==list(range(15,22))

@@ -36,7 +36,7 @@ flowchart TD
   MES --> CLIC{"2 lots frais cohérents ?"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle<br/>coordonnées journalisées après TCP<br/>compteur déjà incrémenté"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
-  ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>ZONE_LIBRE → ACK"]
+  ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>option : tri poubelle hors zone<br/>ZONE_LIBRE → ACK"]
   RZ -- "PIECE_NON_DETECTEE<br/>(sans bouger notre bras)" --> MES
   RZ --> LIBRE
   CLIC -- "non : attendre 2 s" --> MES
@@ -120,3 +120,25 @@ hexagone [21,21,12], 7/7 chacun.
 Le cycle réel entre les deux bras avec cette nouvelle intégration reste à essayer par les opérateurs.
 
 Après le blocage de recalage à 33,8 px, une nouvelle référence vide a remplacé le profil actif (ancien conservé). Le recalage accepte désormais les petites variations selon les marges 12/2,5/1,5 px du profil ; les refus remontent la cause DJI détaillée. Voir [la mesure](05-deposer-verifier.md#marges-de-recalage-par-profil-et-nouvelle-référence-8-décembre-après-échange-romo).
+
+### Délais et travail simultané (8 décembre)
+
+Les deux lots frais et les critères de stabilité sont conservés. Le détecteur DJI traite seulement
+le rectangle de pixels entourant le carré utile (marge 5 mm + 8 px pour les filtres), sans changer
+la résolution ni la calibration ; les contours retrouvent leurs coordonnées originales avant projection.
+Le worker minimal `hardware/dji.py` évite les imports de métrologie à chaque ouverture et garde sept
+images consécutives après quinze images de chauffe. L’attente du repos est sondée toutes les 0,1 s,
+avec toujours une seconde de stabilisation. Le journal donne les durées des deux caméras et le délai
+fin de dépose → `FORME_PRESENTE` envoyé ; une panne reste un refus, retenté après 2 s.
+
+Option par PC : `robot_control_data/link/automation.json`, contenu `{"parallel_trash": true}`.
+Elle est activée sur le PC de Tim après confirmation de Pierre et Tim des trajets séparés des bras
+le 8 décembre. Après `FORME_PRESENTE`, WALL-E attend `RESERVE_ZONE`, contrôle son repos, répond
+`ZONE_OK`, puis peut trier uniquement les non-conformes vers la poubelle pendant `ROMO_EN_ZONE`.
+Il ne dépose aucune autre pièce dans le carré pendant la prise de Pierre. Une correction de mesure
+verrouille les nouvelles prises et attend la fin du tri courant et le repos avant de mesurer.
+Sans option, le comportement reste séquentiel. Changer de montage impose de revalider la séparation.
+
+Rejeu hors matériel de six lots réels : calcul DJI 3,46–4,04 s → 0,61–0,73 s ; mêmes trois poses
+valides et mêmes trois refus. Ce gain CPU ne certifie pas encore le délai total en séance.
+Le tri simultané a été testé en dialogue TCP simulé, pas exécuté par l’agent sur les robots.

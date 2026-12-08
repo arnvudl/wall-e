@@ -149,7 +149,7 @@ class AutoController:
                  "distance_mm": round(float(np.linalg.norm(centre - base)) * 1000), "outcome": outcome,
                  "seconds": round(float(result.seconds), 1), "note": result.note,
                  "demo": bool(getattr(target, "demo", False)),
-                 "automatic_conform": getattr(target, "demo_original_conform", target.conform), **(result.details or {})}
+                 "automatic_conform": getattr(target, "manual_automatic_conform", getattr(target, "demo_original_conform", target.conform)), **(result.details or {})}
         try:
             record(event)
         except (OSError, TypeError, ValueError) as error:          # the journal must never stop the cell
@@ -182,6 +182,12 @@ class AutoController:
             if event['id'] not in self._manual_seen:
                 self._manual_seen.add(event['id'])
                 if self._manual_started <= event['created'] <= now:
+                    # The most recent correction replaces an earlier decision on this same piece.
+                    for key, previous in list(self._manual_pending.items()):
+                        if (previous['shape'] == event['shape'] and previous['colour'] == event['colour']
+                                and np.linalg.norm(np.array([previous['x_mm'], previous['y_mm']])
+                                                   - [event['x_mm'], event['y_mm']]) <= 10):
+                            self._manual_pending.pop(key)
                     self._manual_pending[event['id']] = event
         result = list(pieces)
         for key, event in list(self._manual_pending.items()):
@@ -194,7 +200,9 @@ class AutoController:
                 continue
             index, piece = candidates[0]
             piece = copy.copy(piece)
-            piece.conform, piece.reasons = True, []
+            piece.manual_automatic_conform = piece.conform
+            piece.conform = event.get('operator_conform', True)
+            piece.reasons = [] if piece.conform else ['non conforme : décision opérateur']
             piece.manual_validation = key
             result[index] = piece
         return result
@@ -400,7 +408,8 @@ class AutoController:
                 if (event['shape'], event['colour']) == (target.shape, target.colour) and np.linalg.norm(
                         np.asarray(target.centre_m) * 1000 - [event['x_mm'], event['y_mm']]) <= 10:
                     self._manual_pending.pop(key)
-            self.state.log(f'{target.label} : conforme validée par l’opérateur pour cette prise ; critères automatiques inchangés.')
+            verdict = 'conforme' if target.conform else 'non conforme'
+            self.state.log(f'{target.label} : {verdict} selon l’opérateur pour cette prise ; critères automatiques inchangés.')
         result = self.runner.run(target, case)
         self._record_attempt(target, case, attempt, result)
         if result.success:
@@ -472,4 +481,5 @@ class AutoController:
             if outcome == "idle" and stop_when_empty:
                 return
             if outcome != "ran":
-                self.sleep(self.idle_s)
+                pending = self.coordinator is not None and self.coordinator.awaiting()
+                self.sleep(min(self.idle_s, 0.1) if pending else self.idle_s)

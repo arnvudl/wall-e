@@ -190,3 +190,9 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 
 - [x] Refaire la référence DJI après dérive observée 33,8 px, profil `a0800855df3340ae98b61fd73ce01ad5`, marges 12/2,5/1,5 px ; deux lots hexagone live passent, sélection DJI seule valide sans TCP.
 - [ ] Redémarrer la production avec ce nouveau profil et confirmer l’envoi effectif à Pierre après deux mesures fraîches.
+
+- [x] Accélérer la métrologie DJI (rejeu six lots avec mêmes poses/refus), ajouter les durées aux logs.
+- [x] Ajouter les corrections opérateur conforme ↔ non conforme, testées sans matériel.
+- [x] Activer localement le tri parallèle après confirmation Pierre/Tim des trajets séparés ; échanges TCP simulés testés.
+- [x] Envoyer et vérifier l’enregistrement brut `20261208-101835` sur le dataset privé du 8 décembre.
+- [ ] Relancer la cellule, contrôler le délai fin de dépose → envoi et le tri poubelle pendant la prise de Pierre avec le montage validé.

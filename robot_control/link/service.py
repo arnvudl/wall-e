@@ -260,9 +260,10 @@ class RomoLink:
             if state.phase is Phase.DEFAUT:
                 self.problem = "Défaut : vérifiez que la zone est libre, éteignez Romo, puis relancez les deux côtés."
             if self.automation is not None:
-                # Only our free phase and our granted deposit may start a new arm task.
+                # Free phase, granted deposit, or explicitly approved parallel trash may start a task.
                 # Setting the lock does not interrupt the task already in progress.
-                if state.phase in (Phase.LIBRE, Phase.DEPOSE):
+                if (state.phase in (Phase.LIBRE, Phase.DEPOSE)
+                        or getattr(self.automation, "parallel_trash_allowed", lambda state: False)(state)):
                     self.bridge.motion_locked.clear()
                 else:
                     self.bridge.motion_locked.set()

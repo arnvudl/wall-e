@@ -17,7 +17,7 @@ flowchart TD
   JUGE --> PAYS{"Caméra paysage :<br/>pièce bien là ?"}
   PAYS -- non --> ECART["Écartée<br/>(liste « Écartées »)"]
   PAYS -- "oui, ou vert" --> LISTE["Pièces : conformes<br/>ou non, avec raisons"]
-  LISTE --> PAGE["Page : view.jpg annotée"]
+  LISTE --> PAGE["Page : vue annotée<br/>corriger conforme ↔ non conforme"]
   class SAT,PAYS guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
 ```
@@ -31,3 +31,8 @@ Réglages de la page qui agissent ici : tolérance de taille, contrôle paysage 
 **Non validé** : la détection est mesurée hors du bras (25/25 pièces conformes reconnues sous la même lumière, moins
 sous d'autres éclairages, voir [rapport-technique.md](../rapport-technique.md) §3 et §10). Le contrôle paysage n'a pas été
 essayé sur le bras. La pointe du triangle reste peu sûre à cette résolution (côtés de 31 mm, base de 28 mm : 2,4 px d'écart).
+
+Correction opérateur dans les deux sens : « Valider conforme » ou « Marquer non conforme ».
+Même photo encore courante, pièce en attente et forme connue requises ; correction limitée à une prise,
+30 s et une détection unique dans 10 mm. La dernière correction remplace la précédente sur cette pièce.
+Image et verdict automatique/original + verdict humain restent enregistrés localement ; aucun apprentissage automatique.

@@ -56,29 +56,14 @@ def fit_dji_camera(observed, layout, size, height_m):
 
 
 def capture_worker(folder):
-    """Read only the named USB camera, in a disposable process (driver stalls cannot block the controller)."""
-    import av
-    from robot_control.hardware.dji import decoded_frames
-
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    saved = 0
-    with av.open('video=OsmoAction6', format='dshow',
-                 options={'video_size':'1920x1080', 'framerate':'30'}) as camera:
-        for i, frame in enumerate(decoded_frames(camera)):
-            if i < 15 or i % 6:
-                continue
-            image = frame.to_ndarray(format='bgr24')
-            if not cv2.imwrite(str(folder / f'{saved:02}.png'), image):
-                raise OSError('Image DJI non enregistrée.')
-            saved += 1
-            if saved == camera_pose.PICTURES:
-                break
+    """Compatibility entry point; production starts the minimal hardware module directly."""
+    from robot_control.hardware.dji import capture_worker as read
+    return read(folder)
 
 
 def capture_dji(folder):
     try:
-        subprocess.run([sys.executable, '-m', 'robot_control.auto.camera_comparison', 'capture', str(folder)],
+        subprocess.run([sys.executable, '-m', 'robot_control.hardware.dji', 'capture', str(folder)],
                        cwd=ROOT, check=True, timeout=15, capture_output=True)
     except subprocess.TimeoutExpired as error:
         raise RuntimeError('DJI sans réponse après 15 s : vérifier USB, mode webcam et autres aperçus caméra. Aucun envoi à Pierre.') from error

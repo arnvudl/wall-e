@@ -6,6 +6,15 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Ajouté
+- Correction de conformité dans les deux sens, limitée à une prise avec photo et verdicts conservés ; tri parallèle des non-conformes pendant ROMO_EN_ZONE sur option locale et après confirmation des trajets séparés par Pierre/Tim.
+
+### Modifié
+- Métrologie DJI : calcul sur le carré utile sans redimensionnement, worker vidéo léger, sept images consécutives après chauffe, attente du repos sondée à 0,1 s ; deux lots frais et seuils géométriques conservés. Durées par caméra et fin de dépose → envoi journalisées. Rejeu six lots : 3,46–4,04 s → 0,61–0,73 s de calcul avec mêmes poses/refus.
+
+### Hors dépôt
+- Enregistrement brut 20261208-101835 envoyé et vérifié sur le dataset privé Wall-E-Romo/sessions-auto-2026-12-08 (14 791 fichiers, archive 1,03 Go). Format natif WALL-ERecorder, non converti en LeRobotDataset.
+
 ### Modifié
 - Marges de recalage DJI par profil : nouveaux profils à 12 px de translation stable, 2,5 px de déformation et 1,5 px de variation, avec validation des bornes et journal des limites ; anciens profils sans paramètres inchangés. Motif DJI explicite dans le refus combiné.
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -401,7 +402,12 @@ def run_session(args, rest: list[str]) -> int:
         state.log('MODE COMPARATIF DJI : Romo indisponible, aucune connexion TCP ; pause après chaque dépose conforme.')
     else:
         romo = RomoLink(bridge, production_camera_measure(bridge, log=state.log), stop_robot=lambda: state.set_run(False), log=state.log)
-        controller.coordinator = RomoAutomation(romo, controller, state)
+        parallel_file = ROOT / 'robot_control_data/link/automation.json'
+        parallel_trash = (json.loads(parallel_file.read_text(encoding='utf-8')).get('parallel_trash') is True
+                          if parallel_file.exists() else False)
+        controller.coordinator = RomoAutomation(romo, controller, state, parallel_trash=parallel_trash)
+        if parallel_trash:
+            state.log('Romo : tri des non-conformes pendant la prise de Pierre activé (trajets séparés confirmés).')
     finish = serve_session(controller, state, bridge, args.port, not args.no_page, args.start, args.once,
                            f"réel ({args.inference})", stop=lambda: signal.raise_signal(signal.SIGINT), romo=romo)
     from lerobot.scripts.lerobot_rollout import main as rollout_main

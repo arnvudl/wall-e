@@ -1022,3 +1022,27 @@ Tests TDD des marges : cas 8 px de translation/2 px de bruit auparavant refusé,
 34 px toujours refusé, valeurs invalides/non finies/excessives rejetées ; tests de sélection
 et production conservés. Le motif d’échec DJI est propagé dans le refus combiné pour permettre
 un diagnostic sans rechercher une autre ligne du journal.
+
+### Optimisation et concurrence du 8 décembre
+
+Le calcul couleur/forme DJI est limité au rectangle entourant le carré projeté, avec marge de
+filtrage et restitution des coordonnées pixels originales avant projection. Aucun redimensionnement
+ni changement d’intrinsèques. Six lots de production rejoués : 3,46–4,04 s avant, 0,61–0,73 s après,
+poses identiques pour les trois lots acceptés et mêmes trois refus. Mesures CPU locales, pas un taux
+de réussite indépendant. Le worker vidéo est séparé des imports lourds de métrologie et acquiert
+sept images consécutives après quinze images valides de chauffe ; deux acquisitions fraîches distinctes
+restent requises. Le journal mesure chaque caméra en parallèle et le délai avant envoi effectif.
+Sources : `auto/dji_measure.py`, `hardware/dji.py`, `link/dual_camera.py`, `link/automation.py`.
+
+`parallel_trash` est une option locale désactivée par défaut, activée ici après confirmation de
+Pierre et Tim de la séparation des trajets des bras. Elle autorise le choix « poubelle » en phase
+`ROMO_EN_ZONE`, après réservation et accord au repos. Une correction rétablit le verrou des nouvelles
+prises ; le tri courant finit avant la mesure. Aucun bras piloté par l’agent pour cette validation.
+La correction de conformité conserve la photo et les deux verdicts ; elle ne réentraîne pas le modèle.
+
+Enregistrement brut `20261208-101835` envoyé sur le dataset privé
+[Wall-E-Romo/sessions-auto-2026-12-08](https://huggingface.co/datasets/Wall-E-Romo/sessions-auto-2026-12-08) :
+14 791 fichiers, 9 860 lignes de contrôle, 4 930 groupes d’images à trois vues, 348,6 s et six débuts de prise.
+Archive ZIP sans transformation de 1 034 171 166 octets, SHA256
+`a39df34de5ed4061f9231fa0180c1d5f5113cc252d3c7d4357172169c2a1f54d` ; taille et empreinte distantes vérifiées.
+Format WALL-ERecorder natif : conversion nécessaire avant entraînement LeRobot ; originaux locaux intacts.
