@@ -539,6 +539,70 @@ def film_camera(k):
     cam.location = pos; cam_d.lens = lens; focus.location = tgt
     cam.rotation_euler = (tgt - pos).to_track_quat('-Z', 'Y').to_euler()
 
+# FILM_DATA=tools/film-data.json: the film of the six steps of the site (src/site/steps-film.js). One picture per entry of the file, made by tools/make-film-data.mjs from the very camera keys
+# and arm poses of src/site/hero3d.js / hero-motion.js: the camera, the SO-101 (angles, jaw), the star (on the mat, carried, put down), the build of the cell (the mat, the bin and the
+# pieces drop in as in the 3D scene), Romo coming down with his cart and holding out his tool, and the light that dims as the steps go by.
+# What the site still draws on top, in Three.js (beams of the cameras, scan, boxes round the pieces, measure, exchange square, salmon contour), is not in the picture.
+# Output: <OUT>-NNN.png (then tools/make-film.py). FRAME_FROM / FRAME_TO select a few pictures for a test.
+if ENV('FILM_DATA'):
+    data = json.load(open(ENV('FILM_DATA'), encoding='utf8'))['frames']
+    scn.render.image_settings.file_format = 'PNG'
+    ring.hide_render = True; go.hide_render = True; gl.energy = 0
+    cam_d.sensor_fit = 'VERTICAL'; cam_d.sensor_height = 24.0; cam_d.clip_start = 0.05; cam_d.dof.aperture_fstop = float(ENV('FSTOP', '5.6'))
+    ease = lambda k: 1 - (1 - k) ** 3
+    lights = {o.name: o.data.energy for o in bpy.data.objects if o.type == 'LIGHT' and o.name != 'halo'}
+    board = [o for o in bpy.data.objects if o.name.startswith('boite-')]; board0 = {o.name: o.location.z for o in board}
+    cart = [o for o in bpy.data.objects if o.name.startswith('chariot') or o.name == 'socle-romo']; cart0 = {o.name: o.location.z for o in cart}
+    shape_obj = {n: bpy.data.objects[n] for n in ('circle', 'hexagon', 'triangle', 'star')}
+    shape0 = {n: (o.location.x, o.location.y, o.rotation_euler.z) for n, o in shape_obj.items()}
+    gp_mobile = [o for o in gp if o.type == 'MESH' and 'mobile' in o.name]
+    ROMO_AXES = {'joint_1': (0, 0, 1), 'joint_2': (0, 1, 0), 'joint_3': (0, 1, 0), 'joint_5': (0, 1, 0)}
+    def build_sheath():
+        for o in [o for o in bpy.data.objects if o.name.startswith('gaine')]: bpy.data.objects.remove(o)
+        rp = [world(RJ['rot_joint_%d' % i]) for i in (1, 2, 3, 5)]
+        dv = rp[2] - rp[0]; rs = Vector((dv.y, -dv.x, 0)).normalized() * 0.042
+        wire('gaine', [rp[0] + Vector((0, 0, -0.08)) + rs, rp[0] + Vector((0, 0, 0.09)) + rs, rp[1] + rs * 1.3, rp[2] + rs * 1.2, rp[3] + rs * 0.8], 0.0085, sheath)
+    lo, hi = int(ENV('FRAME_FROM', '0')), int(ENV('FRAME_TO', str(len(data) - 1)))
+    t0 = time.time()
+    for i, d in enumerate(data):
+        if i < lo or i > hi: continue
+        # camera: the very keys of the 3D scene (vertical field of view)
+        pos, tgt = Vector(d['cam']['pos']), Vector(d['cam']['target'])
+        cam.location = pos; cam_d.lens = 12.0 / math.tan(math.radians(d['cam']['fov']) / 2); focus.location = tgt
+        cam.rotation_euler = (tgt - pos).to_track_quat('-Z', 'Y').to_euler()
+        # light: the steps play in the half dark (the picture of the cell is the darkest look; before it is brighter, like the 3D scene)
+        b = (1 - 0.38 * d['dim']) / 0.62
+        for n, e in lights.items(): bpy.data.objects[n].data.energy = e * b
+        # SO-101
+        for n, a in d['q'].items(): rotq(J[n], (0, 0, 1), a)
+        Rj = Matrix.Translation(JAW_PIVOT) @ Matrix.Rotation(-(d['jaw'] - JAW_CAD), 4, 'Y') @ Matrix.Translation(-JAW_PIVOT)
+        for o in gp_mobile: o.matrix_basis = Cm @ (Mf @ Rj) @ Cm.inverted()
+        build_wires()
+        # the cell is built like Lego: the mat, the bin, then the pieces fall one after the other
+        k = d['stage']['mat']; mat_ob.hide_render = k <= 0.001; mat_ob.location.z = 0.0004 + (1 - ease(k)) * 0.14
+        k = d['stage']['bin']
+        for o in board: o.hide_render = k <= 0.001; o.location.z = board0[o.name] + (1 - ease(k)) * 0.16
+        for j, n in enumerate(('circle', 'hexagon', 'triangle')):
+            k = d['stage']['pieces'][j]; o = shape_obj[n]; x, y, yaw = shape0[n]
+            o.hide_render = k <= 0.001; o.location = (x, y, (1 - ease(k)) * 0.22); o.rotation_euler.z = yaw + (1 - k) * 4
+        k = d['stage']['pieces'][3]; st_ob = shape_obj['star']; st_ob.hide_render = k <= 0.001; sp_ = d['star']['pos']
+        if d['star']['mode'] == 'carry': tp = tip(); st_ob.location = (tp.x, tp.y, max(0.0, tp.z - 0.012))
+        elif d['star']['mode'] == 'placed': st_ob.location = (sp_[0], sp_[1], 0.0)
+        else: st_ob.location = (sp_[0], sp_[1], (1 - ease(k)) * 0.22)
+        st_ob.rotation_euler.z = d['star']['yaw']
+        # Romo comes down from above with his cart, then holds his tool over the exchange zone
+        r = d['romo']; dz = r['dz']
+        for o in cart: o.hide_render = not r['visible']; o.location.z = cart0[o.name] + dz
+        rm_root.hide_render = not r['visible']; rm_root.location.z = dz
+        for o in rm: o.hide_render = not r['visible']
+        for n, a in r['joints'].items(): rotq(RJ['rot_' + n], ROMO_AXES[n], a)
+        build_sheath()
+        for o in bpy.data.objects:
+            if o.name.startswith('gaine'): o.hide_render = not r['visible']
+        scn.render.filepath = '%s-%03d.png' % (OUT, i); bpy.ops.render.render(write_still=True)
+    print('FILM_SECONDS', round(time.time() - t0, 1), 'frames', hi - lo + 1)
+    sys.exit(0)
+
 if ENV('MOVE'):                                        # draft: the SO-101 picks the star and carries it to the exchange zone
     n = int(ENV('MOVE')); scn.render.image_settings.file_format = 'WEBP'; scn.render.image_settings.quality = int(ENV('WEBP', '60'))
     if ENV('FILM_PNG'): scn.render.image_settings.file_format = 'PNG'

@@ -1,0 +1,18 @@
+{
+  "_": "Numbers of the Three.js scene that tools/make-film-data.mjs cannot compute (they come from the loaded models). Read with window.__hero.filmConst() and window.__hero.floorZ on the home page, in the twin frame (metres, z up).",
+  "floorZ": -0.0024002608,
+  "camKeys": [
+    {"p": 0, "pos": [-0.97427, -0.28546, 0.46], "target": [0.24125, -0.04191, 0.1], "fov": 28},
+    {"p": 0.05, "pos": [-0.97427, -0.28546, 0.46], "target": [0.24125, -0.04191, 0.1], "fov": 28},
+    {"p": 0.2, "pos": [-0.91097, -0.17192, 0.62], "target": [0.31448, 0.0705, 0.04], "fov": 28},
+    {"p": 0.66, "pos": [-0.91097, -0.17192, 0.62], "target": [0.31448, 0.0705, 0.04], "fov": 28},
+    {"p": 0.715, "pos": [0.51858, -1.75448, 1], "target": [0.59665, -0.10266, -0.1], "fov": 38},
+    {"p": 0.78, "pos": [0.51858, -1.75448, 1], "target": [0.59665, -0.10266, -0.1], "fov": 38},
+    {"p": 0.84, "pos": [-0.59121, -0.10419, 0.16337], "target": [0.24326, -0.19956, 0.16337], "fov": 22},
+    {"p": 1, "pos": [-0.59121, -0.10419, 0.16337], "target": [0.24326, -0.19956, 0.16337], "fov": 22}
+  ],
+  "placed": {"pos": [0.46458, -0.11046, 0.02978], "yaw": -1.38847},
+  "romo": {"drop": {"from": 0.685, "to": 0.755, "height": 1.9}, "rest": {"joint_1": 0.229, "joint_2": 0.15, "joint_3": 0.55, "joint_5": 0.5}, "reach": {"joint_1": 0.229, "joint_2": 0.87, "joint_3": 1.691, "joint_5": 0.7035}},
+  "matTop": 0.0021,
+  "matYaw": 1.68459
+}

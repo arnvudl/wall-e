@@ -1,11 +1,11 @@
-# Encodes the raw Cycles pictures of the film (tools/_out/film/raw-NNN.png, from `FILM=1 FILM_PNG=1 MOVE=120 blender -b --python tools/render-cell.py`)
-# as WebP files public/cell/film/f-NNN.webp, with the highest quality that keeps the whole film under the budget (default 7.6 MB, the limit is 8 MB).
+# Encodes the raw Cycles pictures of the film (tools/_out/steps/s-NNN.png, from `FILM_DATA=tools/film-data.json blender -b --python tools/render-cell.py -- .../s 64 1600 900`)
+# as WebP files public/cell/steps/s-NNN.webp, with the highest quality that keeps the whole film under the budget (default 9.6 MB, the limit is 10 MB).
 # Run:  python -I tools/make-film.py [budget_bytes]
 import glob, io, os, sys
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.normpath(os.path.join(HERE, '..'))
-RAW = sorted(glob.glob(os.path.join(HERE, '_out', 'film', 'raw-*.png'))); OUT = os.path.join(ROOT, 'public', 'cell', 'film')
-BUDGET = int(sys.argv[1]) if len(sys.argv) > 1 else 7_600_000
+RAW = sorted(glob.glob(os.path.join(HERE, '_out', 'steps', 's-*.png'))); OUT = os.path.join(ROOT, 'public', 'cell', 'steps')
+BUDGET = int(sys.argv[1]) if len(sys.argv) > 1 else 9_600_000
 if not RAW: sys.exit('no raw pictures')
 os.makedirs(OUT, exist_ok=True)
 imgs = [Image.open(p).convert('RGB') for p in RAW]
@@ -20,5 +20,5 @@ while lo <= hi:
     else: hi = q - 1
 total = 0
 for i, im in enumerate(imgs):
-    d = enc(im, best); total += len(d); open(os.path.join(OUT, 'f-%03d.webp' % i), 'wb').write(d)
+    d = enc(im, best); total += len(d); open(os.path.join(OUT, 's-%03d.webp' % i), 'wb').write(d)
 print('frames', len(imgs), 'quality', best, 'total bytes', total)

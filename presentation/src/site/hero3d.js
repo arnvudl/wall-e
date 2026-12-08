@@ -12,6 +12,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { forward } from '../scene/so101-real.js';
 import { buildGesture, gesturePose, stateAt, cameraAt, clamp, smooth, lerp, ZONES, STAR_H, HEAD_POSE, TWIN_BASE, twinToArm } from './hero-motion.js';
+import { createStepsFilm } from './steps-film.js';
 import cell from './cell-twin.json';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -54,6 +55,7 @@ function starGeometry() {
 
 export async function mountHero(section, { reduced = false } = {}) {
   const stage = section.querySelector('.robot-stage'); const canvas = section.querySelector('canvas');
+  const film = reduced ? null : createStepsFilm(stage, canvas);                            // the Blender film of the six steps, under this canvas (src/site/steps-film.js); null = full Three.js
   const hint = section.querySelector('.hint'); const caps = [...section.querySelectorAll('[data-cap]')]; const tagsBox = section.querySelector('.robot-tags');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { throw new HeroUnavailable('webgl'); }
@@ -253,6 +255,7 @@ export async function mountHero(section, { reduced = false } = {}) {
       group.visible = false; mat.add(group);
       romo = { group, joints, sheath, mats };
     } catch { romoLoading = false; return; }                                                // the page works without him
+    if (!physical) applyPhysical();
     wake();
   }
   const sp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; const sn = new THREE.Vector3(); const sd = new THREE.Vector3();
@@ -326,7 +329,16 @@ export async function mountHero(section, { reduced = false } = {}) {
     scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
     resize();
   }
-  function resize() { const w = canvas.clientWidth || 800; const h = canvas.clientHeight || 450; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  function resize() { const w = canvas.clientWidth || 800; const h = canvas.clientHeight || 450; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); film?.resize(w, h); }
+  // while the film plays, it is the Blender picture that shows the arm, the cell and Romo; Three.js draws only what lies on top (beams of the cameras, scan, boxes, measure, exchange square),
+  // and everything else writes depth only, so that the arm still hides what is behind it
+  const fxMats = new Set([...Object.values(FX), M.ring, ...camsG.flatMap((g) => [g.userData.line, g.userData.fill, g.userData.lens.material])]);
+  let physical = true;
+  function applyPhysical() {
+    scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (!fxMats.has(m)) m.colorWrite = physical; }); });
+    key.castShadow = physical && LEVELS[level].on;
+  }
+  function setPhysical(on) { if (on === physical) return; physical = on; applyPhysical(); }
 
   const setFade = (f) => {
     for (const m of fading) { const o = f * (baseOpacity.get(m) ?? 1); const tr = f < 0.999 || m === M.ring; if (tr !== m.transparent) m.needsUpdate = true; m.transparent = tr; m.opacity = o; m.depthWrite = f > 0.5 && m !== M.shadow; }
@@ -378,7 +390,12 @@ export async function mountHero(section, { reduced = false } = {}) {
       }
     } else for (const t of tags) t.part.position.copy(t.base);
     const cam = window.__camOverride ?? cameraAt(camKeys, p);                               // __camOverride: {pos, target, fov} in scene metres, for close-up captures
+    const fa = film ? film.alpha(p) : 0;                                                    // share of the Blender film shown at p
+    if (film?.ready) { const r = film.rect; camera.aspect = r.w / r.h; camera.setViewOffset(r.w, r.h, -r.x, -r.y, canvas.clientWidth || r.w, canvas.clientHeight || r.h); }   // the very frame of the film (16:9, centred)
+    else { camera.clearViewOffset(); camera.aspect = (canvas.clientWidth || 800) / (canvas.clientHeight || 450); }
     camera.position.set(...cam.pos); camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.lookAt(...cam.target);
+    if (film) film.show(p, fa);
+    setPhysical(fa < 0.999);
     key.target.position.copy(toWorld([0.12, 0, floorZ])); key.position.copy(key.target.position).add(new THREE.Vector3(0.5, 1.1, 0.7));
     renderer.render(scene, camera);
     // captions and labels
@@ -401,19 +418,39 @@ export async function mountHero(section, { reduced = false } = {}) {
     // the gripper follows the cursor like a puppy: a spring that is a little slow and overshoots, then settles
     for (let i = 0; i < 2; i += 1) { mouseV[i] += ((mouseTo[i] - mouse[i]) * PUPPY.k - mouseV[i] * PUPPY.c) * dt; mouse[i] += mouseV[i] * dt; }
     shown += (target - shown) * (1 - Math.exp(-dt * 7));
-    const c0 = performance.now(); frame(shown, mouse[0], mouse[1]); cpu.push(performance.now() - c0); if (cpu.length > 120) cpu.shift();
+    const mf = film?.ready ? 1 - smooth(0.02, 0.05, shown) : 1;                           // the cursor lets go of the arm before the film takes over (the film is rendered with the cursor at rest)
+    const c0 = performance.now(); frame(shown, mouse[0] * mf, mouse[1] * mf); cpu.push(performance.now() - c0); if (cpu.length > 120) cpu.shift();
     if (window.__heroGpu) { renderer.getContext().finish(); gpu.push(performance.now() - c0); if (gpu.length > 120) gpu.shift(); }
     // adaptive quality: 30 slow frames in a row (over 24 ms between two frames) -> one level lower
     if (dt > 0) { frames.push(dt * 1000); if (frames.length > 60) frames.shift(); }
     if (frames.length >= 30 && level < LEVELS.length - 1 && frames.slice(-30).every((f) => f > 24)) { applyLevel(level + 1); frames.length = 0; }
-    const moving = Math.abs(target - shown) > 1e-4 || Math.abs(mouseTo[0] - mouse[0]) > 5e-4 || Math.abs(mouseTo[1] - mouse[1]) > 5e-4 || Math.abs(mouseV[0]) > 2e-3 || Math.abs(mouseV[1]) > 2e-3;
+    const moving = Math.abs(target - shown) > 1e-4 || Math.abs(mouseTo[0] - mouse[0]) > 5e-4 || Math.abs(mouseTo[1] - mouse[1]) > 5e-4 || Math.abs(mouseV[0]) > 2e-3 || Math.abs(mouseV[1]) > 2e-3 || !!film?.busy;
     still = moving ? 0 : still + 1;
     if (still < 3) raf = requestAnimationFrame(tick);                         // at rest nothing is drawn: no battery spent
   }
   const wake = () => { still = 0; if (visible && !raf) { last = performance.now() - 16; raf = requestAnimationFrame(tick); } };
 
   resize(); applyLevel(0);
-  window.__hero = { stats: () => ({ cpu: cpu.slice(), gpu: gpu.slice(), ticks, target, shown, visible, level, frames: frames.slice(), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), setProgress(p) { target = shown = p; wake(); }, floorZ, M,
+  window.__hero = { film,
+    // the few numbers of the scene that tools/make-film-data.mjs cannot compute (they come from the loaded models): camera keys and the star put down, in the twin frame
+    filmConst() {
+      const r5 = (x) => Math.round(x * 1e5) / 1e5; world.updateMatrixWorld(true);
+      const tw = (v) => { const l = mat.worldToLocal(new THREE.Vector3(...(Array.isArray(v) ? v : v.toArray()))); return [r5(l.x), r5(-l.z), r5(l.y)]; };
+      return { camKeys: camKeys.map((k) => ({ p: k.p, pos: tw(k.pos), target: tw(k.target), fov: k.fov })), placed: { pos: tw(dropped.mid), yaw: r5(0.4 + dropped.yaw - picked.yaw - mat.rotation.y) },
+        romo: { drop: ROMO_DROP, rest: ROMO_REST, reach: ROMO_REACH }, matTop: MAT_TOP, matYaw: r5(mat.rotation.y) };
+    },
+    // everything the Blender film needs at scroll p, in the twin frame (x, y, z up, metres): camera, arm angles, star, stage of the build, Romo. Exported to tools/film-data.json (see tools/make-film.py)
+    filmState(p) {
+      const r5 = (x) => Math.round(x * 1e5) / 1e5; const st0 = stateAt(p, [0, 0], waypoints, floorZ);
+      frame(p, 0, 0); world.updateMatrixWorld(true);
+      const tw = (v) => { const l = mat.worldToLocal(new THREE.Vector3(...(Array.isArray(v) ? v : v.toArray()))); return [r5(l.x), r5(-l.z), r5(l.y)]; };
+      const cam = cameraAt(camKeys, p); const dd = clamp((p - ROMO_DROP.from) / (ROMO_DROP.to - ROMO_DROP.from), 0, 1); const kk = smooth(0.7, 0.745, p); const S = st0.stage;
+      return { p: r5(p), cam: { pos: tw(cam.pos), target: tw(cam.target), fov: r5(cam.fov) }, q: Object.fromEntries(Object.entries(st0.q).map(([n, v]) => [n, r5(v)])), jaw: r5(st0.jaw),
+        carry: st0.carry, placed: st0.placed, star: { pos: tw(star.position), yaw: r5(star.rotation.y - mat.rotation.y) }, stage: { mat: r5(S.mat), marks: r5(S.marks), bin: r5(S.bin), pieces: S.pieces.map(r5) },
+        romo: { dz: r5(ROMO_DROP.height * (1 - dd) ** 3), visible: dd > 0.0005, joints: Object.fromEntries(Object.keys(ROMO_REACH).map((n) => [n, r5(lerp(ROMO_REST[n], ROMO_REACH[n], kk))])) },
+        dim: r5(smooth(0.03, 0.08, p) * (1 - smooth(0.8, 0.88, p))) };
+    },
+    stats: () => ({ cpu: cpu.slice(), gpu: gpu.slice(), ticks, target, shown, visible, level, frames: frames.slice(), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), setProgress(p) { target = shown = p; wake(); }, floorZ, M,
     // fit of the gripper mounting on the recording: for each grasp (arm angles, jaw angle, the piece's place in the arm frame), where the plates' middle should move, in the tool frame
     fitMount(cases, h = 0.012) {
       const rows = cases.map((c) => { setPose(c.q); setJaw(c.jaw); world.updateMatrixWorld(true); const m = jawPose().mid; const R = new THREE.Matrix3().setFromMatrix4(link.matrixWorld); return { m: m.toArray(), d: new THREE.Vector3(c.star[0], MAT_TOP + h, -c.star[1]).sub(m).applyMatrix3(R.transpose()).toArray() }; });
@@ -435,6 +472,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   }
   addEventListener('pointermove', (e) => { const r = stage.getBoundingClientRect(); mouseTo[0] = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1); mouseTo[1] = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1); wake(); }, { passive: true });
   const trigger = ScrollTrigger.create({ trigger: section, start: 'top top', end: 'bottom bottom', onUpdate: (self) => { target = self.progress; wake(); }, onToggle: (self) => { visible = self.isActive || visible; wake(); } });
+  if (film) { const poll = setInterval(() => { if (film.busy) wake(); if (performance.now() > 30000) clearInterval(poll); }, 400); }          // the film became ready while the visitor stands still: draw it
   new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible) wake(); }, { rootMargin: '10% 0px' }).observe(section);
   new ResizeObserver(() => { resize(); wake(); still = 0; }).observe(canvas);
   target = shown = trigger.progress; visible = true; frame(shown, 0, 0); visible = false;

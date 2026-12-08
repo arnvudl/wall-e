@@ -246,17 +246,12 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .clip { overflow: hidden; }
 .clip .render { will-change: transform; transform-origin: 50% 50%; }
 
-/* the Blender film of the cell (src/site/film.js): a tall block, the picture sticks to the screen while the scroll plays the film */
-.film.film-live { height: 420vh; }
-.film.film-live .frame { position: sticky; top: 0; height: 100svh; margin: 0; display: flex; flex-direction: column; justify-content: center; border-radius: 0; }
-.film.film-live .clip { position: relative; aspect-ratio: 1920 / 810; max-height: calc(100svh - 3.5rem); }
-.film-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--ink-0); }
-.film-tag { position: absolute; right: calc(var(--s-4) + 1.25rem); bottom: var(--s-3); white-space: nowrap; font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: 0.06em; color: var(--text-3); pointer-events: none; text-shadow: 0 1px 6px #000; }
-
 /* 7 · the SO-101 as the hero of the scroll (src/site/hero3d.js): a tall section, a sticky stage, captions that follow the scroll ---------------- */
 .robot { position: relative; height: 900vh; border-top: var(--stroke) solid var(--line); }
 .robot-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 .robot-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.robot-stage .film-canvas { background: #08090a; -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 3%, #000 97%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(180deg, transparent, #000 3%, #000 97%, transparent); mask-composite: intersect; }
+.film-tag { position: absolute; right: 1.5rem; bottom: 1rem; z-index: 2; pointer-events: none; font: 500 0.72rem/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.55); transition: opacity 0.4s; }
 .robot .fallback { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .robot.no-webgl .fallback { display: block; }
 /* a soft dark veil behind the text column (bottom left), so the captions stay readable over the white of the arm and the black and white markers */
