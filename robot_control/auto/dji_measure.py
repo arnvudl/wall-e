@@ -75,17 +75,9 @@ def _triangle(points_mm, apex_gap=.10):
     measured=abs(cv2.contourArea(points))
     if not .8<=area/max(measured,1e-6)<=1.5:
         return None,None
-    sides=np.linalg.norm(corners-np.roll(corners,-1,axis=0),axis=1)
-    wanted=np.array([31.,31.,28.])/30
-    errors=[]
-    for apex in range(3):
-        reference=np.empty(3)
-        reference[(apex-1)%3],reference[apex],reference[(apex+1)%3]=wanted
-        errors.append(float(np.linalg.norm(sides/sides.mean()-reference)))
-    best,second=np.argsort(errors)[:2]
-    # Never modulo 120°. The caller may use the higher-resolution margin,
-    # while the default remains the conservative low-resolution one.
-    tip=None if errors[second]-errors[best]<apex_gap else corners[best]
+    from robot_control.target.triangle_scores import score_triangle
+    report=score_triangle(corners,apex_gap)
+    tip=None if report['chosen'] is None else corners[report['chosen']-1]
     return corners,tip
 
 
@@ -175,6 +167,7 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
             continue
         features=contour_features(local)
         shape,angle,strength=None,None,None
+        triangle_report=None
         if features['fill']<.62 and features['solidity']>.75:
             _,_,width,height=cv2.boundingRect(face_contour)
             # The old 0.10 margin was measured on ~20 px pieces. Quantisation
@@ -182,6 +175,8 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
             margin=max(.05,.10*min(1.,20/min(width,height)))
             corners,tip=_triangle(local,margin)
             if corners is not None:
+                from robot_control.target.triangle_scores import score_triangle
+                triangle_report=score_triangle(corners+np.asarray(centre),margin)
                 shape='triangle'
                 centre=np.asarray(centre)+corners.mean(0)
                 if tip is not None:
@@ -193,5 +188,5 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
                 shape='star'
         else:
             shape,angle,strength=_round_shape(local,features)
-        result.append(Detection(shape,tuple(float(v) for v in centre),angle,strength))
+        result.append(Detection(shape,tuple(float(v) for v in centre),angle,strength,triangle_report))
     return result

@@ -97,3 +97,8 @@ deux sens. Sa position reste actualisée. Pour envoyer plus vite à Pierre, une 
 sur sept images est prioritaire ; la DJI sert de secours si elle échoue. En automatique, un seul lot
 stable suffit, envoyé immédiatement sous contrôle de repos, de zone et de session. Le mode manuel
 conserve sa seconde mesure. Si les deux caméras refusent la pose, le motif précis reste affiché.
+
+Pour le triangle mesuré après dépose, les trois pointes reçoivent désormais des scores géométriques
+expliqués dans le journal et sur une photo numérotée. Ce sont des indices relatifs, pas des chances
+de réussite certifiées. Une pointe ambiguë reste refusée ; cinq images doivent s’accorder sur l’angle.
+Les angles ne reçoivent aucune correction arbitraire pour compenser le repère de la pince de Pierre.

@@ -35,7 +35,7 @@ flowchart TD
   DISPO -- "non : FORME_ABSENTE" --> LIBRE
   DISPO -- "oui : RESERVE_ZONE" --> POSE["ZONE_OK : prise et dépose<br/>ou absence après 6 s<br/>puis bras verrouillé"]
   POSE --> MES["Repos + stabilisation 1 s<br/>carré complet : Logitech<br/>sinon secours DJI<br/>si profil local activé"]
-  MES --> CLIC{"Lot frais stable complet ?"}
+  MES --> CLIC{"Lot frais stable complet ?<br/>triangle : scores des 3 pointes"}
   CLIC -- oui --> FP["FORME_PRESENTE,<br/>forme,x,y,angle<br/>coordonnées journalisées après TCP<br/>compteur déjà incrémenté"]
   FP --> ZONE{"RESERVE_ZONE :<br/>notre bras au repos ?"}
   ZONE -- "oui : ZONE_OK" --> RZ["Romo dans la zone<br/>option : tri poubelle hors zone<br/>ZONE_LIBRE → ACK"]
@@ -158,3 +158,21 @@ stable. Un clic manuel exige toujours une nouvelle acquisition. Pas d’envoi de
 Rejeu du lot b6146d9 : même pose [18,10,39], calcul 0,413 s, sans acquisition matérielle ni TCP.
 Le délai complet en séance reste à vérifier. Les règles plus anciennes à deux lots ci-dessus
 hors description courante retracent la méthode précédente.
+
+### Explication visuelle des pointes (8 décembre)
+
+`link/camera_pose.py` (Logitech) et `auto/dji_measure.py` (DJI) fournissent les trois candidats du
+triangle à `auto/camera_comparison.py`. Chaque lot conserve `triangle_diagnostics` par image,
+avec les sommets métriques, angles, côtés, rayons, scores et motif d’acceptation/refus. Les numéros
+S1/S2/S3 appartiennent à leur image, pas à une identité persistante entre images.
+
+La première image exploitable produit `triangle-pointes.png` : trois sommets numérotés et leurs
+scores, flèche jaune si une pointe est retenue. Le journal donne les scores et le chemin absolu de
+la photo, dans le dossier du lot `robot_control_data/link/measurements/…/top` ou `dji`. Une erreur
+d’écriture de l’image est diagnostique et ne transforme pas une mesure valide en refus.
+
+Sept positions et cinq angles cohérents sur sept restent nécessaires. Le transport des angles
+ne change pas : degrés, 0° vers +X/droite, 90° vers +Y/haut, triangle sur 360°. Aucun décalage 90°
+n’est ajouté. Rejeu de cinq poses : quatre angles DJI inchangés (112,109,−173,57°), angle natif
+−66 → −67° par centrage sur le triangle ajusté. L’utilisateur confirme le sommet 3 de la photo
+à 112° ; cela ne valide pas indépendamment les quatre autres poses ni le repère outil de Pierre.

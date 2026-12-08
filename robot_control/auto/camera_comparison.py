@@ -111,7 +111,7 @@ def measure_dji(shape, folder, config):
         camera_for_picture=lambda image:nominal
         detector=detect_dji_pieces
     result=measure_images(shape, cropped,
-                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector)
+                          cv2.cvtColor(empty,cv2.COLOR_BGR2RGB), nominal, layout,camera_for_picture,detector,folder)
     result['detector']='geometry_topface_v1' if detector else 'colour_baseline'
     result['transport_size']=[images[0].shape[1],images[0].shape[0]]
     result['active_size']=[cropped[0].shape[1],cropped[0].shape[0]]
@@ -120,22 +120,34 @@ def measure_dji(shape, folder, config):
     return result
 
 
-def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture=None, detector=None):
+def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture=None, detector=None, diagnostic_folder=None):
     """Keep the existing seven-image acceptance rules; position and main-apex validity are independent."""
     origin = camera_pose.load_origin()
     frames = []
     seen = []
     errors = []
-    for image in images:
+    triangle_reports=[]
+    diagnostic_choice=None
+    for image_index,image in enumerate(images):
         try:
             camera_pose.check_resolution((image.shape[1],image.shape[0]), (nominal.width,nominal.height))
             camera = camera_for_picture(image) if camera_for_picture is not None else camera_pose.camera_from_picture(image, nominal, layout)
             frame = (detector or camera_pose.detect_pieces)(image, empty_rgb, camera, origin)
+            if shape=='triangle' and len(frame)==1 and getattr(frame[0],'triangle_report',None):
+                report={'image_index':image_index,**frame[0].triangle_report}
+                triangle_reports.append(report)
+                if diagnostic_choice is None or (not diagnostic_choice[2]['accepted'] and report['accepted']):
+                    diagnostic_choice=(image,camera,report)
         except Exception as error:
             errors.append(str(error))
             frame=[]
         frames.append(frame)
         seen.append(len(frame)==1 and frame[0].shape==shape)
+    if diagnostic_folder is not None and diagnostic_choice is not None:
+        from robot_control.target.triangle_scores import save_overlay
+        image,camera,report=diagnostic_choice
+        try:report['overlay']=save_overlay(image,camera,report,diagnostic_folder)
+        except (OSError,cv2.error) as error:report['overlay_error']=str(error)
     position={'position_ok':False,'position_mm':None}
     if not errors and len(frames)==camera_pose.PICTURES and all(seen):
         centres=np.array([frame[0].centre_mat_mm for frame in frames],float)
@@ -144,6 +156,7 @@ def measure_images(shape, images, empty_rgb, nominal, layout, camera_for_picture
         local=middle-np.asarray(origin)
         if np.isfinite(centres).all() and spread<=camera_pose.MAX_SPREAD_MM and np.all(local>=0) and np.all(local<=100):
             position={'position_ok':True,'position_mm':np.round(local,2).tolist(),'position_spread_mm':spread}
+    if triangle_reports:position['triangle_diagnostics']=triangle_reports
     try:
         if errors:
             raise camera_pose.MeasureRefused(errors[0])

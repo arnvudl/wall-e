@@ -200,3 +200,6 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [x] Diagnostiquer les refus de 11 h 18 et rejouer le lot Logitech [18,10,39] ; priorité native complète et envoi automatique sur un lot stable testés sans matériel.
 - [x] Figer le premier verdict, conserver les corrections opérateur et actualiser les positions ; tests de présence, absence et remplacement de verdict.
 - [ ] Relancer la cellule et vérifier le temps complet dépose → réception Pierre, puis le verdict fixe en séance.
+
+- [x] Ajouter les scores des trois pointes, les diagnostics par image et la photo numérotée ; tests synthétiques et rejeu de cinq poses enregistrées.
+- [ ] Relancer la cellule, comparer les flèches des photos à la pointe attendue et vérifier l’angle réellement reçu et transformé chez Pierre.

@@ -136,3 +136,24 @@ def test_colour_processing_is_limited_to_square_without_resizing(monkeypatch):
     assert len(found)==1 and found[0].shape=='triangle'
     assert np.linalg.norm(np.asarray(found[0].centre_mat_mm)-[490,-130])<2
     assert sizes and all(h*w<image.shape[0]*image.shape[1]/3 for h,w in sizes)
+
+
+@pytest.mark.parametrize('write_failure',[False,True])
+def test_triangle_scores_and_numbered_overlay_are_saved_with_measurement(tmp_path,monkeypatch,write_failure):
+    from pathlib import Path
+    from robot_control.auto.camera_comparison import measure_images
+    if write_failure:
+        from robot_control.target import triangle_scores
+        def fail(*args):raise OSError('disque indisponible')
+        monkeypatch.setattr(triangle_scores,'save_overlay',fail)
+    image,empty,camera=scene([('triangle',[.49,-.13],42)])
+    result=measure_images('triangle',[image]*7,empty,camera,{},
+        camera_for_picture=lambda image:camera,detector=detect_dji_pieces,diagnostic_folder=tmp_path)
+    assert result['ok']
+    reports=result['triangle_diagnostics']
+    assert len(reports)==7
+    assert all(r['accepted'] and len(r['candidates'])==3 for r in reports)
+    assert all(r['score_kind']=='heuristic_not_probability' for r in reports)
+    if write_failure:assert 'overlay_error' in reports[0]
+    else:assert Path(reports[0]['overlay']).is_file()
+    assert abs((result['pose'][2]-132+180)%360-180)<5

@@ -64,6 +64,16 @@ class CombinedMeasure:
         for label,result in [('Logitech',top),('DJI',dji)]:
             detail=f"X={result['pose'][0]} Y={result['pose'][1]} mm, angle={result['pose'][2]}°" if result.get('ok') else result.get('reason','mesure incomplète')
             self.log(f'Romo mesure {label} : {detail}')
+            reports=result.get('triangle_diagnostics',[])
+            if reports:
+                report=next((r for r in reports if r.get('overlay')),
+                            next((r for r in reports if r['chosen'] is not None),reports[0]))
+                scores=' ; '.join(f"S{c['id']}={c['score']:.2f}/100 ({c['angle_deg']:.0f}°)" for c in report['candidates'])
+                chosen='aucun' if report['chosen'] is None else f"S{report['chosen']}"
+                self.log(f"Triangle {label} image {report['image_index']+1} : {scores} ; retenu={chosen}. Scores géométriques, pas des probabilités. "
+                         f"{report['reason']}.")
+                overlays=[r['overlay'] for r in reports if r.get('overlay')]
+                if overlays:self.log(f'Triangle {label} : photo des pointes : {overlays[0]}')
         if not selection['valid']:
             raise ValueError(f"Mesure combinée refusée : {selection['reason']}")
         pose=tuple(selection['pose'])
@@ -101,7 +111,7 @@ def production_camera_measure(bridge, log=print, config_file=CONFIG_FILE):
         folder.mkdir(parents=True)
         images=[cv2.cvtColor(p,cv2.COLOR_RGB2BGR) for p in pictures]
         for i,picture in enumerate(images):cv2.imwrite(str(folder/f'{i:02}.png'),picture)
-        return measure_images(shape,images,empty,stored.cameras['dessus'],stored.layout)
+        return measure_images(shape,images,empty,stored.cameras['dessus'],stored.layout,diagnostic_folder=folder)
     metadata={'config':str(profile),'sha256':hashlib.sha256(raw).hexdigest(),
               'height_cm':config['height_cm'],'transport_size':config['transport_size'],'crop':config['crop']}
     log(f"Romo mesure combinée DJI/Logitech activée : {profile} ; hauteur={config['height_cm']} cm ; "

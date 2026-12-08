@@ -1061,3 +1061,27 @@ Journal réel : lots à 5,6–5,8 s, refus du second lot après première pose v
 b6146d9072844463b8c62bfd7a521a8d : même pose calculée en 0,413 s ; pas de caméra ouverte ni TCP.
 Ce temps exclut l’acquisition et ne mesure pas un cycle réel. Sources : `auto/controller.py`,
 `link/dual_camera.py`, `link/service.py`. Tests de non-envoi sur lot périmé, bras mobile et demande changée.
+
+### Scores explicables du triangle (8 décembre)
+
+`target/triangle_scores.py` évalue pour chaque sommet les côtés normalisés face au modèle 31/31/28,
+les rayons depuis le barycentre géométrique (18,44 mm à l’apex, 16,76 mm ailleurs), l’asymétrie des
+côtés adjacents et une base qui ne doit pas être plus longue. Coût combiné : 0,60 erreur de côtés²,
+0,25 erreur de rayons², 0,15 (asymétrie² + pénalité de base²). Les scores relatifs utilisent
+exp(-(coût−coût_min)/0,0025), normalisé sur 100. Température et poids heuristiques : aucun étalonnage
+probabiliste ni indépendance des indices revendiqués. Un score dominant peut rester refusé si
+l’ajustement absolu est mauvais ou l’ancien critère d’écart échoue.
+
+Acceptation : meilleur coût et meilleur ajustement des côtés désignent le même sommet, ancien
+écart minimal conservé (0,10 natif, minimum 0,05 haute résolution DJI), écart de score ≥15,
+erreur de côtés ≤0,18. Puis contrôle inchangé sur le lot : sept positions, cinq angles, dispersion
+maximale 2 mm / 5°. La DJI garde ses droites de côtés robustes ; la Logitech garde son triangle
+englobant. L’angle de mesure native utilise désormais le centre du triangle ajusté plutôt que
+celui du contour bruité ; la prise du SO-101 ne change pas.
+
+Diagnostics : candidats et choix par image dans measurement.json, photo triangle-pointes.png et
+scores/chemin dans les logs. Photo et JSON restent hors Git. Une erreur d’image diagnostique ne
+bloque pas la métrologie. Tests synthétiques sur 24 rotations, permutations des sommets et refus
+d’équivalence/dégénérescence. Rejeu de cinq poses réelles : angles DJI 112,109,−173,57 inchangés,
+natif −66 → −67. Seul l’apex de la pose à 112° a été confirmé par l’utilisateur ; pas de nouvelle
+validation matérielle ni certitude sur l’interprétation du repère outil de Pierre.

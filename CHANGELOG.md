@@ -6,6 +6,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Ajouté
+- Scores géométriques des trois pointes du triangle (côtés, symétrie, rayons au centre), diagnostics par image et photo numérotée avec flèche dans les lots de mesure Romo. Scores relatifs non probabilistes ; ambiguïté et stabilité du lot restent contrôlées. Rejeu de cinq poses, sans moteurs/TCP : quatre angles DJI inchangés, natif −66 → −67° par centrage ajusté. Essai réel restant à faire.
+
 ### Corrigé
 - Verdict de conformité fixé à la première détection, corrigeable manuellement tant que la pièce est suivie ; positions fraîches conservées, suivi terminé après succès ou trois observations absentes.
 - Envoi Romo rapide : lot Logitech complet prioritaire, sinon secours DJI ; en automatique, envoi immédiat du lot stable sans seconde acquisition, avec âge maximal 1 s et contrôles repos/zone/session/demande/unicité. Confirmation manuelle inchangée. Rejeu du blocage réel : [18,10,39], calcul 0,413 s hors acquisition, cycle réel restant à confirmer.

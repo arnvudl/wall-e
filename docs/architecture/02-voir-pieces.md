@@ -16,7 +16,7 @@ flowchart TD
   SPLIT --> JUGE["Couleur → forme attendue<br/>forme et surface (± 20 %)"]
   JUGE --> PAYS{"Caméra paysage :<br/>pièce bien là ?"}
   PAYS -- non --> ECART["Écartée<br/>(liste « Écartées »)"]
-  PAYS -- "oui, ou vert" --> LISTE["Premier verdict fixé<br/>positions actualisées"]
+  PAYS -- "oui, ou vert" --> LISTE["Premier verdict fixé<br/>positions actualisées<br/>mesure triangle : 3 scores"]
   LISTE --> PAGE["Page : vue annotée<br/>corriger le verdict mémorisé"]
   class SAT,PAYS guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
@@ -46,3 +46,13 @@ mais sa décision appliquée ne périme plus après 30 s. Le suivi est retiré a
 trois observations d’absence ; une nouvelle pièce reçoit alors son propre premier verdict.
 Une substitution physique au même endroit sans absence observable reste impossible à distinguer.
 Tests sans matériel ; suivi réel à confirmer. Source : `auto/controller.py`.
+
+### Scores des pointes du triangle (8 décembre)
+
+La métrologie Romo utilise `target/triangle_scores.py` pour noter les trois sommets : ajustement
+31/31/28 mm, égalité des côtés adjacents, base plus courte et distances au centre géométrique.
+Ces indices corrélés forment un score relatif normalisé sur 100, jamais une probabilité étalonnée.
+La pointe principale est plus loin du centre : 18,44 mm contre 16,76 mm pour les deux autres sommets.
+Les seuils existants d’écart entre ajustements restent requis ; les scores ajoutent un accord entre
+critères, une marge de 15 points et une limite d’erreur de modèle. Équilatéral ou désaccord : refus.
+La prise du bras garde son calcul précédent ; cette évolution concerne la mesure pour Pierre.
