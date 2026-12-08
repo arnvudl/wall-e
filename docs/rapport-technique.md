@@ -951,3 +951,23 @@ configuration locale absente et profil activé introuvable. Le lot triangle live
 bras ni TCP. Le cycle réel complet avec Pierre après ce changement reste à valider.
 
 Validation finale du 8 décembre : suite complète `.venv\Scripts\python.exe -m pytest -q`, **1 075 réussis, 9 ignorés**, code 0. Le fournisseur de production rejoué sur les dix événements réels du 7 décembre retrouve les dix poses sélectionnées du comparatif, sans TCP ni moteurs. Les sources live du nouveau profil ne sont pas une validation du cycle complet des deux bras.
+
+
+### Validation DJI intégrée au démarrage (8 décembre)
+
+Le recalage de démarrage (`modes/camera_check.py:run_align`) vérifie désormais la DJI après les
+vues dessus/paysage/PC, lorsque le même profil local que la production est activé. Le guide
+`auto/dji_alignment.py:run_guide(require_confirmation=True)` n’accepte Entrée que si l’alignement
+(dx/dy ≤2 px, rotation ≤0,4°, échelle ±1 %) et le contrôle métrique du lot sont valides. Une
+nouvelle vérification est faite à la pression d’Entrée. Annulation, fermeture, défaut de flux ou
+profil illisible renvoient un code non nul : le menu 1 ne photographie ni ne démarre alors la cellule.
+Le flux DJI est libéré avant la suite. Les trois références natives et le profil DJI sont séparés ;
+aucune référence n’est automatiquement remplacée par cette validation. Les contrôles moteurs
+restent dans Plus → 4 et aucune quatrième entrée n’est ajoutée au modèle entraîné.
+
+Tests TDD : validation explicite du profil activé, annulation/erreur, configuration absente ou
+désactivée, ordre des trois vues puis DJI, touches et simulation de la boucle GUI sur sept images
+avec contrôle de la fermeture du flux. L’essai réel de cette nouvelle étape avec Entrée par
+l’opérateur reste à faire ; pas de mouvement ni de GUI matériel lancé pendant les tests.
+
+Validation logicielle de cette étape : suite complète **1 082 tests réussis, 9 ignorés**, code 0. Le contrôle visuel par l’opérateur sur les quatre caméras réelles reste à confirmer ; les tests GUI emploient un flux simulé.

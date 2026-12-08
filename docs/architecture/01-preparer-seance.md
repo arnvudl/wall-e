@@ -1,8 +1,8 @@
 # 1 · Préparer la séance
 
 Le menu « 1 Lancer la cellule » fait trois choses dans l'ordre :
-1. recaler les caméras : chaque caméra est comparée en direct à son image de référence, puis on la déplace jusqu'à ce
-   que le contour coïncide ;
+1. recaler et valider les trois caméras du modèle, puis la DJI de mesure si son profil de production est activé :
+   chaque vue passe en direct avec sa référence. La DJI exige une validation Entrée après contrôle des guides et du repère ;
 2. photographier le tapis vide. Cette photo sert de fond à la détection et à la correction d'éclairage, d'où une
    photo neuve à chaque démarrage ;
 3. démarrer le mode automatique.
@@ -15,14 +15,14 @@ sont mesurés une fois et versionnés. On ne les refait pas à chaque séance.
 
 ```mermaid
 flowchart TD
-  MENU["Menu 1 · Lancer la cellule"] --> ALIGN["Recaler les 3 caméras<br/>sur calibration/cameras/"]
+  MENU["Menu 1 · Lancer la cellule"] --> ALIGN["Valider les 3 vues du modèle<br/>puis DJI si activée"]
   ALIGN --> VIDE["Photo du tapis vide<br/>robot_control_data/vide/"]
-  VIDE --> GARDE{"3 caméras, photo vide,<br/>carte graphique ?"}
+  VIDE --> GARDE{"3 vues + DJI activée validées,<br/>photo vide, carte graphique ?"}
   GARDE -- non --> REFUS["Refus de démarrer"]
   GARDE -- oui --> AUTO["so101 auto<br/>ou --compare-dji CONFIG<br/>sans lien Romo"]
   TEST["Plus → 4 · moteurs<br/>et garde-fou check"] -. "si doute" .-> MENU
   CALIB["Calibrations versionnées<br/>twin/ · link/romo_frame.json"] -.-> AUTO
-  DJI["DJI seule : align / measure CONFIG<br/>guides ou lot statique, sans moteurs/TCP"] -. "fermer le guide avant" .-> AUTO
+  DJI["DJI : 4e contrôle du menu 1<br/>Entrée valide, Q annule"] -. "fermer le guide avant" .-> AUTO
   class GARDE,REFUS guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
 ```
@@ -45,7 +45,7 @@ Le mode explicite `--compare-dji CONFIG` utilise une référence DJI séparée p
 
 `python scripts/dji_compare.py save-reference CONFIG` conserve une copie exacte de la photo vide
 associée à l’étalonnage DJI dans le sous-dossier `alignment/` du profil, avec hauteur (26 cm),
-résolution, recadrage portrait, dimensions du carré, source et empreinte de l’image. Ce chemin
+résolution, recadrage propre au profil, dimensions du carré, source et empreinte de l’image. Ce chemin
 ne remplace ni la photo vide ni la calibration. Une autre image ne peut pas écraser cette référence.
 
 Avant le mode automatique, carré vide et bras au repos : `python scripts/dji_compare.py align CONFIG`.
@@ -54,7 +54,7 @@ mélange et direct, Q ferme. Les appariements se font sur la zone du tapis et du
 le sol ou les câbles. Le vert exige un décalage d’au plus 2 px, une rotation d’au plus 0,4°, une
 échelle à 1 % près et la validation du repère fixe sur sept images. Ce guide n’ouvre ni moteurs
 ni TCP et ne change jamais l’étalonnage. Fermer le guide avant le comparatif pour libérer la DJI.
-Conserver le même mode webcam, portrait et champ/zoom ; recaler par l’image et le marqueur, pas
+Conserver le même mode webcam, le cadrage du profil et le champ/zoom ; recaler par l’image et le marqueur, pas
 seulement par la hauteur approximative du pied. Si le vert ne peut pas être retrouvé, une nouvelle
 préparation DJI séparée sera nécessaire. Code : `robot_control/auto/dji_alignment.py`.
 
@@ -62,3 +62,25 @@ La commande `python scripts/dji_compare.py measure CONFIG --shape triangle` acqu
 un lot DJI, bras maintenus immobiles/hors tension par l’opérateur : aucun port série ni TCP.
 Sept PNG originaux et un JSON (profil, empreinte, résolution, mesure/refus) restent hors Git.
 Les étapes exactes à 26 cm sont dans [le guide des outils](../guides/outils.md#dji-osmo-action-6-à-26-cm--essai-immobile-et-preuve-pia).
+
+
+### Quatrième caméra intégrée au lancement normal (8 décembre)
+
+Le menu `so101` → **1 Lancer la cellule** appelle `so101 cameras --align`. Après validation des
+vues dessus, paysage et PC, `modes/camera_check.py:align_production_dji` lit le même fichier local
+`robot_control_data/link/dji.json` que le fournisseur de production. Si la DJI est activée, elle
+s’ouvre seule, avec son profil et sa référence dédiée : repère et superposition doivent être conformes,
+puis l’opérateur presse **Entrée**. Espace ou O change l’affichage. Q/Échap, fermeture de fenêtre,
+caméra indisponible ou vue non validée renvoient un échec et le menu ne lance pas la cellule.
+Les sept images et le repère sont revérifiés au moment d’Entrée ; Entrée sur une vue non conforme
+ne valide rien. La capture est libérée avant la photo vide et le lancement automatique.
+
+Sans DJI activée sur ce PC, le contrôle garde ses trois vues et le dit explicitement. Les trois
+entrées SmolVLA, le fichier des indices caméra et les tests moteurs de Plus → 4 restent indépendants.
+La photo vide du menu concerne les trois vues du modèle : ce lancement ne remplace jamais la
+référence de calibration DJI. Le guide de diagnostic seul (`dji_compare.py align CONFIG`) garde
+son mode Q pour fermer ; c’est le contrôle de démarrage qui exige une validation.
+
+Validation logicielle : touches, ordre trois vues puis DJI, annulation/erreur bloquante, mode sans
+DJI, simulation d’Entrée sur sept images et libération du flux. La séquence complète avec fenêtres
+et gestes de l’opérateur est encore à confirmer en séance ; aucun bras déplacé par les tests.

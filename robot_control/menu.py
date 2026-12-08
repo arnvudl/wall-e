@@ -28,7 +28,7 @@ HELP_TEXT = """
 Tapez le numéro puis Entrée. Entrée vide ou q : retour.
 
 1 Lancer la cellule     Recale les caméras, photo de la cellule vide, puis démarre le mode automatique et sa page.
-2 Calibrer les caméras  Recaler sur la référence, photo de la cellule vide (tapis sans pièce), voir les 3 caméras.
+2 Calibrer les caméras  Vérifier les 3 vues du modèle et la DJI de mesure activée, puis photographier la cellule vide.
 3 Annoter               Photos guidées de l'étoile verte, scènes à plusieurs pièces, annotation.
 4 Plus                  Téléopération, installer ce PC, réglages avancés, tester le bras (moteurs et pince).
 
@@ -65,7 +65,7 @@ def _pick(input_fn, run_command, title: str, entries: list[tuple[str, list[str]]
 
 
 PREPARE_STEPS = [
-    ("Caméras", ["cameras", "--align"]),
+    ("Caméras : 3 vues du modèle + DJI de mesure si activée", ["cameras", "--align"]),
 ]
 # Motor and gripper tests, no longer run at every start (decided 23 Nov): menu Plus → 4.
 ARM_TEST_STEPS = [

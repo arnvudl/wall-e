@@ -75,3 +75,5 @@ La commande de mesure DJI seule, sans connecter les bras, et le profil exact son
 La référence vide et les guides de superposition permettent de retrouver son montage le lendemain.
 
 Le 8 décembre, une nouvelle référence DJI à 26 cm a été prise au cadrage paysage : 1920 × 1080 pixels utiles. Un triangle immobile est reconnu sur 7/7 images ; le cycle réel avec Pierre reste à tester après cette intégration.
+
+Le lancement normal par le menu vérifie maintenant les trois vues du modèle puis la DJI activée comme quatrième vue de contrôle. L’opérateur valide la DJI avec Entrée ; une annulation ou une erreur empêche le démarrage. Sa référence reste dédiée et elle ne devient pas une entrée supplémentaire de SmolVLA.

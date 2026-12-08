@@ -179,3 +179,6 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 - [x] 8 décembre : nouvelle référence DJI à 26 cm, paysage 1920 × 1080 utile, profil `176edf3b175247689a8d4ecba25fbb1b` et lot triangle live 7/7.
 - [x] Raccorder la sélection combinée aux propositions et confirmations fraîches Romo ; activer le profil local pour `so101 auto`.
 - [ ] Tester le cycle complet des deux bras avec le fournisseur combiné, en observant les logs de sources et l’envoi unique à Pierre.
+
+- [x] Intégrer la DJI activée comme quatrième vue à valider dans le contrôle du menu 1 ; annulation bloquante, capture libérée avant démarrage.
+- [ ] Confirmer en séance les quatre validations successives et le lancement après Entrée sur la DJI.

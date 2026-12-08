@@ -7,6 +7,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 ## 2026-12-08
 
 ### Ajouté
+- Quatrième caméra de contrôle au lancement du menu : DJI du profil de production après les trois vues du modèle, validation explicite par Entrée avec repère/guides conformes, Q/erreur/fermeture bloquant le lancement. Flux libéré avant la photo vide et le mode automatique ; références séparées et entrées SmolVLA inchangées.
+
+### Ajouté
 - Mode normal Romo : mesure DJI/Logitech sur profil local explicite, acquisitions indépendantes et nouveaux lots à la proposition puis confirmation ; sources et refus conservés sans changer les contrôles de zone ou le protocole.
 
 ### Hors dépôt
