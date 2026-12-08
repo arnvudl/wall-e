@@ -971,3 +971,19 @@ avec contrôle de la fermeture du flux. L’essai réel de cette nouvelle étape
 l’opérateur reste à faire ; pas de mouvement ni de GUI matériel lancé pendant les tests.
 
 Validation logicielle de cette étape : suite complète **1 082 tests réussis, 9 ignorés**, code 0. Le contrôle visuel par l’opérateur sur les quatre caméras réelles reste à confirmer ; les tests GUI emploient un flux simulé.
+
+
+### Paquet vidéo DJI invalide au démarrage (8 décembre)
+
+Le journal réel confirme les trois vues natives validées et l’ouverture de la quatrième DJI,
+puis `Invalid data found when processing input: avcodec_send_packet()`. Le lancement est
+correctement annulé, mais un paquet isolé pouvait donc interrompre tout le guide. PyAV installé
+15.1.0 expose `InputContainer.demux` et `Packet.decode` ainsi que `av.error.InvalidDataError`.
+Le lecteur partagé `hardware/dji.py:decoded_frames` décode désormais chaque paquet, ignore
+uniquement `InvalidDataError` et laisse remonter les autres erreurs. Trente paquets invalides
+sans image valide font échouer le flux. Le compteur est remis à zéro après une image valide.
+La capture de mesure garde en plus son délai externe de 15 s. Le guide efface tampon et
+statut vert dès qu’un paquet est rejeté : sept nouvelles images valides précèdent la validation.
+Tests : corruption isolée puis reprise, remise à zéro du budget, corruption persistante,
+erreur matérielle propagée et contrôles du guide. Aucun nouveau flux matériel ouvert ni
+mouvement commandé pendant cette correction ; reprise réelle à confirmer par l’opérateur.

@@ -182,3 +182,6 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 
 - [x] Intégrer la DJI activée comme quatrième vue à valider dans le contrôle du menu 1 ; annulation bloquante, capture libérée avant démarrage.
 - [ ] Confirmer en séance les quatre validations successives et le lancement après Entrée sur la DJI.
+
+- [x] Diagnostiquer le premier lancement 4 caméras : trois natives validées, DJI ouverte puis erreur de paquet vidéo ; récupération bornée ajoutée sans réutiliser les anciennes images du guide.
+- [ ] Confirmer que le contrôle DJI reprend après une erreur vidéo isolée, puis valider avec Entrée.

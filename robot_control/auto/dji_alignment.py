@@ -102,6 +102,7 @@ def guide_key_action(key,alignment,metric_guard,require_confirmation):
 def run_guide(config_file,require_confirmation=False):
     import av
     from robot_control.auto.dji_fixed_square import fixed_batch_camera
+    from robot_control.hardware.dji import decoded_frames
 
     config=json.loads(Path(config_file).read_text(encoding='utf-8'))
     if config.get('mode')!='fixed_square':
@@ -116,6 +117,13 @@ def run_guide(config_file,require_confirmation=False):
     modes=['contours','melange','direct'];mode=0
     alignment=None;valid=False;reason='Attente de sept images fraiches.'
     confirmed=False
+    def on_invalid(count):
+        nonlocal alignment,valid,reason
+        frames.clear()
+        alignment=None;valid=False
+        reason='Paquet video ignore : attente de sept nouvelles images valides.'
+        if count==1:
+            print('DJI : paquet video illisible ignore ; attente de nouvelles images valides avant validation.')
     print('CONTROLE DJI 4/4 : aucun moteur ni TCP.' if require_confirmation else
           'GUIDE DJI SEUL : aucun moteur ni TCP. Fermer ce guide avant de lancer la cellule.')
     print('Conserver le cadrage du profil et le meme champ/zoom. Espace/O : contours/melange/direct ; Q : quitter.')
@@ -124,7 +132,7 @@ def run_guide(config_file,require_confirmation=False):
     print('La reference et la calibration restent inchangees.')
     try:
         with av.open('video=OsmoAction6',format='dshow',options={'video_size':'1920x1080','framerate':'30'}) as capture:
-            for number,frame in enumerate(capture.decode(video=0)):
+            for number,frame in enumerate(decoded_frames(capture,on_invalid=on_invalid)):
                 raw=frame.to_ndarray(format='bgr24')
                 if [raw.shape[1],raw.shape[0]]!=config['transport_size']:
                     raise ValueError('Résolution DJI différente de la référence enregistrée.')

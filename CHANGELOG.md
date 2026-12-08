@@ -6,6 +6,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Corrigé
+- DJI : un paquet vidéo invalide isolé ne coupe plus le guide ni la capture ; décodage par paquet, tampon du guide remis à zéro, sept nouvelles images exigées. Corruption persistante et erreur matérielle restent refusées, délai de capture inchangé. Correction testée sur paquets simulés, reprise matérielle restant à confirmer.
+
 ### Ajouté
 - Quatrième caméra de contrôle au lancement du menu : DJI du profil de production après les trois vues du modèle, validation explicite par Entrée avec repère/guides conformes, Q/erreur/fermeture bloquant le lancement. Flux libéré avant la photo vide et le mode automatique ; références séparées et entrées SmolVLA inchangées.
 

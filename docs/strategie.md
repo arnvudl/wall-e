@@ -77,3 +77,7 @@ La référence vide et les guides de superposition permettent de retrouver son m
 Le 8 décembre, une nouvelle référence DJI à 26 cm a été prise au cadrage paysage : 1920 × 1080 pixels utiles. Un triangle immobile est reconnu sur 7/7 images ; le cycle réel avec Pierre reste à tester après cette intégration.
 
 Le lancement normal par le menu vérifie maintenant les trois vues du modèle puis la DJI activée comme quatrième vue de contrôle. L’opérateur valide la DJI avec Entrée ; une annulation ou une erreur empêche le démarrage. Sa référence reste dédiée et elle ne devient pas une entrée supplémentaire de SmolVLA.
+
+Une erreur de paquet vidéo DJI isolée est désormais récupérable : seules des images valides
+sont affichées ou mesurées. Le guide recommence son lot après cette erreur ; une panne
+persistante reste signalée et empêche la validation.

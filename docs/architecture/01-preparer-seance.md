@@ -22,7 +22,7 @@ flowchart TD
   GARDE -- oui --> AUTO["so101 auto<br/>ou --compare-dji CONFIG<br/>sans lien Romo"]
   TEST["Plus → 4 · moteurs<br/>et garde-fou check"] -. "si doute" .-> MENU
   CALIB["Calibrations versionnées<br/>twin/ · link/romo_frame.json"] -.-> AUTO
-  DJI["DJI : 4e contrôle du menu 1<br/>Entrée valide, Q annule"] -. "fermer le guide avant" .-> AUTO
+  DJI["DJI : 4e contrôle du menu 1<br/>paquets invalides filtrés<br/>Entrée valide, Q annule"] -. "fermer le guide avant" .-> AUTO
   class GARDE,REFUS guard
   classDef guard fill:#fde2e2,stroke:#c00,color:#600
 ```
@@ -84,3 +84,9 @@ son mode Q pour fermer ; c’est le contrôle de démarrage qui exige une valida
 Validation logicielle : touches, ordre trois vues puis DJI, annulation/erreur bloquante, mode sans
 DJI, simulation d’Entrée sur sept images et libération du flux. La séquence complète avec fenêtres
 et gestes de l’opérateur est encore à confirmer en séance ; aucun bras déplacé par les tests.
+
+Le lecteur DJI partage désormais `hardware/dji.py:decoded_frames` avec la mesure : un paquet
+vidéo invalide est ignoré, sans produire d’image. Le guide efface alors son tampon et sa validation
+antérieure ; sept nouvelles images valides sont requises avant Entrée. Trente paquets invalides
+consécutifs ou une erreur du périphérique restent bloquants. Cette récupération est testée avec
+paquets simulés ; la reprise du vrai flux après l’erreur observée reste à confirmer.

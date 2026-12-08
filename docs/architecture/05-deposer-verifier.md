@@ -19,7 +19,7 @@ flowchart TD
   PLAN --> TENUE["Pièce tenue (4) :<br/>modèle coupé"]
   TENUE --> JOUE["Trajet rejoué, retour au repos<br/>réussi : compteur +1"]
   JOUE -- "Romo : stabilisation,<br/>mesure et envoi auto (6)" --> ROMO["Tout le carré ; refus caméra :<br/>attendre 2 s puis remesurer"]
-  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe possible,<br/>deux lots frais + secours Logitech, sans TCP, pause" --> JOURNAL
+  JOUE -- "comparatif DJI : repos ≤5 s,<br/>repère fixe possible,<br/>deux lots frais, paquets filtrés,<br/>secours Logitech, sans TCP, pause" --> JOURNAL
   JOUE -- "démo : trajet exécuté" --> JOURNAL
   JOUE -- "hors Romo et hors démo" --> MESURE{"Image du dessus :<br/>1 pièce, bonne forme,<br/>conforme ou validée opérateur ?"}
   MESURE -- oui --> JOURNAL["deliveries.jsonl<br/>confirmation ou trajet démo"]
@@ -236,3 +236,8 @@ circulaires à **1–2°**. La case cercle est comptée dans `paired` mais n’a
 Ces écarts sont des accords entre capteurs ; ils ne sont pas des erreurs mesurées à une vérité terrain.
 
 Depuis le 8 décembre, la sélection validée en comparatif est aussi utilisée par la production explicitement activée sur ce PC ; voir [le dialogue Romo](06-echanger-romo.md#production-combinée-8-décembre). Le comparatif reste sans TCP. La nouvelle référence paysage est séparée des profils du 7 décembre.
+
+La capture DJI de mesure utilise aussi le décodage paquet par paquet (`hardware/dji.py`) :
+les données invalides isolées ne deviennent jamais des images de mesure. Une corruption
+persistante (30 paquets invalides sans image valide) reste un refus, et la limite de capture
+de 15 s reste inchangée. Aucun repli technique silencieux n’est ajouté.

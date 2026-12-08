@@ -58,13 +58,14 @@ def fit_dji_camera(observed, layout, size, height_m):
 def capture_worker(folder):
     """Read only the named USB camera, in a disposable process (driver stalls cannot block the controller)."""
     import av
+    from robot_control.hardware.dji import decoded_frames
 
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     saved = 0
     with av.open('video=OsmoAction6', format='dshow',
                  options={'video_size':'1920x1080', 'framerate':'30'}) as camera:
-        for i, frame in enumerate(camera.decode(video=0)):
+        for i, frame in enumerate(decoded_frames(camera)):
             if i < 15 or i % 6:
                 continue
             image = frame.to_ndarray(format='bgr24')

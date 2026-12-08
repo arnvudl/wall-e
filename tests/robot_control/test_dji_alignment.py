@@ -68,9 +68,10 @@ def test_startup_guide_enter_requires_valid_alignment():
     assert guide_key_action(ord('o'),aligned,True,True)=='affichage'
 
 
-@pytest.mark.parametrize('metric_valid,expected',[(True,0),(False,1)])
-def test_required_guide_confirms_or_cancels_and_releases_capture(tmp_path,monkeypatch,metric_valid,expected):
+@pytest.mark.parametrize('metric_valid,expected,corrupt',[(True,0,False),(False,1,False),(True,0,True)])
+def test_required_guide_confirms_or_cancels_and_releases_capture(tmp_path,monkeypatch,metric_valid,expected,corrupt):
     import sys
+    from av.error import InvalidDataError
     from types import SimpleNamespace
     from robot_control.auto import dji_alignment,dji_fixed_square
     frame=np.zeros((80,80,3),np.uint8)
@@ -82,13 +83,19 @@ def test_required_guide_confirms_or_cancels_and_releases_capture(tmp_path,monkey
     class Capture:
         def __enter__(self):return self
         def __exit__(self,*args):closed.append(True)
-        def decode(self,**kwargs):
-            for _ in range(8):yield SimpleNamespace(to_ndarray=lambda **k:frame)
+        def demux(self,**kwargs):
+            def invalid():raise InvalidDataError(1094995529,'invalid packet')
+            for i in range(14 if corrupt else 8):
+                if corrupt and i==6:yield SimpleNamespace(decode=invalid)
+                yield SimpleNamespace(decode=lambda:[SimpleNamespace(to_ndarray=lambda **k:frame)])
     monkeypatch.setitem(sys.modules,'av',SimpleNamespace(open=lambda *a,**k:Capture()))
     for name in ['namedWindow','resizeWindow','imshow','destroyWindow']:
         monkeypatch.setattr(cv2,name,lambda *a,**k:None)
-    keys=iter([255]*6+[13,ord('q')])
-    monkeypatch.setattr(cv2,'waitKey',lambda *a:next(keys))
+    keys=iter([255]*6+[13]+[255]*5+[13,ord('q')] if corrupt else [255]*6+[13,ord('q')])
+    seen=[]
+    def key(*args):
+        value=next(keys);seen.append(value);return value
+    monkeypatch.setattr(cv2,'waitKey',key)
     monkeypatch.setattr(cv2,'getWindowProperty',lambda *a:1)
     monkeypatch.setattr(dji_alignment,'estimate_guide_alignment',lambda *a:SimpleNamespace(dx=0,dy=0,angle=0,scale=1))
     def metric(*args):
@@ -96,3 +103,4 @@ def test_required_guide_confirms_or_cancels_and_releases_capture(tmp_path,monkey
     monkeypatch.setattr(dji_fixed_square,'fixed_batch_camera',metric)
     assert dji_alignment.run_guide(profile,require_confirmation=True)==expected
     assert closed==[True]
+    if corrupt:assert len(seen)==13  # The first Enter after corruption must not use the six old frames.
