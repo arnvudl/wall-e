@@ -77,7 +77,7 @@ def test_link_confirms_with_a_second_combined_batch_before_queueing_pose(tmp_pat
     assert sent==[]
     bridge.frame_count=20
     assert link.confirm_offer()==(True,'')
-    assert calls==[10,20] and sent==['posee 20 30 40']
+    assert calls==[10,20] and sent==['posee 24 33 -50']  # measured (20,30,40) in Pierre's zero (ADR-005)
 
 
 def test_missing_profile_keeps_explicit_native_mode_and_bad_enabled_profile_refuses(tmp_path,monkeypatch):

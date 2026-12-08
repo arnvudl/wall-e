@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from robot_control.link import tcp
+from robot_control.link import romo_zero, tcp
 from robot_control.link.panel import (
     OFFER_LIFE_S,
     Offer,
@@ -347,7 +347,14 @@ class RomoLink:
             self.used.add(offer.offer_id)
             self.offer, self.problem = None, None
         word = "posee" if offer.phase is Phase.DEPOSE else "corrigee"
-        return self._send(" ".join([word, *map(str, offer.pose)]), offer.phase)
+        config, problem = romo_zero.settings()
+        if problem:
+            self.log(f"Romo : {problem}")
+        sent = romo_zero.to_pierre(offer.shape, offer.pose, config)
+        self.log(f"Romo repère de Pierre (ADR-005) : {offer.shape} mesuré X={offer.pose[0]} Y={offer.pose[1]} "
+                 f"angle={offer.pose[2]}° -> envoyé X={sent[0]} Y={sent[1]} angle={sent[2]}° "
+                 f"(décalage {config['angle_offset_deg'].get(offer.shape, 0)}°, mode {config['angle_mode']}).")
+        return self._send(" ".join([word, *map(str, sent)]), offer.phase)
 
     def confirm_offer(self) -> tuple[bool, str]:
         """Consume an immediate stable automatic batch, or remeasure for manual confirmation."""

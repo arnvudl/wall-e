@@ -29,7 +29,7 @@ if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
 from robot_control.auto.session import Bridge
-from robot_control.link import camera_pose, romo_fake
+from robot_control.link import camera_pose, romo_fake, romo_zero
 from robot_control.link.protocol import SHAPES
 from robot_control.link.service import RomoLink, camera_measure
 from robot_control.target import live_scene
@@ -257,13 +257,17 @@ def simulate(puzzles: int = 1, seed: int = 1, log: Callable[[str], None] = print
 
 def _judge(piece: str, placed: Placed | None, messages: list[str], confirmed: bool, why: str) -> Check:
     assert placed is not None
-    want = expected_angle(placed)
+    measured = expected_angle(placed)
+    # ADR-005: Pierre receives the pose converted to his zero (triangle: θ - 90°, centre 4.6 mm toward the tip).
+    truth = romo_zero.to_pierre(piece, (round(placed.centre_mm[0]), round(placed.centre_mm[1]), measured))
+    want = truth[2]
+    centre = np.asarray(placed.centre_mm, float) + np.subtract(truth[:2], (round(placed.centre_mm[0]), round(placed.centre_mm[1])))
     sent = [m for m in messages if m.startswith("FORME_PRESENTE,")]
     if not confirmed or not sent:
         return Check(piece, placed, None, want, False, f"rien envoyé : {why}")
     _, name, x, y, angle = sent[0].split(",")
     pose = (int(x), int(y), int(angle))
-    off_mm = float(np.hypot(pose[0] - placed.centre_mm[0], pose[1] - placed.centre_mm[1]))
+    off_mm = float(np.hypot(pose[0] - centre[0], pose[1] - centre[1]))
     off_deg = angle_gap(pose[2], want, PERIOD.get(SHAPES[piece], 360)) if SHAPES[piece] != "circle" else 0.0
     ok = name == piece and off_mm <= TOLERANCE_MM and (SHAPES[piece] == "circle" or off_deg <= TOLERANCE_DEG)
     return Check(piece, placed, pose, want, ok, f"écart {off_mm:.1f} mm, {off_deg:.0f}°")

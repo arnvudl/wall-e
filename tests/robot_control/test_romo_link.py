@@ -245,7 +245,7 @@ def test_automatic_link_start_request_zone_and_camera_handover(link, parallel):
         romo.silent()
         auto._rest_since -= 2
         assert auto.select([piece]) == (False, None)
-        assert romo.read() == 'FORME_PRESENTE,TRIANGLE,30,40,90'
+        assert romo.read() == 'FORME_PRESENTE,TRIANGLE,30,45,0'   # measured (30,40,90) in Pierre's zero (ADR-005)
         assert link.bridge.motion_locked.is_set()
         romo.send('RESERVE_ZONE')
         assert romo.read() == 'ZONE_OK'
@@ -258,7 +258,7 @@ def test_automatic_link_start_request_zone_and_camera_handover(link, parallel):
         auto._next_measure = 0
         auto._rest_since -= 2
         assert auto.select([piece]) == (False, None)
-        assert romo.read() == 'FORME_PRESENTE,TRIANGLE,32,41,90'
+        assert romo.read() == 'FORME_PRESENTE,TRIANGLE,32,46,0'   # (32,41,90) in Pierre's zero
         romo.send('RESERVE_ZONE')
         assert romo.read() == 'ZONE_OK'
         romo.send('ZONE_LIBRE')

@@ -1,6 +1,6 @@
 # ADR-005 : angle et centre envoyés à Romo dans le zéro de Pierre
 
-- Statut : **proposé, version finale**. Validé par Arnaud le 08/12/2026 ; en attente du feu vert de Tim avant de coder.
+- Statut : **accepté** (Arnaud et Tim, 08/12/2026). Codé pour l'examen : points 1 et 2, et le choix du point 5 dans `calibration/link/romo_frame.json` (clé `pierre`, pas encore dans l'interface), dans `robot_control/link/romo_zero.py`. Points 3 et 4 (pointe la plus probable, jeu annoté) : après l'examen ; d'ici là, la pointe reste choisie par le code actuel de Tim.
 - Date : 08/12/2026.
 - Périmètre : `robot_control/link/camera_pose.py`, `robot_control/target/triangle_scores.py`, `robot_control/link/protocol.py`, `calibration/link/romo_frame.json`, l'interface (réglages), le journal des envois, un jeu d'images annotées (nouveau, voir point 4).
 - Sources : photo du puzzle de Pierre (son zéro = « 0,0,0 »), photo annotée de ses axes par Arnaud, lecture du code actuel, journal et images de l'essai du 08/12, vérification de Tim (DJI 03.png recoupée avec l'image 004340).
