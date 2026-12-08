@@ -139,7 +139,7 @@ def piece_pts(shape):
 # printed-plastic colours (unsaturated): green star, yellow hexagon, red triangle, orange circle
 PLASTIC = {'star': (0.10, 0.42, 0.27), 'hexagon': (0.80, 0.66, 0.14), 'triangle': (0.58, 0.11, 0.10), 'circle': (0.82, 0.36, 0.08)}
 hpiece = spec['piece_height']
-layout = [('star', 0.095, -0.118, 0.4), ('triangle', 0.140, -0.180, 1.9), ('circle', 0.072, -0.188, 0.0), ('hexagon', 0.150, -0.112, 0.2)]
+layout = [('star', 0.1372, -0.1466, 0.4), ('triangle', 0.065, -0.215, 1.9), ('circle', 0.065, -0.115, 0.0), ('hexagon', 0.160, -0.115, 0.2)]   # the star: event of tick 2887 of the recording of 2026-12-08 (centre_mm 137.2, -146.6)
 for shape, x, y, yaw in layout:
     prism(shape, piece_pts(shape), hpiece, mat(shape, PLASTIC[shape], rough=0.5, bump=0.25, bump_scale=1200, layers=0.5), (x, y), yaw)
 CHOSEN = layout[0]            # the star: marked by light (a salmon contour and a small glow), not by colour
@@ -170,7 +170,7 @@ def world(o):
 # --- the real SO-101 -----------------------------------------------------------------------------------------------------------
 so_root, so = import_glb('so101.glb')
 so_root.location = (base['x_m'], base['y_m'], base['z_m']); so_root.rotation_euler = (0, 0, math.radians(base['yaw_deg']))
-POSE = {'shoulder_pan': 0.8655, 'shoulder_lift': -0.0927, 'elbow_flex': 0.5567, 'wrist_flex': 0.8364, 'wrist_roll': 0.0}
+POSE = {'shoulder_pan': 0.6889, 'shoulder_lift': 0.0683, 'elbow_flex': 0.6306, 'wrist_flex': 0.8608, 'wrist_roll': 2.0831}      # the real grasp of the green star (tick 3089 of the recording of 2026-12-08)
 if ENV('POSE'): POSE.update(json.loads(ENV('POSE')))
 J = {o.name[4:]: o for o in so if o.name.startswith('rot_')}
 for j, a in POSE.items(): rotq(J[j], (0, 0, 1), a)
@@ -195,12 +195,16 @@ GP_T = json.loads(ENV('GP_T', '[0.0, 0.0, 0.0]'))              # extra tuning, f
 # then put the fixed tip (centre of EmboutFixe) on the tool point of the stock gripper (ESTIMATED mounting)
 E_F = Vector((0.1796, 0.0, 0.0040)); T_TOOL = Vector((-0.0079, 0.0, -0.088)) + Vector(GP_T)
 Cm = Matrix.Rotation(math.pi / 2, 4, 'X')
-Mf = Matrix.Translation(T_TOOL) @ Matrix.Rotation(math.radians(float(ENV('GP_ALPHA', '36.5'))), 4, 'Y') @ Matrix.Translation(-E_F)
+MOUNT_FIT = Vector((-0.0081, -0.0170, 0.0130))             # shift on the tool frame, FITTED on the six grasps of the recording of 2026-12-08 (same numbers as src/site/hero3d.js)
+Mf = Matrix.Translation(MOUNT_FIT) @ Matrix.Translation(T_TOOL) @ Matrix.Rotation(math.radians(float(ENV('GP_ALPHA', '36.5'))), 4, 'Y') @ Matrix.Translation(-E_F)
+JAW_PIVOT = Vector((0.158, 0.0, 0.078)); JAW_CAD = 0.11; JAW = float(ENV('JAW', '0.15'))   # hub of the moving jaw (CAD frame), jaw angle of the CAD file, jaw angle of the picture (holding the star)
+Rjaw = Matrix.Translation(JAW_PIVOT) @ Matrix.Rotation(-(JAW - JAW_CAD), 4, 'Y') @ Matrix.Translation(-JAW_PIVOT)
+steel = mat('inox', (0.78, 0.79, 0.81), rough=0.28, metal=1.0)
 for o in gp:
     if o.type == 'MESH':
         o.parent = link; o.matrix_parent_inverse = Matrix.Identity(4)
-        o.matrix_basis = Cm @ Mf @ Cm.inverted()
-        for s in o.material_slots: s.material = black
+        o.matrix_basis = Cm @ (Mf @ Rjaw if 'mobile' in o.name else Mf) @ Cm.inverted()
+        for s in o.material_slots: s.material = steel if o.name.startswith('vis') else black
 
 def wire(name, pts, radius, material):
     cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = radius; cu.bevel_resolution = 3
@@ -224,10 +228,10 @@ def build_wires():                                     # (re)built for the curre
 build_wires()
 
 # --- Romo (estimated position and pose), on his aluminium cart ------------------------------------------------------------------------
-ROMO_AT = json.loads(ENV('ROMO_AT', '[1.08, -0.12]'))            # ESTIMATED from the 3 photos of 07/12 (+/- 0.15 m): to be replaced by a measure
+ROMO_AT = json.loads(ENV('ROMO_AT', '[0.7613, -0.0589]'))        # 50 cm from the base of the SO-101 (arm_base.json), centre to centre, in the direction it had (estimated from photos); the direction stays to be measured
 ROMO_YAW = float(ENV('ROMO_YAW', '180'))
 rm_root, rm = import_glb('romo.glb')
-rm_root.location = (ROMO_AT[0], ROMO_AT[1], -0.03); rm_root.rotation_euler = (0, 0, math.radians(ROMO_YAW))
+rm_root.location = (ROMO_AT[0], ROMO_AT[1], 0.012); rm_root.rotation_euler = (0, 0, math.radians(ROMO_YAW))
 RJ = {o.name: o for o in rm if o.name.startswith('rot_joint_')}
 ROMO_POSE = json.loads(ENV('ROMO_POSE', '{"joint_1":0.0,"joint_2":0.9,"joint_3":1.0,"joint_4":0.0,"joint_5":0.3,"joint_6":0.0}'))
 axes = {'joint_1': (0, 0, 1), 'joint_2': (0, 1, 0), 'joint_3': (0, 1, 0), 'joint_4': (0, 0, 1), 'joint_5': (0, 1, 0), 'joint_6': (0, 0, 1)}
@@ -253,15 +257,10 @@ rside = Vector((0, 0, 0))
 dirv = (rpts[2] - rpts[0]); rside = Vector((dirv.y, -dirv.x, 0)).normalized() * 0.055
 sp = [rpts[0] + Vector((0, 0, -0.1)) + rside, rpts[0] + Vector((0, 0, 0.12)) + rside, rpts[1] + rside * 1.3, rpts[2] + rside * 1.2, rpts[3] + rside * 0.8]
 wire('gaine', sp, 0.011, sheath)
-# aluminium cart: yellow top plate on a profile frame
-alu = mat('alu', (0.70, 0.71, 0.73), rough=0.35, metal=0.9)
+# Romo stands 50 cm from the base of the SO-101 (said by Arnaud on 2026-12-08), so he is on the table: a flat yellow base plate under him (its size is ESTIMATED), no cart
 plate = mat('plateau-jaune', (0.90, 0.80, 0.08), rough=0.5, bump=0.1, bump_scale=800)
 cx, cy = ROMO_AT
-box('chariot-plateau', (cx - 0.30, cx + 0.34), (cy - 0.34, cy + 0.30), -0.045, -0.03, plate, bevel=0.002)
-for dx in (-0.28, 0.32):
-    for dy in (-0.32, 0.28):
-        box('chariot-pied', (cx + dx, cx + dx + 0.04), (cy + dy, cy + dy + 0.04), -0.6, -0.045, alu)
-box('chariot-traverse', (cx - 0.30, cx + 0.34), (cy - 0.32, cy - 0.28), -0.14, -0.10, alu)
+box('socle-romo', (cx - 0.17, cx + 0.17), (cy - 0.17, cy + 0.17), -0.002, 0.012, plate, bevel=0.002)
 
 # --- light, world, camera ------------------------------------------------------------------------------------------------------
 wd = bpy.data.worlds.new('w'); scn.world = wd; wd.use_nodes = True
@@ -281,7 +280,7 @@ def area(name, loc, target, size, energy, color):
 spot('cle', (0.05, 0.40, 1.15), (0.28, -0.15, 0.0), 330, (1, 0.97, 0.93), 0.80)        # key light: the table fades out around it
 area('rim-saumon', (0.20, 0.70, 0.45), (0.30, -0.1, 0.1), 0.6, 45, SALMON)
 area('fill', (0.0, -0.9, 0.5), (0.3, -0.12, 0.05), 1.2, 30, (0.8, 0.86, 1.0))
-spot('romo', (1.1, -0.9, 0.8), (1.0, -0.1, 0.2), 115, (1, 1, 1), 0.7)        # neutral light for Romo
+spot('romo', (ROMO_AT[0] + 0.02, ROMO_AT[1] - 0.78, 0.8), (ROMO_AT[0] - 0.08, ROMO_AT[1] + 0.02, 0.2), 115, (1, 1, 1), 0.7)        # neutral light for Romo
 
 cam_d = bpy.data.cameras.new('cam'); cam_d.lens = float(ENV('LENS', '26')); cam_d.sensor_width = 36
 cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = float(ENV('FSTOP', '2.2'))

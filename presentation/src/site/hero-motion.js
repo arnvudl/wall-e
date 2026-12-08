@@ -1,7 +1,8 @@
 // Motion of the SO-101 hero (Gate 3). Pure maths: no Three.js, no clock, no randomness, so it can be tested.
 // Frame: URDF of the arm (metres, x forward, y left, z up, origin = base link). "h" is a height above the table.
-// PROVISIONAL: the grasp angles are computed (inverse kinematics on waypoints), not recorded. They are replaced by the real trial.
+// The grasp replays the real angles of the recording of 2026-12-08 (gesture-real.json). The cursor follow is still computed (inverse kinematics).
 import { LIMITS, solveReal } from '../scene/so101-real.js';
+import GESTURE from './gesture-real.json';
 
 export const DIM = 0.8;
 export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -29,7 +30,8 @@ export function stageAt(p) {
 
 const JOINTS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll'];
 /** Pose of the opening: the arm raised in a curve, looking at the visitor. */
-export const HERO_POSE = Object.freeze({ shoulder_pan: 0, shoulder_lift: -0.75, elbow_flex: 0.95, wrist_flex: 0.55, wrist_roll: 0 });
+export const JAW_REST = 0.6;                                                  // opening of the jaw while the cursor steers (radians, a little open)
+export const HERO_POSE =Object.freeze({ shoulder_pan: 0, shoulder_lift: -0.75, elbow_flex: 0.95, wrist_flex: 0.55, wrist_roll: 0 });
 /** Pose of the close-up: the tool points sideways, in the plane facing the camera, so the head can be taken apart. */
 export const HEAD_POSE = Object.freeze({ shoulder_pan: 0.0, shoulder_lift: -0.1, elbow_flex: 0.75, wrist_flex: -0.75, wrist_roll: 0 });
 
@@ -39,8 +41,9 @@ export const twinToArm = ([x, y]) => {
   const [dx, dy] = [x - TWIN_BASE.x, y - TWIN_BASE.y]; const [c, s] = [Math.cos(-TWIN_BASE.yaw), Math.sin(-TWIN_BASE.yaw)];
   return [c * dx - s * dy, s * dx + c * dy];
 };
-// Centres of the two squares taped on the real mat (calibration/twin/scene.json, zones.pick and zones.exchange), in the arm frame (metres).
-export const ZONES = Object.freeze({ star: twinToArm([0.1125, -0.1635]), exchange: twinToArm([0.4875, -0.1385]) });
+// The star as the recording of 2026-12-08 notes it (event of tick 2887: centre_mm [137.2, -146.6] from ArUco 0) and the centre of the exchange square taped on the real mat
+// (calibration/twin/scene.json, zones.exchange), in the arm frame (metres).
+export const ZONES = Object.freeze({ star: twinToArm([0.1372, -0.1466]), exchange: twinToArm([0.4875, -0.1385]) });
 export const STAR_H = 0.0134;                                                       // height of a printed piece (scene.json)
 
 const limit = (name, v) => clamp(v, LIMITS[name][0] + 0.05, LIMITS[name][1] - 0.05);
@@ -58,30 +61,23 @@ export function mousePose(mx, my, floorZ = 0) {
   return clampPose(r.q);
 }
 
-/** Waypoints of the grasp: the tool tip goes over the star, down, up with it, over the exchange zone, down. u from 0 to 1. */
-export function buildGesture(floorZ = 0) {
-  const at = ([x, y], h) => solveReal([x, y, floorZ + h]);
-  const pt = (zone, h, u, grip, carry) => { const r = at(zone, h); return { u, q: clampPose(r.q), error: r.error, grip, carry }; };
-  const [s, e] = [ZONES.star, ZONES.exchange];
-  return Object.freeze([
-    { u: 0, q: HERO_POSE, error: 0, grip: 0.8, carry: false },
-    pt(s, 0.1, 0.17, 1, false),
-    pt(s, STAR_H * 1.1, 0.32, 1, false),
-    pt(s, STAR_H * 1.1, 0.39, 0, true),                 // the jaw closes: the star leaves with the tool
-    pt(s, 0.1, 0.49, 0, true),
-    pt(e, 0.1, 0.865, 0, true),
-    pt(e, STAR_H * 1.1, 0.95, 0, true),
-    pt(e, STAR_H * 1.1, 1, 1, false),                   // released in the exchange zone
-  ]);
+/**
+ * The gesture: the REAL angles of the SO-101 recorded on 2026-12-08 (second try on the green star), see tools/make-gesture.mjs. The star is taken where the
+ * recording says it was (ZONES.star), carried, and put down in the exchange zone. u from 0 to 1, in equal steps of arm movement (the scroll is the clock).
+ * floorZ is kept for the callers: real angles do not depend on it.
+ */
+export function buildGesture() {
+  return GESTURE;
 }
+export const JAW_RANGE = Object.freeze([-0.174533, 1.74533]);                          // URDF limits of the jaw joint
 
-/** Joint angles (and gripper opening, 0 closed to 1 open) at the moment u of the gesture. */
-export function gesturePose(waypoints, u) {
-  const t = clamp(u, 0, 1);
-  let i = 0; while (i < waypoints.length - 2 && t > waypoints[i + 1].u) i += 1;
-  const [a, b] = [waypoints[i], waypoints[i + 1]];
-  const k = smooth(0, 1, (t - a.u) / (b.u - a.u));
-  return { q: mixPose(a.q, b.q, k), grip: lerp(a.grip, b.grip, k), carry: t >= waypoints[3].u && t < waypoints[7].u };
+/** Joint angles, jaw angle (radians) and the star's state at the moment u of the gesture: linear between the frames (they are dense). */
+export function gesturePose(g, u) {
+  const t = clamp(u, 0, 1) * (g.frames.length - 1); const i = Math.min(g.frames.length - 2, Math.floor(t)); const k = t - i;
+  const [a, b] = [g.frames[i], g.frames[i + 1]];
+  const v = a.map((x, j) => lerp(x, b[j], k));
+  const q = Object.fromEntries(JOINTS.map((n, j) => [n, v[j]]));
+  return { q, jaw: v[5], grip: clamp((v[5] - JAW_RANGE[0]) / 0.9, 0, 1), carry: t / (g.frames.length - 1) >= g.grasp && t / (g.frames.length - 1) < g.release, held: u >= g.grasp, released: u >= g.release };
 }
 
 /**
@@ -94,14 +90,17 @@ export function stateAt(p, mouse, waypoints, floorZ = 0) {
   const gestureU = clamp((p - GRASP[0]) / (GRASP[1] - GRASP[0]), 0, 1);
   const g0 = g(gestureU);
   // the cursor lets go little by little as the visitor scrolls, and the arm takes its place in the gesture
-  const own = smooth(0.3, GRASP[0], p);
+  const own = smooth(0.22, GRASP[0], p);
   let q = mixPose(m, g0.q, own);
-  if (p > PHASES.gesture[1]) q = mixPose(g(1).q, HEAD_POSE, smooth(PHASES.fade[0], PHASES.fade[1], p));
+  let jaw = lerp(JAW_REST, g0.jaw, own);
+  if (p > 0.73) { q = mixPose(g(1).q, HEAD_POSE, smooth(0.73, 0.87, p)); jaw = g(1).jaw; }
   return {
     q,
+    jaw,
     grip: g0.grip,
     carry: g0.carry && p <= PHASES.gesture[1],
-    placed: gestureU >= 1,
+    held: g0.held,
+    placed: g0.released,
     arm: 1 - smooth(PHASES.fade[0] + 0.02, PHASES.fade[1], p),           // visibility of the arm and the table (the head stays)
     explode: smooth(0.87, 0.97, p),
     dim: 1 - DIM * smooth(0.8, 0.88, p) + DIM * smooth(0.93, 0.97, p),   // 1 lit, 1 - DIM in the half dark while the head is looked at, lit again for the labels

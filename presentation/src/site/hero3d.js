@@ -10,7 +10,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { forward } from '../scene/so101-real.js';
-import { buildGesture, stateAt, cameraAt, clamp, smooth, lerp, ZONES, STAR_H, HEAD_POSE, TWIN_BASE, twinToArm } from './hero-motion.js';
+import { buildGesture, gesturePose, stateAt, cameraAt, clamp, smooth, lerp, ZONES, STAR_H, HEAD_POSE, TWIN_BASE, twinToArm } from './hero-motion.js';
 import cell from './cell-twin.json';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -20,6 +20,11 @@ const HEAD_MESHES = ['wrist_link_v0', 'wrist_link_v1', 'gripper_link_v0'];
 const STOCK_JAW = 'gripper_link_v1';                          // the stock fixed jaw (wrist_roll_follower): the V gripper of the team replaces it, both would overlap
 // V gripper mounting, ESTIMATED on photos (same numbers as tools/render-cell.py): tip of the fixed jaw on the tool point, jaw slanted by 36.5 degrees.
 const E_F = new THREE.Vector3(0.1796, 0, 0.004); const T_TOOL = new THREE.Vector3(-0.0079, 0, -0.088); const ALPHA = THREE.MathUtils.degToRad(36.5);
+// the hub of the moving jaw in the CAD frame (x, z measured on the four screw holes of the support, y free) and the jaw angle the CAD file is drawn at (radians, stock gripper joint)
+// shift of the gripper on the stock tool frame (metres, in that frame), FITTED on the six grasps of the recording of 2026-12-08: it brings the middle of the two plates onto the
+// piece each time (mean of six; spread 20 mm along x, 8 mm along y and z, so the fit is good to about a centimetre). Close to tool_offset_m of calibration/twin/arm_base.json.
+const MOUNT_FIT = new THREE.Vector3(-0.0081, -0.0170, 0.0130);
+const JAW_PIVOT = new THREE.Vector3(0.158, 0, 0.078); const JAW_CAD = 0.11;
 // the labels of the taken-apart head: node, text, offset along the tool axis (a) and across the arm plane (s), in metres
 const EXPLODE = [
   { id: 'wrist_link_v0', text: 'Moteur du poignet', a: -0.075, s: 0.085 },
@@ -70,10 +75,11 @@ export async function mountHero(section, { reduced = false } = {}) {
   // --- materials: the arm and the head have their own, so the arm can fade while the head stays
   const std = (color, rough, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: 0, ...extra });
   const M = {
-    whiteArm: std(WHITE, 0.6), darkArm: std(DARK, 0.5), whiteHead: std(WHITE, 0.6), darkHead: std(DARK, 0.5), black: std(BLACK, 0.45, { clearcoat: 0.2, clearcoatRoughness: 0.5 }),
+    whiteArm: std(WHITE, 0.6), darkArm: std(DARK, 0.5), whiteHead: std(WHITE, 0.6), darkHead: std(DARK, 0.5), black: std(BLACK, 0.45, { clearcoat: 0.2, clearcoatRoughness: 0.5 }), print: std(BLACK, 0.5, { flatShading: true }),   // print: the 3D-printed gripper, flat faces
     wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff }),
     table: std(0x47433c, 0.9), leg: std(0x0c1630, 0.8), matEdge: std(0x0e2e26, 0.8), card: std(0xb9ada0, 0.92), cardIn: std(0x6f665d, 0.95),
-    metal: new THREE.MeshStandardMaterial({ color: 0x7b8087, roughness: 0.32, metalness: 0.9 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x7b8087, roughness: 0.32, metalness: 0.9 }), inox: std(0xc9ccd1, 0.28, { metalness: 1 }),
+    clamp: std(0x0f0f12, 0.5, { clearcoat: 0.15 }), redPad: std(0x8f1d18, 0.5),
     marks: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff, alphaTest: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     star: std(GREEN, 0.5), circle: std(0xff8c14, 0.5), hexagon: std(0xffe23c, 0.5), triangle: std(0xd7232d, 0.5), ring: new THREE.MeshBasicMaterial({ color: SALMON, transparent: true }),
     shadow: new THREE.ShadowMaterial({ opacity: 0.5 }),
@@ -83,8 +89,8 @@ export async function mountHero(section, { reduced = false } = {}) {
   const FX = { scan: glow(0xfff0e6), boxCold: glow(0xbfc7cf), boxStar: glow(0xbfc7cf),
     measure: glow(0x74e3ac), exchange: glow(SALMON) };
   const COLD = new THREE.Color(0xbfc7cf); const HOT = new THREE.Color(SALMON);
-  const headMats = [[M.whiteHead, M.whiteHead.color.clone()], [M.darkHead, M.darkHead.color.clone()], [M.black, M.black.color.clone()]];   // dimmed in the half dark
-  const fading = [M.metal, M.whiteArm, M.darkArm, M.wire, M.matt, M.marks, M.star, M.circle, M.hexagon, M.triangle, M.ring, M.shadow, M.table, M.leg, M.matEdge, M.card, M.cardIn];
+  const headMats = [[M.whiteHead, M.whiteHead.color.clone()], [M.darkHead, M.darkHead.color.clone()], [M.black, M.black.color.clone()], [M.print, M.print.color.clone()], [M.inox, M.inox.color.clone()]];   // dimmed in the half dark
+  const fading = [M.metal, M.clamp, M.redPad, M.whiteArm, M.darkArm, M.wire, M.matt, M.marks, M.star, M.circle, M.hexagon, M.triangle, M.ring, M.shadow, M.table, M.leg, M.matEdge, M.card, M.cardIn];
   const baseOpacity = new Map([[M.shadow, 0.5]]);
 
   // --- the arm
@@ -112,11 +118,15 @@ export async function mountHero(section, { reduced = false } = {}) {
   const setPose = (q) => { for (const [n, v] of Object.entries(q)) rot[n].rotation.z = v; };
   const link = node('link_gripper_link');
   const grip = new THREE.Group(); grip.matrixAutoUpdate = false;
-  grip.matrix.copy(new THREE.Matrix4().makeTranslation(T_TOOL.x, T_TOOL.y, T_TOOL.z).multiply(new THREE.Matrix4().makeRotationY(ALPHA)).multiply(new THREE.Matrix4().makeTranslation(-E_F.x, -E_F.y, -E_F.z)));
+  grip.matrix.copy(new THREE.Matrix4().makeTranslation(MOUNT_FIT.x, MOUNT_FIT.y, MOUNT_FIT.z).multiply(new THREE.Matrix4().makeTranslation(T_TOOL.x, T_TOOL.y, T_TOOL.z)).multiply(new THREE.Matrix4().makeRotationY(ALPHA)).multiply(new THREE.Matrix4().makeTranslation(-E_F.x, -E_F.y, -E_F.z)));
   link.add(grip);
-  for (const id of ['support_fixe', 'embout_fixe', 'support_mobile', 'embout_mobile']) {
-    const m = gripGltf.scene.getObjectByName(id).clone(); m.traverse((o) => { if (o.isMesh) { o.material = M.black; o.castShadow = true; o.geometry.computeVertexNormals(); } });
-    grip.add(m); headParts.set(id, m);
+  // the moving jaw turns about the hub of its servo (its position in the CAD frame, from the holes of the support) by the angle the recording gives; the fixed jaw stays
+  const jawG = new THREE.Group(); jawG.position.copy(JAW_PIVOT); grip.add(jawG);
+  for (const [id, screws] of [['support_fixe', null], ['embout_fixe', 'vis_embout_fixe'], ['support_mobile', 'vis_support_mobile'], ['embout_mobile', 'vis_embout_mobile']]) {
+    const m = gripGltf.scene.getObjectByName(id).clone(); m.traverse((o) => { if (o.isMesh) { o.material = M.print; o.castShadow = true; } });
+    if (screws) { const s = gripGltf.scene.getObjectByName(screws).clone(); s.traverse((o) => { if (o.isMesh) { o.material = M.inox; o.castShadow = true; } }); m.add(s); }
+    if (/mobile/.test(id)) { m.position.sub(JAW_PIVOT); jawG.add(m); } else grip.add(m);
+    headParts.set(id, m);
   }
   // the lowest point of the base at zero pose is the table
   setPose({ shoulder_pan: 0, shoulder_lift: 0, elbow_flex: 0, wrist_flex: 0, wrist_roll: 0 }); world.updateMatrixWorld(true);
@@ -190,13 +200,14 @@ export async function mountHero(section, { reduced = false } = {}) {
   const measureG = new THREE.Group(); measureG.position.copy(starAt(ZONES.exchange)).setY(MAT_TOP + 0.012); fx.add(measureG);               // a gauge across the star: its width is measured
   { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.0318, 0.0014, 0.0032), FX.measure); measureG.add(bar);
     for (const sx of [-1, 1]) { const tick = new THREE.Mesh(new THREE.BoxGeometry(0.0032, 0.0014, 0.014), FX.measure); tick.position.x = sx * 0.0159; measureG.add(tick); } }
-  // the quick clamp that holds the base on the table: grey steel; stylised, its place is estimated
+  // the quick clamp that holds the base on the table, as on the photos of 2026-12-08: black, a big round red knob and a red pad under the screw; stylised, its place is estimated
   { const c = new THREE.Group(); const part = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; c.add(o); return o; };
-    part(new THREE.BoxGeometry(0.009, 0.07, 0.016), M.metal, -0.026, 0.035, 0);                         // the post, against the edge of the foot
-    part(new THREE.BoxGeometry(0.052, 0.008, 0.016), M.metal, -0.004, 0.066, 0);                        // the arm over the foot
+    part(new THREE.BoxGeometry(0.009, 0.07, 0.016), M.clamp, -0.026, 0.035, 0);                         // the post, against the edge of the foot
+    part(new THREE.BoxGeometry(0.052, 0.008, 0.016), M.clamp, -0.004, 0.066, 0);                        // the arm over the foot
     part(new THREE.CylinderGeometry(0.0036, 0.0036, 0.024, 14), M.metal, 0.014, 0.05, 0);              // the screw
-    part(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 20), M.metal, 0.014, 0.036, 0);             // its pad on the foot
-    part(new THREE.SphereGeometry(0.0088, 20, 14), M.metal, 0.014, 0.077, 0);                           // the knob, steel too
+    part(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 20), M.redPad, 0.014, 0.036, 0);            // its pad on the foot, red
+    part(new THREE.BoxGeometry(0.03, 0.02, 0.02), M.clamp, 0.014, 0.077, 0);                            // the handle block, black
+    const knob = part(new THREE.CylinderGeometry(0.0125, 0.0125, 0.006, 28), M.redPad, 0.014, 0.077, 0.0125); knob.rotation.x = Math.PI / 2;   // the big round red knob on its side
     c.position.set(-0.03, 0, 0.062); world.add(c); }
 
   // --- wires: red, along the arm, rebuilt from the joint positions at each frame
@@ -218,6 +229,17 @@ export async function mountHero(section, { reduced = false } = {}) {
 
   // --- keys of the camera, from the arm's own frame
   const waypoints = buildGesture(floorZ);
+  // where the jaws are: the middle of the two plates (the star is held between them), found on the model itself, at the moment of the grasp and of the release of the real gesture
+  const setJaw = (jaw) => { jawG.rotation.y = -(jaw - JAW_CAD); };                      // opening grows with the jaw angle: the moving plate turns away from the fixed one
+  const meshOf = (m) => { let r = null; m.traverse((o) => { if (!r && o.isMesh) r = o; }); return r; };
+  const plates = [meshOf(headParts.get('embout_fixe')), meshOf(headParts.get('embout_mobile'))];
+  const centreOf = (m, out) => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return m.geometry.boundingBox.getCenter(out).applyMatrix4(m.matrixWorld); };
+  const cA = new THREE.Vector3(); const cB = new THREE.Vector3();
+  const jawPose = () => { centreOf(plates[0], cA); centreOf(plates[1], cB); return { mid: cA.clone().add(cB).multiplyScalar(0.5), yaw: Math.atan2(cB.x - cA.x, cB.z - cA.z), gap: cA.distanceTo(cB) }; };
+  const atGesture = (u) => { const g = gesturePose(waypoints, u); setPose(g.q); setJaw(g.jaw); world.updateMatrixWorld(true); return jawPose(); };
+  const picked = atGesture(waypoints.grasp); const dropped = atGesture(waypoints.release);
+  const CARRY_DY = 0.004;                                                                  // the plates are held a little above the middle of the star
+  measureG.position.set(dropped.mid.x, MAT_TOP + 0.012, dropped.mid.z);                    // the gauge is where the star was really put down
   const fh = forward(HEAD_POSE); const headMid = [(fh.tip[0] + fh.wrist[0]) / 2, (fh.tip[1] + fh.wrist[1]) / 2, (fh.tip[2] + fh.wrist[2]) / 2];
   const wa3 = (u) => toWorld(u).toArray();
   const camKeys = [
@@ -250,8 +272,8 @@ export async function mountHero(section, { reduced = false } = {}) {
   function frame(p, mx, my) {
     const st = stateAt(p, [mx, my], waypoints, floorZ);
     if (window.__poseOverride) st.q = window.__poseOverride;
-    setPose(st.q); world.updateMatrixWorld(true);
-    const tip = forward(st.q).tip; const tipW = toWorld(tip);
+    if (window.__stateOverride) Object.assign(st, window.__stateOverride);                  // for captures: e.g. {explode: 0, dim: 1, arm: 0, jaw: 0.4}
+    setPose(st.q); setJaw(st.jaw); world.updateMatrixWorld(true);
     const S = st.stage; const ease = (k) => 1 - (1 - k) ** 3;
     // the cell is built like Lego: each group drops in, one after the other, as the first steps go by
     const drop = (g, k, h) => { g.visible = k > 0.001; g.position.y = (g.userData.y0 ?? 0) + (1 - ease(k)) * h; };
@@ -260,8 +282,8 @@ export async function mountHero(section, { reduced = false } = {}) {
     PIECES.forEach((m, i) => { const k = S.pieces[i]; m.visible = k > 0.001; m.position.y = m.userData.at.y + STAR_H / 2 + (1 - ease(k)) * 0.22; m.rotation.y = (1 - k) * 4; });
     // the star: on the mat, in the jaw, or put down in the exchange zone
     star.rotation.y = 0.4; star.visible = S.pieces[3] > 0.001;
-    if (st.carry) star.position.set(tipW.x, tipW.y - STAR_H * 1.1, tipW.z);
-    else if (st.placed) star.position.copy(starAt(ZONES.exchange));
+    if (st.carry) { const j = jawPose(); star.position.set(j.mid.x, Math.max(MAT_TOP, j.mid.y - CARRY_DY), j.mid.z); star.rotation.y = 0.4 + j.yaw - picked.yaw; }
+    else if (st.placed) { star.position.copy(dropped.mid).setY(MAT_TOP); star.rotation.y = 0.4 + dropped.yaw - picked.yaw; }
     else { star.position.copy(starAt(ZONES.star)); star.position.y += (1 - ease(S.pieces[3])) * 0.22; star.rotation.y = 0.4 + (1 - S.pieces[3]) * 4; }
     ring.visible = !st.carry && !st.placed && S.choose > 0.01; baseOpacity.set(M.ring, S.choose);
     setFade(st.arm); updateWires();
@@ -274,7 +296,7 @@ export async function mountHero(section, { reduced = false } = {}) {
     scanBar.position.x = lerp(pz.x[0], pz.x[1], S.sweep);
     FX.boxCold.opacity = 0.85 * S.boxes * a * (1 - 0.6 * S.choose); FX.boxStar.opacity = 0.95 * S.boxes * a; FX.boxStar.color.lerpColors(COLD, HOT, S.choose);
     boxes.forEach((b, i) => { b.visible = S.boxes > 0.01 && (i < 3 ? S.pieces[i] > 0.9 : S.pieces[3] > 0.9); });
-    FX.measure.opacity = S.measure * a; measureG.visible = S.measure > 0.01; measureG.rotation.y = 0.4; measureG.scale.x = 0.4 + 0.6 * S.measure;
+    FX.measure.opacity = S.measure * a; measureG.visible = S.measure > 0.01; measureG.rotation.y = 0.4 + dropped.yaw - picked.yaw; measureG.scale.x = 0.4 + 0.6 * S.measure;
     FX.exchange.opacity = 0.9 * S.exchange * a; exchG.visible = S.exchange > 0.01; exchG.scale.setScalar(1 + 0.05 * Math.sin(p * 260));
     for (const [m, base] of headMats) { m.color.copy(base).multiplyScalar(st.dim); m.envMapIntensity = st.dim; }
     // head taken apart
@@ -290,7 +312,7 @@ export async function mountHero(section, { reduced = false } = {}) {
         t.part.position.copy(t.part.parent.worldToLocal(tmp)); t.part.updateMatrixWorld(true);
       }
     } else for (const t of tags) t.part.position.copy(t.base);
-    const cam = cameraAt(camKeys, p);
+    const cam = window.__camOverride ?? cameraAt(camKeys, p);                               // __camOverride: {pos, target, fov} in scene metres, for close-up captures
     camera.position.set(...cam.pos); camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.lookAt(...cam.target);
     key.target.position.copy(toWorld([0.12, 0, floorZ])); key.position.copy(key.target.position).add(new THREE.Vector3(0.5, 1.1, 0.7));
     renderer.render(scene, camera);
@@ -326,6 +348,13 @@ export async function mountHero(section, { reduced = false } = {}) {
 
   resize(); applyLevel(0);
   window.__hero = { stats: () => ({ cpu: cpu.slice(), gpu: gpu.slice(), ticks, target, shown, visible, level, frames: frames.slice(), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }), setProgress(p) { target = shown = p; wake(); }, floorZ, M,
+    // fit of the gripper mounting on the recording: for each grasp (arm angles, jaw angle, the piece's place in the arm frame), where the plates' middle should move, in the tool frame
+    fitMount(cases, h = 0.012) {
+      const rows = cases.map((c) => { setPose(c.q); setJaw(c.jaw); world.updateMatrixWorld(true); const m = jawPose().mid; const R = new THREE.Matrix3().setFromMatrix4(link.matrixWorld); return { m: m.toArray(), d: new THREE.Vector3(c.star[0], MAT_TOP + h, -c.star[1]).sub(m).applyMatrix3(R.transpose()).toArray() }; });
+      const mean = [0, 1, 2].map((k) => rows.reduce((s, r) => s + r.d[k], 0) / rows.length);
+      return { mean, rows, spread: [0, 1, 2].map((k) => Math.max(...rows.map((r) => r.d[k])) - Math.min(...rows.map((r) => r.d[k]))) };
+    },
+    jaws: () => ({ picked: { mid: picked.mid.toArray(), gap: picked.gap }, dropped: { mid: dropped.mid.toArray(), gap: dropped.gap }, star: starAt(ZONES.star).toArray(), exchange: starAt(ZONES.exchange).toArray(), head: wa3(headMid) }),
     bench(n = 300) {                                                                      // draws n frames one after the other, GPU waited for: the cost of a frame without the browser's own pacing
       const ms = []; const gl = renderer.getContext();
       for (let i = 0; i < n; i += 1) { const t = performance.now(); frame(i / (n - 1), Math.sin(i / 20) * 0.5, 0); gl.finish(); ms.push(performance.now() - t); }

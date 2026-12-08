@@ -3,15 +3,21 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 import { LIMITS, forward } from '../src/scene/so101-real.js';
-import { buildGesture, gesturePose, stateAt, stageAt, GRASP, mousePose, HERO_POSE, HEAD_POSE, PHASES, cameraAt } from '../src/site/hero-motion.js';
+import { buildGesture, gesturePose, stateAt, stageAt, GRASP, mousePose, HERO_POSE, HEAD_POSE, PHASES, cameraAt, ZONES } from '../src/site/hero-motion.js';
 
 const wps = buildGesture(0);
 const inside = (q) => Object.entries(q).every(([n, v]) => LIMITS[n] && v >= LIMITS[n][0] && v <= LIMITS[n][1]);
 const joints = (a, b) => Object.keys(a).reduce((m, n) => Math.max(m, Math.abs(a[n] - b[n])), 0);
 
 describe('hero motion', () => {
-  it('reaches the star and the exchange zone with the tool tip (computed angles, provisional)', () => {
-    wps.slice(1).forEach((w, i) => expect(w.error, `waypoint ${i + 1}`).toBeLessThan(0.004));
+  it('replays the real recording: the tool tip is at the star when the jaw closes and in the exchange zone when it opens (measured angles)', () => {
+    const [grasp, release] = [gesturePose(wps, wps.grasp), gesturePose(wps, wps.release)];
+    const [a, b] = [forward(grasp.q).tip, forward(release.q).tip];
+    expect(Math.hypot(a[0] - ZONES.star[0], a[1] - ZONES.star[1])).toBeLessThan(0.04);          // the recorded tip is about 25 mm short of the middle of the piece (the plates are in front of it)
+    expect(Math.hypot(b[0] - ZONES.exchange[0], b[1] - ZONES.exchange[1])).toBeLessThan(0.075);
+    expect(wps.source.recording).toBe('20261208-101835'); expect(wps.source.piece.centre_mm).toEqual([137.2, -146.6]);
+    expect(JSON.stringify(wps).length).toBeLessThan(20000);                                      // only the useful passage, not the whole recording
+    expect(wps.grasp).toBeLessThan(wps.release);
   });
   it('stays inside the real joint limits, for every cursor position and every scroll position', () => {
     for (const mx of [-1, 0, 1]) for (const my of [-1, 0, 1]) expect(inside(mousePose(mx, my)), `cursor ${mx},${my}`).toBe(true);
@@ -49,6 +55,12 @@ describe('hero motion', () => {
     for (let p = 0; p <= 1; p += 0.01) for (const v of [at(p).mat, at(p).marks, at(p).bin, at(p).beams, at(p).boxes, at(p).choose, at(p).measure, at(p).exchange, ...at(p).cams, ...at(p).pieces]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
     expect(GRASP[1]).toBeLessThan(PHASES.gesture[1]);
   });
+  it('the jaw follows the recording: closed on the star at the grasp, open again at the release, always inside the real range', () => {
+    const [a, b] = [gesturePose(wps, wps.grasp + 0.03), gesturePose(wps, wps.release + 0.05)];
+    expect(a.jaw).toBeGreaterThan(-0.05); expect(a.jaw).toBeLessThan(0.3);        // holding a 32 mm star
+    expect(b.jaw).toBeGreaterThan(a.jaw + 0.15);                                  // released
+    for (let u = 0; u <= 1; u += 0.01) { const j = gesturePose(wps, u).jaw; expect(j).toBeGreaterThanOrEqual(-0.1745); expect(j).toBeLessThanOrEqual(1.7454); }
+  });
   it('the close-up pose points the tool sideways, nearly level', () => {
     const f = forward({ ...HEAD_POSE });
     expect(Math.abs(f.dir[2])).toBeLessThan(0.35);
@@ -84,5 +96,5 @@ describe('hero 3D wiring (Gate 3)', () => {
     expect(hero).toContain('RoomEnvironment'); expect(hero).toContain('ACESFilmicToneMapping');
     expect(hero).not.toMatch(/https?:\/\//);
   });
-  it('says on the page that the grasp angles are provisional', () => { expect(index).toContain('Geste provisoire'); });
+  it('says on the page that the grasp angles are the recorded ones, no longer provisional', () => { expect(index).toContain('Geste réel'); expect(index).not.toContain('Geste provisoire'); });
 });
