@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { STEPS, createBitmapCache, frameAt, layout, loadOrder, nearest, positions, windowAround } from '../src/site/steps-film.js';
+import * as THREE from 'three';
+import { STEPS, applyFilmView, createStepsFilm, createBitmapCache, projectToStage, spreadLabels, frameAt, layout, loadOrder, nearest, positions, windowAround } from '../src/site/steps-film.js';
 
 const hero = readFileSync('src/site/hero3d.js', 'utf8');
 const dir = 'public/cell/steps';
@@ -109,5 +110,62 @@ describe('film of the section: hero3d', () => {
   });
   it('keeps the Cycles tag at least 1.25 rem from the right edge', () => {
     const m = /\.film-tag \{[^}]*right: ([\d.]+)rem/.exec(readFileSync('src/site/site.css', 'utf8')); expect(Number(m[1])).toBeGreaterThanOrEqual(1.25);
+  });
+});
+
+describe('labels of the head: placed on the parts of the film', () => {
+  const place = (cw, ch) => {
+    const rect = layout(cw, ch); const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 10); applyFilmView(cam, rect, cw, ch);
+    cam.position.set(0, 0, 2); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    return { rect, cam };
+  };
+  for (const [cw, ch] of [[1425, 767], [1440, 900], [2560, 1080]]) {
+    it(`a known point lands on its pixel of the film at ${cw}x${ch}`, () => {
+      const { rect, cam } = place(cw, ch);
+      const c = projectToStage(cam, new THREE.Vector3(0, 0, 0), cw, ch);                                  // the centre of the view is the centre of the film
+      expect(Math.abs(c.x - (rect.x + rect.w / 2))).toBeLessThan(1); expect(Math.abs(c.y - (rect.y + rect.h / 2))).toBeLessThan(1);
+      const half = Math.tan((30 / 2) * Math.PI / 180) * 2;                                                 // a point at a quarter of the height above the centre
+      const q = projectToStage(cam, new THREE.Vector3(0.3, half * 0.25, 0), cw, ch);
+      const want = { x: rect.x + rect.w / 2 + (0.3 / (half * 16 / 9)) * rect.w / 2, y: rect.y + rect.h / 2 - 0.25 * rect.h / 2 };
+      expect(Math.abs(q.x - want.x)).toBeLessThan(2); expect(Math.abs(q.y - want.y)).toBeLessThan(2);
+    });
+  }
+  it('the film is centred: the rectangle is 16:9 and the spare space is shared', () => {
+    const r = layout(1425, 767); expect(r.w / r.h).toBeCloseTo(16 / 9, 3); expect(r.x).toBeCloseTo((1425 - r.w) / 2, 3); expect(r.x).toBeGreaterThan(20);
+  });
+  it('the film canvas keeps its left offset (no inset reset after left/top) and the loop syncs the film to the stage size', () => {
+    const f = readFileSync('src/site/steps-film.js', 'utf8');
+    expect(f).not.toMatch(/inset:\s*'auto'/); expect(f).toContain("right: 'auto'");
+    expect(hero).toContain('function syncFilm'); expect(hero).toMatch(/if \(filmOn\(\)\) \{\s*syncFilm\(\);/);
+  });
+  it('no two labels overlap after the spread, and all seven show at p = 0.99', () => {
+    const pts = [{ x: 410, y: 135 }, { x: 430, y: 150 }, { x: 420, y: 140 }, { x: 900, y: 140 }, { x: 405, y: 300 }, { x: 410, y: 310 }, { x: 415, y: 120 }];
+    const dy = spreadLabels(pts, 190, 28);
+    for (let i = 0; i < pts.length; i += 1) for (let j = i + 1; j < pts.length; j += 1) {
+      const near = Math.abs(pts[i].x - pts[j].x) < 190; const gap = Math.abs(pts[i].y + dy[i] - (pts[j].y + dy[j]));
+      if (near) expect(gap).toBeGreaterThanOrEqual(28 - 1e-6);
+    }
+    const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const labels = smooth(0.95, 0.995, 0.99);
+    for (let i = 0; i < 7; i += 1) expect(smooth(i * 0.06, i * 0.06 + 0.5, labels)).toBeGreaterThan(0.5);
+    expect(hero).toContain('const from = i * 0.06; const k = Math.min(1, smooth(from, from + 0.5, st.labels)');
+  });
+});
+
+describe('film object: its state is live, not a copy taken at creation', () => {
+  it('rect follows resize(), and active turns false once the film gave up', () => {
+    const el = () => ({ style: {}, setAttribute() {}, getContext: () => ({ fillRect() {}, drawImage() {} }), remove() {}, insertBefore() {}, appendChild() {} });
+    vi.stubGlobal('matchMedia', () => ({ matches: false })); vi.stubGlobal('document', { createElement: el });
+    vi.stubGlobal('createImageBitmap', async () => ({ close() {} })); vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
+    vi.useFakeTimers();
+    try {
+      const stage = { insertBefore() {}, appendChild() {} }; const three = { style: {} };
+      const film = createStepsFilm(stage, three);
+      expect(film.active).toBe(true);
+      film.resize(1425, 767); expect(film.rect.w).toBeCloseTo(767 * 16 / 9, 1); expect(film.rect.x).toBeGreaterThan(20);
+      film.resize(1440, 900); expect(film.rect).toEqual(layout(1440, 900));
+      vi.advanceTimersByTime(STEPS.ready + 100);
+      expect(film.active).toBe(false); expect(three.style.visibility).toBe('');
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
 });

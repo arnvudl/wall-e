@@ -12,7 +12,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { forward } from '../scene/so101-real.js';
 import { buildGesture, gesturePose, stateAt, cameraAt, clamp, smooth, lerp, ZONES, STAR_H, HEAD_POSE, TWIN_BASE, twinToArm } from './hero-motion.js';
-import { createStepsFilm } from './steps-film.js';
+import { createStepsFilm, applyFilmView, spreadLabels } from './steps-film.js';
 import cell from './cell-twin.json';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -338,8 +338,11 @@ export async function mountHero(section, { reduced = false } = {}) {
   // it only places the HTML labels of the exploded head, from the same parts, camera and offsets as the film (the loop below: LABELS_FROM)
   const LABELS_FROM = 0.94; let full = false;                                              // full: the exports and benches below draw the Three.js scene whatever the film does
   const filmOn = () => !!film?.active && !full;
+  let syncW = 0; let syncH = 0;
+  function syncFilm() { const w = canvas.clientWidth; const h = canvas.clientHeight; if (w > 0 && h > 0 && (w !== syncW || h !== syncH)) { syncW = w; syncH = h; film.resize(w, h); } }   // the film is centred on the real size of the stage, whenever the observer has or has not run yet
   function frame(p, mx, my) {
     if (filmOn()) {
+      syncFilm();
       film.show(p); captions(p);
       if (p < LABELS_FROM) { for (const t of tags) t.el.style.opacity = '0'; return; }
       const sf = stateAt(p, [0, 0], waypoints, floorZ); setPose(sf.q); setJaw(sf.jaw); world.updateMatrixWorld(true);
@@ -382,7 +385,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   }
   function aimCamera(p) {
     const cam = window.__camOverride ?? cameraAt(camKeys, p);                               // __camOverride: {pos, target, fov} in scene metres, for close-up captures
-    if (filmOn()) { const r = film.rect; camera.aspect = r.w / r.h; camera.setViewOffset(r.w, r.h, -r.x, -r.y, canvas.clientWidth || r.w, canvas.clientHeight || r.h); }   // the very frame of the film (16:9, centred)
+    if (filmOn()) applyFilmView(camera, film.rect, canvas.clientWidth || film.rect.w, canvas.clientHeight || film.rect.h);   // the very frame of the film (16:9, centred)
     else { camera.clearViewOffset(); camera.aspect = (canvas.clientWidth || 800) / (canvas.clientHeight || 450); }
     camera.position.set(...cam.pos); camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.lookAt(...cam.target);
   }
@@ -391,13 +394,15 @@ export async function mountHero(section, { reduced = false } = {}) {
     caps.forEach((c) => { const [a, b] = [Number(c.dataset.from), Number(c.dataset.to)]; const f = Math.min(0.04, (b - a) / 3); const k = Math.min(a <= 0 ? 1 : smooth(a, a + f, p), 1 - smooth(b - f, b, p)); c.style.opacity = k.toFixed(3); c.style.transform = `translateY(${((1 - k) * 18).toFixed(1)}px)`; c.style.visibility = k < 0.01 ? 'hidden' : 'visible'; });
   }
   function placeTags(st) {
-    const [cw, ch] = [canvas.clientWidth, canvas.clientHeight]; const ex = st.explode;
+    const [cw, ch] = [canvas.clientWidth, canvas.clientHeight]; const ex = st.explode; const shown = [];
     tags.forEach((t, i) => {                                                  // the labels come one after the other, not all at once
-      const from = i * 0.12; const k = Math.min(1, smooth(from, from + 0.28, st.labels) * smooth(0.55, 0.9, ex));
+      const from = i * 0.06; const k = Math.min(1, smooth(from, from + 0.5, st.labels) * smooth(0.55, 0.9, ex));
       if (k < 0.01) { t.el.style.opacity = '0'; return; }
       box.setFromObject(t.part).getCenter(tmp); tmp.project(camera);
-      t.el.style.opacity = String(k); t.el.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * cw).toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * ch).toFixed(1)}px)`;
+      shown.push({ t, k, x: (tmp.x * 0.5 + 0.5) * cw, y: (-tmp.y * 0.5 + 0.5) * ch });
     });
+    const dy = spreadLabels(shown);                                           // two labels never sit on one another
+    shown.forEach((o, n) => { o.t.el.style.opacity = String(o.k); o.t.el.style.transform = `translate(${o.x.toFixed(1)}px, ${(o.y + dy[n]).toFixed(1)}px)`; });
   }
   // head taken apart: each part leaves along the tool axis and across the arm plane
   function explodeHead(st) {

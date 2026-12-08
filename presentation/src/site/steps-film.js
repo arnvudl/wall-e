@@ -42,6 +42,27 @@ export function layout(w, h) {
   return { x: (w - fw) / 2, y: (h - fh) / 2, w: fw, h: fh };
 }
 
+/** Aims a Three.js camera at exactly the picture of the film: the film rectangle (16:9, centred) is the full view, the stage is the part of it that shows. */
+export function applyFilmView(camera, rect, cw, ch) {
+  camera.aspect = rect.w / rect.h; camera.setViewOffset(rect.w, rect.h, -rect.x, -rect.y, cw, ch);
+}
+
+/** Pixel position (CSS px of the stage) of a point of the scene, once the camera is aimed with applyFilmView. */
+export function projectToStage(camera, point, cw, ch) {
+  const v = point.clone().project(camera); return { x: (v.x * 0.5 + 0.5) * cw, y: (-v.y * 0.5 + 0.5) * ch };
+}
+
+/** Moves labels apart so that no two overlap: items {x, y} (the anchor), a label is `w` wide and `h` tall, drawn to the right of its anchor. Returns the y offsets to add, same order. */
+export function spreadLabels(items, w = 190, h = 28) {
+  const idx = items.map((_, i) => i).sort((a, b) => items[a].y - items[b].y); const dy = items.map(() => 0); const placed = [];
+  for (const i of idx) {
+    let y = items[i].y;
+    for (let pass = 0; pass < 8; pass += 1) { let moved = false; for (const j of placed) if (Math.abs(items[j].x - items[i].x) < w && Math.abs(items[j].y + dy[j] - y) < h) { y = items[j].y + dy[j] + h; moved = true; } if (!moved) break; }
+    dy[i] = y - items[i].y; placed.push(i);
+  }
+  return dy;
+}
+
 /** The pictures kept decoded around picture i, in the order they are wanted: i, then alternately the ones ahead (in the direction of the scroll, more of them) and behind. */
 export function windowAround(i, dir, n, back = STEPS.cache.back, ahead = STEPS.cache.ahead) {
   const fwd = dir >= 0 ? 1 : -1; const out = [i]; const ok = (j) => j >= 0 && j < n;
@@ -139,7 +160,7 @@ export function createStepsFilm(stage, threeCanvas) {
   cache.want(0, 1);
   for (let w = 0; w < 4; w += 1) worker();
 
-  Object.assign(api, {
+  Object.defineProperties(api, Object.getOwnPropertyDescriptors({
     /** True while the film is the picture (loading included): Three.js draws nothing. False once it gave up (the full Three.js scene takes over). */
     get active() { return !dead; },
     get ready() { return ready && !dead; },
@@ -147,7 +168,7 @@ export function createStepsFilm(stage, threeCanvas) {
     /** True while the picture drawn is not yet the exact one of the scroll (the loop keeps going until the bitmap arrives). */
     get busy() { return !dead && !exact && !(tried[cur] && !blobs[cur]); },
     stat, cache,
-    resize(w, h) { rect = layout(w, h); Object.assign(canvas.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px`, inset: 'auto' }); },
+    resize(w, h) { rect = layout(w, h); Object.assign(canvas.style, { right: 'auto', bottom: 'auto', left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }); },
     /** Draws the picture of the scroll p (the nearest decoded one when its own is not there yet). */
     show(p) {
       if (dead) return;
@@ -161,6 +182,6 @@ export function createStepsFilm(stage, threeCanvas) {
       g.drawImage(b.bitmap, 0, 0, STEPS.width, STEPS.height); stat.drawn += 1;
     },
     dispose() { dead = true; clearTimeout(timer); cache.dispose(); canvas.remove(); tag.remove(); threeCanvas.style.visibility = ''; },
-  });
+  }));
   return api;
 }

@@ -587,6 +587,8 @@ if ENV('FILM_DATA'):
             src_ = out_.inputs['Surface'].links[0].from_socket
             tr_ = nt.nodes.new('ShaderNodeBsdfTransparent'); mx_ = nt.nodes.new('ShaderNodeMixShader'); oi_ = nt.nodes.new('ShaderNodeObjectInfo')
             nt.links.new(oi_.outputs['Alpha'], mx_.inputs['Fac']); nt.links.new(tr_.outputs['BSDF'], mx_.inputs[1]); nt.links.new(src_, mx_.inputs[2]); nt.links.new(mx_.outputs['Shader'], out_.inputs['Surface'])
+    HEAD_KEY = float(ENV('HEAD_KEY', '70')); HEAD_RIM = float(ENV('HEAD_RIM', '110'))
+    hl_key = area('tete-cle', (0, 0, 1), (0, 0, 0), 0.35, 0, (1, 0.97, 0.93)); hl_rim = area('tete-contour', (0, 0, 1), (0, 0, 0), 0.35, 0, (0.78, 0.86, 1.0))
     bg_strength = bg.inputs['Strength'].default_value
     t0 = time.time(); done = 0
     for d in data:
@@ -601,6 +603,13 @@ if ENV('FILM_DATA'):
         b = (1 - 0.38 * d['dim']) / 0.62 * d['headDim']
         for n, e in lights.items(): bpy.data.objects[n].data.energy = e * b
         bg.inputs['Strength'].default_value = bg_strength * d['headDim']
+        # the head alone (the end of the film): a key light and a rim light follow it, so that the black parts of the gripper are read against the dark background (the background is not touched); they come in as the arm goes out
+        hk = max(0.0, 1.0 - d['arm']) ** 2 / max(1.0, b)
+        if hk > 0.001:
+            hp_ = tip(); vc_ = (cam.location - hp_).normalized(); up_ = Vector((0, 0, 1)); sd2_ = vc_.cross(up_).normalized()
+            hl_key.location = hp_ + vc_ * 0.55 + up_ * 0.30 - sd2_ * 0.25; aim(hl_key, hp_); hl_key.data.energy = HEAD_KEY * hk
+            hl_rim.location = hp_ - vc_ * 0.45 + up_ * 0.25 + sd2_ * 0.30; aim(hl_rim, hp_); hl_rim.data.energy = HEAD_RIM * hk
+        else: hl_key.data.energy = 0; hl_rim.data.energy = 0
         # SO-101
         for n, a in d['q'].items(): rotq(J[n], (0, 0, 1), a)
         Rj = Matrix.Translation(JAW_PIVOT) @ Matrix.Rotation(-(d['jaw'] - JAW_CAD), 4, 'Y') @ Matrix.Translation(-JAW_PIVOT)
