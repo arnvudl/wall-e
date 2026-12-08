@@ -203,3 +203,6 @@ Le profil à utiliser est celui annoncé après la préparation ; ne pas réutil
 
 - [x] Ajouter les scores des trois pointes, les diagnostics par image et la photo numérotée ; tests synthétiques et rejeu de cinq poses enregistrées.
 - [ ] Relancer la cellule, comparer les flèches des photos à la pointe attendue et vérifier l’angle réellement reçu et transformé chez Pierre.
+
+- [x] Remplacer les scores par les médianes dans le plan corrigé de la perspective ; tests de vues obliques et rejeu DJI.
+- [ ] Relancer la cellule et comparer la pointe jaune aux pièces réelles, puis au résultat chez Pierre.

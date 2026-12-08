@@ -43,7 +43,7 @@ def _top_face(image, body):
     return cv2.morphologyEx(face,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
 
 
-def _triangle(points_mm, apex_gap=.10):
+def _triangle(points_mm, min_radius_gap_mm=1.):
     """Intersect robust side lines, then identify the isosceles apex without choosing a requested angle."""
     points=np.asarray(points_mm,np.float32).reshape(-1,2)
     outline=points.reshape(-1,1,2)
@@ -75,8 +75,8 @@ def _triangle(points_mm, apex_gap=.10):
     measured=abs(cv2.contourArea(points))
     if not .8<=area/max(measured,1e-6)<=1.5:
         return None,None
-    from robot_control.target.triangle_scores import score_triangle
-    report=score_triangle(corners,apex_gap)
+    from robot_control.target.triangle_scores import median_apex
+    report=median_apex(corners,min_radius_gap_mm)
     tip=None if report['chosen'] is None else corners[report['chosen']-1]
     return corners,tip
 
@@ -170,13 +170,12 @@ def detect_dji_pieces(picture_bgr, empty_rgb, camera, origin_mm):
         triangle_report=None
         if features['fill']<.62 and features['solidity']>.75:
             _,_,width,height=cv2.boundingRect(face_contour)
-            # The old 0.10 margin was measured on ~20 px pieces. Quantisation
-            # decreases with image size; keep a 0.05 floor against model bias.
-            margin=max(.05,.10*min(1.,20/min(width,height)))
+            # Require 1 mm separation on small images, down to 0.5 mm on larger faces.
+            margin=max(.5,1.0*min(1.,20/min(width,height)))
             corners,tip=_triangle(local,margin)
             if corners is not None:
-                from robot_control.target.triangle_scores import score_triangle
-                triangle_report=score_triangle(corners+np.asarray(centre),margin)
+                from robot_control.target.triangle_scores import median_apex
+                triangle_report=median_apex(corners+np.asarray(centre),margin)
                 shape='triangle'
                 centre=np.asarray(centre)+corners.mean(0)
                 if tip is not None:

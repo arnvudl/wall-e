@@ -6,6 +6,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Modifié
+- Pointe du triangle choisie par médianes dans le plan réel à Z=13,5 mm : sommet le plus éloigné du barycentre, distances en mm et médianes visibles sur la photo. Coûts/softmax précédents retirés ; ambiguïté contrôlée par écart des rayons. Rendu corrigé : centre et milieux rétroprojetés, pas de moyenne des pixels sous perspective. Quatre lots DJI rejoués, mêmes angles ; essai réel restant à faire.
+
 ### Ajouté
 - Scores géométriques des trois pointes du triangle (côtés, symétrie, rayons au centre), diagnostics par image et photo numérotée avec flèche dans les lots de mesure Romo. Scores relatifs non probabilistes ; ambiguïté et stabilité du lot restent contrôlées. Rejeu de cinq poses, sans moteurs/TCP : quatre angles DJI inchangés, natif −66 → −67° par centrage ajusté. Essai réel restant à faire.
 

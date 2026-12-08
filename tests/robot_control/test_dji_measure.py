@@ -153,7 +153,7 @@ def test_triangle_scores_and_numbered_overlay_are_saved_with_measurement(tmp_pat
     reports=result['triangle_diagnostics']
     assert len(reports)==7
     assert all(r['accepted'] and len(r['candidates'])==3 for r in reports)
-    assert all(r['score_kind']=='heuristic_not_probability' for r in reports)
+    assert all(r['method']=='medians_metric_plane' for r in reports)
     if write_failure:assert 'overlay_error' in reports[0]
     else:assert Path(reports[0]['overlay']).is_file()
     assert abs((result['pose'][2]-132+180)%360-180)<5

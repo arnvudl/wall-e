@@ -1062,7 +1062,7 @@ b6146d9072844463b8c62bfd7a521a8d : même pose calculée en 0,413 s ; pas de cam�
 Ce temps exclut l’acquisition et ne mesure pas un cycle réel. Sources : `auto/controller.py`,
 `link/dual_camera.py`, `link/service.py`. Tests de non-envoi sur lot périmé, bras mobile et demande changée.
 
-### Scores explicables du triangle (8 décembre)
+### Scores explicables du triangle — méthode précédente, remplacée par les médianes
 
 `target/triangle_scores.py` évalue pour chaque sommet les côtés normalisés face au modèle 31/31/28,
 les rayons depuis le barycentre géométrique (18,44 mm à l’apex, 16,76 mm ailleurs), l’asymétrie des
@@ -1085,3 +1085,23 @@ bloque pas la métrologie. Tests synthétiques sur 24 rotations, permutations de
 d’équivalence/dégénérescence. Rejeu de cinq poses réelles : angles DJI 112,109,−173,57 inchangés,
 natif −66 → −67. Seul l’apex de la pose à 112° a été confirmé par l’utilisateur ; pas de nouvelle
 validation matérielle ni certitude sur l’interprétation du repère outil de Pierre.
+
+### Médianes métriques et perspective (8 décembre)
+
+À la demande des opérateurs, les coûts combinés et softmax précédents sont retirés du programme.
+La fonction `median_apex` calcule les milieux M_i des côtés opposés et les intersections
+G_i=M_i+(S_i−M_i)/3. Leur moyenne G donne le centre de gravité ; le choix est argmax ||S_i−G||.
+Pour le triangle nominal aigu 31/31/28, les rayons sont 18,439 et 16,763 mm. C’est la pointe la
+plus éloignée, pas la plus proche ; la règle ne vaut pas pour n’importe quel triangle isocèle.
+Le second rayon doit être séparé d’au moins 1 mm sur la Logitech, de 0,5 à 1 mm sur la DJI
+(1,0×min(1,20/taille_px), plancher 0,5 mm). Les distances sont comparées en mm dans le plan à
+Z=13,5 mm après rétroprojection par la caméra calibrée (intrinsèques, pose et k1). Ni redimensionnement
+ni correction choisie pour rapprocher les deux caméras. Le rendu reprojette aussi les milieux et G ;
+il ne calcule pas leurs équivalents par moyenne des pixels, erronée sous perspective.
+
+Tests synthétiques : 24 orientations, permutations, refus équilatéraux/plats et 36 combinaisons
+caméra oblique/distorsion/rotation. Certaines vues choisiraient le mauvais sommet en comparant les
+pixels bruts ; les médianes métriques retrouvent l’apex attendu. Rejeu des quatre captures DJI :
+112,109,−173,57° inchangés. Pour la pose à 112°, rayons S1=18,03, S2=17,35, S3=19,47 mm : S3 retenu,
+conforme à la confirmation humaine précédente. Vues natives variables sous la référence vide
+actuelle, non revendiquées comme nouvelle validation. Pas de moteurs ni TCP pendant le rejeu.
