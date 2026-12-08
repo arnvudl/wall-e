@@ -83,11 +83,13 @@ def prism(name, pts, h, m, at, yaw=0.0):
 
 # --- table (a real edge that fades into the dark) and the mat ----------------------------------------------------------------
 t = spec['table']
+TABLE_TOP_RGB = (0.40, 0.365, 0.29)             # cream top, darkened (same colour as the 3D scene, src/site/hero3d.js: 0x665d4a)
+TABLE_LEG_RGB = (0.05, 0.11, 0.28)             # blue legs (0x0d1c47)
 TABLE_X1 = 0.63                                    # the table ends here: Romo's cart stands next to it (photos), 50 cm from the SO-101 base
-box('table', (-0.20, TABLE_X1), (-0.52, 0.30), -0.04, t['top_z'], mat('table', (0.20, 0.18, 0.16), rough=0.42, bump=0.05, bump_scale=900), bevel=0.003)
+box('table', (-0.20, TABLE_X1), (-0.52, 0.30), -0.04, t['top_z'], mat('table', TABLE_TOP_RGB, rough=0.5, bump=0.05, bump_scale=900), bevel=0.003)
 box('sol', (-8, 8), (-8, 8), -1.1, -0.62, mat('sol', (0.006, 0.006, 0.007), rough=1.0))
 # table legs: four 40 mm aluminium profiles with levelling feet (the table was floating)
-_leg = mat('table-pied', (0.10, 0.10, 0.11), rough=0.5, metal=0.8)
+_leg = mat('table-pied', TABLE_LEG_RGB, rough=0.55)
 _foot = mat('table-patin', (0.05, 0.05, 0.055), rough=0.6)
 for _lx in (-0.20 + 0.03, TABLE_X1 - 0.07):
     for _ly in (-0.52 + 0.03, 0.30 - 0.07):

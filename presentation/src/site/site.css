@@ -32,7 +32,7 @@ h3 { font-size: var(--fs-h3); font-weight: var(--fw-medium); line-height: 1.25; 
 
 /* 3 · floating menu: detached from every edge, narrower than the page ------------------------------------------------ */
 .top { position: fixed; z-index: 20; top: var(--s-4); left: 50%; translate: -50% 0; width: min(46rem, calc(100% - 2 * var(--s-4)));
-  border: var(--stroke) solid var(--line-strong); border-radius: var(--radius-pill); background: var(--scrim); backdrop-filter: blur(14px); }
+  border: var(--stroke) solid var(--line-strong); border-radius: var(--radius-pill); background: rgb(8 9 10 / 0.85); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .top .wrap { display: flex; align-items: center; justify-content: space-between; width: auto; margin: 0; min-height: calc(var(--target) + var(--s-2)); padding: 0 var(--s-2) 0 var(--s-5); }
 .brand { display: flex; align-items: center; gap: var(--s-3); text-decoration: none; font-weight: var(--fw-medium); letter-spacing: -0.01em; }
 .brand img { display: block; height: 16px; width: auto; }
