@@ -78,7 +78,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   const M = {
     whiteArm: std(WHITE, 0.6), darkArm: std(DARK, 0.5), whiteHead: std(WHITE, 0.6), darkHead: std(DARK, 0.5), black: std(BLACK, 0.45, { clearcoat: 0.2, clearcoatRoughness: 0.5 }), print: std(BLACK, 0.5, { flatShading: true }),   // print: the 3D-printed gripper, flat faces
     wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff }),
-    table: std(0x665d4a, 0.9), leg: std(0x24479c, 0.7), matEdge: std(0x0e2e26, 0.8), card: std(0xb9ada0, 0.92), cardIn: std(0x6f665d, 0.95),
+    table: std(0xa59b81, 0.55), leg: std(0x24479c, 0.7), matEdge: std(0x0e2e26, 0.8), card: std(0xb9ada0, 0.92), cardIn: std(0x6f665d, 0.95),
     metal: new THREE.MeshStandardMaterial({ color: 0x7b8087, roughness: 0.32, metalness: 0.9 }), inox: std(0xc9ccd1, 0.28, { metalness: 1 }),
     clamp: std(0x0f0f12, 0.5, { clearcoat: 0.15 }), redPad: std(0x8f1d18, 0.5),
     romoBody: std(0xf2b800, 0.42, { clearcoat: 0.15 }), romoGrey: std(0xa4a7ad, 0.32, { metalness: 0.45 }), romoSheath: std(0x090a0b, 0.55),
