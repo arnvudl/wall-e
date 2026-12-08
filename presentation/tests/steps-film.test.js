@@ -9,13 +9,13 @@ const dir = 'public/cell/steps';
 
 describe('film of the section: the pictures', () => {
   it('has every picture, 16:9, and weighs at most 10 MB in all', () => {
-    const files = Array.from({ length: STEPS.frames }, (_, i) => `${dir}/s-${String(i).padStart(3, '0')}.webp`);
+    const files = Array.from({ length: STEPS.frames }, (_, i) => `${dir}/s-${String(i).padStart(3, '0')}.avif`);
     for (const f of files) expect(existsSync(f), f).toBe(true);
     const total = files.reduce((s, f) => s + statSync(f).size, 0);
     expect(total).toBeLessThanOrEqual(10_000_000); expect(total).toBeGreaterThan(1_000_000);
     expect(STEPS.width / STEPS.height).toBeCloseTo(16 / 9, 3);
-    expect(readdirSync(dir).filter((f) => f.endsWith('.webp')).length).toBe(STEPS.frames);
-    const b = readFileSync(files[0]); expect(b.subarray(0, 4).toString()).toBe('RIFF'); expect(b.subarray(8, 12).toString()).toBe('WEBP');
+    expect(readdirSync(dir).filter((f) => f.endsWith('.avif')).length).toBe(STEPS.frames);
+    const b = readFileSync(files[0]); expect(b.subarray(4, 8).toString()).toBe('ftyp'); expect(b.subarray(8, 12).toString()).toBe('avif');
   });
   it('the film of "Notre cellule" is gone', () => {
     expect(existsSync('public/cell/film')).toBe(false);
@@ -33,15 +33,16 @@ describe('film of the section: the playing', () => {
     expect(nearest(have, 2)).toBe(2); expect(nearest(have, 4)).toBe(2); expect(nearest(have, 6)).toBe(7); expect(nearest(new Array(5).fill(null), 1)).toBe(-1);
   });
   it('covers the whole section, from 0 to 1, with no hole', () => {
-    expect(STEPS.segs.reduce((s, g) => s + g.n, 0)).toBe(STEPS.frames); expect(positions.length).toBe(STEPS.frames);
+    expect(positions.length).toBe(STEPS.frames);
     expect(positions[0]).toBe(0); expect(positions[positions.length - 1]).toBeCloseTo(1, 9);
-    for (let i = 1; i < positions.length; i += 1) { expect(positions[i]).toBeGreaterThan(positions[i - 1]); expect(positions[i] - positions[i - 1]).toBeLessThan(0.0065); }   // at most 0.65 % of the scroll between two pictures
-    expect(positions[8]).toBeCloseTo(0.05, 9); expect(positions[187]).toBeCloseTo(0.8, 9);
+    for (let i = 1; i < positions.length; i += 1) { expect(positions[i]).toBeGreaterThan(positions[i - 1]); expect(positions[i] - positions[i - 1]).toBeLessThan(0.021); }   // the long gaps are held poses only
+    // the pictures are spread by the amount of motion: the fast parts (camera swoops, sweep of the arm) get a picture every 0.15 % of the scroll or less
+    const fast = positions.filter((p, i) => i && p - positions[i - 1] < 0.0015).length; expect(fast).toBeGreaterThan(100);
   });
   it('maps the scroll to the pictures', () => {
     expect(frameAt(0)).toEqual({ i: 0, k: 0 }); expect(frameAt(-1)).toEqual({ i: 0, k: 0 });
     const e = frameAt(1); expect(e.i).toBe(STEPS.frames - 2); expect(e.k).toBeCloseTo(1, 6);
-    expect(frameAt(0.05)).toEqual({ i: 8, k: 0 }); const m = frameAt(0.5); expect(positions[m.i]).toBeLessThanOrEqual(0.5); expect(positions[m.i + 1]).toBeGreaterThan(0.5);
+    const m = frameAt(0.5); expect(positions[m.i]).toBeLessThanOrEqual(0.5); expect(positions[m.i + 1]).toBeGreaterThan(0.5);
     let last = -1; for (let p = 0; p <= 1; p += 0.001) { const f = frameAt(p); const x = f.i + f.k; expect(x).toBeGreaterThanOrEqual(last); last = x; }
   });
   it('fits the picture in the stage, centred', () => {

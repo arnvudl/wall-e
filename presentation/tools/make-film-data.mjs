@@ -12,10 +12,22 @@ const C = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'film-const.json'), '
 const server = await createServer({ configFile: false, root: ROOT, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 try {
   const { stateAt, cameraAt, buildGesture, clamp, smooth, lerp } = await server.ssrLoadModule('/src/site/hero-motion.js');
-  const { STEPS } = await server.ssrLoadModule('/src/site/steps-film.js');
   const waypoints = buildGesture(); const r5 = (x) => Math.round(x * 1e5) / 1e5; const out = [];
-  for (const sg of STEPS.segs) for (let i = 0; i < sg.n; i += 1) {
-    const p = sg.from + sg.step * i;                       // tag o: opening, s: the six steps, e: the head approached and taken apart
+  // Where the pictures go: evenly in the AMOUNT OF MOTION on screen, not evenly in the scroll. The camera swoops and the arm sweep jump 20 to 50 px per picture when the pictures are spread evenly,
+  // so they get most of the pictures; the still parts (a held pose) get a floor of them. N pictures, written to src/site/film-positions.json (read by src/site/steps-film.js).
+  const N = Number(process.env.FILM_N || 330); const FLOOR = 0.18; const DP = 0.0005; const M = Math.round(1 / DP);
+  const meas = (p) => { const st = stateAt(p, [0, 0], waypoints, C.floorZ); const cam = cameraAt(C.camKeys, p); const d = clamp((p - C.romo.drop.from) / (C.romo.drop.to - C.romo.drop.from), 0, 1);
+    return { cp: cam.pos, ct: cam.target, fov: cam.fov, q: st.q, ex: st.explode, sg: [st.stage.mat, st.stage.bin, ...st.stage.pieces], dz: C.romo.drop.height * (1 - d) ** 3 }; };
+  const mv = []; let prev = meas(0);
+  for (let i = 1; i <= M; i += 1) { const m = meas(i * DP); let v = 0;
+    v += Math.hypot(...m.cp.map((x, j) => x - prev.cp[j])) * 100 * 0.6 + Math.hypot(...m.ct.map((x, j) => x - prev.ct[j])) * 100 * 1.2 + Math.abs(m.fov - prev.fov) * 4;
+    v += Math.max(...Object.keys(m.q).map((n) => Math.abs(m.q[n] - prev.q[n]))) * 180 / Math.PI * 2;
+    v += Math.abs(m.ex - prev.ex) * 80 + m.sg.reduce((a, x, j) => a + Math.abs(x - prev.sg[j]), 0) * 25 + Math.abs(m.dz - prev.dz) * 40; mv.push(v); prev = m; }
+  const mean = mv.reduce((a, b) => a + b, 0) / mv.length; const cum = [0]; for (const v of mv) cum.push(cum[cum.length - 1] + v + FLOOR * mean);
+  const positions = []; let j = 0; for (let k = 0; k < N; k += 1) { const target = (cum[M] * k) / (N - 1); while (j < M && cum[j + 1] < target) j += 1; const fr = (target - cum[j]) / Math.max(1e-9, cum[Math.min(M, j + 1)] - cum[j]); positions.push(r5(Math.min(1, (j + fr) * DP))); }
+  writeFileSync(path.join(ROOT, 'src', 'site', 'film-positions.json'), JSON.stringify(positions));
+  for (let i = 0; i < positions.length; i += 1) {
+    const p = positions[i]; const sg = { tag: 's' };         // one tag: the pictures are s-000, s-001 ...
     const st = stateAt(p, [0, 0], waypoints, C.floorZ); const S = st.stage; const cam = cameraAt(C.camKeys, p);
     const d = clamp((p - C.romo.drop.from) / (C.romo.drop.to - C.romo.drop.from), 0, 1); const k = smooth(0.7, 0.745, p);
     const mode = st.carry ? 'carry' : st.placed ? 'placed' : 'rest';
