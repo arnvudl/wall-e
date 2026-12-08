@@ -98,8 +98,7 @@ sur sept images est prioritaire ; la DJI sert de secours si elle échoue. En aut
 stable suffit, envoyé immédiatement sous contrôle de repos, de zone et de session. Le mode manuel
 conserve sa seconde mesure. Si les deux caméras refusent la pose, le motif précis reste affiché.
 
-Pour le triangle mesuré après dépose, le choix est simplifié : corriger la perspective, tracer les
-médianes dans le plan du dessus de pièce, puis viser le sommet le plus éloigné de leur intersection.
-Le journal affiche les trois distances en mm et une photo montre les médianes et la flèche. Les
-anciens scores pondérés sont retirés. Une ambiguïté reste refusée et cinq images doivent s’accorder
-sur l’angle. Le repère envoyé à Pierre ne reçoit aucun décalage arbitraire.
+Pour le triangle mesuré après dépose, les trois pointes reçoivent désormais des scores géométriques
+expliqués dans le journal et sur une photo numérotée. Ce sont des indices relatifs, pas des chances
+de réussite certifiées. Une pointe ambiguë reste refusée ; cinq images doivent s’accorder sur l’angle.
+Les angles ne reçoivent aucune correction arbitraire pour compenser le repère de la pince de Pierre.

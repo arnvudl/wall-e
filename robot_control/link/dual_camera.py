@@ -68,9 +68,9 @@ class CombinedMeasure:
             if reports:
                 report=next((r for r in reports if r.get('overlay')),
                             next((r for r in reports if r['chosen'] is not None),reports[0]))
-                distances=' ; '.join(f"S{c['id']}={c['radius_mm']:.2f} mm ({c['angle_deg']:.0f}°)" for c in report['candidates'])
+                scores=' ; '.join(f"S{c['id']}={c['score']:.2f}/100 ({c['angle_deg']:.0f}°)" for c in report['candidates'])
                 chosen='aucun' if report['chosen'] is None else f"S{report['chosen']}"
-                self.log(f"Triangle {label} image {report['image_index']+1} : {distances} ; retenu={chosen}. Médianes dans le plan réel, perspective corrigée. "
+                self.log(f"Triangle {label} image {report['image_index']+1} : {scores} ; retenu={chosen}. Scores géométriques, pas des probabilités. "
                          f"{report['reason']}.")
                 overlays=[r['overlay'] for r in reports if r.get('overlay')]
                 if overlays:self.log(f'Triangle {label} : photo des pointes : {overlays[0]}')

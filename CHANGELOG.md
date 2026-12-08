@@ -6,6 +6,9 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ## 2026-12-08
 
+### Corrigé
+- À la demande de l’opérateur après essai réel dégradé, annulation de la méthode des médianes (dafae45) : retour au calcul des scores des trois pointes et au rendu d’e83846c. Autres corrections conservées ; aucune calibration ni donnée de caméra modifiée.
+
 ### Modifié
 - Pointe du triangle choisie par médianes dans le plan réel à Z=13,5 mm : sommet le plus éloigné du barycentre, distances en mm et médianes visibles sur la photo. Coûts/softmax précédents retirés ; ambiguïté contrôlée par écart des rayons. Rendu corrigé : centre et milieux rétroprojetés, pas de moyenne des pixels sous perspective. Quatre lots DJI rejoués, mêmes angles ; essai réel restant à faire.
 

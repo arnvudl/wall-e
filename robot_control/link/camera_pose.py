@@ -265,11 +265,11 @@ def detect_pieces(picture_bgr: Image, empty_rgb: Image, camera: Camera,
         if piece.shape in BUMPS:                 # the whole outline, not a count of corners (too few pixels for that)
             angle, strength = contour_angle(piece.shape, outline, centre)
         elif piece.shape == 'triangle':
-            from robot_control.target.triangle_scores import median_apex
+            from robot_control.target.triangle_scores import score_triangle
             pixel_outline=np.asarray(piece.outline_px,np.float32).reshape(-1,1,2)
             _,fitted=cv2.minEnclosingTriangle(pixel_outline)
             corners=camera.backproject_to_plane(fitted.reshape(-1,2),z=PIECE_TOP_Z)[:,:2]*1000
-            triangle_report=median_apex(corners)
+            triangle_report=score_triangle(corners)
             chosen=triangle_report['chosen']
             angle=None if chosen is None else triangle_report['candidates'][chosen-1]['angle_deg']
         else:
