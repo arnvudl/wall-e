@@ -92,33 +92,56 @@ def test_missing_profile_keeps_explicit_native_mode_and_bad_enabled_profile_refu
     file.write_text(json.dumps({'enabled':True,'profile':str(tmp_path/'absent.json')}),encoding='utf-8')
     with pytest.raises(OSError):dual_camera.production_camera_measure(None,logs.append,file)
 
-def test_dji_priority_does_not_open_logitech_for_a_complete_dji_pose(tmp_path):
-    def forbidden(*args):raise AssertionError('Logitech should not be opened')
-    measure=CombinedMeasure(tmp_path,forbidden,lambda *a:{'ok':True,'pose':[18,10,39]},
-                            lambda:True,lambda line:None,prefer_native=True)
-    assert measure.fresh('HEXAGONE',1)==(18,10,39)
+def native(tmp_path,top,dji,lines=None):
+    return CombinedMeasure(tmp_path,top,dji,lambda:True,(lines if lines is not None else []).append,prefer_native=True)
+
+
+def test_position_logitech_refined_by_the_dji_and_angle_from_the_dji(tmp_path):
+    measure=native(tmp_path,lambda *a:{'ok':True,'pose':[20,30,40]},lambda *a:{'ok':True,'pose':[22,31,-107]})
+    assert measure.fresh('TRIANGLE',1)==(22,31,-107)
     assert measure.automatic_single_batch
 
 
-@pytest.mark.parametrize('dji',[{'ok':False,'reason':'DJI sans réponse après 15 s'},{'ok':True,'pose':[120,10,39]}])
-def test_logitech_is_the_fallback_when_the_dji_has_no_valid_pose(tmp_path,dji):
-    afters=[]
-    def top(shape,folder,after):
-        afters.append(after)
-        return {'ok':True,'pose':[20,30,40]}
+def test_a_dji_far_from_the_logitech_keeps_the_logitech_position_but_its_angle(tmp_path):
     lines=[]
-    measure=CombinedMeasure(tmp_path,top,lambda *a:dji,lambda:True,lines.append,prefer_native=True)
-    assert measure.fresh('TRIANGLE',7)==(20,30,40)
-    assert afters==[7] and any('secours' in line for line in lines)
+    measure=native(tmp_path,lambda *a:{'ok':True,'pose':[20,30,40]},lambda *a:{'ok':True,'pose':[40,30,-107]},lines)
+    assert measure.fresh('TRIANGLE',1)==(20,30,-107)
+    assert any('DJI écartée' in line for line in lines)
 
 
-def test_dji_priority_circle_angle_is_zero_and_both_failing_is_refused(tmp_path):
-    measure=CombinedMeasure(tmp_path,lambda *a:{'ok':False,'reason':'rien'},lambda *a:{'ok':True,'pose':[50,50,33]},
-                            lambda:True,lambda line:None,prefer_native=True)
-    assert measure.fresh('ROND',1)==(50,50,0)
-    measure=CombinedMeasure(tmp_path,lambda *a:{'ok':False,'reason':'rien'},lambda *a:{'ok':False,'reason':'rien'},
-                            lambda:True,lambda line:None,prefer_native=True)
+@pytest.mark.parametrize('top,dji,expected',[
+    ({'ok':False,'reason':'rien'},{'ok':True,'pose':[50,50,33]},(50,50,33)),            # DJI alone
+    ({'ok':True,'pose':[20,30,40]},{'ok':False,'reason':'DJI sans réponse'},(20,30,40)),  # Logitech alone
+    ({'ok':False,'position_ok':True,'position_mm':[20.4,30.4]},{'ok':True,'pose':[21,30,12]},(21,30,12)),
+])
+def test_one_camera_is_enough(tmp_path,top,dji,expected):
+    assert native(tmp_path,lambda *a:top,lambda *a:dji).fresh('ETOILE',1)==expected
+
+
+def test_circle_is_sent_at_zero(tmp_path):
+    assert native(tmp_path,lambda *a:{'ok':True,'pose':[50,50,0]},lambda *a:{'ok':True,'pose':[50,50,33]}).fresh('ROND',1)==(50,50,0)
+
+
+def test_no_pose_retries_with_new_pictures_before_giving_up(tmp_path):
+    answers=iter([{'ok':False,'reason':'pas de pièce'},{'ok':False,'reason':'pas de pièce'},{'ok':True,'pose':[20,30,40]}])
+    lines=[]
+    measure=native(tmp_path,lambda *a:next(answers),lambda *a:{'ok':False,'reason':'DJI absente'},lines)
+    assert measure.fresh('TRIANGLE',1)==(20,30,40)
+    assert sum('essai' in line and 'nouvelles images' in line for line in lines)==2
+    calls=[]
+    measure=native(tmp_path,lambda *a:calls.append(1) or {'ok':False,'reason':'rien'},lambda *a:{'ok':False,'reason':'rien'})
     with pytest.raises(ValueError):measure.fresh('TRIANGLE',1)
+    assert len(calls)==3                     # then the automatic mode measures again 2 s later, without abandoning
+
+
+def test_both_cameras_are_read_at_the_same_time(tmp_path):
+    import time as clock
+    def slow(*a):
+        clock.sleep(0.3)
+        return {'ok':True,'pose':[20,30,40]}
+    start=clock.perf_counter()
+    native(tmp_path,slow,slow).fresh('TRIANGLE',1)
+    assert clock.perf_counter()-start<0.55
 
 @pytest.mark.parametrize('change', ['none','stale','moving','demand'])
 def test_automatic_stable_batch_is_sent_once_without_a_second_acquisition(tmp_path, change):
