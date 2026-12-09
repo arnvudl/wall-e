@@ -1,6 +1,6 @@
 // Gate 3: the motion of the SO-101 hero stays inside the real joint limits and is continuous. Pure maths, no browser.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 import { LIMITS, forward } from '../src/scene/so101-real.js';
 import { buildGesture, gesturePose, stateAt, stageAt, GRASP, mousePose, HERO_POSE, HEAD_POSE, PHASES, cameraAt, ZONES } from '../src/site/hero-motion.js';
@@ -80,7 +80,8 @@ describe('hero motion', () => {
 describe('hero 3D wiring (Gate 3)', () => {
   const hero = read('src/site/hero3d.js'); const main = read('src/site/main.js'); const index = read('index.html');
   it('is loaded only on the home page, and only when the visitor is about to reach it', () => {
-    expect(index).toContain('data-robot');
+    // the film (hero3d.js) stays in the repo, but the home page now shows still images on white (ADR-006): no [data-robot] anywhere
+    expect(index).not.toContain('data-robot');
     for (const f of ['projet.html', 'technique.html', 'equipe.html']) expect(read(f), f).not.toContain('data-robot');
     expect(main).toMatch(/querySelector\('\[data-robot\]'\)/);
     expect(main).toMatch(/IntersectionObserver[\s\S]*import\('\.\/hero3d\.js'\)/);
@@ -90,7 +91,7 @@ describe('hero 3D wiring (Gate 3)', () => {
     expect(main).toMatch(/prefers-reduced-motion: reduce[\s\S]*mountHero\(robot, \{ reduced \}\)/);
     expect(hero).toMatch(/if \(reduced\)[\s\S]*section\.classList\.add\('static'\)/);
     expect(main).toContain("classList.add('no-webgl')");
-    expect(index).toMatch(/class="fallback" src="\.\/cell\/cellule-rendu\.jpg"/);
+    expect(index).toContain('id="parcours"');
   });
   it('lowers its quality by itself when frames are slow, and draws nothing at rest', () => {
     expect(hero).toMatch(/LEVELS = \[/);
@@ -103,4 +104,19 @@ describe('hero 3D wiring (Gate 3)', () => {
     expect(hero).not.toMatch(/https?:\/\//);
   });
   it('says on the page that the grasp angles are the recorded ones, no longer provisional', () => { expect(index).toContain('Geste réel'); expect(index).not.toContain('Geste provisoire'); });
+});
+
+describe('home page path of stills (ADR-006)', () => {
+  const index = read('index.html');
+  it('shows the exploded view first, then the six steps with their texts, as images on white', () => {
+    const a = index.indexOf('parcours/eclate.webp');
+    expect(a).toBeGreaterThan(0);
+    let last = a;
+    for (const n of ['s1', 's2', 's3', 's4', 's5', 's6']) { const i = index.indexOf(`parcours/${n}.webp`); expect(i, n).toBeGreaterThan(last); last = i; }
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(index).toContain(`Étape ${n} sur 6`);
+    expect(index).not.toContain('class="robot"');
+  });
+  it('has its images in public/parcours', () => {
+    for (const n of ['eclate', 's1', 's2', 's3', 's4', 's5', 's6']) expect(existsSync(`public/parcours/${n}.webp`), n).toBe(true);
+  });
 });
