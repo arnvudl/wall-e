@@ -61,7 +61,7 @@ for o in so:
         for s in o.material_slots:
             s.material = dark if 'sts3215' in (s.material.name if s.material else '') else white      # motors are told by their original material, as in src/site/hero3d.js
 for o in so:
-    if o.type == 'MESH' and 'moving_jaw' in o.name: o.hide_render = True; o.hide_viewport = True
+    if o.type == 'MESH' and ('moving_jaw' in o.name or o.name == 'gripper_link_v1'): o.hide_render = True; o.hide_viewport = True   # stock jaws: the V90 gripper replaces both (same as render-cell.py)
 
 gp_root, gp = import_glb('pince-v90.glb')
 for o in gp:
@@ -114,7 +114,7 @@ area('remplissage', ctr + Vector((-0.5, 0.6, 0.35)), 1.2, 3)
 
 cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', '50'))
 cam = bpy.data.objects.new('c', cam_d); scn.collection.objects.link(cam); scn.camera = cam
-cam.location = Vector(json.loads(ENV('CAM', 'null'))) if ENV('CAM') else ctr + Vector((-0.55, -0.85, 0.25)).normalized() * size * float(ENV('DISTK', '3.4'))
+cam.location = Vector(json.loads(ENV('CAM', 'null'))) if ENV('CAM') else ctr + Vector(json.loads(ENV('CAMDIR', '[-0.55, -0.85, 0.25]'))).normalized() * size * float(ENV('DISTK', '3.4'))
 aim(cam, Vector(json.loads(ENV('TARGET'))) if ENV('TARGET') else ctr)
 cam.rotation_euler = (Vector(json.loads(ENV('TARGET'))) if ENV('TARGET') else ctr).__sub__(cam.location).to_track_quat('-Z', 'Y').to_euler()
 

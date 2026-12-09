@@ -6,7 +6,7 @@ import { gsap } from 'gsap';
 
 const PARTS = [                                  // glTF node, colour, offset of the exploded state (metres, assembly frame: x forward, z jaw opening)
   { id: 'support_fixe', color: 0xecebe7, away: [0, 0, -0.05] },
-  { id: 'embout_fixe', color: 0xef2b2d, away: [0.055, 0, -0.025] },
+  { id: 'embout_fixe', color: 0xbb531b, away: [0.055, 0, -0.025] },
   { id: 'support_mobile', color: 0xc9ccd2, away: [0, 0, 0.05] },
   { id: 'embout_mobile', color: 0xff6b5e, away: [0.055, 0, 0.045] },
 ];
