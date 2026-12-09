@@ -54,11 +54,6 @@ def case_bounds(index: int, area=FEED_SQUARE_M, grid: int = GRID) -> tuple[tuple
     return (float(xs[row]), float(xs[row + 1])), (float(ys[column]), float(ys[column + 1]))
 
 
-def case_centre(index: int, area=FEED_SQUARE_M, grid: int = GRID) -> tuple[float, float]:
-    (x0, x1), (y0, y1) = case_bounds(index, area, grid)
-    return (x0 + x1) / 2, (y0 + y1) / 2
-
-
 class Guide:
     """Where we are in the list: series after series, 9 cases each."""
 

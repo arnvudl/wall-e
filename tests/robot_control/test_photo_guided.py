@@ -1,7 +1,7 @@
 import numpy as np
 
 from robot_control.modes.photo_guided import (
-    CONFORMES, DEFAUTS, Guide, case_bounds, case_centre, draw_grid, guide_paths)
+    CONFORMES, DEFAUTS, Guide, case_bounds, draw_grid, guide_paths)
 from robot_control.modes.photo_guided import FEED_SQUARE_M as WORK_AREA_M
 from robot_control.twin.camera import Camera
 
@@ -14,8 +14,6 @@ def test_the_nine_cases_tile_the_feed_zone():
     assert min(b[0][0] for b in boxes) == x0 and max(b[0][1] for b in boxes) == x1
     assert min(b[1][0] for b in boxes) == y0 and max(b[1][1] for b in boxes) == y1
     assert len({b for b in boxes}) == 9
-    cx, cy = case_centre(4)                                      # the middle case
-    assert abs(cx - (x0 + x1) / 2) < 1e-9 and abs(cy - (y0 + y1) / 2) < 1e-9
 
 
 def test_a_series_goes_through_nine_cases_then_the_next_series():

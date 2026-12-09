@@ -93,8 +93,8 @@ describe('hero: Romo in the 3D scene, on his cart', () => {
     expect(py).toContain("chariot-pneu{k}"); expect(py).toContain("chariot-jante{k}"); expect(py).toContain("chariot-tete{k}"); expect(py).toContain("box('table-pied'"); expect(py).toContain("chariot-fourche"); expect(py).toContain("for k, (px, py) in enumerate(corners)");
     expect(py).toContain("CART_GLB");
   });
-  it('the bin of the render is the open cardboard with its two flaps, as in the 3D scene', () => {
-    const py = readFileSync('tools/render-cell.py', 'utf8'); expect(py).toContain("'boite-rabat-av'"); expect(py).toContain("'boite-rabat-d'");
+  it('the bin of the render follows our photos: pale card, flared walls, round hole in the floor, no flaps', () => {
+    const py = readFileSync('tools/render-cell.py', 'utf8'); expect(py).toContain("'trou'"); expect(py).toContain('LEAN'); expect(py).not.toContain('boite-rabat');
     expect(py).not.toContain("box('boite-fond', bx['x'], bx['y'], 0, w, cardboard)");
   });
   it('the scroll hint leaves the picture after the opening and sits in a corner, never on the mat', () => {

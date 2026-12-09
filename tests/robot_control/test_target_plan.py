@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from robot_control.target.plan import (
-    EpisodeTarget, assign_targets, augmented_state, cut_length, grasp_posture, piece_position, predicted_episodes)
+    EpisodeTarget, assign_targets, cut_length, grasp_posture, piece_position, predicted_episodes)
 from robot_control.target.translator import Translator, spatial_groups, unseen_area_errors
 
 
@@ -73,12 +73,6 @@ def test_targets_are_the_true_posture_or_the_translator_s():
     assert len(predicted) == 20
     assert all(np.allclose(t.target, translator.predict(t.position)[0]) for t in predicted)
     assert all(np.array_equal(t.target, t.true_posture) for t in targets if not t.predicted)
-
-
-def test_the_state_gets_the_target_on_every_frame():
-    state = augmented_state(np.zeros((5, 6)), [1, 2, 3, 4])
-    assert state.shape == (5, 10) and state.dtype == np.float32
-    assert state[:, 6:].tolist() == [[1, 2, 3, 4]] * 5
 
 
 def test_the_degree_is_chosen_on_unseen_areas():

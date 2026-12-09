@@ -25,7 +25,7 @@ const E_F = new THREE.Vector3(0.1796, 0, 0.004); const T_TOOL = new THREE.Vector
 // the hub of the moving jaw in the CAD frame (x, z measured on the four screw holes of the support, y free) and the jaw angle the CAD file is drawn at (radians, stock gripper joint)
 // shift of the gripper on the stock tool frame (metres, in that frame), FITTED on the six grasps of the recording of 2026-12-08: it brings the middle of the two plates onto the
 // piece each time (mean of six; spread 20 mm along x, 8 mm along y and z, so the fit is good to about a centimetre). Close to tool_offset_m of calibration/twin/arm_base.json.
-const MOUNT_FIT = new THREE.Vector3(-0.0081, -0.0170, 0.0130);
+const MOUNT_FIT = new THREE.Vector3(0.0014, -0.0048, -0.0077);   // was (-0.0081, -0.0170, 0.0130): that fit left the motor of the gripper 2 cm off its two plates; now the hub of the moving jaw sits on the axis of the stock servo
 const JAW_PIVOT = new THREE.Vector3(0.158, 0, 0.078); const JAW_CAD = 0.11;
 // the labels of the taken-apart head: node, text, offset along the tool axis (a) and across the arm plane (s), in metres
 const EXPLODE = [
@@ -79,7 +79,7 @@ export async function mountHero(section, { reduced = false } = {}) {
   const M = {
     whiteArm: std(WHITE, 0.6), darkArm: std(DARK, 0.5), whiteHead: std(WHITE, 0.6), darkHead: std(DARK, 0.5), black: std(BLACK, 0.45, { clearcoat: 0.2, clearcoatRoughness: 0.5 }), print: std(BLACK, 0.5, { flatShading: true }),   // print: the 3D-printed gripper, flat faces
     wire: std(0x8e0d0a, 0.32, { clearcoat: 0.4 }), matt: new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, color: 0xffffff }),
-    table: std(0xa59b81, 0.55), leg: std(0x24479c, 0.7), matEdge: std(0x0e2e26, 0.8), card: std(0xb9ada0, 0.92), cardIn: std(0x6f665d, 0.95),
+    table: std(0xa59b81, 0.55), leg: std(0x24479c, 0.7), matEdge: std(0x0e2e26, 0.8), card: std(0xcfcfca, 0.92), cardIn: std(0xb4b4b0, 0.95),
     metal: new THREE.MeshStandardMaterial({ color: 0x7b8087, roughness: 0.32, metalness: 0.9 }), inox: std(0xc9ccd1, 0.28, { metalness: 1 }),
     clamp: std(0x0f0f12, 0.5, { clearcoat: 0.15 }), redPad: std(0x8f1d18, 0.5),
     romoBody: std(0xf2b800, 0.42, { clearcoat: 0.15 }), romoGrey: std(0xa4a7ad, 0.32, { metalness: 0.45 }), romoSheath: std(0x090a0b, 0.55),
@@ -153,13 +153,11 @@ export async function mountHero(section, { reduced = false } = {}) {
   matPlane.rotation.x = -Math.PI / 2; matPlane.receiveShadow = true; matPlane.position.set((MAT.x0 + MAT.x1) / 2, MAT_TOP, -(MAT.y0 + MAT.y1) / 2); matG.add(matPlane);
   const marksPlane = new THREE.Mesh(new THREE.PlaneGeometry(MAT.x1 - MAT.x0, MAT.y1 - MAT.y0), M.marks);                 // ArUco, tapes, protractors, printed on the mat
   marksPlane.rotation.x = -Math.PI / 2; marksPlane.receiveShadow = true; marksPlane.position.set((MAT.x0 + MAT.x1) / 2, MAT_TOP + 0.0006, -(MAT.y0 + MAT.y1) / 2); marksPlane.userData.y0 = marksPlane.position.y; mat.add(marksPlane);
-  const binG = new THREE.Group(); mat.add(binG);                                             // the cardboard bin of the rejected pieces: open, paper-coloured walls
+  const binG = new THREE.Group(); mat.add(binG);                                             // the bin of the rejected pieces, pale grey-white card as on our photos (the Blender one also flares its walls and has a round hole in the floor)
   { const bx = cell.box; const w = bx.wall * 1.4; const [x0, x1] = bx.x; const [y0, y1] = bx.y; const h = bx.height; const b0 = 0.002;
     box3(binG, x0, x1, y0, y1, b0, b0 + w, M.cardIn, true); box3(binG, x0, x1, y0, y0 + w, b0, h, M.card, true); box3(binG, x0, x1, y1 - w, y1, b0, h, M.card, true);
     box3(binG, x0, x0 + w, y0, y1, b0, h, M.card, true); box3(binG, x1 - w, x1, y0, y1, b0, h, M.card, true);
-    const flap = (cx, cy, rx, rz) => { const f = new THREE.Mesh(new THREE.BoxGeometry(rx, 0.0015, rz), M.card); f.position.set(cx, h + 0.004, -cy); f.castShadow = true; return f; };
-    const fl = flap((x0 + x1) / 2, y0 - 0.014, x1 - x0, 0.03); fl.rotation.x = -0.9; fl.position.y = h - 0.004; binG.add(fl);   // a folded flap on the front, as on the real box
-    const fr = flap(x1 + 0.012, (y0 + y1) / 2, 0.026, y1 - y0); fr.rotation.z = -0.8; fr.position.y = h - 0.002; binG.add(fr); }
+  }
   const [ox, oy] = twinToArm([0, 0]); mat.position.set(ox, 0, -oy); mat.rotation.y = -TWIN_BASE.yaw; world.add(mat);       // twin frame -> arm frame
   // three cameras, shown only by a small lens light and by their beams (no body, no stand). Their place (x, y) is the real one (calibration/twin/cameras.json); the height is lowered so that all three fit in the picture (schematic)
   const tp = (x, y, z) => new THREE.Vector3(x, z, -y);

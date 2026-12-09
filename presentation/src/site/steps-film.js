@@ -1,4 +1,4 @@
-// The Blender film of the section #robot (src/site/hero3d.js plays it): 244 pictures calculated with Cycles (tools/render-cell.py FILM_DATA=..., tools/make-film.py), one per step of the scroll,
+// The Blender film of the section #robot (src/site/hero3d.js plays it): 330 pictures calculated with Cycles (tools/render-cell.py FILM_DATA=..., tools/make-film.py), one per step of the scroll,
 // from the opening (the arm at rest) to the head taken apart. They follow the very camera keys and arm poses of the Three.js scene (tools/film-data.json is exported from it).
 // While the film plays Three.js draws nothing at all: the arm, the cell, Romo, the beams, the boxes, the head and its seven parts are all in the pictures (the labels are HTML).
 // - Decoding is off the main thread: createImageBitmap, in a sliding window around the picture shown (ahead of the scroll first), the others are closed; every 8th picture also stays as a
@@ -6,13 +6,12 @@
 // - Progressive loading, coarse to fine (every 16th picture first). Before anything is decoded the canvas is dark; the first picture is the still of the opening.
 // - One picture at a time: no blending between two pictures, it would double the arm while it moves fast.
 // - Not ready in 10 s, reduced motion, data saver, a 2G connection or no createImageBitmap: no film at all, the full Three.js scene does it all (the old and complete rendering).
-export const STEPS = { frames: 244, width: 1600, height: 900, ready: 10000, base: './cell/steps/s-',
-  // the film covers the whole section: opening (arm at rest), the six steps (180 pictures), then the head approached and taken apart
-  segs: [{ tag: 'o', from: 0, n: 8, step: 0.05 / 8 }, { tag: 's', from: 0.05, n: 180, step: 0.75 / 179 }, { tag: 'e', from: 0.8 + 0.2 / 56, n: 56, step: 0.2 / 56 }],
-  cache: { back: 8, ahead: 16, every: 8, inflight: 3, thumb: [640, 360] } };
+import FILM_POSITIONS from './film-positions.json';
 
-/** Scroll position of every picture of the film, in order (opening, steps, end). */
-export const positions = (() => { const out = []; for (const sg of STEPS.segs) for (let k = 0; k < sg.n; k += 1) out.push(sg.from + sg.step * k); return out; })();
+// Where the pictures are in the scroll (tools/make-film-data.mjs): evenly spread in the AMOUNT OF MOTION on screen, so the camera swoops and the sweep of the arm get most of them.
+export const positions = FILM_POSITIONS.slice();
+export const STEPS = { frames: positions.length, width: 1920, height: 1080, ready: 10000, base: './cell/steps/s-', ext: 'avif',
+  cache: { back: 10, ahead: 28, every: 6, inflight: 4, thumb: [960, 540] } };
 
 /** Order of loading: first and last, then every 16th, 8th, 4th, 2nd, and the rest. */
 export function loadOrder(n) {
@@ -122,6 +121,18 @@ export function createBitmapCache({ count, blobOf, decode, onChange = () => {}, 
   };
 }
 
+/** Film grain laid over the picture: a small tile of fine luminance noise, blended in "overlay", that shifts in jumps (about 8 times a second) like the grain of real film. Live, not baked into the pictures: it
+ *  stays sharp at every size, costs nothing to encode (noise is what compression eats) and does not freeze when the picture does. */
+function makeGrain() {
+  const S = 256; const c = document.createElement('canvas'); c.width = S; c.height = S; const x = c.getContext('2d'); const el = document.createElement('div'); el.className = 'film-grain'; el.setAttribute('aria-hidden', 'true');
+  if (typeof x?.createImageData !== 'function') return el;
+  const im = x.createImageData(S, S);
+  let a = 0x9e3779b9; const rnd = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0; i < S * S; i += 1) { const v = Math.max(0, Math.min(255, 128 + ((rnd() + rnd() + rnd() - 1.5) * 90))); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  x.putImageData(im, 0, 0);
+  el.style.backgroundImage = `url(${c.toDataURL('image/png')})`; return el;
+}
+
 export function createStepsFilm(stage, threeCanvas) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const conn = navigator.connection;
@@ -131,12 +142,13 @@ export function createStepsFilm(stage, threeCanvas) {
   const canvas = document.createElement('canvas'); canvas.width = STEPS.width; canvas.height = STEPS.height; canvas.className = 'film-canvas'; canvas.setAttribute('aria-hidden', 'true');
   stage.insertBefore(canvas, threeCanvas);
   const tag = document.createElement('span'); tag.className = 'film-tag'; tag.textContent = 'Rendu Blender Cycles'; tag.setAttribute('aria-hidden', 'true'); tag.style.opacity = '0'; stage.appendChild(tag);
-  const g = canvas.getContext('2d', { alpha: false });
+  const g = canvas.getContext('2d', { alpha: false }); g.imageSmoothingQuality = 'high';
+  const grain = makeGrain(); stage.insertBefore(grain, threeCanvas);
   g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, STEPS.width, STEPS.height);
   const blobs = new Array(n).fill(null); const tried = new Array(n).fill(false);
   let ready = false; let dead = false; let rect = layout(800, 450); let cur = 0; let dir = 1; let exact = false; let lastKey = ''; let timer = 0; let fetched = 0; let ok = 0;
   const stat = { drawn: 0 };
-  const url = (i) => `${STEPS.base}${String(i).padStart(3, '0')}.webp`;
+  const url = (i) => `${STEPS.base}${String(i).padStart(3, '0')}.${STEPS.ext}`;
   const [tw, th] = STEPS.cache.thumb;
   const api = { onChange: null };
   const cache = createBitmapCache({ count: n, blobOf: (i) => blobs[i], onChange: () => api.onChange?.(),
@@ -155,7 +167,7 @@ export function createStepsFilm(stage, threeCanvas) {
       if (!ready && !dead && fetched >= coarse.size && ok >= coarse.size / 2) { ready = true; clearTimeout(timer); api.onChange?.(); }
     }
   };
-  const die = () => { if (dead) return; dead = true; clearTimeout(timer); cache.dispose(); canvas.style.display = 'none'; tag.style.opacity = '0'; threeCanvas.style.visibility = ''; api.onChange?.(); };
+  const die = () => { if (dead) return; dead = true; clearTimeout(timer); cache.dispose(); canvas.style.display = 'none'; grain.style.display = 'none'; tag.style.opacity = '0'; threeCanvas.style.visibility = ''; api.onChange?.(); };
   timer = setTimeout(() => { if (!ready) die(); }, STEPS.ready);                  // too slow: no film, the Three.js scene does it all
   cache.want(0, 1);
   for (let w = 0; w < 4; w += 1) worker();
@@ -168,7 +180,7 @@ export function createStepsFilm(stage, threeCanvas) {
     /** True while the picture drawn is not yet the exact one of the scroll (the loop keeps going until the bitmap arrives). */
     get busy() { return !dead && !exact && !(tried[cur] && !blobs[cur]); },
     stat, cache,
-    resize(w, h) { rect = layout(w, h); Object.assign(canvas.style, { right: 'auto', bottom: 'auto', left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }); },
+    resize(w, h) { rect = layout(w, h); for (const el of [canvas, grain]) Object.assign(el.style, { right: 'auto', bottom: 'auto', left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }); },
     /** Draws the picture of the scroll p (the nearest decoded one when its own is not there yet). */
     show(p) {
       if (dead) return;
@@ -181,7 +193,7 @@ export function createStepsFilm(stage, threeCanvas) {
       const key = `${b.index}${b.thumb ? 't' : 'f'}`; if (key === lastKey) return; lastKey = key;
       g.drawImage(b.bitmap, 0, 0, STEPS.width, STEPS.height); stat.drawn += 1;
     },
-    dispose() { dead = true; clearTimeout(timer); cache.dispose(); canvas.remove(); tag.remove(); threeCanvas.style.visibility = ''; },
+    dispose() { dead = true; clearTimeout(timer); cache.dispose(); canvas.remove(); grain.remove(); tag.remove(); threeCanvas.style.visibility = ''; },
   }));
   return api;
 }

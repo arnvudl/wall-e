@@ -64,7 +64,7 @@ describe('the three pages', () => {
 
   it('the project page shows the Blender render of the cell, not the old low-poly scene', () => {
     const html = read('projet.html');
-    expect(html).toMatch(/<img class="render" src="\.\/cell\/cellule-rendu\.jpg"[^>]+alt="[^"]{40,}"/);
+    expect(html).toMatch(/<img class="render" src="\.\/parcours\/s6\.webp"[^>]+alt="[^"]{40,}"/);
     expect(html).not.toContain('data-stage');
     expect(html).not.toContain('<canvas');
   });

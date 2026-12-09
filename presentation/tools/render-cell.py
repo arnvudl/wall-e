@@ -128,15 +128,15 @@ mat_ob.location.z = 0.0004
 # --- tape, box, pieces ---------------------------------------------------------------------------------------------------------
 # the tape and the grid are already in the photo texture; only the cardboard box is real geometry
 bx = spec['box']
-# the cardboard bin of the rejected pieces: open at the top, with the two folded flaps of the real box (front and right), as in the 3D scene of the site (hero3d.js).
+# the bin of the rejected pieces, after the photos of the cell: pale grey-white card, shallow tray with flared walls and a round hole in the floor.
 # Slightly worn: bevelled edges, fibre noise, and a paler, rougher rim where the edges are (bevel normal against the geometric normal).
 def carton_material():
     m = bpy.data.materials.new('carton'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
-    base = (*lin((0.72, 0.64, 0.52)), 1); worn = (*lin((0.86, 0.79, 0.66)), 1)
+    base = (*lin((0.80, 0.80, 0.78)), 1); worn = (*lin((0.90, 0.90, 0.88)), 1)
     tc = nt.nodes.new('ShaderNodeTexCoord'); n1 = nt.nodes.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 900; n1.inputs['Detail'].default_value = 8
     n2 = nt.nodes.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 40; n2.inputs['Detail'].default_value = 3          # blotches
     nt.links.new(tc.outputs['Object'], n1.inputs['Vector']); nt.links.new(tc.outputs['Object'], n2.inputs['Vector'])
-    ramp = nt.nodes.new('ShaderNodeMix'); ramp.data_type = 'RGBA'; ramp.inputs['A'].default_value = base; ramp.inputs['B'].default_value = (*lin((0.60, 0.52, 0.42)), 1)
+    ramp = nt.nodes.new('ShaderNodeMix'); ramp.data_type = 'RGBA'; ramp.inputs['A'].default_value = base; ramp.inputs['B'].default_value = (*lin((0.68, 0.68, 0.67)), 1)
     nt.links.new(n2.outputs['Fac'], ramp.inputs['Factor'])
     bev = nt.nodes.new('ShaderNodeBevel'); bev.inputs['Radius'].default_value = 0.0018; bev.samples = 6
     geo = nt.nodes.new('ShaderNodeNewGeometry'); dot = nt.nodes.new('ShaderNodeVectorMath'); dot.operation = 'DOT_PRODUCT'
@@ -151,23 +151,30 @@ def carton_material():
     b.inputs['Roughness'].default_value = 0.9; b.inputs['Specular IOR Level'].default_value = 0.15
     return m
 cardboard = carton_material()
-w = bx['wall'] * 1.4; X0, X1 = bx['x']; Y0, Y1 = bx['y']; BH = bx['height']
+w = bx['wall'] * 1.4; X0, X1 = bx['x']; Y0, Y1 = bx['y']; BH = min(bx['height'], 0.045)
+# the real bin (photos of the cell): a shallow tray of pale grey-white card, its four walls flaring outwards, and a round hole in the floor (the mat shows through)
+LEAN = math.radians(14)
 def board(name, x, y, z0, z1): return box(name, x, y, z0, z1, cardboard, bevel=0.0006)
-board('boite-fond', (X0, X1), (Y0, Y1), 0, w)
-board('boite-av', (X0, X1), (Y0, Y0 + w), 0, BH); board('boite-ar', (X0, X1), (Y1 - w, Y1), 0, BH)
-board('boite-g', (X0, X0 + w), (Y0, Y1), 0, BH); board('boite-d', (X1 - w, X1), (Y0, Y1), 0, BH)
-def flap(name, hinge, along, length, width, lean):             # a folded flap: hinged on the top edge of a wall, leaning out by `lean` radians from the wall's plane
+def wall(name, length, along, hinge, lean_axis, lean):          # a wall of height BH hinged on its bottom edge at `hinge` (x, y), leaning outwards by `lean` about lean_axis
     me = bpy.data.meshes.new(name); ob = bpy.data.objects.new(name, me); scn.collection.objects.link(ob)
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bm.to_mesh(me); bm.free()
-    ob.scale = (length, width, 0.0018) if along == 'x' else (width, length, 0.0018)
+    ob.scale = (length, w, BH) if along == 'x' else (w, length, BH)
     bpy.context.view_layer.objects.active = ob; ob.select_set(True); bpy.ops.object.transform_apply(scale=True); ob.select_set(False)
-    ob.data.materials.append(cardboard); bv = ob.modifiers.new('bevel', 'BEVEL'); bv.width = 0.0004; bv.segments = 2
+    for v in me.vertices: v.co.z += BH / 2                       # origin on the bottom edge
+    ob.location = (hinge[0], hinge[1], 0.0); ob.rotation_euler = (lean, 0, 0) if lean_axis == 'x' else (0, lean, 0)
+    ob.data.materials.append(cardboard); bv = ob.modifiers.new('bevel', 'BEVEL'); bv.width = 0.0006; bv.segments = 3
     return ob
-FLAP = 0.03
-f1 = flap('boite-rabat-av', None, 'x', X1 - X0, FLAP, 0)       # front flap (towards -y): lies along x, tilted about the x axis
-f1.location = ((X0 + X1) / 2, Y0 - 0.014, BH - 0.004); f1.rotation_euler = (-0.9, 0, 0)          # same numbers as the bin of the 3D scene (hero3d.js)
-f2 = flap('boite-rabat-d', None, 'y', Y1 - Y0, FLAP * 0.87, 0)  # right flap (towards +x): lies along y, tilted about the y axis
-f2.location = (X1 + 0.012, (Y0 + Y1) / 2, BH - 0.002); f2.rotation_euler = (0, 0.8, 0)
+floor = board('boite-fond', (X0, X1), (Y0, Y1), 0, w)
+hole = bpy.data.objects.new('trou', None)                        # (placeholder name only: the cutter is a cylinder built below)
+cu = bpy.data.meshes.new('trou'); hole = bpy.data.objects.new('trou', cu); scn.collection.objects.link(hole)
+bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=0.0115, radius2=0.0115, depth=0.05); bm.to_mesh(cu); bm.free()
+hole.location = (X0 + 0.46 * (X1 - X0), (Y0 + Y1) / 2, 0.0)
+bo = floor.modifiers.new('trou', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = hole
+bpy.context.view_layer.objects.active = floor; floor.select_set(True)
+bpy.ops.object.modifier_apply(modifier='bevel'); bpy.ops.object.modifier_apply(modifier='trou'); floor.select_set(False)
+bpy.data.objects.remove(hole)
+wall('boite-av', X1 - X0 + 0.004, 'x', ((X0 + X1) / 2, Y0 + w / 2), 'x', LEAN); wall('boite-ar', X1 - X0 + 0.004, 'x', ((X0 + X1) / 2, Y1 - w / 2), 'x', -LEAN)
+wall('boite-g', Y1 - Y0, 'y', (X0 + w / 2, (Y0 + Y1) / 2), 'y', -LEAN); wall('boite-d', Y1 - Y0, 'y', (X1 - w / 2, (Y0 + Y1) / 2), 'y', LEAN)
 
 def piece_pts(shape):
     p = spec['piece_shapes'][shape]
@@ -181,7 +188,7 @@ def piece_pts(shape):
              (p['outer_radius'] if k % 2 == 0 else p['outer_radius'] * p['inner_ratio']) * math.sin(math.pi / 2 + k * math.pi / 5)) for k in range(10)]
 
 # printed-plastic colours (unsaturated): green star, yellow hexagon, red triangle, orange circle
-PLASTIC = {'star': (0.10, 0.42, 0.27), 'hexagon': (0.80, 0.66, 0.14), 'triangle': (0.58, 0.11, 0.10), 'circle': (0.82, 0.36, 0.08)}
+PLASTIC = {'star': (0.28, 0.80, 0.46), 'hexagon': (0.80, 0.66, 0.14), 'triangle': (0.58, 0.11, 0.10), 'circle': (0.82, 0.36, 0.08)}
 hpiece = spec['piece_height']
 layout = [('star', 0.1372, -0.1466, 0.4), ('triangle', 0.065, -0.215, 1.9), ('circle', 0.065, -0.115, 0.0), ('hexagon', 0.160, -0.115, 0.2)]   # the star: event of tick 2887 of the recording of 2026-12-08 (centre_mm 137.2, -146.6)
 for shape, x, y, yaw in layout:
@@ -239,7 +246,7 @@ GP_T = json.loads(ENV('GP_T', '[0.0, 0.0, 0.0]'))              # extra tuning, f
 # then put the fixed tip (centre of EmboutFixe) on the tool point of the stock gripper (ESTIMATED mounting)
 E_F = Vector((0.1796, 0.0, 0.0040)); T_TOOL = Vector((-0.0079, 0.0, -0.088)) + Vector(GP_T)
 Cm = Matrix.Rotation(math.pi / 2, 4, 'X')
-MOUNT_FIT = Vector((-0.0081, -0.0170, 0.0130))             # shift on the tool frame, FITTED on the six grasps of the recording of 2026-12-08 (same numbers as src/site/hero3d.js)
+MOUNT_FIT = Vector((0.0014, -0.0048, -0.0077))   # was (-0.0081, -0.0170, 0.0130): that fit left the gripper motor 2 cm off its two plates; now the hub of the moving jaw sits on the axis of the stock servo. #             # shift on the tool frame, FITTED on the six grasps of the recording of 2026-12-08 (same numbers as src/site/hero3d.js)
 Mf = Matrix.Translation(MOUNT_FIT) @ Matrix.Translation(T_TOOL) @ Matrix.Rotation(math.radians(float(ENV('GP_ALPHA', '36.5'))), 4, 'Y') @ Matrix.Translation(-E_F)
 JAW_PIVOT = Vector((0.158, 0.0, 0.078)); JAW_CAD = 0.11; JAW = float(ENV('JAW', '0.15'))   # hub of the moving jaw (CAD frame), jaw angle of the CAD file, jaw angle of the picture (holding the star)
 Rjaw = Matrix.Translation(JAW_PIVOT) @ Matrix.Rotation(-(JAW - JAW_CAD), 4, 'Y') @ Matrix.Translation(-JAW_PIVOT)
@@ -487,6 +494,9 @@ place_camera()
 scn.render.engine = 'CYCLES'
 scn.render.resolution_x, scn.render.resolution_y, scn.render.resolution_percentage = W, H, 100
 scn.cycles.samples = SAMPLES; scn.cycles.use_denoising = True; scn.cycles.max_bounces = 6
+for k_, v_ in (('denoiser', 'OPENIMAGEDENOISE'), ('denoising_use_gpu', True), ('denoising_input_passes', 'RGB_ALBEDO_NORMAL'), ('denoising_prefilter', 'ACCURATE')):
+    try: setattr(scn.cycles, k_, v_)
+    except Exception as e_: print('DENOISE option', k_, 'not set:', e_)
 scn.view_settings.view_transform = 'AgX'
 for look in ('Punchy', 'AgX - Punchy'):
     try:
@@ -590,6 +600,21 @@ if ENV('FILM_DATA'):
     HEAD_KEY = float(ENV('HEAD_KEY', '70')); HEAD_RIM = float(ENV('HEAD_RIM', '110'))
     hl_key = area('tete-cle', (0, 0, 1), (0, 0, 0), 0.35, 0, (1, 0.97, 0.93)); hl_rim = area('tete-contour', (0, 0, 1), (0, 0, 0), 0.35, 0, (0.78, 0.86, 1.0))
     bg_strength = bg.inputs['Strength'].default_value
+    # where the star is held: the middle of the two beaks (their bounding-box centres), as jawPose() of the 3D scene. The star lies where the beaks close on it, is carried between the beaks
+    # and is put down where they let go (the arm is posed from the first and the last picture of the carry once, before the pictures).
+    def set_arm(dd):
+        for n_, a_ in dd['q'].items(): rotq(J[n_], (0, 0, 1), a_)
+        Rj_ = Matrix.Translation(JAW_PIVOT) @ Matrix.Rotation(-(dd['jaw'] - JAW_CAD), 4, 'Y') @ Matrix.Translation(-JAW_PIVOT)
+        for o_ in gp_mobile: o_.matrix_basis = Cm @ (Mf @ Rj_) @ Cm.inverted()
+    def beaks_mid():
+        bpy.context.view_layer.update(); cs_ = []
+        for nm_ in ('embout_fixe', 'embout_mobile'):
+            ob_ = head_obj[nm_]; cs_.append(sum((ob_.matrix_world @ Vector(c_) for c_ in ob_.bound_box), Vector()) / 8)
+        return (cs_[0] + cs_[1]) / 2
+    carry_ = [d_ for d_ in data if d_['star']['mode'] == 'carry']; grasp_at = drop_at = None
+    if carry_:
+        set_arm(carry_[0]); grasp_at = beaks_mid(); set_arm(carry_[-1]); drop_at = beaks_mid()
+        print('BEAKS grasp', tuple(round(v, 4) for v in grasp_at), 'release', tuple(round(v, 4) for v in drop_at), 'star on the mat', carry_[0]['star']['pos'], flush=True)
     t0 = time.time(); done = 0
     for d in data:
         i = d['idx']
@@ -633,9 +658,9 @@ if ENV('FILM_DATA'):
             k = d['stage']['pieces'][j]; o = shape_obj[n]; x, y, yaw = shape0[n]
             o.hide_render = k <= 0.001; o.location = (x, y, (1 - ease(k)) * 0.22); o.rotation_euler.z = yaw + (1 - k) * 4
         k = d['stage']['pieces'][3]; st_ob = shape_obj['star']; st_ob.hide_render = k <= 0.001; sp_ = d['star']['pos']
-        if d['star']['mode'] == 'carry': tp = tip(); st_ob.location = (tp.x, tp.y, max(0.0, tp.z - 0.012))
-        elif d['star']['mode'] == 'placed': st_ob.location = (sp_[0], sp_[1], 0.0)
-        else: st_ob.location = (sp_[0], sp_[1], (1 - ease(k)) * 0.22)
+        if d['star']['mode'] == 'carry': mp_ = beaks_mid(); st_ob.location = (mp_.x, mp_.y, max(0.0, mp_.z - hpiece * 0.5 + 0.002))
+        elif d['star']['mode'] == 'placed': st_ob.location = (drop_at.x, drop_at.y, 0.0) if drop_at else (sp_[0], sp_[1], 0.0)
+        else: st_ob.location = (grasp_at.x, grasp_at.y, (1 - ease(k)) * 0.22) if grasp_at else (sp_[0], sp_[1], (1 - ease(k)) * 0.22)
         st_ob.rotation_euler.z = d['star']['yaw']
         # Romo comes down from above with his cart, then holds his tool over the exchange zone
         r = d['romo']; dz = r['dz']

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="dark">
+<html lang="fr" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WALL·E · deux robots qui se passent le relais</title>
 <meta name="description" content="Deux robots qui se passent le relais : un petit bras SO-101 repère et prend les pièces, un grand bras Stäubli les reprend. Une cellule de tri pilotée par la vision et l’apprentissage.">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -27,9 +27,10 @@
     <p class="lead">Nous avons appris à un petit bras à repérer des pièces, à les prendre, puis à les tendre à un grand bras industriel.</p>
     <div class="actions"><a class="btn primary" href="#histoire">Notre histoire</a><a class="btn" href="./projet.html">Voir le projet</a></div>
   </div>
-  <div class="hero-art"><canvas data-adam role="img" aria-label="Illustration en points : la main d’un robot et une main humaine se tendent l’une vers l’autre, comme dans La Création d’Adam de Michel-Ange. Entre les doigts, un point rouge : le relais."></canvas></div>
+  <div class="hero-art"><canvas data-adam role="img" aria-label="Illustration en points : la main d’un robot et une main humaine se tendent l’une vers l’autre, comme dans La Création d’Adam de Michel-Ange. Entre les doigts, un point orange : le relais."></canvas></div>
 </section>
 
+<!-- "Notre cellule" (image fixe) retirée de l'accueil : le film Blender de la section suivante montre déjà la cellule. Le bloc est gardé ici, la page projet.html a la même image.
 <section class="section" id="cellule" aria-labelledby="titre-cellule"><div class="wrap">
   <div class="rv">
     <p class="eyebrow">La cellule</p>
@@ -42,25 +43,50 @@
     <figcaption class="note">Image calculée dans Blender à partir de notre jumeau numérique. La pince, le chariot et la position de Romo sont estimés d’après des photos, et les pièces sont posées pour l’image.</figcaption>
   </figure>
 </section>
+-->
 
-<section class="robot" id="robot" data-robot aria-label="Le petit bras SO-101, en trois dimensions">
-  <div class="robot-stage">
-    <canvas role="img" aria-label="Le petit bras SO-101 en trois dimensions. La cellule se monte pas à pas, le bras prend une étoile, puis sa tête se démonte pièce par pièce."></canvas>
-    <img class="fallback" src="./cell/cellule-rendu.jpg" width="2560" height="1080" alt="Image calculée de notre cellule : le petit bras SO-101, les pièces sur le tapis et Romo.">
-    <div class="robot-tags" aria-hidden="true"></div>
-    <div class="robot-caps">
-      <div data-cap data-from="0" data-to="0.055"><span class="eyebrow">SO-101</span><h2>Voici notre petit bras.</h2><p>Six articulations, de petits moteurs.</p></div>
-      <div data-cap data-from="0.06" data-to="0.185"><span class="eyebrow">Étape 1 sur 6</span><h2>Préparer la séance.</h2><p>On monte la cellule : le tapis, ses repères, le bac, puis trois caméras.</p></div>
-      <div data-cap data-from="0.19" data-to="0.305"><span class="eyebrow">Étape 2 sur 6</span><h2>Voir les pièces.</h2><p>Les pièces arrivent sur la zone de prise. Les caméras les scannent et repèrent chacune.</p></div>
-      <div data-cap data-from="0.31" data-to="0.375"><span class="eyebrow">Étape 3 sur 6</span><h2>Choisir la pièce.</h2><p>Romo demande une étoile : c’est elle qui part en premier.</p></div>
-      <div data-cap data-from="0.40" data-to="0.53"><span class="eyebrow">Étape 4 sur 6</span><h2>Prendre.</h2><p>Le modèle SmolVLA, appris sur nos démonstrations, saisit la pièce.</p><p class="prov">Geste réel : les angles enregistrés lors de notre essai du 8 décembre.</p></div>
-      <div data-cap data-from="0.54" data-to="0.71"><span class="eyebrow">Étape 5 sur 6</span><h2>Déposer et vérifier.</h2><p>Il la pose au centre de la zone d’échange, puis on mesure sa taille.</p></div>
-      <div data-cap data-from="0.715" data-to="0.77"><span class="eyebrow">Étape 6 sur 6</span><h2>Échanger avec Romo.</h2><p>Le grand bras la demande, notre petit bras la tend. Un seul robot dans la zone.</p></div>
-      <div data-cap data-from="0.78" data-to="0.89"><span class="eyebrow">De plus près</span><h2>Regardons sa tête.</h2></div>
-      <div data-cap data-from="0.955" data-to="1.02"><span class="eyebrow">Le poignet et la pince</span><h2>Sept pièces.</h2><p>Deux moteurs, un support de poignet et la pince : deux supports et les deux becs en V que nous avons dessinés.</p></div>
-    </div>
-    <p class="hint">Faites défiler</p>
+<section class="parcours" id="parcours" aria-label="Le parcours d’une pièce, de la cellule à l’échange avec Romo">
+  <div class="stop stop-eclate" id="parcours-cellule">
+    <figure class="rv"><img src="./parcours/eclate.webp" width="1071" height="1051" alt="La cellule en vue éclatée : le tapis et ses quatre repères, le bac, les trois caméras et le petit bras SO-101, reliés par une ligne saumon qui suit le chemin d’une pièce, de la zone de prise à la zone d’échange." loading="lazy"></figure>
+    <div class="stop-text rv"><span class="eyebrow">La cellule</span><h2>Le chemin d’une pièce.</h2><p>Une pièce est vue par la caméra du dessus, saisie par notre petit bras SO-101, puis posée dans la zone d’échange. Les pièces à écarter vont au bac.</p></div>
   </div>
+  <div class="stop" id="etape-1">
+    <figure class="rv"><img src="./parcours/s1.webp" width="893" height="1084" alt="Image calculée : le tapis, ses repères, le bac et les caméras autour du petit bras SO-101." loading="lazy"></figure>
+    <div class="stop-text rv"><span class="eyebrow">Étape 1 sur 6</span><h2>Préparer la séance.</h2><p>On monte la cellule : le tapis, ses repères, le bac, puis trois caméras.</p></div>
+  </div>
+  <div class="stop" id="etape-2">
+    <figure class="rv"><img src="./parcours/s2.webp" width="1700" height="956" alt="Image calculée : quatre pièces sur la zone de prise, chacune cernée d’un cadre saumon." loading="lazy"></figure>
+    <div class="stop-text rv"><span class="eyebrow">Étape 2 sur 6</span><h2>Voir les pièces.</h2><p>Les pièces arrivent sur la zone de prise. Les caméras les scannent et repèrent chacune.</p></div>
+  </div>
+  <div class="stop" id="etape-3">
+    <figure class="rv"><img src="./parcours/s3.webp" width="1700" height="956" alt="Image calculée : un anneau saumon entoure l’étoile, la pince s’en approche." loading="lazy"></figure>
+    <div class="stop-text rv"><span class="eyebrow">Étape 3 sur 6</span><h2>Choisir la pièce.</h2><p>Romo demande une étoile : c’est elle qui part en premier.</p></div>
+  </div>
+  <section class="seq" id="pince" data-seq data-frames="48" data-base="./parcours/tete" aria-label="La pince, pièce par pièce">
+    <div class="seq-track"><div class="seq-sticky">
+      <span class="eyebrow seq-eye">La pince</span>
+      <h2 class="seq-title">Sept pièces dessinées par l’équipe.</h2>
+      <div class="seq-view"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br bb"></i>
+        <div class="seq-art"><canvas width="359" height="1072" role="img" aria-label="La tête du robot, éclatée en sept pièces le long de l’axe du poignet, au fil du défilement de la page."></canvas>
+        <img src="./parcours/tete/f47.webp" width="359" height="1072" alt="" hidden></div>
+        <svg class="seq-lines" aria-hidden="true"></svg>
+        <ol class="seq-list"><li data-part="wrist_link_v1"><b>01</b>Le poignet</li><li data-part="wrist_link_v0"><b>02</b>Le moteur du poignet</li><li data-part="gripper_link_v0"><b>03</b>Le moteur de la pince</li><li data-part="support_fixe"><b>04</b>Le support fixe</li><li data-part="support_mobile"><b>05</b>Le support mobile</li><li data-part="embout_fixe"><b>06</b>Le bec fixe, en V</li><li data-part="embout_mobile"><b>07</b>Le bec mobile, en V</li></ol>
+        <span class="seq-meter mono">éclaté <b data-meter>00</b> %</span></div>
+    </div></div>
+  </section>
+  <div class="stop" id="etape-4">
+    <figure class="rv"><img src="./parcours/s4.webp" width="1700" height="956" alt="Image calculée : la pince se referme sur l’étoile." loading="lazy"></figure>
+    <div class="stop-text rv"><span class="eyebrow">Étape 4 sur 6</span><h2>Prendre.</h2><p>Le modèle SmolVLA, appris sur nos démonstrations, saisit la pièce.</p><p class="prov">Geste réel : les angles enregistrés lors de notre essai du 8 décembre.</p></div>
+  </div>
+  <div class="stop" id="etape-5">
+    <figure class="rv"><img src="./parcours/s5.webp" width="1571" height="1020" alt="Image calculée : l’étoile est posée dans la zone d’échange, une règle saumon mesure sa largeur." loading="lazy"></figure>
+    <div class="stop-text rv"><span class="eyebrow">Étape 5 sur 6</span><h2>Déposer et vérifier.</h2><p>Il la pose au centre de la zone d’échange, puis on mesure sa taille.</p></div>
+  </div>
+  <div class="stop" id="etape-6">
+    <figure class="rv"><img src="./parcours/s6.webp" width="1614" height="1015" alt="Image calculée : Romo, le grand bras jaune, face au petit bras SO-101 et à l’étoile." loading="lazy"></figure>
+    <div class="stop-text rv"><span class="eyebrow">Étape 6 sur 6</span><h2>Échanger avec Romo.</h2><p>Le grand bras la demande, notre petit bras la tend. Un seul robot dans la zone.</p></div>
+  </div>
+  <p class="note stop-note">Images calculées dans Blender à partir de notre jumeau numérique. La pince, Romo, sa place et le geste de l’étape 6 sont estimés d’après des photos ; seul le geste des étapes 4 et 5 reprend les angles enregistrés.</p>
 </section>
 
 
@@ -85,18 +111,23 @@
     <p class="eyebrow">Décider</p>
     <h2 id="titre-decider">Quelle pièce prendre en premier ?</h2>
     <p class="lead">Plusieurs pièces attendent sur le tapis. Notre programme garde une file d’attente et suit trois règles simples.</p>
-  </div>
-  <figure class="frame rv" style="margin:0">
-    <div class="reserve" role="img" aria-label="Emplacement réservé : schéma de la décision, en préparation"><p>Schéma en préparation<br>Il sera dessiné dans Blender, à partir de notre cellule</p></div>
-  </figure>
-</div>
-<div class="wrap">
-  <ol class="rule rv">
+    <ol class="rule">
     <li>Romo demande une forme, par exemple une étoile. <b>La pièce de cette forme passe en premier</b>, même si elle n’est pas la plus proche.</li>
     <li>Sinon, <b>la plus proche du bras</b> part la première.</li>
     <li>Une pièce <b>hors tolérance</b>, dont la taille s’écarte trop de la référence, part à la poubelle au lieu de la zone d’échange.</li>
   </ol>
-</div></section>
+  </div>
+  <figure class="frame rv decide" id="decide-fig" style="margin:0">
+    <img src="./parcours/decide.webp" width="1500" height="946" loading="lazy" decoding="async" alt="Vue du dessus, rendue dans Blender, de la zone de prise : quatre pièces, dont une étoile loin du bras, un triangle tout près, et une grosse pièce hors tolérance. La poubelle est devant, la zone d’échange à droite.">
+    <svg viewBox="0 0 1000 631" aria-hidden="true" focusable="false">
+      <g class="r r1"><path pathLength="1" d="M272,329 C 330,420 560,420 668,276"/><circle class="pt" cx="668.6" cy="275.5" r="9"/><g class="badge"><circle cx="248" cy="305" r="16"/><text x="248" y="305">1</text></g></g>
+      <g class="r r2"><polyline class="ring" pathLength="1" points="618.9,146.1 615.2,125.3 607.3,105.6 595.5,87.4 580.2,71.3 562.0,57.6 541.4,46.5 519.0,38.4 495.2,33.3 470.9,31.4 446.5,32.7 422.7,37.1 400.0,44.7 379.0,55.2 360.3,68.4 344.4,84.1 331.9,101.8 323.3,121.3 318.9,141.9 318.9,163.1 323.6,184.2 333.0,204.5 346.8,223.4 365.0,240.1 386.7,253.9 411.4,264.4 438.2,271.1 466.1,273.6 494.2,271.9 521.2,266.1 546.4,256.3 568.8,243.0 587.5,226.8 602.3,208.4 612.5,188.3 618.0,167.3 618.9,146.1"/><circle class="pt" cx="468.6" cy="144.7" r="7"/><path pathLength="1" d="M376,245 C 450,190 560,200 668,276"/><g class="badge"><circle cx="352" cy="221" r="16"/><text x="352" y="221">2</text></g></g>
+      <g class="r r3"><path pathLength="1" d="M350,318 C 380,380 420,420 457,448"/><circle class="pt" cx="456.9" cy="447.9" r="9"/><g class="badge"><circle cx="326" cy="294" r="16"/><text x="326" y="294">3</text></g></g>
+    </svg>
+    <figcaption class="mute">Image de synthèse de notre cellule. Les pièces sont posées pour l’illustration, et la grosse pièce est agrandie pour qu’on la voie.</figcaption>
+  </figure>
+</div>
+</section>
 
 <section class="section band" id="suite" aria-labelledby="titre-suite"><div class="wrap">
   <p class="eyebrow rv">La suite</p>

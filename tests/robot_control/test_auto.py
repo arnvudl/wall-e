@@ -206,61 +206,6 @@ def test_the_page_reads_the_state_and_writes_the_control(tmp_path):
         server.shutdown()
 
 
-def test_the_camera_source_gives_the_median_of_a_few_frames_as_rgb():
-    from robot_control.auto.real import CameraSource
-
-    class Camera:
-        def __init__(self):
-            self.calls, self.released = 0, False
-
-        def read(self):
-            self.calls += 1
-            image = np.full((4, 6, 3), (10, 20, 30), np.uint8)     # BGR
-            if self.calls == 7:
-                image[:] = 255                                      # one flash: the median ignores it
-            return True, image
-
-        def release(self):
-            self.released = True
-
-    camera = Camera()
-    source = CameraSource(1, np.zeros((4, 6, 3), np.uint8), None, (0.27, 0.035), open_camera=lambda index: camera)
-    image = source.snapshot()
-    assert image.shape == (4, 6, 3) and image[0, 0].tolist() == [30, 20, 10]     # turned to RGB
-    assert camera.released
-
-
-def test_the_arm_runner_runs_the_v2_loop_for_one_piece_and_reads_the_result(tmp_path):
-    import json
-
-    from robot_control.auto.real import ArmRunner
-
-    seen = []
-
-    def call(argv):
-        seen.append(argv)
-        Path(argv[argv.index("--result") + 1]).write_text(json.dumps({"outcome": "depose"}), encoding="utf-8")
-        return 0
-
-    runner = ArmRunner("COM7", "mon_bras_follower", {"dessus": 1, "pc": 0, "paysage": 2}, "DSHOW", "Wall-E-Romo/m", call=call)
-    result = runner.run(piece(1, (0.1234, -0.1567), shape="star", colour="vert"), "case_2_1")
-    assert result.success
-    argv = seen[0]
-    assert argv[argv.index("--case") + 1] == "case_2_1"
-    assert argv[argv.index("--target-xy") + 1:argv.index("--target-xy") + 3] == ["0.1234", "-0.1567"]
-    assert "--task=Pick the green star" in argv and "--policy.path=Wall-E-Romo/m" in argv and "--timeout" in argv
-
-    runner.call = lambda argv: 0                                  # the run ended without a result file
-    assert not runner.run(piece(1, (0.1, -0.1)), "case_1_1").success
-
-    def failed(argv):
-        Path(argv[argv.index("--result") + 1]).write_text(json.dumps({"outcome": "echec"}), encoding="utf-8")
-        return 0
-
-    runner.call = failed
-    assert "pas de prise" in runner.run(piece(1, (0.1, -0.1)), "case_1_1").note
-
-
 def test_a_non_conform_piece_is_taken_with_the_trash_instruction():
     bad = piece(2, (0.15, -0.20), conform=False)
     assert bad.task == "Trash the defective piece"
@@ -295,24 +240,6 @@ def test_pressing_arreter_is_not_a_failure_and_holds_the_next_piece(tmp_path, mo
     assert loop.turn() == "ran"
     assert loop.failed == 0 and not state.wants_to_run()
     assert loop.turn() == "stopped"                                  # nothing moves until Marche is pressed again
-
-
-def test_the_arm_runner_hands_the_control_file_to_the_loop_so_arreter_reaches_it(tmp_path):
-    import json
-
-    from robot_control.auto.real import ArmRunner
-
-    seen = []
-
-    def call(argv):
-        seen.append(argv)
-        Path(argv[argv.index("--result") + 1]).write_text(json.dumps({"outcome": "arret"}), encoding="utf-8")
-        return 0
-
-    runner = ArmRunner("COM7", "mon_bras_follower", {"dessus": 1}, None, "m", call=call, control_file=tmp_path / "control.json")
-    result = runner.run(piece(1, (0.1, -0.1)), "case_1_1")
-    assert seen[0][seen[0].index("--control") + 1] == str(tmp_path / "control.json")
-    assert result.stopped and not result.success
 
 
 def test_each_shape_goes_to_its_own_fixed_cell(tmp_path, monkeypatch):

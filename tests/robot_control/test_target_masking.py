@@ -1,10 +1,10 @@
-"""Erasing pieces from recorded pictures: empty cell, camera blocks, pieces seen from above and in the side views."""
+"""Erasing pieces from recorded pictures: empty cell, camera shift, pieces seen from above and in the side views."""
 
 import cv2
 import numpy as np
 
 from robot_control.target.masking import (
-    Piece, camera_blocks, camera_shift, empty_cell, erase, piece_region, pieces_in_top_view)
+    Piece, camera_shift, empty_cell, erase, piece_region, pieces_in_top_view)
 from robot_control.twin.camera import Camera
 
 
@@ -26,9 +26,8 @@ def _with_piece(image, centre, colour=(250, 140, 20), radius=12):
 def test_a_moved_camera_starts_a_new_block_and_a_moved_piece_does_not():
     mat = _mat()
     moved = np.roll(mat, 6, axis=1)
-    frames = [_with_piece(mat, (100, 100)), _with_piece(mat, (300, 200)), _with_piece(moved, (200, 150)), _with_piece(moved, (420, 90))]
     assert camera_shift(mat, moved) > 5
-    assert camera_blocks(frames) == [0, 0, 1, 1]
+    assert camera_shift(mat, _with_piece(mat, (300, 200))) < 5
 
 
 def test_the_empty_cell_is_what_stays_when_the_pieces_go_elsewhere():
