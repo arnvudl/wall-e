@@ -17,14 +17,6 @@ if (replayEls.length) {
   }), { rootMargin: '900px 0px' });
   replayEls.forEach((el) => near.observe(el));
 }
-// The 3D hero (SO-101) is heavy: its code and its models load only on the home page, when the visitor is about to reach it.
-const robot = document.querySelector('[data-robot]');
-if (robot) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const build = () => import('./hero3d.js').then(({ mountHero }) => mountHero(robot, { reduced })).catch((error) => { console.error(error); robot.classList.add('no-webgl'); });
-  const near = new IntersectionObserver((entries) => { if (!entries.some((e) => e.isIntersecting)) return; near.disconnect(); build(); }, { rootMargin: '1400px 0px' });
-  near.observe(robot);
-}
 // "Notre histoire": the S timeline (drawn at once with reduced motion)
 const story = document.querySelector('.story');
 if (story) {

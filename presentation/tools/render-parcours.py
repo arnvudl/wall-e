@@ -86,7 +86,7 @@ def catmull(P, n=24):
     out.append(Vector(P[-2])); return out
 
 # --- lifts of the exploded view (metres). 0 in the other views: the cell is whole.
-L_TABLE, L_BIN, L_ARM = (-0.20, 0.10, 0.21) if EXPL else (0.0, 0.0, 0.0)
+L_TABLE, L_BIN, L_ARM = (-0.20, 0.08, 0.21) if EXPL else (0.0, 0.0, 0.0)
 
 # --- table, mat -------------------------------------------------------------------------------------------------------------
 TABLE_X0, TABLE_X1, TABLE_Y0, TABLE_Y1 = -0.14, 0.60, -0.46, 0.09
@@ -225,13 +225,13 @@ if star and 'placed' in SHOW: star.location = (0.456, -0.087, 0.0)             #
 
 # --- cameras of the cell (calibration of 23/10: the real positions), simple matte boxes ------------------------------------------
 cam_m = mat('camera', (0.03, 0.03, 0.035), rough=0.55); lens_m = mat('objectif', (0.015, 0.015, 0.018), rough=0.3)
-CAMPOS = {}
+CAMPOS = {}; VIEWDIR = {}
 def rodrigues(r):
     v = Vector(r); ang = v.length
     return Matrix.Rotation(ang, 3, v.normalized()) if ang > 1e-9 else Matrix.Identity(3)
 for name, c in cams['cameras'].items():
     R = rodrigues(c['rvec']); t = Vector(c['tvec']); C = -(R.transposed() @ t)
-    CAMPOS[name] = C
+    CAMPOS[name] = C; VIEWDIR[name] = (R.transposed() @ Vector((0, 0, 1))).normalized()
     print('CAMERA', name, [round(v, 3) for v in C])
     if VIEW not in ('eclate', 's1'): continue
     Rwc = R.transposed() @ Matrix.Diagonal((1, -1, -1))              # OpenCV camera axes -> Blender camera axes (looks along -Z)
@@ -248,6 +248,20 @@ route_m = bpy.data.materials.new('route'); route_m.use_nodes = True       # pure
 _nt = route_m.node_tree; _nt.nodes.clear(); _e = _nt.nodes.new('ShaderNodeEmission'); _e.inputs['Color'].default_value = (*lin(SALMON), 1); _e.inputs['Strength'].default_value = 1.0
 _o = _nt.nodes.new('ShaderNodeOutputMaterial'); _nt.links.new(_e.outputs['Emission'], _o.inputs['Surface'])
 PICK = Vector((0.1125, -0.1635, 0.0)); EXCH = Vector((0.4875, -0.1385, 0.0))
+# thin guides from the lifted parts to where they stand
+guide_m = mat('guide', (0.45, 0.45, 0.45), rough=0.8)
+def guide(a, b):
+    a, b = Vector(a), Vector(b); n = max(2, int((b - a).length / 0.012))
+    for i in range(0, n, 2): tube('guide', [a + (b - a) * (i / n), a + (b - a) * ((i + 1) / n)], 0.0006, guide_m, caps=True)
+if EXPL or VIEW == 's1':
+    # each camera: a dotted line down to its foot on the floor, and a dotted line along its optical axis to the point of the mat it looks at (the link with the cell)
+    guide((CAMPOS['dessus'].x, CAMPOS['dessus'].y, 0.0), (CAMPOS['dessus'].x, CAMPOS['dessus'].y, CAMPOS['dessus'].z))
+    for nm_, cc in CAMPOS.items():
+        if nm_ == 'dessus': continue
+        guide((cc.x, cc.y, L_TABLE - 0.022), (cc.x, cc.y, cc.z))
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.014, depth=0.002, location=(cc.x, cc.y, L_TABLE - 0.022)); bpy.context.object.data.materials.append(guide_m); bpy.context.object.name = 'guide-pied'
+        v_ = VIEWDIR[nm_]; hit = Vector((cc.x, cc.y, cc.z)) + v_ * (cc.z / -v_.z)
+        guide((cc.x, cc.y, cc.z), (hit.x, hit.y, 0.0))
 if EXPL:
     cam_top = CAMPOS['dessus']; tip_up = Vector((TIP.x, TIP.y, TIP.z))
     pts = [PICK + Vector((0, 0, 0.006)), Vector((0.085, -0.17, 0.14)), Vector((0.115, -0.18, cam_top.z - 0.12)), cam_top + Vector((0.0, 0.0, -0.04)), Vector((0.215, -0.17, cam_top.z - 0.14)),
@@ -263,14 +277,8 @@ if EXPL:
     # dashed branch to the bin of the rejected pieces, after the measure
     br = catmull([EXCH + Vector((0, 0, 0.006)), Vector((0.40, -0.25, 0.05)), Vector((BIN_C.x + 0.02, BIN_C.y + 0.03, BIN_C.z + 0.09)), BIN_C + Vector((0, 0, 0.04))], 30)
     for i in range(0, len(br) - 3, 4): tube('rejet-%d' % i, br[i:i + 3], 0.0018, route_m)
-    # thin guides from the lifted parts to where they stand
-    guide_m = mat('guide', (0.45, 0.45, 0.45), rough=0.8)
-    def guide(a, b):
-        a, b = Vector(a), Vector(b); n = max(2, int((b - a).length / 0.012))
-        for i in range(0, n, 2): tube('guide', [a + (b - a) * (i / n), a + (b - a) * ((i + 1) / n)], 0.0006, guide_m, caps=True)
     for cx, cy in ((X0, Y0), (X1, Y0), (X0, Y1), (X1, Y1)): guide((cx, cy, 0.0), (cx, cy, L_BIN))
     guide((base['x_m'], base['y_m'], 0.0), (base['x_m'], base['y_m'], L_ARM))
-    guide((CAMPOS['dessus'].x, CAMPOS['dessus'].y, 0.0), (CAMPOS['dessus'].x, CAMPOS['dessus'].y, CAMPOS['dessus'].z))
     for cx, cy in ((TABLE_X0, TABLE_Y0), (TABLE_X1, TABLE_Y0), (TABLE_X0, TABLE_Y1), (TABLE_X1, TABLE_Y1)): guide((cx, cy, L_TABLE), (cx, cy, -0.003))
 
 if 'ring' in SHOW:
@@ -330,10 +338,17 @@ def aim(ob, target): ob.rotation_euler = (target - ob.location).to_track_quat('-
 def area(name, loc, size_, energy, target=None):
     d = bpy.data.lights.new(name, 'AREA'); d.energy = energy; d.size = size_
     o = bpy.data.objects.new(name, d); scn.collection.objects.link(o); o.location = loc; aim(o, target or ctr)
-k = max(1.0, size / 0.4) ** 2 if EXPL else 1.0
-area('douce', ctr + Vector((-0.25, -0.5, 0.7)) * (size / 0.4), 0.6 * size / 0.4, 14 * k)
-area('rasante', ctr + Vector((0.75, 0.05, 0.12)) * (size / 0.4), 0.2 * size / 0.4, 16 * k)
-area('remplissage', ctr + Vector((-0.5, 0.6, 0.35)) * (size / 0.4), 1.2 * size / 0.4, 3 * k)
+# the lamps are placed around the ARM, at the distances of render-walle.py (same light on the white plastic in every picture), not around the whole cell
+amn = Vector((1e9,) * 3); amx = Vector((-1e9,) * 3)
+for o in [so_root] + list(so_root.children_recursive):
+    if o.type == 'MESH' and not o.hide_render:
+        for c in o.bound_box:
+            wv = o.matrix_world @ Vector(c); amn = Vector(map(min, amn, wv)); amx = Vector(map(max, amx, wv))
+actr = (amn + amx) / 2
+print('ARM bbox', [round(v, 3) for v in amn], [round(v, 3) for v in amx])
+area('douce', actr + Vector((-0.25, -0.5, 0.7)), 0.6, 14, actr)
+area('rasante', actr + Vector((0.75, 0.05, 0.12)), 0.2, 16 * float(ENV('RASK', '1')), actr)   # RASK: lowers the raking lamp where it would burn the yellow table of Romo (s6)
+area('remplissage', actr + Vector((-0.5, 0.6, 0.35)), 1.2, 3, actr)
 
 cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', {'s6': '40'}.get(VIEW, '54'))); cam_d.clip_end = 20
 cam = bpy.data.objects.new('c', cam_d); scn.collection.objects.link(cam); scn.camera = cam

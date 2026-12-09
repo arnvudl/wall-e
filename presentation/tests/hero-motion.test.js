@@ -83,14 +83,10 @@ describe('hero 3D wiring (Gate 3)', () => {
     // the film (hero3d.js) stays in the repo, but the home page now shows still images on white (ADR-006): no [data-robot] anywhere
     expect(index).not.toContain('data-robot');
     for (const f of ['projet.html', 'technique.html', 'equipe.html']) expect(read(f), f).not.toContain('data-robot');
-    expect(main).toMatch(/querySelector\('\[data-robot\]'\)/);
-    expect(main).toMatch(/IntersectionObserver[\s\S]*import\('\.\/hero3d\.js'\)/);
-    expect(main).not.toMatch(/^import .*hero3d/m);
+    expect(main).not.toMatch(/hero3d|data-robot/);   // the loading block of the film is gone from main.js (the film file stays in the repo)
   });
   it('shows one still frame with reduced motion, and a picture without WebGL', () => {
-    expect(main).toMatch(/prefers-reduced-motion: reduce[\s\S]*mountHero\(robot, \{ reduced \}\)/);
     expect(hero).toMatch(/if \(reduced\)[\s\S]*section\.classList\.add\('static'\)/);
-    expect(main).toContain("classList.add('no-webgl')");
     expect(index).toContain('id="parcours"');
   });
   it('lowers its quality by itself when frames are slow, and draws nothing at rest', () => {
