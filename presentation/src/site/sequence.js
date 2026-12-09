@@ -69,8 +69,8 @@ export function mountSequence(root, { reduced = false } = {}) {
 
   if (reduced) { light(); load(N - 1); return; }
   const state = { p: 0 };
-  // the stage stays pinned for three screens while the playhead goes from the assembled head to the exploded one
-  ScrollTrigger.create({ trigger: root, start: 'top top', end: '+=300%', pin: root.querySelector('.seq-sticky'), pinSpacing: true, scrub: 0.4,
+  // the stage stays pinned for about a screen and a third while the playhead goes from the assembled head to the exploded one
+  ScrollTrigger.create({ trigger: root, start: 'top top', end: '+=130%', pin: root.querySelector('.seq-sticky'), pinSpacing: true, scrub: 0.4,
     onUpdate: (self) => { state.p = self.progress; } });
   gsap.ticker.add(() => { // eased playhead: follows the scroll with a little inertia
     const d = state.p - want; if (Math.abs(d) < 0.0005 && want === state.p) return;

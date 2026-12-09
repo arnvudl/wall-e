@@ -86,7 +86,8 @@ export function mountScroll() {
   document.querySelectorAll('.parcours .stop, .parcours .seq').forEach((el) => {
     if (el.classList.contains('seq')) { mountSequence(el); return; }
     const img = el.querySelector('figure img'); if (!img || !wide) return;
-    const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: 'top top', end: '+=70%', pin: true, scrub: 0.5 } });
+    // no pin: the page never stops under the visitor's wheel, the picture just settles as the step crosses the screen
+    const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: 'top 85%', end: 'top 15%', scrub: 0.5 } });
     tl.fromTo(img, { scale: 0.94 }, { scale: 1.03, ease: 'none' }, 0)
       .fromTo(el.querySelector('.stop-text'), { y: 30, opacity: 0.4 }, { y: 0, opacity: 1, ease: 'none' }, 0);
   });
@@ -99,14 +100,23 @@ export function mountScroll() {
   if (pinceEl && sn) ScrollTrigger.create({ trigger: pinceEl.closest('.pin-spacer') || pinceEl, start: 'top 80%', end: 'bottom 20%', onToggle: (st) => sn._setPince(st.isActive) });
   steps.forEach((el, i) => ScrollTrigger.create({ trigger: el.closest('.pin-spacer') || el, start: 'top 55%', end: 'bottom 55%', onToggle: (st) => { if (st.isActive) dots.forEach((d, j) => d.classList.toggle('on', j === i)); } }));
 
-  // decision picture: the three rules light up one after the other as the visitor reads down the section (one image, only marks change)
+  // decision picture: like a GIF, the three rules light up in turn on their own; pointing at a rule (or focusing it) freezes the picture on that rule
   const decide = document.getElementById('decide-fig'), rules = [...document.querySelectorAll('#decider .rule li')];
   if (decide && rules.length === 3) {
-    decide.classList.add('live'); document.querySelector('#decider .rule').classList.add('live');
-    const light = (n) => { decide.dataset.lit = n || ''; rules.forEach((li, i) => li.classList.toggle('on', i + 1 === n)); };
-    ScrollTrigger.create({ trigger: '#decider', start: 'top 60%', end: 'bottom 55%',
-      onUpdate: (st) => light(st.progress < 0.34 ? 1 : st.progress < 0.67 ? 2 : 3),
-      onLeaveBack: () => light(0), onEnter: () => light(1) });
+    const list = document.querySelector('#decider .rule'); decide.classList.add('live'); list.classList.add('live');
+    let cur = 0, held = false, visible = false, timer = 0;
+    const light = (n) => { cur = n; decide.dataset.lit = n || ''; rules.forEach((li, i) => li.classList.toggle('on', i + 1 === n)); };
+    const stop = () => { clearInterval(timer); timer = 0; };
+    const run = () => { if (timer || held || !visible) return; timer = setInterval(() => light(cur % 3 + 1), 3200); };
+    rules.forEach((li, i) => {
+      li.tabIndex = 0;
+      const hold = () => { held = true; stop(); light(i + 1); };
+      const free = () => { held = false; run(); };
+      li.addEventListener('mouseenter', hold); li.addEventListener('focus', hold);
+      li.addEventListener('mouseleave', free); li.addEventListener('blur', free);
+    });
+    ScrollTrigger.create({ trigger: '#decider', start: 'top 80%', end: 'bottom 20%',
+      onToggle: (st) => { visible = st.isActive; if (visible) { if (!cur) light(1); run(); } else stop(); } });
   }
 
   // Projet page: a salmon trace draws itself along the eight processes, each dot lights up, and the picture beside them changes

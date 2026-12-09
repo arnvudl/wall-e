@@ -381,7 +381,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .decide.live .r path, .decide.live .r .ring { stroke-dashoffset: 1; transition: stroke-dashoffset 1s var(--ease); }
 .decide.live[data-lit="1"] .r1, .decide.live[data-lit="2"] .r2, .decide.live[data-lit="3"] .r3 { opacity: 1; }
 .decide.live[data-lit="1"] .r1 path, .decide.live[data-lit="2"] .r2 path, .decide.live[data-lit="2"] .r2 .ring, .decide.live[data-lit="3"] .r3 path { stroke-dashoffset: 0; }
-.rule.live li { opacity: 0.4; transition: opacity 0.4s, border-color 0.4s; }
+.rule.live li { cursor: default; outline: none; opacity: 0.4; transition: opacity 0.4s, border-color 0.4s; }
 .rule.live li.on { opacity: 1; border-top-color: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) { .decide.live .r, .rule.live li { opacity: 1; transition: none; } .decide.live .r path, .decide.live .r .ring { stroke-dashoffset: 0; transition: none; } }
 
