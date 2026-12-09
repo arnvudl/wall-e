@@ -2,9 +2,25 @@
 // (main.js shows everything at once in that case). Titles, texts and cards fade in and rise; the picture of the cell drifts slowly.
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ScrollSmoother } from 'gsap/ScrollSmoother';
+import { mountSequence } from './sequence.js';
 
 export function mountScroll() {
-  gsap.registerPlugin(ScrollTrigger);
+  gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
+
+  // smooth scrolling without any new package: ScrollSmoother (free since GSAP 3.13) on a mouse or trackpad; touch screens keep the normal scroll
+  let smoother = null;
+  if (matchMedia('(pointer: fine)').matches) {
+    const main = document.getElementById('contenu'), foot = document.querySelector('footer');
+    const wrap = document.createElement('div'), content = document.createElement('div'); wrap.id = 'smooth-wrapper'; content.id = 'smooth-content';
+    main.before(wrap); wrap.append(content); content.append(main); if (foot) content.append(foot);
+    smoother = ScrollSmoother.create({ wrapper: wrap, content, smooth: 1, effects: false });
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return;
+      const t = document.querySelector(a.getAttribute('href')); if (!t) return;
+      e.preventDefault(); smoother.scrollTo(t, true, 'top 10%');
+    });
+  }
   gsap.defaults({ ease: 'power2.out' });
 
   // the opening: eyebrow, title, text and buttons arrive one after the other
@@ -50,8 +66,6 @@ export function mountScroll() {
     const stepsNav = document.createElement('nav'); stepsNav.className = 'steps-nav'; stepsNav.setAttribute('aria-label', 'Les six étapes');
     steps.forEach((el, i) => { el.dataset.n = String(i + 1).padStart(2, '0'); const a = document.createElement('a'); a.href = '#' + el.id; a.textContent = String(i + 1); a.setAttribute('aria-label', 'Étape ' + (i + 1)); a.dataset.name = (el.querySelector('h2') || {}).textContent || ''; stepsNav.append(a); });
     document.body.append(stepsNav);
-    const dots = [...stepsNav.children];
-    steps.forEach((el, i) => ScrollTrigger.create({ trigger: el, start: 'top 55%', end: 'bottom 55%', onToggle: (st) => { if (st.isActive) dots.forEach((d, j) => d.classList.toggle('on', j === i)); } }));
     ScrollTrigger.create({ trigger: '.parcours', start: 'top 50%', end: 'bottom 50%', onToggle: (st) => stepsNav.classList.toggle('show', st.isActive) });
   }
 
@@ -64,14 +78,17 @@ export function mountScroll() {
   });
 
   // ChainGPT and Serve: on a wide screen each step stays pinned for a moment while the picture settles (sticky scene, scrubbed)
-  ScrollTrigger.matchMedia({
-    '(min-width: 1100px) and (min-height: 600px)': () => {
-      stops.forEach((stop) => {
-        const img = stop.querySelector('figure img'); if (!img) return;
-        const tl = gsap.timeline({ scrollTrigger: { trigger: stop, start: 'top top', end: '+=70%', pin: true, scrub: 0.5 } });
-        tl.fromTo(img, { scale: 0.94 }, { scale: 1.03, ease: 'none' }, 0)
-          .fromTo(stop.querySelector('.stop-text'), { y: 30, opacity: 0.4 }, { y: 0, opacity: 1, ease: 'none' }, 0);
-      });
-    },
+  // pins are created in page order (the sequence sits between steps 3 and 4), so ScrollTrigger measures each one after the previous
+  const wide = matchMedia('(min-width: 1100px) and (min-height: 600px)').matches;
+  document.querySelectorAll('.parcours .stop, .parcours .seq').forEach((el) => {
+    if (el.classList.contains('seq')) { mountSequence(el); return; }
+    const img = el.querySelector('figure img'); if (!img || !wide) return;
+    const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: 'top top', end: '+=70%', pin: true, scrub: 0.5 } });
+    tl.fromTo(img, { scale: 0.94 }, { scale: 1.03, ease: 'none' }, 0)
+      .fromTo(el.querySelector('.stop-text'), { y: 30, opacity: 0.4 }, { y: 0, opacity: 1, ease: 'none' }, 0);
   });
+  // the side numbers follow the steps; made after the pins so each step is measured with its pin spacer
+  const dots = [...document.querySelectorAll('.steps-nav a')];
+  steps.forEach((el, i) => ScrollTrigger.create({ trigger: el.closest('.pin-spacer') || el, start: 'top 55%', end: 'bottom 55%', onToggle: (st) => { if (st.isActive) dots.forEach((d, j) => d.classList.toggle('on', j === i)); } }));
+  addEventListener('load', () => ScrollTrigger.refresh());
 }

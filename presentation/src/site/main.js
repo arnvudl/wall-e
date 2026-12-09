@@ -25,16 +25,9 @@ if (story) {
 }
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
-// the head taking itself apart: an image sequence, fetched only when the visitor is about to reach it
+// the head taking itself apart: with reduced motion the sequence is a still (the animated page mounts it from scroll.js)
 const seqEl = document.querySelector('[data-seq]');
-if (seqEl) {
-  const near = new IntersectionObserver((entries) => entries.forEach((e) => {
-    if (!e.isIntersecting) return;
-    near.disconnect();
-    import('./sequence.js').then(({ mountSequence }) => mountSequence(seqEl, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }));
-  }), { rootMargin: '1500px 0px' });
-  near.observe(seqEl);
-}
+if (seqEl && matchMedia('(prefers-reduced-motion: reduce)').matches) import('./sequence.js').then(({ mountSequence }) => mountSequence(seqEl, { reduced: true }));
 
 // scroll animations (GSAP ScrollTrigger), loaded once; with reduced motion nothing moves and everything is visible at once
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('.rv').forEach((el) => el.classList.add('in'));

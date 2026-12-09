@@ -332,10 +332,18 @@ if VIEW == 'tete':
     head_obj = {o.name: o for o in so if o.name in ('wrist_link_v0', 'wrist_link_v1', 'gripper_link_v0')}; head_obj.update({o.name: o for o in gp if o.type == 'MESH'})
     bpy.context.view_layer.update()
     EX = float(ENV('EX', '0'))
-    wr_ = J['wrist_roll'].matrix_world.translation.copy(); ax_ = (TIP - wr_).normalized(); sd_ = (Vector((0, 0, 1)) - ax_ * ax_.z).normalized()
-    for gid, (ga, gs, names) in GROUPS.items():
-        T_ = Matrix.Translation(ax_ * (ga * EX * 0.85) + sd_ * (gs * EX * 0.85))
-        for nm_ in names: head_obj[nm_].matrix_world = T_ @ head_obj[nm_].matrix_world
+    wr_ = J['wrist_roll'].matrix_world.translation.copy(); ax_ = (TIP - wr_).normalized()
+    def ctr_(nms):
+        pts = [head_obj[n].matrix_world @ Vector(c) for n in nms for c in head_obj[n].bound_box]; return sum(pts, Vector()) / len(pts)
+    RANK = {'wrist_link_v1': 0, 'wrist_link_v0': 1, 'gripper_link_v0': 2, 'support_fixe': 3, 'support_mobile': 3, 'embout_fixe': 4, 'embout_mobile': 4}
+    C0 = {g: ctr_(v[2]) for g, v in GROUPS.items()}; cm_ = sum(C0.values(), Vector()) / len(C0); K_ = float(ENV('KX', '1.6'))
+    print('ORDER', sorted(((round((c - cm_).dot(ax_), 3), g) for g, c in C0.items())))
+    head_obj['gripper_link_v0'].data.materials[0] = head_obj['wrist_link_v0'].data.materials[0]   # ADR-006: the motors are matte black
+    for g, (ga, gs, names) in GROUPS.items():
+        T_ = Matrix.Translation(ax_ * ((RANK[g] - 2) * K_ * 0.045 - (C0[g] - cm_).dot(ax_)) * EX)
+        for nm_ in names:
+            head_obj[nm_].matrix_world = T_ @ head_obj[nm_].matrix_world
+            print('MAT', nm_, [m.name for m in head_obj[nm_].data.materials])
     for o in bpy.data.objects:
         if o.type in ('MESH', 'CURVE') and o not in head_obj.values(): o.hide_render = True; o.hide_viewport = True
     bpy.context.view_layer.update()
@@ -376,7 +384,7 @@ cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', {'s6': '40'}.g
 cam = bpy.data.objects.new('c', cam_d); scn.collection.objects.link(cam); scn.camera = cam
 CAMS = {'eclate': ([1.05, -1.75, 1.85], [0.29, -0.10, 0.22]),
         's1': ([1.05, -1.30, 0.80], [0.27, -0.12, 0.22]), 's2': ([0.50, -0.80, 0.55], [0.13, -0.15, 0.03]), 's3': ([0.62, -0.78, 0.50], [0.17, -0.10, 0.08]),
-        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14]), 'tete': ([TIP.x + 0.55, TIP.y - 0.85, TIP.z + 0.35], [TIP.x, TIP.y, TIP.z + 0.06])}
+        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14]), 'tete': ([TIP.x + 0.0, TIP.y - 1.0, TIP.z + 0.12], [TIP.x, TIP.y, TIP.z + 0.02])}
 cp, tg = CAMS[VIEW]
 if ENV('CAM'): cp = json.loads(ENV('CAM'))
 if ENV('TARGET'): tg = json.loads(ENV('TARGET'))
@@ -394,5 +402,12 @@ try:
             scn.cycles.device = 'GPU'; break
 except Exception as e:
     print('gpu', e)
+if VIEW == 'tete':
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
+    anc = {}
+    for g, v in GROUPS.items():
+        c_ = ctr_(v[2]); q = world_to_camera_view(scn, cam, c_); anc[g] = [round(q.x, 4), round(1 - q.y, 4)]
+    json.dump(anc, open(OUT + '.json', 'w'))
 scn.render.filepath = OUT; bpy.ops.render.render(write_still=True)
 print('DONE', OUT)
