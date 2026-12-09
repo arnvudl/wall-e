@@ -150,5 +150,3 @@ def run_session(connection: socket.socket, commands: queue.Queue[str] | None = N
     return state
 
 
-def run_ia_auto(connection: socket.socket, log: Callable[[str], None] = print) -> State:
-    return run_session(connection, auto=True, log=log)

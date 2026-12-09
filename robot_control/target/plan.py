@@ -71,7 +71,3 @@ def assign_targets(targets: list[EpisodeTarget], translator, share: float = PRED
         target.target = translator.predict(target.position)[0] if target.predicted else target.true_posture.copy()
 
 
-def augmented_state(states, target) -> np.ndarray:
-    """Eq. (9): [q_t ; q*] on every frame."""
-    states = np.asarray(states, np.float32)
-    return np.concatenate([states, np.repeat(np.asarray(target, np.float32)[None], len(states), 0)], 1)

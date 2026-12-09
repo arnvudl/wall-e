@@ -38,18 +38,6 @@ def camera_shift(reference: np.ndarray, image: np.ndarray) -> float:
     return float(np.hypot(dx, dy))
 
 
-def camera_blocks(first_frames: list[np.ndarray], threshold: float = BLOCK_SHIFT_PX) -> list[int]:
-    """Block number of each episode for one camera: a new block when the camera moved since the block began."""
-    blocks, start = [], None
-    for frame in first_frames:
-        if start is None or camera_shift(start, frame) > threshold:
-            start = frame
-            blocks.append(blocks[-1] + 1 if blocks else 0)
-        else:
-            blocks.append(blocks[-1])
-    return blocks
-
-
 def empty_cell(images: list[np.ndarray]) -> np.ndarray:
     return np.median(np.stack(images), axis=0).astype(np.uint8)
 

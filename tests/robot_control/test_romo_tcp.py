@@ -39,7 +39,7 @@ def test_the_fake_romo_and_our_side_play_two_puzzles_over_tcp():
     with tcp.listen(port=0) as server:
         port = server.getsockname()[1]
         result = {}
-        ia = threading.Thread(target=lambda: result.update(state=tcp.run_ia_auto(tcp.accept_one(server))), daemon=True)
+        ia = threading.Thread(target=lambda: result.update(state=tcp.run_session(tcp.accept_one(server), auto=True)), daemon=True)
         ia.start()
         with socket.create_connection(("127.0.0.1", port), timeout=2) as client:
             romo_fake.play(client, puzzles=2)        # raises on the first unexpected answer
