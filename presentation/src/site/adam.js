@@ -1,5 +1,5 @@
 // The signature of the site: "La Création d'Adam" (Michelangelo, public domain) drawn as a dot matrix, hands and a good part of the two bodies.
-// Left = Adam, the robot side (cold grey), right = God and his angels, the person side (warm). Between the fingertips, one red dot: the relay.
+// Left = Adam, the robot side (cold grey), right = God and his angels, the person side (warm). Between the fingertips, one terracotta dot: the relay.
 // The map (public/art/adam-map.png, tools/make-adam.py) is a brightness grid cut out of a photo of the fresco; the gap between the
 // fingertips is its middle column, so the picture stays 50/50 left and right.
 // Plain canvas, one pass per frame, 30 images/s, stopped when off screen, one still frame with reduced motion.
@@ -11,6 +11,8 @@ export function mountAdam(canvas) {
   const g = canvas.getContext('2d');
   const css = getComputedStyle(document.documentElement);
   const col = (n) => css.getPropertyValue(n).trim();           // colours come from tokens.css
+  const accent = col('--accent-big'), ink = col('--accent-ink');             // halo: terracotta, bright one; dot and ring: the text terracotta
+  const accentOff = `rgba(${[1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16)).join(',')},0)`;     // the same colour, fully transparent: no grey fringe in the gradient
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cols = 0, rows = 0, gapCol = 0, map = null, w = 0, h = 0, pitch = 8, running = false, visible = true, t0 = 0, last = 0, raf = 0;
 
@@ -48,9 +50,10 @@ export function mountAdam(canvas) {
 
     const halo = g.createRadialGradient(gx, gy, 0, gx, gy, pitch * 16);
     const pulse = reduced ? 0.8 : 0.65 + 0.35 * Math.sin(t * 2.2);
-    halo.addColorStop(0, `rgba(239,43,45,${0.5 * pulse * (0.4 + 0.6 * k)})`);
-    halo.addColorStop(1, 'rgba(239,43,45,0)');
+    halo.addColorStop(0, accent); halo.addColorStop(1, accentOff);      // the colour is solid and fades by the global alpha, whatever its notation in tokens.css
+    g.globalAlpha = 0.4 * pulse * (0.4 + 0.6 * k);
     g.fillStyle = halo; g.fillRect(gx - pitch * 16, gy - pitch * 16, pitch * 32, pitch * 32);
+    g.globalAlpha = 1;
 
     const robot = new Path2D(), human = new Path2D(), hot = new Path2D();
     for (let j = 0; j < rows; j++) {
@@ -72,11 +75,11 @@ export function mountAdam(canvas) {
       }
     }
     g.fillStyle = col('--robot'); g.fill(robot);
-    g.fillStyle = col('--salmon'); g.fill(human);
-    g.fillStyle = '#ffffff'; g.fill(hot);
+    g.fillStyle = col('--human-art'); g.fill(human);
+    g.fillStyle = ink; g.fill(hot);                                          // the scan line lights the dots in terracotta: white would vanish on the white page
 
-    g.beginPath(); g.arc(gx, gy, pitch * (0.5 + 0.18 * pulse), 0, 6.2832); g.fillStyle = '#ef2b2d'; g.fill();
-    g.beginPath(); g.arc(gx, gy, pitch * (1.4 + 0.5 * pulse), 0, 6.2832); g.strokeStyle = `rgba(239,43,45,${0.55 * pulse})`; g.lineWidth = 1; g.stroke();
+    g.beginPath(); g.arc(gx, gy, pitch * (0.5 + 0.18 * pulse), 0, 6.2832); g.fillStyle = ink; g.fill();
+    g.beginPath(); g.arc(gx, gy, pitch * (1.4 + 0.5 * pulse), 0, 6.2832); g.globalAlpha = 0.7 * pulse; g.strokeStyle = ink; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1;
   }
 
   function loop(now) {

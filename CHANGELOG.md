@@ -8,6 +8,7 @@ passé ailleurs que dans le code : enregistrements, Hugging Face, entraînements
 
 ### Modifié
 - Nettoyage du code mort (demande d’Arnaud) : retrait de `link/star_tracking.py`, de `CameraSource`, `ArmRunner` et `rollout_arguments` (`auto/real.py` ne garde que ses constantes), de `run_ia_auto`, `case_centre`, `camera_blocks`, `augmented_state`, `fixed_camera` et `Piece.size_ratio`. Aucun n’était appelé par `so101` ni par les scripts, seulement par leurs tests, retirés avec eux ; les contrôles de `fixed_camera` passent désormais par `fixed_batch_camera`, le chemin réellement utilisé. Comportement du programme inchangé ; 1175 tests verts, sans bras.
+- Site de présentation (`presentation/`) copié depuis `feat/presentation` sur `main`, seul : le code expérimental de `dev` (Romo deux caméras, zéro de Pierre) n’est pas amené sur `main`. `so101` ne dépend pas du site.
 
 ## 2026-12-08
 

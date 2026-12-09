@@ -17,8 +17,23 @@ describe('style', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     expect(css).not.toContain('!important');
   });
-  it('text colours reach 4.5:1 on both surfaces', () => {
-    for (const t of ['text', 'text-2', 'text-3', 'signal']) for (const s of ['ink-0', 'ink-1']) expect(ratio(token(t), token(s)), `${t} on ${s}`).toBeGreaterThanOrEqual(4.5);
+  it('text colours reach 4.5:1 on both light surfaces, large-title colour 3:1', () => {
+    for (const t of ['text', 'text-2', 'text-3', 'accent-ink']) for (const s of ['paper-0', 'paper-1']) expect(ratio(token(t), token(s)), `${t} on ${s}`).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(token('accent-big'), token('paper-0')), 'accent-big on paper-0').toBeGreaterThanOrEqual(3);
+    expect(token('paper-0')).toBe('#ffffff');
+    expect(token('text')).toBe('#08090a');
+    expect(token('accent-ink')).toBe('#bb531b');
+    expect(token('accent-big')).toBe('#df6220');
+  });
+  it('the dark panels (3D scenes, film) keep text at 4.5:1 on their own surfaces', () => {
+    const dark = /\.robot, \.replay, \.stage \{([^}]*)\}/.exec(tokens)[1];
+    const d = (name) => new RegExp(String.raw`--${name}:\s*(#[0-9a-fA-F]{6})`).exec(dark)[1];
+    for (const t of ['text', 'text-2', 'text-3', 'accent-ink']) for (const s of ['paper-0', 'paper-1']) expect(ratio(d(t), d(s)), `dark ${t} on ${s}`).toBeGreaterThanOrEqual(4.5);
+  });
+  it('salmon never carries text: ink on the highlighter reads, and no rule colours text with it', () => {
+    expect(ratio(token('text'), token('salmon'))).toBeGreaterThanOrEqual(4.5);
+    expect(css).not.toMatch(/[^-]color:\s*var\(--salmon\)/);
+    expect(css).toMatch(/\.grad \{[^}]*var\(--salmon\)/);
   });
   it('the menu floats: fixed, detached from the top, narrower than the page, no side rail', () => {
     const top = /\.top\s*\{[^}]*\}/.exec(css)[0];
@@ -27,11 +42,10 @@ describe('style', () => {
     expect(top).toMatch(/width:\s*min\(/);
     expect(css).not.toContain('.rail');
   });
-  it('red stays reserved: no rule of the stylesheet uses it (only the chosen or rejected piece will, in the Blender schema)', () => {
+  it('no red: --signal is gone from the tokens and the stylesheet', () => {
+    expect(tokens).not.toContain('--signal');
+    expect(tokens).not.toMatch(/#ef2b2d/i);
     expect(css).not.toContain('var(--signal)');
-  });
-  it('salmon is an official second colour and reads on both surfaces', () => {
-    for (const s of ['ink-0', 'ink-1']) expect(ratio(token('salmon'), token(s)), `salmon on ${s}`).toBeGreaterThanOrEqual(4.5);
   });
   it('targets computer screens only (16:9, 21:9): no phone breakpoint', () => {
     for (const [, px] of css.matchAll(/max-width:\s*(\d+)px/g)) expect(Number(px), 'breakpoint').toBeGreaterThanOrEqual(1000);

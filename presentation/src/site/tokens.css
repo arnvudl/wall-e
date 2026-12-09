@@ -1,21 +1,28 @@
 /* Style variables of the whole site. The only place where a colour, a size, a font or a stroke width is written.
    site.css uses these variables and nothing else (a test checks it: no hex colour, no !important there). */
 :root {
-  /* colour: near-black surfaces, one white, two greys. Red (--signal) is reserved for the piece the arm chooses or rejects. */
-  --ink-0: #08090a;                       /* page */
-  --ink-1: #0e1012;                       /* raised surface */
-  --ink-2: #15181b;                       /* hover surface */
-  --text: #ecedee;                        /* 16.3:1 on --ink-0 */
-  --text-2: #a4a9af;                      /* 8.0:1 */
-  --text-3: #7e848b;                      /* 5.0:1: smallest labels */
-  --line: rgb(255 255 255 / 0.10);        /* hairline */
-  --line-strong: rgb(255 255 255 / 0.24);
-  --signal: #ef2b2d;                      /* 5.0:1 on --ink-0; also used with a text label, never alone */
-  --scrim: rgb(8 9 10 / 0.72);            /* floating menu background */
+  /* colour: white page, near-black ink, salmon for surfaces and strokes, two darker salmon inks for text. No red.
+     Salmon #ffc3a3 is 1.55:1 on white, so it never carries text: surfaces, hairlines, block backgrounds and, on the home page,
+     a highlighter behind words written in ink. Contrast on white (WCAG 2.x), measured by tests/style.test.js. */
+  --paper-0: #ffffff;                     /* page */
+  --paper-1: #fff7f2;                     /* raised surface: salmon at 14% on white */
+  --paper-2: #ffede3;                     /* hover surface: salmon at 30% on white */
+  --paper-rgb: 255 255 255;               /* the page colour as three numbers, for translucent veils */
+  --text: #08090a;                        /* 19.9:1 on --paper-0, 18.8:1 on --paper-1 */
+  --text-2: #4a4f55;                      /* 8.3:1 */
+  --text-3: #5c626a;                      /* 6.2:1: smallest labels */
+  --accent-ink: #bb531b;                  /* terracotta, running text in colour, links, labels: 4.8:1 on --paper-0, 4.5:1 on --paper-1 */
+  --accent-big: #df6220;                  /* large titles and big figures only (3.6:1, the large-text floor is 3:1) */
+  --line: var(--salmon);                  /* hairline */
+  --line-strong: rgb(8 9 10 / 0.30);
+  --scrim: rgb(255 255 255 / 0.78);       /* label background over a picture */
+  --menu-bg: rgb(255 255 255 / 0.85);     /* floating menu background */
+  --mask-on: #000;                        /* the opaque end of an edge mask (only its transparency counts) */
   /* the two halves of the hero drawing (public domain painting, redrawn in dots) */
-  --robot: #c3c9d6;
-  --salmon: #ffc3a3;                      /* second official colour: the human hand, accents, links in prose. 13:1 on --ink-0 */
+  --robot: #5c626a;                       /* dark grey dots on white; the dark scenes below put the light grey back */
+  --salmon: #ffc3a3;                      /* the official colour: surfaces, strokes, highlighter */
   --human: var(--salmon);
+  --human-art: #ee9266;                   /* the person side of the fresco only: the salmon hue, darker, so it weighs as much as the grey robot side */
 
   /* type */
   --font-sans: Geist, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
@@ -60,5 +67,18 @@
   --dur-2: 250ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  color-scheme: light;
+}
+
+/* The pictures of the arm (Three.js scenes, the Blender film, the 3D stages) are still rendered on near-black.
+   They keep the dark palette as a framed panel until the Blender pictures are redone on white. */
+.robot, .replay, .stage {
+  --paper-0: #08090a; --paper-1: #0e1012; --paper-2: #15181b; --paper-rgb: 8 9 10;
+  --text: #ecedee; --text-2: #a4a9af; --text-3: #7e848b;                 /* 17.0:1, 8.4:1, 5.3:1 on --paper-0 */
+  --accent-ink: #ffd6c2; --accent-big: var(--salmon);                    /* 14.9:1 on --paper-0 */
+  --line: rgb(255 255 255 / 0.10); --line-strong: rgb(255 255 255 / 0.24);
+  --scrim: rgb(8 9 10 / 0.72);
+  --robot: #c3c9d6;
+  color: var(--text);                                                    /* text colour is inherited as a value: set it again inside the panel */
   color-scheme: dark;
 }
