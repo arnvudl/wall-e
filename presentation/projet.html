@@ -30,7 +30,7 @@
   <a href="#contexte">Contexte</a><a href="#cellule">La cellule</a><a href="#etapes">Les étapes</a><a href="#architecture">Architecture</a><a href="#materiel">Matériel et logiciel</a><a href="#securite">Sécurité</a><a href="#statut">Où nous en sommes</a>
 </div></nav>
 
-<section class="block" id="contexte" aria-labelledby="t-contexte"><div class="wrap two">
+<section class="block" data-n="01" id="contexte" aria-labelledby="t-contexte"><div class="wrap two">
   <div><p class="eyebrow">Contexte</p><h2 id="t-contexte">Deux robots, un seul geste à réussir.</h2></div>
   <div>
     <p>Pour le projet « Intégration Robotique & IA » de notre Bac 3 en intelligence artificielle à HELMo, nous avons construit une cellule de tri : un petit bras SO-101 repère des pièces colorées et les trie.</p>
@@ -39,20 +39,25 @@
   </div>
 </div></section>
 
-<section class="block band" id="cellule" aria-labelledby="t-cellule"><div class="wrap">
+<section class="block band" data-n="02" id="cellule" aria-labelledby="t-cellule"><div class="wrap">
   <p class="eyebrow">La cellule</p>
   <h2 id="t-cellule">Le principe, en image.</h2>
-  <p class="lead">Une pièce arrive, la caméra la cherche, SO-101 la prend et la dépose, Romo la reprend. Une pièce non conforme part à la poubelle.</p>
-  <figure class="frame" style="margin:var(--s-7) 0 0">
+  <p class="lead rv">Une pièce arrive, la caméra la cherche, SO-101 la prend et la dépose, Romo la reprend. Une pièce non conforme part à la poubelle.</p>
+  <figure class="frame brk" style="margin:var(--s-7) 0 0">
     <div class="clip"><img class="render" src="./cell/cellule-rendu.jpg" width="2560" height="1080" loading="lazy" alt="Image calculée de notre cellule : le petit bras SO-101 au-dessus de quatre pièces posées sur le tapis quadrillé, avec les marqueurs ArUco, la boîte de rejet et la zone d’échange."></div>
     <figcaption class="note">Image calculée dans Blender à partir de notre jumeau numérique. Le SO-101 est son vrai modèle 3D. La pince et la position de Romo sont estimées d’après des photos, et les pièces sont posées pour l’image. Pour le voir bouger, retournez <a href="./index.html#robot">à l’accueil</a>.</figcaption>
   </figure>
 </div></section>
 
-<section class="block" id="etapes" aria-labelledby="t-etapes"><div class="wrap">
-  <p class="eyebrow">Les étapes</p>
-  <h2 id="t-etapes">Huit processus, chacun avec son rôle.</h2>
-  <p class="lead">Chaque étape fait une seule chose et se teste seule.</p>
+<section class="block" data-n="03" id="etapes" aria-labelledby="t-etapes"><div class="wrap trace-wrap">
+  <div class="trace-side">
+    <p class="eyebrow">Les étapes</p>
+    <h2 id="t-etapes">Huit processus, chacun avec son rôle.</h2>
+    <p class="lead">Chaque étape fait une seule chose et se teste seule.</p>
+    <figure class="trace-art" aria-hidden="true"><img class=on src="./parcours/s1.webp" alt="" loading="lazy" decoding="async"><img src="./parcours/s2.webp" alt="" loading="lazy" decoding="async"><img src="./parcours/decide.webp" alt="" loading="lazy" decoding="async"><img src="./parcours/s4.webp" alt="" loading="lazy" decoding="async"><img src="./parcours/s5.webp" alt="" loading="lazy" decoding="async"><img src="./parcours/s6.webp" alt="" loading="lazy" decoding="async"><img src="./parcours/eclate.webp" alt="" loading="lazy" decoding="async"><img src="./parcours/eclate.webp" alt="" loading="lazy" decoding="async"></figure>
+  </div>
+  <div class="trace-list">
+    <div class="trace-line" aria-hidden="true"><i></i></div>
   <div class="proc"><span class="no">01</span><div><h3>Préparer la séance</h3><p>Les caméras sont recalées, une photo du tapis vide sert de référence, et le bras passe un test avant de travailler.</p></div></div>
 <div class="proc"><span class="no">02</span><div><h3>Voir les pièces</h3><p>À partir de l’image du dessus, le programme trouve chaque pièce, sa forme, sa position et dit si elle est conforme. Ce sont des filtres d’image classiques (OpenCV), sans réseau de neurones de détection.</p></div></div>
 <div class="proc"><span class="no">03</span><div><h3>Choisir la pièce</h3><p>Une file d’attente ordonne les pièces. On choisit un mode : tout trier, une seule forme, la poubelle, ou pause. Chaque forme a sa case dans la zone d’échange.</p></div></div>
@@ -61,12 +66,14 @@
 <div class="proc"><span class="no">06</span><div><h3>Échanger avec Romo</h3><p>Romo (bras Stäubli) demande une forme par un dialogue réseau. Le SO-101 la pose, la caméra mesure où elle est et l’envoie après le clic d’un humain. Un seul robot est dans la zone à la fois.</p></div></div>
 <div class="proc"><span class="no">07</span><div><h3>Données et entraînement</h3><p>On enregistre des démonstrations, on les prépare, on entraîne sur un serveur GPU (Runpod) et on choisit le modèle à utiliser en séance.</p></div></div>
 <div class="proc"><span class="no">08</span><div><h3>Tester sans le bras</h3><p>Un jumeau numérique (MuJoCo), un visualiseur (Rerun) et une simulation de Romo permettent de vérifier le code avant de faire bouger le matériel.</p></div></div>
-</div></section>
+  </div>
+</div>
+</section>
 
-<section class="block band" id="architecture" aria-labelledby="t-archi"><div class="wrap">
+<section class="block band" data-n="04" id="architecture" aria-labelledby="t-archi"><div class="wrap">
   <p class="eyebrow">Architecture</p>
   <h2 id="t-archi">Qui décide quoi.</h2>
-  <div class="flow" role="img" aria-label="Les caméras alimentent la vision, qui alimente le choix, puis la prise, la dépose et l’échange avec Romo.">
+  <div class="flow rv" role="img" aria-label="Les caméras alimentent la vision, qui alimente le choix, puis la prise, la dépose et l’échange avec Romo.">
     <div><b>CAMÉRAS</b>3 points de vue</div><span aria-hidden="true">→</span>
     <div><b>VOIR</b>quelle pièce, où, conforme ?</div><span aria-hidden="true">→</span>
     <div><b>CHOISIR</b>file d’attente, modes</div><span aria-hidden="true">→</span>
@@ -77,9 +84,9 @@
   <p class="mute">Un seul programme tourne en séance. La boucle de commande du bras fonctionne à 30 Hz ; une page locale montre l’état et permet de régler en direct.</p>
 </div></section>
 
-<section class="block" id="materiel" aria-labelledby="t-mat"><div class="wrap two">
+<section class="block" data-n="05" id="materiel" aria-labelledby="t-mat"><div class="wrap two">
   <div><p class="eyebrow">Matériel et logiciel</p><h2 id="t-mat">Ce qu’il y a dans la cellule.</h2><p class="lead">Du matériel ouvert, des briques standard, et peu de magie.</p></div>
-  <table class="spec"><tbody>
+  <table class="spec rv"><tbody>
     <tr><th scope="row">Bras</th><td>SO-101, issu du projet libre SO-ARM100 (licence Apache 2.0), avec des pinces agrandies</td></tr>
     <tr><th scope="row">Partenaire</th><td>Romo, bras Stäubli du pôle Robotique</td></tr>
     <tr><th scope="row">Caméras</th><td>Trois points de vue : dessus, paysage et poste de contrôle</td></tr>
@@ -92,9 +99,9 @@
   </tbody></table>
 </div></section>
 
-<section class="block band" id="securite" aria-labelledby="t-secu"><div class="wrap two">
+<section class="block band" data-n="06" id="securite" aria-labelledby="t-secu"><div class="wrap two">
   <div><p class="eyebrow">Sécurité</p><h2 id="t-secu">L’humain reste au centre.</h2></div>
-  <ul class="facts">
+  <ul class="facts rv">
     <li><span><b>L’arrêt d’urgence est physique.</b> Aucun bouton de la page n’en tient lieu.</span></li>
     <li><span><b>Un doute arrête.</b> Le système ne devine pas une position et n’en invente pas.</span></li>
     <li><span><b>Un seul robot dans la zone d’échange.</b> Romo n’agit que lorsque le SO-101 a fini.</span></li>
@@ -103,9 +110,9 @@
   </ul>
 </div></section>
 
-<section class="block" id="statut" aria-labelledby="t-statut"><div class="wrap two">
+<section class="block" data-n="07" id="statut" aria-labelledby="t-statut"><div class="wrap two">
   <div><p class="eyebrow">Où nous en sommes</p><h2 id="t-statut">Où nous en sommes, sans enjoliver.</h2></div>
-  <div class="limits">
+  <div class="limits rv">
     <p>Le tri complet tourne dans un seul programme, avec une page de réglages en direct.</p>
     <p><b>Aucun taux de réussite n’est encore mesuré sur le bras.</b> La prise reste le plus délicat. Nous avons préparé une nouvelle façon de serrer la pièce, mais nous ne l’avons pas encore essayée en séance.</p>
     <p>Le tri demandé par Romo n’est validé qu’en simulation, pas encore avec les deux robots réels.</p>

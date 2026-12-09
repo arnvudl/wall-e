@@ -212,8 +212,9 @@ table.spec td { color: var(--text-2); }
 .replay .corner { display: none; }
 
 /* 14 · team page: small portraits ---------------------------------------------------------------------------------- */
-.people { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-7); }
-.who { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--s-5); align-items: start; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-7); align-items: stretch; }
+.who { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--s-5); align-items: stretch; }
+.who .body { display: flex; flex-direction: column; }
 .who .portrait { width: 7.5rem; aspect-ratio: 1; object-fit: cover; object-position: 50% 20%; border-radius: var(--radius); filter: grayscale(1); transition: filter var(--dur-2) var(--ease); }
 .who:hover .portrait, .who:focus-within .portrait { filter: none; }
 .who h2 { margin: 0 0 var(--s-3); font-size: var(--fs-h3); font-weight: var(--fw-medium); }
@@ -221,7 +222,7 @@ table.spec td { color: var(--text-2); }
 .who h3 { margin: var(--s-5) 0 var(--s-3); font-size: var(--fs-label); font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--accent-ink); }
 .who .did li { margin-bottom: var(--s-3); }
 .who ul { margin: 0 0 var(--s-4); padding-left: var(--s-5); color: var(--text-2); }
-.who .links { display: flex; flex-wrap: wrap; gap: var(--s-3); margin: 0; }
+.who .links { display: flex; flex-wrap: wrap; gap: var(--s-3); margin: auto 0 0; padding-top: var(--s-4); }
 
 /* 15 · footer ------------------------------------------------------------------------------------------------------ */
 footer { padding: var(--s-7) 0; border-top: var(--stroke) solid var(--line); color: var(--text-3); font: var(--fw-regular) var(--fs-label) var(--font-mono); }
@@ -349,7 +350,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 
 /* Serve and ChainGPT, in our colours: a ghost step number in thin line, bracket corners round each picture, the step name beside the dot */
 .parcours .stop { position: relative; overflow: hidden; }
-.parcours .stop[data-n]::before { content: attr(data-n); position: absolute; right: 2vw; top: 6svh; z-index: 0; font: var(--fw-medium) min(18vw, 22svh)/0.8 var(--font-sans); color: transparent; -webkit-text-stroke: var(--stroke) var(--line-strong); opacity: 0.55; pointer-events: none; transform: translateX(var(--gx, 0)); }
+.parcours .stop[data-n]::before { content: attr(data-n); position: absolute; right: 2vw; top: calc(var(--s-4) + var(--target) + var(--s-7)); z-index: 0; font: var(--fw-medium) min(16vw, 20svh)/0.8 var(--font-sans); color: transparent; -webkit-text-stroke: var(--stroke) var(--line-strong); opacity: 0.55; pointer-events: none; transform: translateX(var(--gx, 0)); }
 .parcours .stop > * { position: relative; z-index: 1; }
 .parcours .stop figure { position: relative; padding: var(--s-4); }
 .parcours .stop figure::before, .parcours .stop figure::after { content: ""; position: absolute; width: 1.5rem; height: 1.5rem; border: 0 solid var(--accent-ink); pointer-events: none; }
@@ -363,3 +364,48 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   -webkit-mask-image: linear-gradient(90deg, transparent, black 7%, black 93%, transparent), linear-gradient(transparent, black 7%, black 93%, transparent);
   mask-image: linear-gradient(90deg, transparent, black 7%, black 93%, transparent), linear-gradient(transparent, black 7%, black 93%, transparent);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
+
+/* Decision picture: one fixed Blender image, three groups of marks that light up with the three rules (no second heavy scene) */
+.decide { position: relative; }
+.decide img { display: block; width: 100%; height: auto; }
+.decide svg { position: absolute; inset: 0 0 auto 0; width: 100%; height: auto; aspect-ratio: 1000 / 631; pointer-events: none; }
+.decide figcaption { padding: var(--s-3) var(--s-4); font-size: var(--fs-label); border-top: var(--stroke) solid var(--line); }
+.decide .r path, .decide .r .ring { fill: none; stroke: var(--salmon); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.decide .r .ring { stroke-width: 5; }
+.decide .r .pt { fill: var(--salmon); stroke: var(--accent-ink); stroke-width: 2; }
+.decide .badge circle { fill: var(--salmon); stroke: var(--accent-ink); stroke-width: 2.5; }
+.decide .badge text { fill: var(--accent-ink); font: var(--fw-medium) 20px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+.decide.live .r { opacity: 0; transition: opacity 0.4s; }
+.decide.live .r path, .decide.live .r .ring { stroke-dashoffset: 1; transition: stroke-dashoffset 1s var(--ease); }
+.decide.live[data-lit="1"] .r1, .decide.live[data-lit="2"] .r2, .decide.live[data-lit="3"] .r3 { opacity: 1; }
+.decide.live[data-lit="1"] .r1 path, .decide.live[data-lit="2"] .r2 path, .decide.live[data-lit="2"] .r2 .ring, .decide.live[data-lit="3"] .r3 path { stroke-dashoffset: 0; }
+.rule.live li { opacity: 0.4; transition: opacity 0.4s, border-color 0.4s; }
+.rule.live li.on { opacity: 1; border-top-color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .decide.live .r, .rule.live li { opacity: 1; transition: none; } .decide.live .r path, .decide.live .r .ring { stroke-dashoffset: 0; transition: none; } }
+
+/* Projet page: same recipe as the home page. Ghost step numbers, bracket corners, titles that fill, and a salmon trace that draws itself along the eight processes */
+.block[data-n] { position: relative; overflow: hidden; }
+.block[data-n]::before { content: attr(data-n); position: absolute; right: 2vw; top: var(--s-4); z-index: 0; font: var(--fw-medium) min(10vw, 14svh)/0.8 var(--font-sans); color: transparent; -webkit-text-stroke: var(--stroke) var(--line); pointer-events: none; }
+.block[data-n] > * { position: relative; z-index: 1; }
+.brk { position: relative; }
+.brk::before, .brk::after { content: ""; position: absolute; z-index: 2; width: 1.5rem; height: 1.5rem; border: 0 solid var(--accent-ink); pointer-events: none; }
+.brk::before { top: var(--s-3); left: var(--s-3); border-top-width: 2px; border-left-width: 2px; }
+.brk::after { bottom: var(--s-3); right: var(--s-3); border-bottom-width: 2px; border-right-width: 2px; }
+.trace-wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s-8); align-items: start; }
+.trace-art { position: relative; margin: var(--s-6) 0 0; padding: var(--s-4); aspect-ratio: 4 / 3; max-height: 48svh; }
+.trace-art::before, .trace-art::after { content: ""; position: absolute; width: 1.5rem; height: 1.5rem; border: 0 solid var(--accent-ink); }
+.trace-art::before { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.trace-art::after { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+.trace-art img { position: absolute; inset: var(--s-4); inline-size: calc(100% - 2 * var(--s-4)); block-size: calc(100% - 2 * var(--s-4)); object-fit: contain; mix-blend-mode: multiply; opacity: 0; transition: opacity 0.6s var(--ease); }
+.trace-art img.on { opacity: 1; }
+.trace-list { position: relative; padding-left: var(--s-7); }
+.trace-line { position: absolute; left: var(--s-3); top: 0; bottom: 0; inline-size: 3px; background: var(--line); border-radius: 2px; }
+.trace-line i { position: absolute; inset: 0; background: var(--salmon); border-radius: 2px; transform-origin: top; }
+.trace-list .proc { position: relative; }
+.trace-list .proc::before { content: ""; position: absolute; left: calc(-1 * var(--s-7) + var(--s-3) - 6px + 1.5px); top: calc(var(--s-5) + 0.5rem); inline-size: 15px; block-size: 15px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--paper-0); transition: background 0.3s, border-color 0.3s, transform 0.3s; }
+.trace-list .proc.on::before { background: var(--salmon); border-color: var(--accent-ink); transform: scale(1.2); }
+@media (max-width: 1099px) { .trace-wrap { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); } .trace-art { display: none; } }
+@media (prefers-reduced-motion: reduce) { .trace-art img { transition: none; } .trace-list .proc::before { background: var(--salmon); border-color: var(--accent-ink); } }
+
+.two .rule { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); margin-top: var(--s-6); }
+.two .rule li { padding-top: var(--s-3); }

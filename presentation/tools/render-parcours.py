@@ -155,12 +155,15 @@ def piece_pts(shape):
 PLASTIC = {'star': (0.28, 0.80, 0.46), 'hexagon': (0.80, 0.66, 0.14), 'triangle': (0.58, 0.11, 0.10), 'circle': (0.82, 0.36, 0.08)}
 hpiece = spec['piece_height']
 layout = [('star', 0.1372, -0.1466, 0.4), ('triangle', 0.065, -0.215, 1.9), ('circle', 0.065, -0.115, 0.0), ('hexagon', 0.160, -0.115, 0.2)]
-SHOW = (ENV('SHOW') or {'eclate': 'pieces', 's1': '', 's2': 'pieces,boxes', 's3': 'pieces,ring', 's4': 'pieces,held', 's5': 'pieces,placed,measure', 's6': 'pieces,placed,romo', 'tete': ''}[VIEW]).split(',')
+BIG = 1.0                                                           # decide view: the hexagon is out of tolerance (a little too big)
+if VIEW == 'decide':
+    layout = [('star', 0.070, -0.212, 0.4), ('triangle', 0.172, -0.108, 1.9), ('circle', 0.082, -0.128, 0.0), ('hexagon', 0.150, -0.198, 0.2)]; BIG = 1.35
+SHOW = (ENV('SHOW') or {'eclate': 'pieces', 's1': '', 's2': 'pieces,boxes', 's3': 'pieces,ring', 's4': 'pieces,held', 's5': 'pieces,placed,measure', 's6': 'pieces,placed,romo', 'tete': '', 'decide': 'pieces'}[VIEW]).split(',')
 PIECES = {}
 for shape, x, y, yaw in layout:
     if 'pieces' not in SHOW and shape != 'star': continue
     if 'pieces' not in SHOW: continue
-    PIECES[shape] = prism(shape, piece_pts(shape), hpiece, mat(shape, PLASTIC[shape], rough=0.5, bump=0.25, bump_scale=1200), (x, y), yaw)
+    PIECES[shape] = prism(shape, [(px * (BIG if shape == 'hexagon' else 1.0), py * (BIG if shape == 'hexagon' else 1.0)) for px, py in piece_pts(shape)], hpiece, mat(shape, PLASTIC[shape], rough=0.5, bump=0.25, bump_scale=1200), (x, y), yaw)
 
 # --- Wall-E (SO-101 + V90 gripper) ----------------------------------------------------------------------------------------------
 def import_glb(name):
@@ -178,7 +181,7 @@ def rotq(o, axis, a):
     o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (math.cos(a / 2), ax.x * s, ax.y * s, ax.z * s)
 
 # Pose = image du geste enregistré (gesture-real.json, angles déjà corrigés des décalages d'arm_base.json). Image 0: le bras attend, 30: il part, 97: la prise, 240: la dépose.
-FRAME = {'eclate': 97, 's1': 0, 's2': 0, 's3': 30, 's4': 105, 's5': 215, 's6': 240, 'tete': 97}[VIEW]       # 105: the jaw has closed on the star; 215: the jaw opens, the star is put down; 240: the arm backs away
+FRAME = {'eclate': 97, 's1': 0, 's2': 0, 's3': 30, 's4': 105, 's5': 215, 's6': 240, 'tete': 97, 'decide': 240}[VIEW]       # 105: the jaw has closed on the star; 215: the jaw opens, the star is put down; 240: the arm backs away
 if ENV('FRAME'): FRAME = int(ENV('FRAME'))
 fr = gesture['frames'][FRAME]
 POSE = dict(zip(gesture['joints'], fr[:5])); JAW = fr[5]
@@ -380,11 +383,11 @@ area('douce', actr + Vector((-0.25, -0.5, 0.7)), 0.6, 14, actr)
 area('rasante', actr + Vector((0.75, 0.05, 0.12)), 0.2, 16 * float(ENV('RASK', '1')), actr)   # RASK: lowers the raking lamp where it would burn the yellow table of Romo (s6)
 area('remplissage', actr + Vector((-0.5, 0.6, 0.35)), 1.2, 3, actr)
 
-cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', {'s6': '40'}.get(VIEW, '54'))); cam_d.clip_end = 20
+cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', {'s6': '40', 'decide': '34'}.get(VIEW, '54'))); cam_d.clip_end = 20
 cam = bpy.data.objects.new('c', cam_d); scn.collection.objects.link(cam); scn.camera = cam
 CAMS = {'eclate': ([1.05, -1.75, 1.85], [0.29, -0.10, 0.22]),
         's1': ([1.05, -1.30, 0.80], [0.27, -0.12, 0.22]), 's2': ([0.50, -0.80, 0.55], [0.13, -0.15, 0.03]), 's3': ([0.62, -0.78, 0.50], [0.17, -0.10, 0.08]),
-        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14]), 'tete': ([TIP.x + 0.0, TIP.y - 1.0, TIP.z + 0.12], [TIP.x, TIP.y, TIP.z + 0.02])}
+        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14]), 'decide': ([0.28, -0.72, 1.0], [0.27, -0.14, 0.0]), 'tete': ([TIP.x + 0.0, TIP.y - 1.0, TIP.z + 0.12], [TIP.x, TIP.y, TIP.z + 0.02])}
 cp, tg = CAMS[VIEW]
 if ENV('CAM'): cp = json.loads(ENV('CAM'))
 if ENV('TARGET'): tg = json.loads(ENV('TARGET'))
@@ -402,6 +405,16 @@ try:
             scn.cycles.device = 'GPU'; break
 except Exception as e:
     print('gpu', e)
+if VIEW == 'decide':                                                 # anchors of the SVG marks (fractions of the picture): pieces, bin, exchange zone, ring of the nearest distance
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
+    def px_(v):
+        q = world_to_camera_view(scn, cam, Vector(v)); return [round(q.x, 4), round(1 - q.y, 4)]
+    B0 = Vector((base['x_m'], base['y_m'], 0.0)); anc = {k: px_((x, y, 0.007)) for k, x, y, _ in layout}
+    dn = min((Vector((x, y, 0)) - B0).length for k, x, y, _ in layout if k != 'star')
+    anc['bin'] = px_((BIN_C.x, BIN_C.y, 0.03)); anc['exch'] = px_((EXCH.x, EXCH.y, 0.004)); anc['base'] = px_((B0.x, B0.y, 0.0)); anc['dn'] = round(dn, 4)
+    anc['ring'] = [px_((B0.x + dn * math.cos(a * math.tau / 72), B0.y + dn * math.sin(a * math.tau / 72), 0.0015)) for a in range(73)]
+    json.dump(anc, open(OUT + '.json', 'w'))
 if VIEW == 'tete':
     from bpy_extras.object_utils import world_to_camera_view
     bpy.context.view_layer.update()

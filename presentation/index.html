@@ -111,18 +111,23 @@
     <p class="eyebrow">Décider</p>
     <h2 id="titre-decider">Quelle pièce prendre en premier ?</h2>
     <p class="lead">Plusieurs pièces attendent sur le tapis. Notre programme garde une file d’attente et suit trois règles simples.</p>
-  </div>
-  <figure class="frame rv" style="margin:0">
-    <div class="reserve" role="img" aria-label="Emplacement réservé : schéma de la décision, en préparation"><p>Schéma en préparation<br>Il sera dessiné dans Blender, à partir de notre cellule</p></div>
-  </figure>
-</div>
-<div class="wrap">
-  <ol class="rule rv">
+    <ol class="rule">
     <li>Romo demande une forme, par exemple une étoile. <b>La pièce de cette forme passe en premier</b>, même si elle n’est pas la plus proche.</li>
     <li>Sinon, <b>la plus proche du bras</b> part la première.</li>
     <li>Une pièce <b>hors tolérance</b>, dont la taille s’écarte trop de la référence, part à la poubelle au lieu de la zone d’échange.</li>
   </ol>
-</div></section>
+  </div>
+  <figure class="frame rv decide" id="decide-fig" style="margin:0">
+    <img src="./parcours/decide.webp" width="1500" height="946" loading="lazy" decoding="async" alt="Vue du dessus, rendue dans Blender, de la zone de prise : quatre pièces, dont une étoile loin du bras, un triangle tout près, et une grosse pièce hors tolérance. La poubelle est devant, la zone d’échange à droite.">
+    <svg viewBox="0 0 1000 631" aria-hidden="true" focusable="false">
+      <g class="r r1"><path pathLength="1" d="M272,329 C 330,420 560,420 668,276"/><circle class="pt" cx="668.6" cy="275.5" r="9"/><g class="badge"><circle cx="248" cy="305" r="16"/><text x="248" y="305">1</text></g></g>
+      <g class="r r2"><polyline class="ring" pathLength="1" points="618.9,146.1 615.2,125.3 607.3,105.6 595.5,87.4 580.2,71.3 562.0,57.6 541.4,46.5 519.0,38.4 495.2,33.3 470.9,31.4 446.5,32.7 422.7,37.1 400.0,44.7 379.0,55.2 360.3,68.4 344.4,84.1 331.9,101.8 323.3,121.3 318.9,141.9 318.9,163.1 323.6,184.2 333.0,204.5 346.8,223.4 365.0,240.1 386.7,253.9 411.4,264.4 438.2,271.1 466.1,273.6 494.2,271.9 521.2,266.1 546.4,256.3 568.8,243.0 587.5,226.8 602.3,208.4 612.5,188.3 618.0,167.3 618.9,146.1"/><circle class="pt" cx="468.6" cy="144.7" r="7"/><path pathLength="1" d="M376,245 C 450,190 560,200 668,276"/><g class="badge"><circle cx="352" cy="221" r="16"/><text x="352" y="221">2</text></g></g>
+      <g class="r r3"><path pathLength="1" d="M350,318 C 380,380 420,420 457,448"/><circle class="pt" cx="456.9" cy="447.9" r="9"/><g class="badge"><circle cx="326" cy="294" r="16"/><text x="326" y="294">3</text></g></g>
+    </svg>
+    <figcaption class="mute">Image de synthèse de notre cellule. Les pièces sont posées pour l’illustration, et la grosse pièce est agrandie pour qu’on la voie.</figcaption>
+  </figure>
+</div>
+</section>
 
 <section class="section band" id="suite" aria-labelledby="titre-suite"><div class="wrap">
   <p class="eyebrow rv">La suite</p>

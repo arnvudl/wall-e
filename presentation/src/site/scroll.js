@@ -66,11 +66,14 @@ export function mountScroll() {
     const stepsNav = document.createElement('nav'); stepsNav.className = 'steps-nav'; stepsNav.setAttribute('aria-label', 'Les six étapes');
     steps.forEach((el, i) => { el.dataset.n = String(i + 1).padStart(2, '0'); const a = document.createElement('a'); a.href = '#' + el.id; a.textContent = String(i + 1); a.setAttribute('aria-label', 'Étape ' + (i + 1)); a.dataset.name = (el.querySelector('h2') || {}).textContent || ''; stepsNav.append(a); });
     document.body.append(stepsNav);
-    ScrollTrigger.create({ trigger: '.parcours', start: 'top 50%', end: 'bottom 50%', onToggle: (st) => stepsNav.classList.toggle('show', st.isActive) });
+    // shown over the steps, hidden while the pince sequence is on screen
+    let inParcours = false, inPince = false; const sync = () => { stepsNav.classList.toggle('show', inParcours && !inPince); };
+    stepsNav._setParcours = (v) => { inParcours = v; sync(); };
+    stepsNav._setPince = (v) => { inPince = v; sync(); };
   }
 
   // Serve: the big titles fill word by word, driven by the scroll (the words stay real text for readers)
-  document.querySelectorAll('.parcours .stop-text h2, .seq-title').forEach((h) => {
+  document.querySelectorAll('.parcours .stop-text h2, .seq-title, .block h2').forEach((h) => {
     const words = h.textContent.trim().split(/\s+/); h.setAttribute('aria-label', h.textContent.trim());
     h.textContent = ''; words.forEach((w) => { const sp = document.createElement('span'); sp.className = 'wd'; sp.setAttribute('aria-hidden', 'true'); sp.textContent = w + ' '; h.append(sp); });
     gsap.fromTo(h.querySelectorAll('.wd'), { opacity: 0.12 }, { opacity: 1, stagger: 0.25, ease: 'none',
@@ -89,6 +92,33 @@ export function mountScroll() {
   });
   // the side numbers follow the steps; made after the pins so each step is measured with its pin spacer
   const dots = [...document.querySelectorAll('.steps-nav a')];
+  const pinceEl = document.getElementById('pince'), sn = document.querySelector('.steps-nav');
+  // measured live from the section itself, so pin spacers can never skew it
+  const parcoursEl = document.querySelector('.parcours');
+  if (sn && parcoursEl) ScrollTrigger.create({ start: 0, end: 'max', onUpdate: () => { const r = parcoursEl.getBoundingClientRect(), h = window.innerHeight * 0.5; sn._setParcours(r.top < h && r.bottom > h); } });
+  if (pinceEl && sn) ScrollTrigger.create({ trigger: pinceEl.closest('.pin-spacer') || pinceEl, start: 'top 80%', end: 'bottom 20%', onToggle: (st) => sn._setPince(st.isActive) });
   steps.forEach((el, i) => ScrollTrigger.create({ trigger: el.closest('.pin-spacer') || el, start: 'top 55%', end: 'bottom 55%', onToggle: (st) => { if (st.isActive) dots.forEach((d, j) => d.classList.toggle('on', j === i)); } }));
+
+  // decision picture: the three rules light up one after the other as the visitor reads down the section (one image, only marks change)
+  const decide = document.getElementById('decide-fig'), rules = [...document.querySelectorAll('#decider .rule li')];
+  if (decide && rules.length === 3) {
+    decide.classList.add('live'); document.querySelector('#decider .rule').classList.add('live');
+    const light = (n) => { decide.dataset.lit = n || ''; rules.forEach((li, i) => li.classList.toggle('on', i + 1 === n)); };
+    ScrollTrigger.create({ trigger: '#decider', start: 'top 60%', end: 'bottom 55%',
+      onUpdate: (st) => light(st.progress < 0.34 ? 1 : st.progress < 0.67 ? 2 : 3),
+      onLeaveBack: () => light(0), onEnter: () => light(1) });
+  }
+
+  // Projet page: a salmon trace draws itself along the eight processes, each dot lights up, and the picture beside them changes
+  const trace = document.querySelector('.trace-list');
+  if (trace) {
+    const procs = [...trace.querySelectorAll('.proc')], art = document.querySelector('.trace-art'), pics = art ? [...art.querySelectorAll('img')] : [];
+    gsap.fromTo(trace.querySelector('.trace-line i'), { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: trace, start: 'top 55%', end: 'bottom 55%', scrub: 0.4 } });
+    procs.forEach((p, i) => ScrollTrigger.create({ trigger: p, start: 'top 55%', end: 'bottom 55%',
+      onEnter: () => p.classList.add('on'), onLeaveBack: () => p.classList.remove('on'),
+      onToggle: (st) => { if (st.isActive) pics.forEach((im, j) => im.classList.toggle('on', j === i)); } }));
+    const side = document.querySelector('.trace-side');
+    if (side && wide) ScrollTrigger.create({ trigger: side, start: 'top 14%', endTrigger: trace, end: 'bottom 72%', pin: true, pinSpacing: false });
+  }
   addEventListener('load', () => ScrollTrigger.refresh());
 }
