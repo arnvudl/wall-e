@@ -211,6 +211,9 @@ for o in gp:
         for s in o.material_slots: s.material = steel if o.name.startswith('vis') else black
 bpy.context.view_layer.update()
 TIP = link.matrix_world @ (Cm @ T_TOOL)
+for o in gp:
+    if o.type == 'MESH':
+        bb = [o.matrix_world @ Vector(c) for c in o.bound_box]; print('GP', o.name, [round(sum(b[i] for b in bb) / 8, 4) for i in range(3)], 'min', [round(min(b[i] for b in bb), 4) for i in range(3)], 'max', [round(max(b[i] for b in bb), 4) for i in range(3)])
 print('TIP', [round(v, 4) for v in TIP], 'FRAME', FRAME, 'JAW', round(JAW, 3))
 
 if ENV('TIPSCAN'):                                                   # prints the tool point for each recorded frame (to choose the frames of the pictures), then stops
@@ -220,8 +223,11 @@ if ENV('TIPSCAN'):                                                   # prints th
     raise SystemExit
 # the piece held / put down: the star follows the tool point of the recorded pose
 star = PIECES.get('star')
-if star and 'held' in SHOW: star.location = (TIP.x, TIP.y, max(0.0, TIP.z - 0.012) - L_ARM)
-if star and 'placed' in SHOW: star.location = (0.456, -0.087, 0.0)             # where the tool point is at frame 215 of the recording (the star is put down)
+if star and ('held' in SHOW or 'placed' in SHOW):
+    BEAKS = [Vector(sum(((o.matrix_world @ Vector(c)) for c in o.bound_box), Vector()) / 8) for o in gp if o.type == 'MESH' and o.name in ('embout_fixe', 'embout_mobile')]
+    MID = sum(BEAKS, Vector()) / len(BEAKS)                                      # the star sits between the two beaks, not on the fixed one
+    star.location = (MID.x, MID.y, max(0.0, TIP.z - 0.012) - L_ARM) if 'held' in SHOW else (MID.x, MID.y, 0.0)
+    if VIEW == 's6': star.location = (0.4827, -0.1054, 0.0)                  # the star stays where the beaks put it down (MID of s5)             # where the tool point is at frame 215 of the recording (the star is put down)
 
 # --- cameras of the cell (calibration of 23/10: the real positions), simple matte boxes ------------------------------------------
 cam_m = mat('camera', (0.03, 0.03, 0.035), rough=0.55); lens_m = mat('objectif', (0.015, 0.015, 0.018), rough=0.3)
@@ -354,7 +360,7 @@ cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', {'s6': '40'}.g
 cam = bpy.data.objects.new('c', cam_d); scn.collection.objects.link(cam); scn.camera = cam
 CAMS = {'eclate': ([1.05, -1.75, 1.85], [0.29, -0.10, 0.22]),
         's1': ([1.05, -1.30, 0.80], [0.27, -0.12, 0.22]), 's2': ([0.50, -0.80, 0.55], [0.13, -0.15, 0.03]), 's3': ([0.62, -0.78, 0.50], [0.17, -0.10, 0.08]),
-        's4': ([0.45, -0.60, 0.36], [TIP.x, TIP.y, TIP.z - 0.04]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14])}
+        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14])}
 cp, tg = CAMS[VIEW]
 if ENV('CAM'): cp = json.loads(ENV('CAM'))
 if ENV('TARGET'): tg = json.loads(ENV('TARGET'))

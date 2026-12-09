@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 const PARTS = [                                  // glTF node, colour, offset of the exploded state (metres, assembly frame: x forward, z jaw opening)
-  { id: 'support_fixe', color: 0xecebe7, away: [0, 0, -0.05] },
+  { id: 'support_fixe', color: 0x6e7178, away: [0, 0, -0.05] },
   { id: 'embout_fixe', color: 0xbb531b, away: [0.055, 0, -0.025] },
-  { id: 'support_mobile', color: 0xc9ccd2, away: [0, 0, 0.05] },
-  { id: 'embout_mobile', color: 0xff6b5e, away: [0.055, 0, 0.045] },
+  { id: 'support_mobile', color: 0xaeb2b9, away: [0, 0, 0.05] },
+  { id: 'embout_mobile', color: 0xdf6220, away: [0.055, 0, 0.045] },
 ];
 
 export function mountPince(root) {
@@ -59,8 +60,19 @@ export function mountPince(root) {
   canvas.addEventListener('pointerup', () => { dragging = false; });
   canvas.addEventListener('pointermove', (ev) => { if (!dragging) return; yaw += ev.movementX * 0.008; pitch = Math.max(-1.2, Math.min(1.2, pitch + ev.movementY * 0.008)); ask(); });
   canvas.addEventListener('keydown', (ev) => { const d = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[ev.key]; if (d) { ev.preventDefault(); yaw += d[0]; pitch = Math.max(-1.2, Math.min(1.2, pitch + d[1])); ask(); } });
+  // on the home page the gripper is driven by the scroll: it comes apart, turns, and the legend names the parts one after the other
+  const scrub = root.hasAttribute('data-scrub') && !reduce;
+  if (scrub) {
+    const track = root.querySelector('.pince-track') || root; const parts = [...root.querySelectorAll('[data-part]')];
+    ScrollTrigger.create({ trigger: track, start: 'top top', end: 'bottom bottom', scrub: 0.5, onUpdate: (st) => {
+      const p = st.progress; const e = Math.min(1, Math.max(0, (p - 0.08) / 0.5));
+      k.e = e * e * (3 - 2 * e); yaw = -0.5 + p * 1.7; pitch = 0.35 - 0.2 * Math.sin(p * Math.PI);
+      parts.forEach((el, i) => el.classList.toggle('on', p > 0.3 + i * 0.12)); ask();
+    } });
+    btn?.setAttribute('hidden', '');
+  }
   const go = (to) => { btn?.setAttribute('aria-pressed', String(to === 1)); if (btn) btn.textContent = to === 1 ? 'Assembler' : 'Éclater'; root.dataset.state = to === 1 ? 'exploded' : 'assembled'; gsap.to(k, { e: to, duration: reduce ? 0 : 1.1, ease: 'power2.inOut', onUpdate: ask }); };
   btn?.addEventListener('click', () => go(k.e < 0.5 ? 1 : 0));
-  if (!reduce) setTimeout(() => go(1), 900);
+  if (!reduce && !scrub) setTimeout(() => go(1), 900);
   return { dispose() { ro.disconnect(); renderer.dispose(); } };
 }

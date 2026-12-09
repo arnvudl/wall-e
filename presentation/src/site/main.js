@@ -25,6 +25,17 @@ if (story) {
 }
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
+// the exploded gripper (own WebGL context and model): built only when the visitor is about to reach it
+const pinceEl = document.querySelector('[data-pince]');
+if (pinceEl) {
+  const near = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    near.disconnect();
+    import('./pince.js').then(({ mountPince }) => mountPince(pinceEl)).catch(() => pinceEl.classList.add('no-webgl'));
+  }), { rootMargin: '1200px 0px' });
+  near.observe(pinceEl);
+}
+
 // scroll animations (GSAP ScrollTrigger), loaded once; with reduced motion nothing moves and everything is visible at once
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('.rv').forEach((el) => el.classList.add('in'));
 else import('./scroll.js').then(({ mountScroll }) => mountScroll());

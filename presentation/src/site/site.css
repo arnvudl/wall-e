@@ -301,10 +301,32 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .parcours { border-top: var(--stroke) solid var(--line); padding-block: var(--s-7); }
 .parcours .stop { min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: var(--s-6); padding: var(--s-7) var(--gutter); max-width: var(--page); margin-inline: auto; }
 .parcours .stop figure { margin: 0; width: min(100%, 68rem); }
-.parcours .stop img { display: block; width: auto; max-width: 100%; max-height: 80svh; height: auto; margin-inline: auto; mix-blend-mode: multiply; -webkit-mask-image: linear-gradient(90deg, transparent, var(--mask-on) 7%, var(--mask-on) 93%, transparent), linear-gradient(180deg, transparent, var(--mask-on) 7%, var(--mask-on) 93%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, var(--mask-on) 7%, var(--mask-on) 93%, transparent), linear-gradient(180deg, transparent, var(--mask-on) 7%, var(--mask-on) 93%, transparent); mask-composite: intersect; }   /* the render melts into the white of the page, no frame */
+.parcours .stop img { display: block; width: auto; max-width: 100%; max-height: 80svh; height: auto; margin-inline: auto; }
 .parcours .stop-text { width: min(100%, 68rem); }
 .parcours .stop-text h2 { margin: 0 0 var(--s-3); }
 .parcours .stop-text p { margin: 0; color: var(--text-2); font-size: var(--fs-lead); max-width: 46ch; }
 .parcours .stop-text .prov { margin-top: var(--s-4); font: var(--fw-regular) var(--fs-label)/1.5 var(--font-mono); letter-spacing: var(--track-label); color: var(--accent-ink); font-size: var(--fs-label); }
 .parcours .stop-note { max-width: var(--page); margin: 0 auto; padding: var(--s-6) var(--gutter) 0; }
 @media (min-width: 1100px) { .parcours .stop { grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); align-items: center; gap: var(--s-8); } .parcours .stop figure, .parcours .stop-text { width: auto; } }
+
+/* the gripper that comes apart while the visitor scrolls: a tall track, a stage that stays on screen */
+.pince { border-top: var(--stroke) solid var(--line); }
+.pince-track { height: 320svh; }
+.pince-sticky { position: sticky; top: 0; min-height: 100svh; max-width: var(--page); margin-inline: auto; padding: var(--s-7) var(--gutter); display: grid; align-content: center; gap: var(--s-6); }
+.pince-view { position: relative; }
+.pince-view canvas { display: block; width: 100%; height: 56svh; touch-action: pan-y; cursor: grab; }
+.pince-view .btn { position: absolute; right: 0; bottom: 0; }
+.pince-legend { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-2); font: var(--fw-regular) var(--fs-label)/1.5 var(--font-mono); letter-spacing: var(--track-label); }
+.pince-legend li { color: var(--text-2); opacity: 0.35; transform: translateX(-0.5rem); transition: opacity 0.4s, transform 0.4s, color 0.4s; }
+.pince-legend li.on { opacity: 1; transform: none; color: var(--accent-ink); }
+.pince.no-webgl { display: none; }
+@media (min-width: 1100px) { .pince-sticky { grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); align-items: center; gap: var(--s-8); } .pince-view canvas { height: 70svh; } }
+@media (prefers-reduced-motion: reduce) { .pince-track { height: auto; } .pince-sticky { position: static; } .pince-legend li { opacity: 1; transform: none; transition: none; } }
+
+/* where the visitor is in the six steps */
+.steps-nav { position: fixed; left: var(--s-5); top: 50%; z-index: 5; display: grid; gap: var(--s-3); transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.steps-nav.show { opacity: 1; pointer-events: auto; }
+.steps-nav a { display: grid; place-items: center; inline-size: 1.6rem; block-size: 1.6rem; border: var(--stroke) solid var(--line-strong); border-radius: 50%; background: var(--paper-0); color: var(--text-2); font: var(--fw-regular) var(--fs-label)/1 var(--font-mono); text-decoration: none; transition: background 0.3s, color 0.3s, transform 0.3s; }
+.steps-nav a.on { background: var(--salmon); border-color: var(--accent-ink); color: var(--accent-ink); transform: scale(1.25); }
+@media (max-width: 1100px) { .steps-nav { display: none; } }
+.pince-view .btn[hidden] { display: none; }
