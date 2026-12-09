@@ -146,13 +146,6 @@ def _check_square(corners,config):
         raise MeasureRefused('Carré de dépôt déplacé ou bord masqué : refaire la préparation ou dégager le ruban.')
 
 
-def fixed_camera(image, config):
-    """Single-image diagnostic; full measurements use the seven-frame tape estimate below."""
-    nominal=_anchor_camera(image,config)
-    _check_square(find_square(image,config['square_pixels']),config)
-    return nominal
-
-
 def fixed_batch_camera(images,config):
     """Verify every marker and the median tape geometry; never move the calibrated camera."""
     if len(images)!=7:

@@ -82,10 +82,6 @@ class PieceInfo:
     roll_base: float | None = None                 # triangle only, set by the controller: a wrist roll that takes it tip and opposite edge
 
     @property
-    def size_ratio(self) -> float | None:
-        return None if self.shape is None else self.area_mm2 / REFERENCE_AREA_MM2[self.shape]
-
-    @property
     def label(self) -> str:
         return f"{SHAPE_LABEL[self.shape]} {self.colour}" if self.shape else "pièce inconnue"
 

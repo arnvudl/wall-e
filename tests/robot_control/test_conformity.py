@@ -53,7 +53,7 @@ def test_a_conform_piece_is_seen_where_it_lies_and_judged_conform():
     piece = pieces[0]
     assert piece.colour == "orange" and piece.shape == "circle" and piece.conform
     assert np.allclose(piece.centre_m, (0.10, -0.15), atol=0.004)
-    assert 0.8 < piece.size_ratio < 1.2 and piece.task == "Pick the orange circle"
+    assert piece.task == "Pick the orange circle"
 
 
 def test_a_piece_that_is_too_big_or_of_another_colour_goes_to_the_trash():
