@@ -120,5 +120,17 @@ export function mountScroll() {
     const side = document.querySelector('.trace-side');
     if (side && wide) ScrollTrigger.create({ trigger: side, start: 'top 14%', endTrigger: trace, end: 'bottom 72%', pin: true, pinSpacing: false });
   }
+  // Projet page: the six architecture boxes light up one after the other and the salmon arrows draw between them; the five security lines arrive one by one
+  const flow = document.querySelector('.flow');
+  if (flow) {
+    const parts = [...flow.children]; flow.classList.add('live');
+    const upto = (n) => parts.forEach((el, i) => el.classList.toggle('on', i <= n));
+    ScrollTrigger.create({ trigger: flow, start: 'top 85%', end: 'bottom 35%', onUpdate: (st) => upto(Math.floor(st.progress * (parts.length + 1)) - 1), onLeaveBack: () => upto(-1) });
+  }
+  const secu = document.querySelector('.stagger');
+  if (secu) {
+    secu.classList.add('live');
+    [...secu.children].forEach((li, i) => ScrollTrigger.create({ trigger: secu, start: `top ${84 - i * 7}%`, onEnter: () => li.classList.add('in'), onLeaveBack: () => li.classList.remove('in') }));
+  }
   addEventListener('load', () => ScrollTrigger.refresh());
 }

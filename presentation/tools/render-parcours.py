@@ -1,6 +1,6 @@
 # Images fixes du parcours de l'accueil (ADR-006, point 6), rendues dans Blender sur fond blanc, mêmes réglages que render-walle.py.
 # Run:  blender.exe -b --python tools/render-parcours.py -- <out.png> [samples] [width] [height]
-# Variables d'environnement: VIEW = eclate | s1 .. s6 (une image du parcours), CAM, TARGET, LENS (JSON, pour essayer un cadre), SHOW (liste d'éléments, voir plus bas).
+# Variables d'environnement: VIEW = eclate | hero | decide | tete | s1 .. s6 (une image du parcours), CAM, TARGET, LENS (JSON, pour essayer un cadre), SHOW (liste d'éléments, voir plus bas).
 # Sources (lecture seule): ../calibration/twin/{scene.json, cameras.json, arm_base.json}, tools/assets/tapis-nettoye.png, public/so101.glb, public/pince-v90.glb,
 # src/site/gesture-real.json (angles enregistrés le 2026-12-08, recording 20261208-101835).
 # MESURÉ / ENREGISTRÉ : le tapis, la zone de prise, la zone d'échange, le bac, les marqueurs, le pied du bras, les caméras (calibration du 23/10), les angles du bras (images 0, 30, 97 et 240 du geste).
@@ -158,7 +158,7 @@ layout = [('star', 0.1372, -0.1466, 0.4), ('triangle', 0.065, -0.215, 1.9), ('ci
 BIG = 1.0                                                           # decide view: the hexagon is out of tolerance (a little too big)
 if VIEW == 'decide':
     layout = [('star', 0.070, -0.212, 0.4), ('triangle', 0.172, -0.108, 1.9), ('circle', 0.082, -0.128, 0.0), ('hexagon', 0.150, -0.198, 0.2)]; BIG = 1.35
-SHOW = (ENV('SHOW') or {'eclate': 'pieces', 's1': '', 's2': 'pieces,boxes', 's3': 'pieces,ring', 's4': 'pieces,held', 's5': 'pieces,placed,measure', 's6': 'pieces,placed,romo', 'tete': '', 'decide': 'pieces'}[VIEW]).split(',')
+SHOW = (ENV('SHOW') or {'eclate': 'pieces', 's1': '', 's2': 'pieces,boxes', 's3': 'pieces,ring', 's4': 'pieces,held', 's5': 'pieces,placed,measure', 's6': 'pieces,placed,romo', 'tete': '', 'decide': 'pieces', 'hero': 'pieces'}[VIEW]).split(',')
 PIECES = {}
 for shape, x, y, yaw in layout:
     if 'pieces' not in SHOW and shape != 'star': continue
@@ -181,7 +181,7 @@ def rotq(o, axis, a):
     o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (math.cos(a / 2), ax.x * s, ax.y * s, ax.z * s)
 
 # Pose = image du geste enregistré (gesture-real.json, angles déjà corrigés des décalages d'arm_base.json). Image 0: le bras attend, 30: il part, 97: la prise, 240: la dépose.
-FRAME = {'eclate': 97, 's1': 0, 's2': 0, 's3': 30, 's4': 105, 's5': 215, 's6': 240, 'tete': 97, 'decide': 240}[VIEW]       # 105: the jaw has closed on the star; 215: the jaw opens, the star is put down; 240: the arm backs away
+FRAME = {'eclate': 97, 's1': 0, 's2': 0, 's3': 30, 's4': 105, 's5': 215, 's6': 240, 'tete': 97, 'decide': 240, 'hero': 30}[VIEW]       # 105: the jaw has closed on the star; 215: the jaw opens, the star is put down; 240: the arm backs away
 if ENV('FRAME'): FRAME = int(ENV('FRAME'))
 fr = gesture['frames'][FRAME]
 POSE = dict(zip(gesture['joints'], fr[:5])); JAW = fr[5]
@@ -387,7 +387,7 @@ cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', {'s6': '40', '
 cam = bpy.data.objects.new('c', cam_d); scn.collection.objects.link(cam); scn.camera = cam
 CAMS = {'eclate': ([1.05, -1.75, 1.85], [0.29, -0.10, 0.22]),
         's1': ([1.05, -1.30, 0.80], [0.27, -0.12, 0.22]), 's2': ([0.50, -0.80, 0.55], [0.13, -0.15, 0.03]), 's3': ([0.62, -0.78, 0.50], [0.17, -0.10, 0.08]),
-        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14]), 'decide': ([0.28, -0.72, 1.0], [0.27, -0.14, 0.0]), 'tete': ([TIP.x + 0.0, TIP.y - 1.0, TIP.z + 0.12], [TIP.x, TIP.y, TIP.z + 0.02])}
+        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14]), 'decide': ([0.28, -0.72, 1.0], [0.27, -0.14, 0.0]), 'hero': ([0.98, -1.12, 0.62], [0.27, -0.16, 0.09]), 'tete': ([TIP.x + 0.0, TIP.y - 1.0, TIP.z + 0.12], [TIP.x, TIP.y, TIP.z + 0.02])}
 cp, tg = CAMS[VIEW]
 if ENV('CAM'): cp = json.loads(ENV('CAM'))
 if ENV('TARGET'): tg = json.loads(ENV('TARGET'))

@@ -9,7 +9,7 @@ for v in sys.argv[1:]:
     box=(max(0,x0-mx),max(0,y0-my),min(im.width,x1+mx),min(im.height,y1+my))
     c=im.crop(box)
     if c.width>1700: c=c.resize((1700,round(c.height*1700/c.width)),Image.LANCZOS)
-    if v in ('eclate','s1','s6'):   # pale floor shadow melts into the page white at the border; nothing else is touched
+    if v in ('eclate','s1','s6','hero'):   # pale floor shadow melts into the page white at the border; nothing else is touched
         a=np.asarray(c).astype(float); h,w=a.shape[:2]; yy,xx=np.mgrid[0:h,0:w]
         d=np.minimum(np.minimum(xx,w-1-xx)/(0.10*w),np.minimum(yy,h-1-yy)/(0.10*h)).clip(0,1); k=d*d*(3-2*d)
         lum=a.mean(axis=2,keepdims=True); pale=((lum>150)&((a.max(axis=2,keepdims=True)-a.min(axis=2,keepdims=True))<30)).astype(float)

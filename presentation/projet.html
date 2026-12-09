@@ -20,11 +20,14 @@
 </div></header>
 <main id="contenu">
 
-<header class="page-head"><div class="wrap">
-  <p class="eyebrow">Le projet</p>
-  <h1>De la pièce posée sur le tapis à la pièce reprise par Romo.</h1>
-  <p class="lead">Ce que nous avons construit : pourquoi, comment ça marche, avec quoi, et où nous en sommes.</p>
-  <p><a class="btn primary" href="./technique.html">Plus en détail : la technique de A à Z</a></p>
+<header class="page-head"><div class="wrap head-grid">
+  <div>
+    <p class="eyebrow">Le projet</p>
+    <h1>De la pièce posée sur le tapis à la pièce reprise par Romo.</h1>
+    <p class="lead">Ce que nous avons construit : pourquoi, comment ça marche, avec quoi, et où nous en sommes.</p>
+    <p><a class="btn primary" href="./technique.html">Plus en détail : la technique de A à Z</a></p>
+  </div>
+  <figure class="head-art"><img src="./parcours/hero.webp" width="1700" height="932" alt="Image calculée de notre cellule : le bras SO-101 au-dessus de quatre pièces posées sur le tapis quadrillé, avec la boîte de rejet et les marqueurs ArUco."></figure>
 </div></header>
 <nav class="toc" aria-label="Sommaire"><div class="wrap">
   <a href="#contexte">Contexte</a><a href="#cellule">La cellule</a><a href="#etapes">Les étapes</a><a href="#architecture">Architecture</a><a href="#materiel">Matériel et logiciel</a><a href="#securite">Sécurité</a><a href="#statut">Où nous en sommes</a>
@@ -44,7 +47,7 @@
   <h2 id="t-cellule">Le principe, en image.</h2>
   <p class="lead rv">Une pièce arrive, la caméra la cherche, SO-101 la prend et la dépose, Romo la reprend. Une pièce non conforme part à la poubelle.</p>
   <figure class="frame brk" style="margin:var(--s-7) 0 0">
-    <div class="clip"><img class="render" src="./cell/cellule-rendu.jpg" width="2560" height="1080" loading="lazy" alt="Image calculée de notre cellule : le petit bras SO-101 au-dessus de quatre pièces posées sur le tapis quadrillé, avec les marqueurs ArUco, la boîte de rejet et la zone d’échange."></div>
+    <div class="clip"><img class="render" src="./parcours/s6.webp" width="1614" height="1015" loading="lazy" alt="Image calculée de notre cellule : le bras SO-101 dépose une pièce dans la zone d’échange, à côté de la table de Romo qui la reprend."></div>
     <figcaption class="note">Image calculée dans Blender à partir de notre jumeau numérique. Le SO-101 est son vrai modèle 3D. La pince et la position de Romo sont estimées d’après des photos, et les pièces sont posées pour l’image. Pour le voir bouger, retournez <a href="./index.html#robot">à l’accueil</a>.</figcaption>
   </figure>
 </div></section>
@@ -73,7 +76,7 @@
 <section class="block band" data-n="04" id="architecture" aria-labelledby="t-archi"><div class="wrap">
   <p class="eyebrow">Architecture</p>
   <h2 id="t-archi">Qui décide quoi.</h2>
-  <div class="flow rv" role="img" aria-label="Les caméras alimentent la vision, qui alimente le choix, puis la prise, la dépose et l’échange avec Romo.">
+  <div class="flow" role="img" aria-label="Les caméras alimentent la vision, qui alimente le choix, puis la prise, la dépose et l’échange avec Romo.">
     <div><b>CAMÉRAS</b>3 points de vue</div><span aria-hidden="true">→</span>
     <div><b>VOIR</b>quelle pièce, où, conforme ?</div><span aria-hidden="true">→</span>
     <div><b>CHOISIR</b>file d’attente, modes</div><span aria-hidden="true">→</span>
@@ -101,7 +104,7 @@
 
 <section class="block band" data-n="06" id="securite" aria-labelledby="t-secu"><div class="wrap two">
   <div><p class="eyebrow">Sécurité</p><h2 id="t-secu">L’humain reste au centre.</h2></div>
-  <ul class="facts rv">
+  <ul class="facts stagger">
     <li><span><b>L’arrêt d’urgence est physique.</b> Aucun bouton de la page n’en tient lieu.</span></li>
     <li><span><b>Un doute arrête.</b> Le système ne devine pas une position et n’en invente pas.</span></li>
     <li><span><b>Un seul robot dans la zone d’échange.</b> Romo n’agit que lorsque le SO-101 a fini.</span></li>
