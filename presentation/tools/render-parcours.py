@@ -155,7 +155,7 @@ def piece_pts(shape):
 PLASTIC = {'star': (0.28, 0.80, 0.46), 'hexagon': (0.80, 0.66, 0.14), 'triangle': (0.58, 0.11, 0.10), 'circle': (0.82, 0.36, 0.08)}
 hpiece = spec['piece_height']
 layout = [('star', 0.1372, -0.1466, 0.4), ('triangle', 0.065, -0.215, 1.9), ('circle', 0.065, -0.115, 0.0), ('hexagon', 0.160, -0.115, 0.2)]
-SHOW = (ENV('SHOW') or {'eclate': 'pieces', 's1': '', 's2': 'pieces,boxes', 's3': 'pieces,ring', 's4': 'pieces,held', 's5': 'pieces,placed,measure', 's6': 'pieces,placed,romo'}[VIEW]).split(',')
+SHOW = (ENV('SHOW') or {'eclate': 'pieces', 's1': '', 's2': 'pieces,boxes', 's3': 'pieces,ring', 's4': 'pieces,held', 's5': 'pieces,placed,measure', 's6': 'pieces,placed,romo', 'tete': ''}[VIEW]).split(',')
 PIECES = {}
 for shape, x, y, yaw in layout:
     if 'pieces' not in SHOW and shape != 'star': continue
@@ -178,7 +178,7 @@ def rotq(o, axis, a):
     o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = (math.cos(a / 2), ax.x * s, ax.y * s, ax.z * s)
 
 # Pose = image du geste enregistré (gesture-real.json, angles déjà corrigés des décalages d'arm_base.json). Image 0: le bras attend, 30: il part, 97: la prise, 240: la dépose.
-FRAME = {'eclate': 97, 's1': 0, 's2': 0, 's3': 30, 's4': 105, 's5': 215, 's6': 240}[VIEW]       # 105: the jaw has closed on the star; 215: the jaw opens, the star is put down; 240: the arm backs away
+FRAME = {'eclate': 97, 's1': 0, 's2': 0, 's3': 30, 's4': 105, 's5': 215, 's6': 240, 'tete': 97}[VIEW]       # 105: the jaw has closed on the star; 215: the jaw opens, the star is put down; 240: the arm backs away
 if ENV('FRAME'): FRAME = int(ENV('FRAME'))
 fr = gesture['frames'][FRAME]
 POSE = dict(zip(gesture['joints'], fr[:5])); JAW = fr[5]
@@ -324,6 +324,22 @@ if 'romo' in SHOW:                                                  # ESTIMÉ : 
             o.location = (o.location.x + ROMO_AT[0], o.location.y + ROMO_AT[1], o.location.z)       # the cart file is relative to the foot of Romo (as hero3d.js places it)
     print('CART', [(o.name, [round(v, 3) for v in o.location]) for o in ct if o.parent is None][:3])
 
+# --- the head alone, taken apart (VIEW=tete, EX = 0..1): the seven parts of the old film, on white; every part leaves along the tool axis and across the arm plane ---
+if VIEW == 'tete':
+    GROUPS = {'wrist_link_v0': (-0.075, 0.085, ['wrist_link_v0']), 'wrist_link_v1': (-0.085, -0.02, ['wrist_link_v1']), 'gripper_link_v0': (-0.02, -0.085, ['gripper_link_v0']),
+              'support_fixe': (0.075, 0.075, ['support_fixe']), 'embout_fixe': (0.12, 0.07, ['embout_fixe', 'vis_embout_fixe']),
+              'support_mobile': (0.075, -0.075, ['support_mobile', 'vis_support_mobile']), 'embout_mobile': (0.12, -0.07, ['embout_mobile', 'vis_embout_mobile'])}
+    head_obj = {o.name: o for o in so if o.name in ('wrist_link_v0', 'wrist_link_v1', 'gripper_link_v0')}; head_obj.update({o.name: o for o in gp if o.type == 'MESH'})
+    bpy.context.view_layer.update()
+    EX = float(ENV('EX', '0'))
+    wr_ = J['wrist_roll'].matrix_world.translation.copy(); ax_ = (TIP - wr_).normalized(); sd_ = (Vector((0, 0, 1)) - ax_ * ax_.z).normalized()
+    for gid, (ga, gs, names) in GROUPS.items():
+        T_ = Matrix.Translation(ax_ * (ga * EX * 0.85) + sd_ * (gs * EX * 0.85))
+        for nm_ in names: head_obj[nm_].matrix_world = T_ @ head_obj[nm_].matrix_world
+    for o in bpy.data.objects:
+        if o.type in ('MESH', 'CURVE') and o not in head_obj.values(): o.hide_render = True; o.hide_viewport = True
+    bpy.context.view_layer.update()
+
 # --- light, world, camera: the settings of render-walle.py ----------------------------------------------------------------------
 bpy.context.view_layer.update()
 mn = Vector((1e9,) * 3); mx = Vector((-1e9,) * 3)
@@ -333,8 +349,8 @@ for o in bpy.data.objects:
             wv = o.matrix_world @ Vector(c); mn = Vector(map(min, mn, wv)); mx = Vector(map(max, mx, wv))
 ctr = (mn + mx) / 2; size = max((mx - mn).x, (mx - mn).y, (mx - mn).z)
 print('BBOX', [round(v, 3) for v in mn], [round(v, 3) for v in mx])
-ground = mn.z - 0.0005
-bpy.ops.mesh.primitive_plane_add(size=6, location=(ctr.x, ctr.y, ground)); fl = bpy.context.active_object; fl.is_shadow_catcher = True
+ground = mn.z - (0.0005 if VIEW != 'tete' else 0.09)
+bpy.ops.mesh.primitive_plane_add(size=6, location=(ctr.x, ctr.y, ground)); fl = bpy.context.active_object; fl.is_shadow_catcher = True; fl.hide_render = (VIEW == "tete")
 bg = bpy.data.worlds.new('w'); scn.world = bg; bg.use_nodes = True
 nt = bg.node_tree; n = nt.nodes['Background']; n.inputs['Color'].default_value = (1, 1, 1, 1); n.inputs['Strength'].default_value = float(ENV('AMB', '0.08'))
 bwb = nt.nodes.new('ShaderNodeBackground'); bwb.inputs['Color'].default_value = (1, 1, 1, 1); bwb.inputs['Strength'].default_value = 1.0
@@ -360,7 +376,7 @@ cam_d = bpy.data.cameras.new('c'); cam_d.lens = float(ENV('LENS', {'s6': '40'}.g
 cam = bpy.data.objects.new('c', cam_d); scn.collection.objects.link(cam); scn.camera = cam
 CAMS = {'eclate': ([1.05, -1.75, 1.85], [0.29, -0.10, 0.22]),
         's1': ([1.05, -1.30, 0.80], [0.27, -0.12, 0.22]), 's2': ([0.50, -0.80, 0.55], [0.13, -0.15, 0.03]), 's3': ([0.62, -0.78, 0.50], [0.17, -0.10, 0.08]),
-        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14])}
+        's4': ([0.20, -0.62, 0.30], [0.154, -0.134, 0.0]), 's5': ([0.80, -0.75, 0.45], [0.46, -0.10, 0.06]), 's6': ([0.28, -1.55, 0.85], [0.55, -0.06, 0.14]), 'tete': ([TIP.x + 0.55, TIP.y - 0.85, TIP.z + 0.35], [TIP.x, TIP.y, TIP.z + 0.06])}
 cp, tg = CAMS[VIEW]
 if ENV('CAM'): cp = json.loads(ENV('CAM'))
 if ENV('TARGET'): tg = json.loads(ENV('TARGET'))

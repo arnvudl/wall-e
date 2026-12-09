@@ -62,11 +62,15 @@
     <figure class="rv"><img src="./parcours/s3.webp" width="1700" height="956" alt="Image calculée : un anneau saumon entoure l’étoile, la pince s’en approche." loading="lazy"></figure>
     <div class="stop-text rv"><span class="eyebrow">Étape 3 sur 6</span><h2>Choisir la pièce.</h2><p>Romo demande une étoile : c’est elle qui part en premier.</p></div>
   </div>
-  <section class="pince" id="pince" data-pince data-scrub aria-label="La pince, pièce par pièce">
-    <div class="pince-track"><div class="pince-sticky">
-      <div class="pince-view"><canvas role="img" aria-label="La pince que nous avons dessinée, éclatée en quatre pièces, que l’on fait tourner en faisant défiler la page."></canvas><button type="button" class="btn" data-explode aria-pressed="false">Éclater</button></div>
-      <div class="stop-text"><span class="eyebrow">La pince</span><h2>Quatre pièces dessinées par l’équipe.</h2>
-        <ul class="pince-legend"><li data-part>Le support fixe</li><li data-part>Le bec fixe, en V</li><li data-part>Le support mobile</li><li data-part>Le bec mobile, en V</li></ul></div>
+  <section class="seq" id="pince" data-seq data-frames="48" data-base="./parcours/tete" aria-label="La pince, pièce par pièce">
+    <div class="seq-track"><div class="seq-sticky">
+      <span class="eyebrow seq-eye">La pince</span>
+      <h2 class="seq-title">Sept pièces dessinées par l’équipe.</h2>
+      <div class="seq-view"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br bb"></i>
+        <canvas width="546" height="1126" role="img" aria-label="La tête du robot, éclatée en sept pièces au fil du défilement de la page."></canvas>
+        <img src="./parcours/tete/f00.webp" width="546" height="1126" alt="" hidden>
+        <span class="seq-meter mono">éclaté <b data-meter>00</b> %</span></div>
+      <ol class="seq-list"><li data-part><b>01</b>Le poignet</li><li data-part><b>02</b>Le moteur du poignet</li><li data-part><b>03</b>La base de la pince</li><li data-part><b>04</b>Le support fixe</li><li data-part><b>05</b>Le bec fixe, en V</li><li data-part><b>06</b>Le support mobile</li><li data-part><b>07</b>Le bec mobile, en V</li></ol>
     </div></div>
   </section>
   <div class="stop" id="etape-4">

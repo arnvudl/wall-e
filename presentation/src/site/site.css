@@ -309,24 +309,52 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .parcours .stop-note { max-width: var(--page); margin: 0 auto; padding: var(--s-6) var(--gutter) 0; }
 @media (min-width: 1100px) { .parcours .stop { grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); align-items: center; gap: var(--s-8); } .parcours .stop figure, .parcours .stop-text { width: auto; } }
 
-/* the gripper that comes apart while the visitor scrolls: a tall track, a stage that stays on screen */
-.pince { border-top: var(--stroke) solid var(--line); }
-.pince-track { height: 320svh; }
-.pince-sticky { position: sticky; top: 0; min-height: 100svh; max-width: var(--page); margin-inline: auto; padding: var(--s-7) var(--gutter); display: grid; align-content: center; gap: var(--s-6); }
-.pince-view { position: relative; }
-.pince-view canvas { display: block; width: 100%; height: 56svh; touch-action: pan-y; cursor: grab; }
-.pince-view .btn { position: absolute; right: 0; bottom: 0; }
-.pince-legend { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-2); font: var(--fw-regular) var(--fs-label)/1.5 var(--font-mono); letter-spacing: var(--track-label); }
-.pince-legend li { color: var(--text-2); opacity: 0.35; transform: translateX(-0.5rem); transition: opacity 0.4s, transform 0.4s, color 0.4s; }
-.pince-legend li.on { opacity: 1; transform: none; color: var(--accent-ink); }
-.pince.no-webgl { display: none; }
-@media (min-width: 1100px) { .pince-sticky { grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); align-items: center; gap: var(--s-8); } .pince-view canvas { height: 70svh; } }
-@media (prefers-reduced-motion: reduce) { .pince-track { height: auto; } .pince-sticky { position: static; } .pince-legend li { opacity: 1; transform: none; transition: none; } }
-
 /* where the visitor is in the six steps */
 .steps-nav { position: fixed; left: var(--s-5); top: 50%; z-index: 5; display: grid; gap: var(--s-3); transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 .steps-nav.show { opacity: 1; pointer-events: auto; }
 .steps-nav a { display: grid; place-items: center; inline-size: 1.6rem; block-size: 1.6rem; border: var(--stroke) solid var(--line-strong); border-radius: 50%; background: var(--paper-0); color: var(--text-2); font: var(--fw-regular) var(--fs-label)/1 var(--font-mono); text-decoration: none; transition: background 0.3s, color 0.3s, transform 0.3s; }
 .steps-nav a.on { background: var(--salmon); border-color: var(--accent-ink); color: var(--accent-ink); transform: scale(1.25); }
 @media (max-width: 1100px) { .steps-nav { display: none; } }
-.pince-view .btn[hidden] { display: none; }
+
+/* the head taking itself apart (image sequence), framed like a drawing */
+.seq { border-top: var(--stroke) solid var(--line); }
+.seq-track { height: 360svh; }
+.seq-sticky { position: sticky; top: 0; height: 100svh; max-width: var(--page); margin-inline: auto; padding: var(--s-6) var(--gutter); display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s-3); }
+.seq-title { margin: 0; max-width: 18ch; }
+.seq-view { position: relative; min-height: 0; display: grid; place-items: center; background-image: linear-gradient(var(--line) var(--stroke), transparent var(--stroke)), linear-gradient(90deg, var(--line) var(--stroke), transparent var(--stroke)); background-size: 100% 25%, 12.5% 100%; background-position: 0 0; }
+.seq-view canvas, .seq-view img { mix-blend-mode: multiply; grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.seq-view img[hidden] { display: none; }
+.seq.ready .seq-view img { display: none; }
+.seq-view .br { position: absolute; width: 1.5rem; height: 1.5rem; border: 0 solid var(--accent-ink); }
+.seq-view .tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.seq-view .tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.seq-view .bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.seq-view .bb { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+.seq-meter { position: absolute; left: var(--s-3); bottom: var(--s-3); font: var(--fw-regular) var(--fs-label)/1 var(--font-mono); letter-spacing: var(--track-label); color: var(--text-2); }
+.seq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font: var(--fw-regular) var(--fs-label)/1.4 var(--font-mono); letter-spacing: var(--track-label); }
+.seq-list li { color: var(--text-2); opacity: 0.35; transition: opacity 0.4s, color 0.4s; }
+.seq-list li.on { opacity: 1; color: var(--accent-ink); }
+.seq-list b { margin-right: var(--s-2); }
+@media (min-width: 1100px) {
+  .seq-sticky { grid-template-columns: minmax(0, 1fr) 17rem; grid-template-rows: auto minmax(0, 1fr); column-gap: var(--s-7); align-content: stretch; }
+  .seq-eye, .seq-title { grid-column: 1 / -1; }
+  .seq-eye { margin-bottom: calc(var(--s-3) * -1); }
+  .seq-title { max-width: none; }
+  .seq-view { grid-row: 3; } .seq-list { grid-row: 3; grid-column: 2; flex-direction: column; align-self: center; flex-wrap: nowrap; }
+  .seq-sticky { grid-template-rows: auto auto minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .seq-track { height: auto; } .seq-sticky { position: static; height: auto; } .seq-view { height: 70svh; } .seq-list li { opacity: 1; transition: none; } }
+
+/* Serve and ChainGPT, in our colours: a ghost step number in thin line, bracket corners round each picture, the step name beside the dot */
+.parcours .stop { position: relative; overflow: hidden; }
+.parcours .stop[data-n]::before { content: attr(data-n); position: absolute; right: 2vw; top: 6svh; z-index: 0; font: var(--fw-medium) clamp(9rem, 26vw, 24rem)/0.8 var(--font-mono); color: transparent; -webkit-text-stroke: var(--stroke) var(--line-strong); opacity: 0.55; pointer-events: none; transform: translateX(var(--gx, 0)); }
+.parcours .stop > * { position: relative; z-index: 1; }
+.parcours .stop figure { position: relative; padding: var(--s-4); }
+.parcours .stop figure::before, .parcours .stop figure::after { content: ""; position: absolute; width: 1.5rem; height: 1.5rem; border: 0 solid var(--accent-ink); pointer-events: none; }
+.parcours .stop figure::before { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.parcours .stop figure::after { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+.steps-nav a { position: relative; }
+.steps-nav a::after { content: attr(data-name); position: absolute; left: calc(100% + var(--s-3)); white-space: nowrap; font: var(--fw-regular) var(--fs-label)/1 var(--font-mono); letter-spacing: var(--track-label); color: var(--accent-ink); opacity: 0; transform: translateX(-0.4rem); transition: opacity 0.25s, transform 0.25s; pointer-events: none; }
+.steps-nav a.on::after, .steps-nav a:hover::after { opacity: 1; transform: none; }
+.wd { display: inline-block; white-space: pre; }
+.parcours .stop figure img { mix-blend-mode: multiply; }

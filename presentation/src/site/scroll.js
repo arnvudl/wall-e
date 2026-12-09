@@ -37,7 +37,9 @@ export function mountScroll() {
       clipPath: 'inset(0 0% 0 0)', scale: 1, duration: 1.1, ease: 'power3.out', clearProps: 'clipPath',
       scrollTrigger: { trigger: stop, start: 'top 60%', once: true },
     });
-    gsap.fromTo(img, { yPercent: 3 }, { yPercent: -3, ease: 'none', scrollTrigger: { trigger: stop, start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
+    // Serve: the picture rolls in from the side as the page moves; ChainGPT: the ghost number slides the other way
+    gsap.fromTo(img, { xPercent: -14 }, { xPercent: 0, ease: 'none', scrollTrigger: { trigger: stop, start: 'top 90%', end: 'top 25%', scrub: 0.6 } });
+    gsap.fromTo(stop, { '--gx': '12vw' }, { '--gx': '-8vw', ease: 'none', scrollTrigger: { trigger: stop, start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
     const h = stop.querySelector('.stop-text h2');
     if (h) gsap.from(h, { x: -36, duration: 0.8, scrollTrigger: { trigger: stop, start: 'top 55%', once: true } });
   });
@@ -46,10 +48,30 @@ export function mountScroll() {
   const steps = stops.filter((el) => /^etape-\d$/.test(el.id));
   if (steps.length) {
     const stepsNav = document.createElement('nav'); stepsNav.className = 'steps-nav'; stepsNav.setAttribute('aria-label', 'Les six étapes');
-    steps.forEach((el, i) => { const a = document.createElement('a'); a.href = '#' + el.id; a.textContent = String(i + 1); a.setAttribute('aria-label', 'Étape ' + (i + 1)); stepsNav.append(a); });
+    steps.forEach((el, i) => { el.dataset.n = String(i + 1).padStart(2, '0'); const a = document.createElement('a'); a.href = '#' + el.id; a.textContent = String(i + 1); a.setAttribute('aria-label', 'Étape ' + (i + 1)); a.dataset.name = (el.querySelector('h2') || {}).textContent || ''; stepsNav.append(a); });
     document.body.append(stepsNav);
     const dots = [...stepsNav.children];
     steps.forEach((el, i) => ScrollTrigger.create({ trigger: el, start: 'top 55%', end: 'bottom 55%', onToggle: (st) => { if (st.isActive) dots.forEach((d, j) => d.classList.toggle('on', j === i)); } }));
     ScrollTrigger.create({ trigger: '.parcours', start: 'top 50%', end: 'bottom 50%', onToggle: (st) => stepsNav.classList.toggle('show', st.isActive) });
   }
+
+  // Serve: the big titles fill word by word, driven by the scroll (the words stay real text for readers)
+  document.querySelectorAll('.parcours .stop-text h2, .seq-title').forEach((h) => {
+    const words = h.textContent.trim().split(/\s+/); h.setAttribute('aria-label', h.textContent.trim());
+    h.textContent = ''; words.forEach((w) => { const sp = document.createElement('span'); sp.className = 'wd'; sp.setAttribute('aria-hidden', 'true'); sp.textContent = w + ' '; h.append(sp); });
+    gsap.fromTo(h.querySelectorAll('.wd'), { opacity: 0.12 }, { opacity: 1, stagger: 0.25, ease: 'none',
+      scrollTrigger: { trigger: h, start: 'top 85%', end: 'top 45%', scrub: 0.4 } });
+  });
+
+  // ChainGPT and Serve: on a wide screen each step stays pinned for a moment while the picture settles (sticky scene, scrubbed)
+  ScrollTrigger.matchMedia({
+    '(min-width: 1100px) and (min-height: 600px)': () => {
+      stops.forEach((stop) => {
+        const img = stop.querySelector('figure img'); if (!img) return;
+        const tl = gsap.timeline({ scrollTrigger: { trigger: stop, start: 'top top', end: '+=70%', pin: true, scrub: 0.5 } });
+        tl.fromTo(img, { scale: 0.94 }, { scale: 1.03, ease: 'none' }, 0)
+          .fromTo(stop.querySelector('.stop-text'), { y: 30, opacity: 0.4 }, { y: 0, opacity: 1, ease: 'none' }, 0);
+      });
+    },
+  });
 }

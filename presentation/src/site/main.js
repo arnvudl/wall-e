@@ -25,15 +25,15 @@ if (story) {
 }
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
-// the exploded gripper (own WebGL context and model): built only when the visitor is about to reach it
-const pinceEl = document.querySelector('[data-pince]');
-if (pinceEl) {
+// the head taking itself apart: an image sequence, fetched only when the visitor is about to reach it
+const seqEl = document.querySelector('[data-seq]');
+if (seqEl) {
   const near = new IntersectionObserver((entries) => entries.forEach((e) => {
     if (!e.isIntersecting) return;
     near.disconnect();
-    import('./pince.js').then(({ mountPince }) => mountPince(pinceEl)).catch(() => pinceEl.classList.add('no-webgl'));
-  }), { rootMargin: '1200px 0px' });
-  near.observe(pinceEl);
+    import('./sequence.js').then(({ mountSequence }) => mountSequence(seqEl, { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }));
+  }), { rootMargin: '1500px 0px' });
+  near.observe(seqEl);
 }
 
 // scroll animations (GSAP ScrollTrigger), loaded once; with reduced motion nothing moves and everything is visible at once
