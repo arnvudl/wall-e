@@ -22,6 +22,7 @@
   --robot: #5c626a;                       /* dark grey dots on white; the dark scenes below put the light grey back */
   --salmon: #ffc3a3;                      /* the official colour: surfaces, strokes, highlighter */
   --human: var(--salmon);
+  --human-art: #ee9266;                   /* the person side of the fresco only: the salmon hue, darker, so it weighs as much as the grey robot side */
 
   /* type */
   --font-sans: Geist, "SF Pro Display", "Segoe UI", system-ui, sans-serif;

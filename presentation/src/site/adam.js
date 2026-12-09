@@ -75,7 +75,7 @@ export function mountAdam(canvas) {
       }
     }
     g.fillStyle = col('--robot'); g.fill(robot);
-    g.fillStyle = col('--salmon'); g.fill(human);
+    g.fillStyle = col('--human-art'); g.fill(human);
     g.fillStyle = ink; g.fill(hot);                                          // the scan line lights the dots in terracotta: white would vanish on the white page
 
     g.beginPath(); g.arc(gx, gy, pitch * (0.5 + 0.18 * pulse), 0, 6.2832); g.fillStyle = ink; g.fill();
