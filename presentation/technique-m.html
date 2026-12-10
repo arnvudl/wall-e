@@ -19,13 +19,28 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="m" aria-labelledby="t-m"><div class="wrap">
   <p class="eyebrow">M · Références</p>
   <h1 id="t-m">Les travaux sur lesquels on s’appuie.</h1>
   <div class="clair rv"><b>En clair</b><p>Le projet repose sur des travaux publiés par d’autres. Voici lesquels.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="m"><svg viewBox="0 0 720 170" role="img" aria-label="Schéma : cinq travaux publiés sur lesquels le projet s’appuie."><g data-at="0.3" data-fx="pop" data-dur="0.5"><rect class="bx hot" x="8" y="50" width="128" height="76" rx="10"/><text class="t1" x="72.0" y="85.0" text-anchor="middle">SmolVLA</text><text class="t2" x="72.0" y="103.0" text-anchor="middle">2025</text></g><g data-at="1" data-fx="pop" data-dur="0.5"><rect class="bx" x="151" y="50" width="128" height="76" rx="10"/><text class="t1" x="215.0" y="85.0" text-anchor="middle">LeRobot</text><text class="t2" x="215.0" y="103.0" text-anchor="middle">bibliothèque</text></g><g data-at="1.7" data-fx="pop" data-dur="0.5"><rect class="bx" x="294" y="50" width="128" height="76" rx="10"/><text class="t1" x="358.0" y="85.0" text-anchor="middle">Flow Matching</text><text class="t2" x="358.0" y="103.0" text-anchor="middle">2023</text></g><g data-at="2.4" data-fx="pop" data-dur="0.5"><rect class="bx" x="437" y="50" width="128" height="76" rx="10"/><text class="t1" x="501.0" y="85.0" text-anchor="middle">Real-Time Chunking</text><text class="t2" x="501.0" y="103.0" text-anchor="middle">2025</text></g><g data-at="3.1" data-fx="pop" data-dur="0.5"><rect class="bx" x="580" y="50" width="128" height="76" rx="10"/><text class="t1" x="644.0" y="85.0" text-anchor="middle">ACT</text><text class="t2" x="644.0" y="103.0" text-anchor="middle">2023</text></g></svg><ol class="dg-steps"><li data-at="0.3"><b>1</b> Le modèle SmolVLA et la bibliothèque LeRobot.</li><li data-at="1.7"><b>2</b> La génération des gestes : le flow matching.</li><li data-at="3.1"><b>3</b> Le temps réel par paquets et l’idée de paquets d’actions (ACT).</li></ol><figcaption>Les cinq travaux publiés cités dans les références.</figcaption></figure>
-  
+</div></section>
+<section class="block" aria-labelledby="t-m1"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-m1">À quoi sert chacun chez nous ?</h2>
+  <p class="vis-intro">Nous n’avons pas inventé ces briques. Voici ce que chacune fait dans notre cellule.</p>
+  <div class="mod-reveal lab-reveal">
+    <details><summary>SmolVLA</summary><p>Le modèle qui transforme les images et la phrase en mouvements (module E).</p></details>
+    <details><summary>LeRobot</summary><p>La bibliothèque qui pilote le bras et enregistre les démonstrations (modules D et G).</p></details>
+    <details><summary>Flow matching</summary><p>La méthode qui fabrique un geste à partir d’un bruit (module E).</p></details>
+    <details><summary>Paquets d’actions (ACT)</summary><p>Prévoir plusieurs ordres d’avance au lieu d’un seul (module G).</p></details>
+    <details><summary>Temps réel</summary><p>Calculer le paquet suivant pendant que le bras bouge (module G).</p></details>
+  </div>
+</div></section>
+<section class="block" aria-labelledby="t-m2"><div class="wrap">
+  <p class="env-num">Les sources</p>
+  <h2 id="t-m2">Les articles, pour vérifier.</h2>
+  <p class="vis-intro">Les liens mènent aux publications d’origine. Elles sont en anglais et ouvrent un nouvel onglet.</p>
 <ul class="facts">
 <li><span>Shukor, Cadene <i>et al.</i> <b>SmolVLA</b> : a Vision-Language-Action Model for Affordable and Efficient Robotics. <a href="https://arxiv.org/abs/2506.01844" target="_blank" rel="noopener noreferrer">arXiv:2506.01844</a>, 2025.</span></li>
 <li><span>Cadene <i>et al.</i> <b>LeRobot</b> : State-of-the-art Machine Learning for Real-World Robotics in PyTorch. <a href="https://github.com/huggingface/lerobot" target="_blank" rel="noopener noreferrer">github.com/huggingface/lerobot</a>.</span></li>

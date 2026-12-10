@@ -19,19 +19,38 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="i" aria-labelledby="t-i"><div class="wrap">
   <p class="eyebrow">I · La dépose</p>
   <h1 id="t-i">Un trajet enregistré, rejoué.</h1>
   <div class="clair rv"><b>En clair</b><p>Une fois la pièce tenue, le trajet jusqu’à la dépose est le même à chaque fois. Rejouer un trajet enregistré est plus fiable que de laisser l’IA improviser.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="i"><svg viewBox="0 0 720 176" role="img" aria-label="Schéma : cinq étapes de la dépose, de la pièce tenue à la vérification dans la case."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="68.0" y="85.0" text-anchor="middle">Pièce tenue</text><text class="t2" x="68.0" y="103.0" text-anchor="middle">le modèle se retire</text></g><g data-at="0.95" data-fx="pop" data-dur="0.5"><rect class="bx" x="154.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="214.0" y="85.0" text-anchor="middle">Trajet enregistré</text><text class="t2" x="214.0" y="103.0" text-anchor="middle">108 à 144 ordres</text></g><path class="ar" data-at="0.6" data-fx="draw" data-dur="0.3" pathLength="1" d="M131.0 88.0 L151.0 88.0"/><polygon class="ah" data-at="0.9" data-fx="fade" data-dur="0.15" points="151.0,88.0 140.9,91.9 140.9,84.1"/><g data-at="1.9" data-fx="pop" data-dur="0.5"><rect class="bx" x="300.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="360.0" y="85.0" text-anchor="middle">Hauteur</text><text class="t2" x="360.0" y="103.0" text-anchor="middle">0 à 6 cm (3 par défaut)</text></g><path class="ar" data-at="1.55" data-fx="draw" data-dur="0.3" pathLength="1" d="M277.0 88.0 L297.0 88.0"/><polygon class="ah" data-at="1.85" data-fx="fade" data-dur="0.15" points="297.0,88.0 286.9,91.9 286.9,84.1"/><g data-at="2.85" data-fx="pop" data-dur="0.5"><rect class="bx" x="446.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="506.0" y="85.0" text-anchor="middle">Centrage</text><text class="t2" x="506.0" y="103.0" text-anchor="middle">≤ 8° par axe, 30 mm</text></g><path class="ar" data-at="2.5" data-fx="draw" data-dur="0.3" pathLength="1" d="M423.0 88.0 L443.0 88.0"/><polygon class="ah" data-at="2.8" data-fx="fade" data-dur="0.15" points="443.0,88.0 432.9,91.9 432.9,84.1"/><g data-at="3.8" data-fx="pop" data-dur="0.5"><rect class="bx" x="592.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="652.0" y="85.0" text-anchor="middle">Vérification</text><text class="t2" x="652.0" y="103.0" text-anchor="middle">une pièce dans la case</text></g><path class="ar" data-at="3.45" data-fx="draw" data-dur="0.3" pathLength="1" d="M569.0 88.0 L589.0 88.0"/><polygon class="ah" data-at="3.75" data-fx="fade" data-dur="0.15" points="589.0,88.0 578.9,91.9 578.9,84.1"/></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Une fois la pièce tenue, le modèle n’intervient plus.</li><li data-at="0.95"><b>2</b> Un trajet enregistré, toujours le même, est rejoué.</li><li data-at="1.9"><b>3</b> La pince monte sans se déplacer de côté.</li><li data-at="2.85"><b>4</b> Elle est centrée sur la case au lâcher.</li><li data-at="3.8"><b>5</b> On vérifie qu’une pièce conforme est dans la case.</li></ol><figcaption>La dépose : un trajet rejoué, puis une vérification.</figcaption></figure>
-  
-<p>Une fois la pièce tenue, le modèle n’intervient plus. Un trajet par case et pour la poubelle, extrait des démonstrations (108 à 144 ordres à 30 par seconde), la porte à destination. Il part de la posture où le bras tient la pièce, avec un décalage estompé sur 15 pas.</p>
-<ul class="facts">
-<li><span><b>Hauteur de transport.</b> La pince est montée de 0 à 6 cm (3 par défaut) en changeant ensemble <code>shoulder_lift</code> et <code>elbow_flex</code>, avec un jacobien par différences finies (système 2 × 2) pour monter sans déplacement latéral.</span></li>
-<li><span><b>Centrage du lâcher.</b> À la pose de lâcher, les trois premiers axes sont corrigés pour amener la pince au centre de la case par cinématique directe : au plus 8° par axe et 30 mm.</span></li>
-<li><span><b>Vérification.</b> Avant la prise, la case doit être libre. Après, le programme cherche exactement une pièce conforme de la bonne forme dans la case et note l’écart au centre.</span></li>
-</ul>
+</div></section>
+<section class="block" aria-labelledby="t-i1"><div class="wrap">
+  <p class="env-num">Pas à pas</p>
+  <h2 id="t-i1">Une vraie dépose.</h2>
+  <p class="vis-intro">Le bras en 3D, puis quatre photos d’un essai réel, de la prise jusqu’au lâcher.</p>
+  <div class="lab-3d" data-3d="gesture" data-note="Mouvements du bras enregistrés le 8 décembre, rejoués en 3D."></div>
+  <div data-lab="steps" class="mod-drop">
+    <figure class="lab-step" data-name="La pièce est tenue"><img src="./modules/depose-1.jpg" width="640" height="360" loading="lazy" alt="La pièce est tenue"><figcaption><h3>1. La pièce est tenue</h3><p>La pince est fermée sur l’étoile, le modèle ne décide plus rien.</p></figcaption></figure>
+    <figure class="lab-step" data-name="Soulever et transporter"><img src="./modules/depose-2.jpg" width="640" height="360" loading="lazy" alt="Soulever et transporter"><figcaption><h3>2. Soulever et transporter</h3><p>Le bras rejoue un trajet enregistré à l’avance.</p></figcaption></figure>
+    <figure class="lab-step" data-name="Au-dessus de la case"><img src="./modules/depose-3.jpg" width="640" height="360" loading="lazy" alt="Au-dessus de la case"><figcaption><h3>3. Au-dessus de la case</h3><p>La pince est recentrée sur la case.</p></figcaption></figure>
+    <figure class="lab-step" data-name="Lâcher"><img src="./modules/depose-4.jpg" width="640" height="360" loading="lazy" alt="Lâcher"><figcaption><h3>4. Lâcher</h3><p>La pince s’ouvre et le bras repart.</p></figcaption></figure>
+  </div>
+</div></section>
+<section class="block" aria-labelledby="t-i2"><div class="wrap">
+  <p class="env-num">Précision</p>
+  <h2 id="t-i2">Trois corrections sur le trajet.</h2>
+  <p class="vis-intro">Le trajet est toujours le même, mais la pièce n’est pas toujours prise au même endroit. Le programme ajuste donc trois choses.</p>
+<ul class="mod-cards">
+    <li><b>Le départ</b><p>Le trajet commence là où le bras se trouve, puis rejoint en douceur la route prévue.</p><span>décalage estompé sur 15 pas</span></li>
+    <li><b>La hauteur</b><p>La pince monte de 0 à 6 cm (3 par défaut), bien à la verticale.</p><span>épaule et coude ensemble</span></li>
+    <li><b>L’arrivée</b><p>La pince est recentrée sur la case avant de s’ouvrir.</p><span>au plus 8° par axe et 30 mm</span></li>
+  </ul>
+  <details class="more"><summary>Voir comment on vérifie et on calcule</summary>
+  <p>Avant la prise, la case doit être libre. Après, le programme doit y trouver exactement une pièce conforme de la bonne forme.</p>
+<p class="mod-note">Il existe un trajet par case et un pour la poubelle, tirés des démonstrations (108 à 144 ordres, à 30 par seconde). Pour monter sans dévier, on utilise un <b>jacobien</b> : un petit tableau qui dit de combien la pince bouge quand on tourne chaque moteur, estimé par différences finies (système 2 × 2). Le centrage utilise la cinématique directe, le calcul de la position de la pince à partir des angles.</p>
+<p class="mute">La précision réelle du centrage n’a pas encore été mesurée sur le bras.</p>
+  </details>
 </div></section>
 <nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-h.html"><span aria-hidden="true">← </span>H · La prise</a><a href="./technique.html">Tous les modules</a><a href="./technique-j.html">J · La communication avec Romo<span aria-hidden="true"> →</span></a></div></nav>
 </main>

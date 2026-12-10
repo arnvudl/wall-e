@@ -23,6 +23,13 @@ if (story) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   import('./story.js').then(({ mountStory }) => mountStory(story, { reduced }));
 }
+if (document.querySelector('[data-lab], .lab-reveal')) {
+  Promise.all([import('./lab.js'), import('./autoplay.js')]).then(([{ mountLabs }, { mountAutoplay }]) => {
+    mountLabs();
+    mountAutoplay();
+    if (document.querySelector('[data-3d]')) import('./lab3d.js').then(({ mount3D }) => mount3D());
+  });
+}
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 
 // the head taking itself apart: with reduced motion the sequence is a still (the animated page mounts it from scroll.js)

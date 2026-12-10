@@ -19,21 +19,50 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="l" aria-labelledby="t-l"><div class="wrap">
   <p class="eyebrow">L · Mesures et limites</p>
   <h1 id="t-l">Ce qui est mesuré, et ce qui ne l’est pas.</h1>
-  <div class="clair rv"><b>En clair</b><p>On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré. C’est la partie la plus honnête de la page.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="l"><svg viewBox="0 0 720 215" role="img" aria-label="Schéma : trois mesures réalisées, et une case en pointillés pour le taux de réussite sur le bras, non mesuré."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="116.65" y="69.0" text-anchor="middle">Détection</text><text class="t2" x="116.65" y="87.0" text-anchor="middle">25 / 25 pièces reconnues</text></g><g data-at="1" data-fx="pop" data-dur="0.5"><rect class="bx" x="251.3" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="359.95000000000005" y="69.0" text-anchor="middle">Traducteur</text><text class="t2" x="359.95000000000005" y="87.0" text-anchor="middle">1,65° à 7,92° d’erreur</text></g><path class="ar" data-at="0.65" data-fx="draw" data-dur="0.3" pathLength="1" d="M228.3 72.0 L248.3 72.0"/><polygon class="ah" data-at="0.95" data-fx="fade" data-dur="0.15" points="248.3,72.0 238.2,75.9 238.2,68.1"/><g data-at="2" data-fx="pop" data-dur="0.5"><rect class="bx" x="494.7" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="603.35" y="69.0" text-anchor="middle">Modèle</text><text class="t2" x="603.35" y="87.0" text-anchor="middle">442 ms pour 50 ordres</text></g><path class="ar" data-at="1.65" data-fx="draw" data-dur="0.3" pathLength="1" d="M471.7 72.0 L491.7 72.0"/><polygon class="ah" data-at="1.95" data-fx="fade" data-dur="0.15" points="491.7,72.0 481.6,75.9 481.6,68.1"/><g data-at="3.3" data-fx="pop" data-dur="0.5"><rect class="bx dashed" x="150" y="146" width="420" height="52" rx="10"/><text class="t1" x="360" y="177" text-anchor="middle">Réussite sur le bras : non mesurée</text></g></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Détection : 25 pièces sur 25 reconnues (même lumière).</li><li data-at="1"><b>2</b> Traducteur : de 1,65° à 7,92° sur des zones jamais vues.</li><li data-at="2"><b>3</b> Modèle : 442 ms (médiane) pour 50 ordres.</li><li data-at="3.3"><b>4</b> Aucun taux de réussite n’est encore mesuré sur le bras.</li></ol><figcaption>Ce qui est mesuré en haut, ce qui ne l’est pas encore en bas.</figcaption></figure>
-  
+  <div class="clair rv"><b>En clair</b><p>On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré. Aucun taux de réussite n’est encore mesuré sur le bras.</p></div>
+</div></section>
+<section class="block" aria-labelledby="t-l1"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-l1">Mesuré ou pas ?</h2>
+  <p class="vis-intro">Pour chaque question, avons-nous un chiffre ? Les réponses s’ouvrent une à une.</p>
+  <div class="mod-reveal lab-reveal">
+    <details><summary>Le programme reconnaît-il les pièces ?</summary><p>Mesuré : 25 sur 25 avec la même lumière, 19 à 24 quand elle change fort.</p></details>
+    <details><summary>Le modèle répond-il vite ?</summary><p>Mesuré : 442 ms en valeur médiane.</p></details>
+    <details><summary>Se trompe-t-il parfois de forme ?</summary><p>Vu, pas compté : sur la photo du module C, l’hexagone jaune est lu comme un cercle orange.</p></details>
+    <details><summary>Le bras réussit-il à saisir ?</summary><p>Pas mesuré : Aucun taux de réussite n’est encore mesuré sur le bras. Le triangle semble le plus difficile.</p></details>
+    <details><summary>La pièce est-elle posée au centre ?</summary><p>Pas mesuré sur le bras.</p></details>
+    <details><summary>Le tri demandé par Romo marche-t-il ?</summary><p>Validé en simulation seulement.</p></details>
+    <details><summary>Les réglages du 8 décembre aident-ils ?</summary><p>Pas mesuré : force et vitesse de pince, hauteur de transport, contrôle de côté.</p></details>
+    <details><summary>La lumière ne gêne plus ?</summary><p>La correction protège la détection, pas la prise : le modèle voit l’image brute.</p></details>
+  </div>
+</div></section>
+<section class="block" aria-labelledby="t-l2"><div class="wrap">
+  <p class="env-num">Les chiffres</p>
+  <h2 id="t-l2">Ceux que nous avons.</h2>
+  <p class="vis-intro">Chacun vient d’un essai précis. Ils portent sur la détection, les trajets et le calcul, pas sur la réussite du bras à saisir.</p>
+<dl class="vis-big">
+    <div><dt>pièces conformes reconnues, même lumière</dt><dd>25 / 25</dd></div>
+    <div><dt>pour une réponse du modèle, valeur médiane</dt><dd>442 ms</dd></div>
+    <div><dt>pour analyser l’image entière (110 avant optimisation)</dt><dd>53 ms</dd></div>
+  </dl>
+  <details class="more"><summary>Voir le détail</summary>
 <table class="spec"><tbody>
-<tr><th scope="row">Détection</th><td>25 pièces conformes sur 25 reconnues (même lumière) ; étoiles 13 sur 13 ; contrôle paysage 154 à 654 pixels contre 0 à 40.</td></tr>
-<tr><th scope="row">Traducteur</th><td>1,65° / 5,25° / 7,92° / 7,81° sur zones jamais vues.</td></tr>
-<tr><th scope="row">Calcul du modèle</th><td>442 ms (médiane) pour 50 ordres, hors matériel.</td></tr>
-<tr><th scope="row">Image entière analysée</th><td>110 ms avant, 53 ms après optimisation (scène synthétique, PC de Tim, hors boucle du bras).</td></tr>
+<tr><th scope="row">Étoiles</th><td>13 reconnues sur 13.</td></tr>
+<tr><th scope="row">Contrôle de côté</th><td>154 à 654 pixels quand la pièce est là, 0 à 40 sinon.</td></tr>
+<tr><th scope="row">Traducteur</th><td>Écart de 1,65° / 5,25° / 7,92° / 7,81° sur des zones jamais vues.</td></tr>
 </tbody></table>
-<div class="limits"><p><b>Aucun taux de réussite n’est encore mesuré sur le bras.</b> Les mesures ci-dessus portent sur la détection, les trajets et le calcul. La prise du triangle est la plus difficile (pointe ambiguë) ; la force et la vitesse de pince, la hauteur de transport et le contrôle paysage n’ont pas été essayés sur le bras ; le tri orchestré par Romo n’est validé qu’en simulation ; la précision de la dépose centrée n’est pas mesurée sur le bras. Le modèle voit l’image brute : la correction d’éclairage protège la détection, pas la prise.</p></div>
-<p class="mute">Méthode d’essai : changer une seule chose à la fois, avec les mêmes pièces aux mêmes positions, et donner un taux de réussite avec son intervalle de confiance de Wilson.</p>
+<p class="mute">Le temps d’analyse a été mesuré sur une scène synthétique, sur le PC de Tim, hors boucle du bras.</p>
+  </details>
+</div></section>
+<section class="block" aria-labelledby="t-l3"><div class="wrap">
+  <p class="env-num">La suite</p>
+  <h2 id="t-l3">Comment nous comptons mesurer.</h2>
+  <p class="vis-intro">On change une seule chose à la fois et on rejoue les mêmes pièces aux mêmes places, pour savoir ce qui a vraiment fait la différence.</p>
+<p class="mod-note">Le taux sera donné avec son intervalle de confiance de Wilson : une fourchette qui rappelle la part du hasard quand on a fait peu d’essais.</p>
 </div></section>
 <nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-k.html"><span aria-hidden="true">← </span>K · Page de contrôle et sécurité</a><a href="./technique.html">Tous les modules</a><a href="./technique-m.html">M · Références<span aria-hidden="true"> →</span></a></div></nav>
 </main>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>E · Le jeu de données · WALL·E</title>
-<meta name="description" content="Module E de la technique : Le jeu de données. Pour qu’un bras apprenne, il faut lui montrer.">
+<title>E · L’entraînement · WALL·E</title>
+<meta name="description" content="Module E de la technique : L’entraînement. La courbe d’apprentissage, sept modèles comparés et la carte graphique utilisée.">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
@@ -19,28 +19,105 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="e" aria-labelledby="t-e"><div class="wrap">
-  <p class="eyebrow">E · Le jeu de données</p>
-  <h1 id="t-e">Enregistrer des démonstrations, les nettoyer, les couper.</h1>
-  <div class="clair rv"><b>En clair</b><p>Pour qu’un bras apprenne, il faut lui montrer. Un humain guide un premier bras, la machine enregistre le geste, puis on trie et on nettoie ces enregistrements.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="e"><svg viewBox="0 0 720 176" role="img" aria-label="Schéma : cinq étapes, de l’enregistrement à l’effacement des autres pièces."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="68.0" y="85.0" text-anchor="middle">REC</text><text class="t2" x="68.0" y="103.0" text-anchor="middle">démonstrations au bras leader</text></g><g data-at="0.95" data-fx="pop" data-dur="0.5"><rect class="bx" x="154.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="214.0" y="85.0" text-anchor="middle">PUSH</text><text class="t2" x="214.0" y="103.0" text-anchor="middle">Hugging Face, dépôts privés</text></g><path class="ar" data-at="0.6" data-fx="draw" data-dur="0.3" pathLength="1" d="M131.0 88.0 L151.0 88.0"/><polygon class="ah" data-at="0.9" data-fx="fade" data-dur="0.15" points="151.0,88.0 140.9,91.9 140.9,84.1"/><g data-at="1.9" data-fx="pop" data-dur="0.5"><rect class="bx" x="300.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="360.0" y="85.0" text-anchor="middle">PREPARE</text><text class="t2" x="360.0" y="103.0" text-anchor="middle">un épisode sur dix en test</text></g><path class="ar" data-at="1.55" data-fx="draw" data-dur="0.3" pathLength="1" d="M277.0 88.0 L297.0 88.0"/><polygon class="ah" data-at="1.85" data-fx="fade" data-dur="0.15" points="297.0,88.0 286.9,91.9 286.9,84.1"/><g data-at="2.85" data-fx="pop" data-dur="0.5"><rect class="bx" x="446.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="506.0" y="85.0" text-anchor="middle">CIBLE</text><text class="t2" x="506.0" y="103.0" text-anchor="middle">épisodes coupés, état à 10 valeurs</text></g><path class="ar" data-at="2.5" data-fx="draw" data-dur="0.3" pathLength="1" d="M423.0 88.0 L443.0 88.0"/><polygon class="ah" data-at="2.8" data-fx="fade" data-dur="0.15" points="443.0,88.0 432.9,91.9 432.9,84.1"/><g data-at="3.8" data-fx="pop" data-dur="0.5"><rect class="bx" x="592.0" y="40" width="120.0" height="96" rx="10"/><text class="t1" x="652.0" y="85.0" text-anchor="middle">EFFACER</text><text class="t2" x="652.0" y="103.0" text-anchor="middle">copies sans les autres pièces</text></g><path class="ar" data-at="3.45" data-fx="draw" data-dur="0.3" pathLength="1" d="M569.0 88.0 L589.0 88.0"/><polygon class="ah" data-at="3.75" data-fx="fade" data-dur="0.15" points="589.0,88.0 578.9,91.9 578.9,84.1"/></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Un humain guide le bras leader : on enregistre.</li><li data-at="0.95"><b>2</b> Les données partent sur des dépôts privés.</li><li data-at="1.9"><b>3</b> On prépare le jeu, un épisode sur dix pour tester.</li><li data-at="2.85"><b>4</b> On coupe juste après la prise.</li><li data-at="3.8"><b>5</b> On efface les autres pièces des images.</li></ol><figcaption>La fabrication du jeu de données, étape par étape.</figcaption></figure>
-  
-<div class="flow">
-<div><b>REC</b>démonstrations au bras leader</div><span aria-hidden="true">→</span>
-<div><b>PUSH</b>Hugging Face, dépôts privés</div><span aria-hidden="true">→</span>
-<div><b>PREPARE</b>un jeu + un épisode sur dix en test</div><span aria-hidden="true">→</span>
-<div><b>CIBLE</b>épisodes coupés, état à 10 valeurs</div><span aria-hidden="true">→</span>
-<div><b>EFFACER</b>copies sans les autres pièces</div></div>
-<p>Un opérateur téléopère le bras follower avec le bras leader ; l’état, les ordres et les trois caméras sont enregistrés au format LeRobot. On enregistre une pièce seule par forme, la poubelle, et quatre jeux à plusieurs pièces (<code>MULTI_*</code>).</p>
-<table class="spec"><tbody>
-<tr><th scope="row">Fusion <code>formes_v2</code></th><td>326 épisodes : 294 pour l’entraînement, 32 pour le test, jamais vus à l’entraînement.</td></tr>
-<tr><th scope="row"><code>formes_v2_cible</code></th><td>Épisodes coupés juste après la prise, état à 10 valeurs : 51 352 images d’entraînement. 74 épisodes sur 294 reçoivent la posture du traducteur ; les autres reçoivent la vraie posture lue sur le moteur de la pince au moment de la prise.</td></tr>
-<tr><th scope="row">Instructions</th><td>Une phrase par forme (« Pick the green star »…) et « Trash the defective piece » pour une pièce non conforme.</td></tr>
-</tbody></table>
-<p class="mute">Les données et les modèles n’entrent jamais dans Git. Le bouton Rec de la page enregistre aussi de bonnes prises en séance, avec « Garder » ou « Supprimer » choisi par un humain ; elles ne sont pas encore converties en jeu d’entraînement.</p>
+  <p class="eyebrow">E · L’entraînement</p>
+  <h1 id="t-e">SmolVLA, affiné par imitation.</h1>
+  <div class="clair rv"><b>En clair</b><p>On ne part pas de zéro. On prend un modèle qui sait déjà lier une image et une phrase à un geste, et on lui fait réviser nos démonstrations.</p></div>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-d.html"><span aria-hidden="true">← </span>D · De la position au geste</a><a href="./technique.html">Tous les modules</a><a href="./technique-f.html">F · L’entraînement<span aria-hidden="true"> →</span></a></div></nav>
+<section class="block" aria-labelledby="t-e1"><div class="wrap">
+  <p class="env-num">Entrées et sortie</p>
+  <h2 id="t-e1">Ce que le modèle reçoit, ce qu’il répond.</h2>
+  <p class="vis-intro">Il reçoit trois images, la position des moteurs et une phrase. Il répond par une courte suite de mouvements, et non par un seul.</p>
+  <div class="mod-row">
+    <figure><img src="./vision/cam-dessus.jpg" width="640" height="360" loading="lazy" alt="Caméra du dessus, donnée au modèle"><figcaption>Caméra du dessus.</figcaption></figure>
+    <figure><img src="./vision/cam-paysage.jpg" width="640" height="360" loading="lazy" alt="Caméra de côté, donnée au modèle"><figcaption>Caméra de côté.</figcaption></figure>
+    <figure><img src="./vision/cam-pc.jpg" width="640" height="360" loading="lazy" alt="Caméra du PC, donnée au modèle"><figcaption>Caméra du PC.</figcaption></figure>
+  </div>
+  <p class="mod-order-line">« Pick the yellow hexagon »</p>
+  <dl class="vis-big">
+    <div><dt>ordres d’avance</dt><dd>50</dd></div>
+    <div><dt>moteurs commandés à chaque ordre</dt><dd>6</dd></div>
+    <div><dt>de mouvement par réponse</dt><dd>1,67 s</dd></div>
+  </dl>
+</div></section>
+<section class="block" aria-labelledby="t-e2"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-e2">Regardez-le apprendre, puis apprendre par cœur.</h2>
+  <p class="vis-intro">L’erreur mesure l’écart entre le geste du modèle et le geste montré. Plus elle est basse, mieux c’est. L’entraînement avance tout seul.</p>
+  <div data-lab="curve" class="lab-chart">
+    <svg viewBox="0 0 700 270" role="img" aria-label="Deux courbes d’erreur : celle des images apprises descend toujours, celle des gestes jamais vus remonte après 2 000 étapes.">
+      <line class="axis" x1="40" y1="240" x2="680" y2="240"/><line class="axis" x1="40" y1="20" x2="40" y2="240"/>
+      <text x="34" y="245" text-anchor="end">0</text><text x="34" y="135" text-anchor="end">0,3</text><text x="34" y="25" text-anchor="end">0,6</text>
+      <text x="40" y="262">début</text><text x="680" y="262" text-anchor="end">7 200 étapes</text>
+      <text class="k-test" x="670" y="40" text-anchor="end">orange : gestes jamais vus</text><text x="670" y="62" text-anchor="end">gris : images apprises</text>
+      <polyline class="learn" points=""/><polyline class="test" points=""/><line class="cursor" x1="40" y1="20" x2="40" y2="240"/><circle r="6"/><circle r="6"/>
+    </svg>
+    <input type="range" aria-label="Étape d’entraînement" min="400" max="7200" step="400" value="400">
+  <dl class="vis-big">
+    <div><dt>étape</dt><dd><span data-out="step"></span></dd></div>
+    <div><dt>erreur sur les images apprises</dt><dd><span data-out="learn"></span></dd></div>
+    <div><dt>erreur sur des gestes jamais vus</dt><dd><span data-out="test"></span></dd></div>
+  </dl>
+    <output></output>
+  </div>
+  <p class="mute">Vraie courbe de notre première recette, le 12 novembre : 262 épisodes appris, les autres gardés pour vérifier.</p>
+</div></section>
+<section class="block" aria-labelledby="t-e3"><div class="wrap">
+  <p class="env-num">Deux recettes</p>
+  <h2 id="t-e3">La seconde freine le par cœur.</h2>
+  <p class="vis-intro">Après avoir vu la première courbe, nous avons relancé un entraînement avec une pénalité qui décourage la récitation.</p>
+  <ul class="mod-cards">
+    <li><b>Recette 1</b><p>262 épisodes, 46 619 images, 7 300 étapes.</p><span>1 h 49</span></li>
+    <li><b>Recette 2</b><p>Les 294 épisodes, 51 352 images, 5 000 étapes, avec la pénalité (weight decay 0,01).</p><span>1 h 13</span></li>
+  </ul>
+</div></section>
+<section class="block" aria-labelledby="t-e4"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-e4">Sept sauvegardes, laquelle garder ?</h2>
+  <p class="vis-intro">Pendant l’entraînement on garde des copies du modèle. Les mesures défilent : la barre colorée est la meilleure copie pour chacune.</p>
+  <div data-lab="models">
+    <div class="lab-chips"><button type="button" data-metric="loss">Erreur générale (perte)</button><button type="button" data-metric="base">Écart de la base</button><button type="button" data-metric="epaule">Écart de l’épaule</button><button type="button" data-metric="coude">Écart du coude</button></div>
+    <ol class="lab-models mod-models"></ol>
+  </div>
+  <p class="mod-note">Aucune copie ne gagne partout. Celle que nous utilisons a l’erreur générale la plus basse. La première recette menée au bout se trompe pourtant moins sur les angles, une demi-seconde à l’avance. Seul un essai sur le bras peut les départager.</p>
+</div></section>
+<section class="block" aria-labelledby="t-e5"><div class="wrap">
+  <p class="env-num">La machine</p>
+  <h2 id="t-e5">Une carte graphique louée.</h2>
+  <p class="vis-intro">Ce calcul est trop lourd pour nos ordinateurs. Nous avons loué chez Runpod un serveur équipé d’une carte NVIDIA L40S.</p>
+  <dl class="vis-big">
+    <div><dt>de mémoire de la carte utilisée</dt><dd>21 / 45 Go</dd></div>
+    <div><dt>d’occupation de la carte</dt><dd>93 %</dd></div>
+    <div><dt>exemples traités par seconde</dt><dd>74</dd></div>
+    <div><dt>réglages internes qui apprennent, le reste est figé</dt><dd>100 / 450 M</dd></div>
+  </dl>
+</div></section>
+<section class="block" aria-labelledby="t-e6"><div class="wrap">
+  <p class="env-num">Comment naît un geste</p>
+  <h2 id="t-e6">D’un gribouillage à un mouvement.</h2>
+  <p class="vis-intro">La méthode s’appelle flow matching : on part d’un bruit, des mouvements au hasard, et on le transforme en dix petites corrections.</p>
+  <div data-lab="flow" class="lab-chart">
+    <div class="lab-3d" data-3d="flow" data-note="Illustration : 50 ordres d’un moteur, du hasard au mouvement."></div>
+    <svg viewBox="0 0 700 240" role="img" aria-label="Une ligne désordonnée qui devient peu à peu un mouvement lisse.">
+      <polyline class="goal" points=""/><polyline class="now" points=""/>
+    </svg>
+    <input type="range" aria-label="Étape, de 0 à 10" min="0" max="10" step="1" value="0">
+    <output></output>
+  </div>
+  <p class="mute">Illustration : le mouvement d’arrivée (pointillés) est un vrai mouvement de l’épaule, le bruit et le chemin entre les deux sont fabriqués par nous.</p>
+  <details class="more"><summary>Voir les réglages exacts</summary>
+<table class="spec"><tbody>
+<tr><th scope="row">Étapes</th><td><code>num_steps</code>, 10 à l’entraînement.</td></tr>
+<tr><th scope="row">Bruit de départ</th><td>Multiplié par un facteur. 1 est le réglage d’entraînement, 0,55 la valeur retenue : l’opérateur l’a jugée nettement meilleure le 16 novembre.</td></tr>
+<tr><th scope="row">Recette régularisée</th><td>Tous les épisodes appris (<code>eval_split</code> à 0) et <code>weight decay</code> de 0,01, une pénalité qui freine l’apprentissage par cœur.</td></tr>
+<tr><th scope="row">Modèle utilisé</th><td><code>smolvla_formes_v2_cible_reg_step2000</code>, organisation Hugging Face Wall-E-Romo.</td></tr>
+<tr><th scope="row">Lancement</th><td>La commande est produite par <code>so101 train-commands</code> ; le journal revient dans <code>entrainements/</code>.</td></tr>
+</tbody></table>
+  <p class="mute">De bons chiffres pendant l’entraînement ne garantissent pas la réussite sur le bras. Aucun réentraînement sur les prises gardées n’a encore été fait.</p>
+  </details>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-d.html"><span aria-hidden="true">← </span>D · Le jeu de données</a><a href="./technique.html">Tous les modules</a><a href="./technique-f.html">F · De la position au geste<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

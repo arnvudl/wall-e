@@ -61,11 +61,11 @@
   </div>
   <div class="trace-list">
     <div class="trace-line" aria-hidden="true"><i></i></div>
-  <div class="proc"><span class="no">01</span><div><h3>Préparer la séance</h3><p>Les caméras sont recalées, une photo du tapis vide sert de référence, et le bras passe un test avant de travailler.</p></div></div>
+  <div class="proc"><span class="no">01</span><div><h3>Préparer la séance</h3><p>Les caméras de côté sont recalées sur des marqueurs imprimés, une photo du tapis vide sert de référence, et le bras passe un test avant de travailler.</p></div></div>
 <div class="proc"><span class="no">02</span><div><h3>Voir les pièces</h3><p>À partir de l’image du dessus, le programme trouve chaque pièce, sa forme, sa position et dit si elle est conforme. Ce sont des filtres d’image classiques (OpenCV), sans réseau de neurones de détection.</p></div></div>
 <div class="proc"><span class="no">03</span><div><h3>Choisir la pièce</h3><p>Une file d’attente ordonne les pièces. On choisit un mode : tout trier, une seule forme, la poubelle, ou pause. Chaque forme a sa case dans la zone d’échange.</p></div></div>
 <div class="proc"><span class="no">04</span><div><h3>Prendre</h3><p>Le programme calcule la posture cible du bras à partir de l’image. Le modèle SmolVLA, affiné par imitation sur nos démonstrations, décide comment saisir. Dès qu’il commence à fermer, la pince serre franchement.</p></div></div>
-<div class="proc"><span class="no">05</span><div><h3>Déposer et vérifier</h3><p>Une fois la pièce tenue, un trajet enregistré la porte à destination, toujours le même, donc précis. La pièce est lâchée au centre de la case, puis mesurée.</p></div></div>
+<div class="proc"><span class="no">05</span><div><h3>Déposer et vérifier</h3><p>Une fois la pièce tenue, un trajet enregistré la porte à destination, toujours le même, donc prévisible. La pièce est lâchée au centre de la case, puis mesurée.</p></div></div>
 <div class="proc"><span class="no">06</span><div><h3>Échanger avec Romo</h3><p>Romo (bras Stäubli) demande une forme par un dialogue réseau. Le SO-101 la pose, la caméra mesure où elle est et l’envoie après le clic d’un humain. Un seul robot est dans la zone à la fois.</p></div></div>
 <div class="proc"><span class="no">07</span><div><h3>Données et entraînement</h3><p>On enregistre des démonstrations, on les prépare, on entraîne sur un serveur GPU (Runpod) et on choisit le modèle à utiliser en séance.</p></div></div>
 <div class="proc"><span class="no">08</span><div><h3>Tester sans le bras</h3><p>Un jumeau numérique (MuJoCo), un visualiseur (Rerun) et une simulation de Romo permettent de vérifier le code avant de faire bouger le matériel.</p></div></div>
@@ -117,7 +117,7 @@
   <div><p class="eyebrow">Où nous en sommes</p><h2 id="t-statut">Où nous en sommes, sans enjoliver.</h2></div>
   <div class="limits rv">
     <p>Le tri complet tourne dans un seul programme, avec une page de réglages en direct.</p>
-    <p><b>Aucun taux de réussite n’est encore mesuré sur le bras.</b> La prise reste le plus délicat. Nous avons préparé une nouvelle façon de serrer la pièce, mais nous ne l’avons pas encore essayée en séance.</p>
+    <p><b>Aucun taux de réussite n’est encore mesuré sur le bras.</b> La prise reste le plus délicat. Nous avons changé la façon de serrer la pièce et nous l’avons utilisée lors de la séance du 8 décembre, sans avoir encore mesuré ce qu’elle apporte.</p>
     <p>Le tri demandé par Romo n’est validé qu’en simulation, pas encore avec les deux robots réels.</p>
     <p class="mute">Nous étudions une caméra dédiée à la mesure de la pièce déposée. Rien n’est décidé à ce jour.</p>
   </div>

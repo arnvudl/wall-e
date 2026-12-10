@@ -19,29 +19,51 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="j" aria-labelledby="t-j"><div class="wrap">
   <p class="eyebrow">J · La communication avec Romo</p>
   <h1 id="t-j">Un protocole texte en TCP et une machine à états.</h1>
-  <div class="clair rv"><b>En clair</b><p>Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », puis « elle est posée ». Chaque message se termine par un signe qui dit « j’ai fini de parler ».</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="j"><svg viewBox="0 0 720 275" role="img" aria-label="Schéma : échange de messages entre Romo et notre programme : demande, réservation de la zone, position de la pièce, libération."><line class="life" x1="140" y1="52" x2="140" y2="262"/><line class="life" x1="580" y1="52" x2="580" y2="262"/><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="80" y="8" width="120" height="40" rx="10"/><text class="t1" x="140.0" y="33.0" text-anchor="middle">Romo</text></g><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="500" y="8" width="160" height="40" rx="10"/><text class="t1" x="580.0" y="33.0" text-anchor="middle">Notre programme</text></g><path class="ar" data-at="0.6" data-fx="draw" data-dur="0.6" pathLength="1" d="M142 88 L578 88"/><polygon class="ah" data-at="1.2" data-fx="fade" data-dur="0.15" points="578,88 567.9,91.9 567.9,84.1"/><text class="t2" x="360.0" y="80" text-anchor="middle" data-at="0.6" data-fx="fade" data-dur="0.4">DEMANDE,forme</text><g data-at="1.7" data-fx="pop" data-dur="0.5"><rect class="band2" x="160" y="122" width="400" height="32" rx="8"/><text class="t2" x="360" y="142" text-anchor="middle">RESERVE_ZONE / ZONE_OK</text></g><path class="ar" data-at="2.8" data-fx="draw" data-dur="0.6" pathLength="1" d="M578 188 L142 188"/><polygon class="ah" data-at="3.4" data-fx="fade" data-dur="0.15" points="142,188 152.1,184.1 152.1,191.9"/><text class="t2" x="360.0" y="180" text-anchor="middle" data-at="2.8" data-fx="fade" data-dur="0.4">FORME_PRESENTE,forme,x,y,angle</text><text class="t2 dim" x="360" y="204" text-anchor="middle" data-at="3.4" data-fx="fade" data-dur="0.4">après le clic d’un humain</text><g data-at="4.2" data-fx="pop" data-dur="0.5"><rect class="band2" x="160" y="222" width="400" height="32" rx="8"/><text class="t2" x="360" y="242" text-anchor="middle">ZONE_LIBRE / ACK</text></g></svg><ol class="dg-steps"><li data-at="0.6"><b>1</b> Romo demande une forme.</li><li data-at="1.7"><b>2</b> La zone d’échange est réservée : un seul robot à la fois.</li><li data-at="2.8"><b>3</b> La pièce posée est mesurée, puis envoyée après le clic d’un humain.</li><li data-at="4.2"><b>4</b> Romo reprend la pièce et libère la zone.</li></ol><figcaption>Le dialogue en TCP, message après message (protocole texte).</figcaption></figure>
-  
-<p>Romo, le bras Stäubli du pôle Robotique, dialogue avec nous en <b>TCP</b>, avec un protocole texte : des messages ASCII terminés par <code>@</code>. Un seul robot est dans la zone d’échange à la fois.</p>
+  <div class="clair rv"><b>En clair</b><p>Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », puis « elle est posée ».</p></div>
+</div></section>
+<section class="block" aria-labelledby="t-j1"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-j1">Trois situations.</h2>
+  <p class="vis-intro">Romo est le bras Stäubli du pôle Robotique. À gauche ses messages, à droite les nôtres. La conversation change selon ce qu’on trouve.</p>
+  <div class="lab-3d" data-3d="gesture" data-note="Le geste du bras est réel ; le mouvement de Romo est une illustration."></div>
+  <div data-lab="choose">
+    <div class="lab-chips"><button type="button" data-show="ok">La pièce est là</button><button type="button" data-show="absente">Pas de pièce</button><button type="button" data-show="doute">Un doute</button></div>
+    <div data-on="ok"><ol class="mod-chat">
+    <li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,etoile</code></li>
+    <li class="nous"><b>Nous</b><p>Je peux occuper la zone d’échange ?</p><code>RESERVE_ZONE</code></li>
+    <li class="romo"><b>Romo</b><p>Oui, vas-y.</p><code>ZONE_OK</code></li>
+    <li class="nous"><b>Nous</b><p>Elle est posée, voici où et dans quel sens.</p><code>FORME_PRESENTE,etoile,x,y,angle</code></li>
+    <li class="romo"><b>Romo</b><p>Je l’ai prise, la zone est libre.</p><code>ZONE_LIBRE</code></li>
+    <li class="nous"><b>Nous</b><p>Bien reçu.</p><code>ACK</code></li>
+  </ol></div>
+    <div data-on="absente"><ol class="mod-chat"><li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,etoile</code></li><li class="nous"><b>Nous</b><p>Il n’y en a pas de conforme sur le tapis.</p><code>FORME_ABSENTE</code></li></ol></div>
+    <div data-on="doute"><ol class="mod-chat"><li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,etoile</code></li><li class="nous"><b>Nous</b><p>Quelque chose cloche, un humain doit vérifier. Envoyé une seule fois.</p><code>ABANDON_IA</code></li></ol></div>
+  </div>
+</div></section>
+<section class="block" aria-labelledby="t-j2"><div class="wrap">
+  <p class="env-num">La mesure</p>
+  <h2 id="t-j2">Avant d’envoyer une position, on la vérifie.</h2>
+  <p class="vis-intro">Romo va saisir la pièce à l’endroit que nous annonçons. On la mesure donc sur plusieurs images, puis un humain clique pour envoyer.</p>
+<dl class="vis-big">
+    <div><dt>images neuves comparées</dt><dd>7</dd></div>
+    <div><dt>d’écart toléré sur le centre</dt><dd>2 mm</dd></div>
+    <div><dt>d’écart toléré sur l’angle</dt><dd>5°</dd></div>
+  </dl>
+  <p class="vis-say">Au clic, la pièce est mesurée une seconde fois. Si elle a bougé, rien n’est envoyé.</p>
+  <details class="more"><summary>Voir les conventions partagées avec Romo</summary>
+  <p>La liaison utilise TCP, la façon habituelle de faire dialoguer deux machines sur un réseau. Chaque message se termine par <code>@</code>.</p>
 <table class="spec"><tbody>
-<tr><th scope="row"><code>DEMANDE,forme</code></th><td>Romo demande une forme. Elle attend la fin de la pièce en cours.</td></tr>
-<tr><th scope="row"><code>FORME_ABSENTE</code></th><td>Aucune pièce conforme de cette forme sur le tapis.</td></tr>
-<tr><th scope="row"><code>RESERVE_ZONE</code> / <code>ZONE_OK</code></th><td>Notre bras pose la forme seulement après <code>ZONE_OK</code>, et le bras est ensuite verrouillé.</td></tr>
-<tr><th scope="row"><code>FORME_PRESENTE,forme,x,y,angle</code></th><td>La pièce posée est mesurée par la caméra, puis envoyée <b>après le clic d’un humain</b>.</td></tr>
-<tr><th scope="row"><code>ZONE_LIBRE</code> / <code>ACK</code></th><td>Romo a repris la pièce et libère la zone.</td></tr>
-<tr><th scope="row"><code>ABANDON_IA</code></th><td>Tout doute : envoyé une seule fois, la zone devient « inconnue », un humain vérifie avant de relancer.</td></tr>
+<tr><th scope="row">Origine</th><td>Les coordonnées partent du point rouge, à (438,8 ; −172,8) mm dans le repère du tapis, en millimètres entiers. Angle de −180 à 179°.</td></tr>
+<tr><th scope="row">Mesure</th><td>La caméra est recalée sur au moins trois repères ArUco, des carrés noirs imprimés. Centre vu sur les 7 images, angle sur 5 au moins.</td></tr>
+<tr><th scope="row">Hexagone</th><td>Un côté plat (modulo 60°) : les 6 bosses du contour, puis +30°.</td></tr>
+<tr><th scope="row">Étoile</th><td>Une pointe (modulo 72°) : les 5 bosses du contour.</td></tr>
+<tr><th scope="row">Triangle</th><td>Du centre vers la pointe principale. Si la pointe est incertaine, aucun angle n’est donné.</td></tr>
 </tbody></table>
-<h3>La mesure envoyée</h3>
-<p>Sept images neuves sont prises. Sur chacune, la pose de la caméra est recalée sur trois repères ArUco au moins. Le centre doit être vu sur les 7 images à 2 mm près ; un angle sur 5 images au moins, concordant à 5°. Les coordonnées de Romo ont pour origine le <b>point rouge</b> (438,8 ; −172,8) mm dans le repère du tapis, en millimètres entiers, angle de −180 à 179°. Au clic, la pièce est mesurée une seconde fois : si elle a bougé de plus de 2 mm ou 5°, rien n’est envoyé.</p>
-<table class="spec"><tbody>
-<tr><th scope="row">Hexagone</th><td>Un côté plat (modulo 60°) : phase des 6 bosses de la distance au centre sur le contour entier, puis +30°.</td></tr>
-<tr><th scope="row">Étoile</th><td>Une pointe (modulo 72°) : phase des 5 bosses du contour.</td></tr>
-<tr><th scope="row">Triangle</th><td>Direction du centre vers la pointe principale ; si la pointe est ambiguë, pas d’angle.</td></tr>
-</tbody></table>
+  </details>
 </div></section>
 <nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-i.html"><span aria-hidden="true">← </span>I · La dépose</a><a href="./technique.html">Tous les modules</a><a href="./technique-k.html">K · Page de contrôle et sécurité<span aria-hidden="true"> →</span></a></div></nav>
 </main>

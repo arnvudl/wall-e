@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>F · L’entraînement · WALL·E</title>
-<meta name="description" content="Module F de la technique : L’entraînement. On ne part pas de zéro : on prend un modèle déjà entraîné et on le spécialise avec nos démonstrations, sur un serveur équipé d’une carte graphique.">
+<title>F · De la position au geste · WALL·E</title>
+<meta name="description" content="Module F de la technique : De la position au geste. La pièce est trouvée. Comment le bras doit-il se plier pour l’atteindre ?">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
@@ -19,23 +19,58 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="f" aria-labelledby="t-f"><div class="wrap">
-  <p class="eyebrow">F · L’entraînement</p>
-  <h1 id="t-f">SmolVLA, affiné par imitation.</h1>
-  <div class="clair rv"><b>En clair</b><p>On ne part pas de zéro : on prend un modèle déjà entraîné et on le spécialise avec nos démonstrations, sur un serveur équipé d’une carte graphique.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="f"><svg viewBox="0 0 720 196" role="img" aria-label="Schéma : trois images, l’état et une instruction entrent dans SmolVLA, qui produit cinquante ordres."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8" y="20" width="150" height="44" rx="10"/><text class="t1" x="83.0" y="47.0" text-anchor="middle">3 images</text></g><g data-at="0.15" data-fx="pop" data-dur="0.5"><rect class="bx" x="8" y="76" width="150" height="44" rx="10"/><text class="t1" x="83.0" y="103.0" text-anchor="middle">état du bras</text></g><g data-at="0.3" data-fx="pop" data-dur="0.5"><rect class="bx" x="8" y="132" width="150" height="44" rx="10"/><text class="t1" x="83.0" y="159.0" text-anchor="middle">une instruction</text></g><path class="ar" data-at="0.8" data-fx="draw" data-dur="0.3" pathLength="1" d="M160 42 L262 90"/><polygon class="ah" data-at="1.1" data-fx="fade" data-dur="0.15" points="262,90 251.2,89.2 254.5,82.2"/><path class="ar" data-at="0.8" data-fx="draw" data-dur="0.3" pathLength="1" d="M160 98 L262 98"/><polygon class="ah" data-at="1.1" data-fx="fade" data-dur="0.15" points="262,98 251.9,101.9 251.9,94.1"/><path class="ar" data-at="0.8" data-fx="draw" data-dur="0.3" pathLength="1" d="M160 154 L262 106"/><polygon class="ah" data-at="1.1" data-fx="fade" data-dur="0.15" points="262,106 254.5,113.8 251.2,106.8"/><g data-at="1.5" data-fx="pop" data-dur="0.5"><rect class="bx hot" x="264" y="52" width="200" height="92" rx="10"/><text class="t1" x="364.0" y="95.0" text-anchor="middle">SmolVLA</text><text class="t2" x="364.0" y="113.0" text-anchor="middle">≈ 450 M paramètres · vision gelée</text></g><path class="ar" data-at="2.4" data-fx="draw" data-dur="0.3" pathLength="1" d="M466 98 L552 98"/><polygon class="ah" data-at="2.7" data-fx="fade" data-dur="0.15" points="552,98 541.9,101.9 541.9,94.1"/><g data-at="2.9" data-fx="pop" data-dur="0.5"><rect class="bx" x="554" y="62" width="158" height="72" rx="10"/><text class="t1" x="633.0" y="95.0" text-anchor="middle">50 ordres</text><text class="t2" x="633.0" y="113.0" text-anchor="middle">1,67 s à 30 Hz</text></g></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Trois images, l’état du bras et une phrase entrent.</li><li data-at="1.5"><b>2</b> SmolVLA, affiné par imitation (sa partie visuelle est gelée).</li><li data-at="2.9"><b>3</b> Il sort 50 ordres de six angles : 1,67 s de mouvement.</li></ol><figcaption>Entrées et sortie du modèle appris.</figcaption></figure>
-  
-<p><b>SmolVLA</b> est un modèle vision-langage-action d’environ 450 millions de paramètres. Sa partie visuelle est gelée pendant l’affinage. Entrées : trois images, l’état et une instruction. Sortie : un <b>paquet de 50 ordres</b> de six angles de moteurs, soit 1,67 s de mouvement à 30 Hz.</p>
-<p>La génération est un <b>flow matching</b> : on part d’un bruit et on le transforme en gestes en <code>num_steps</code> étapes (10 à l’entraînement). Le bruit de départ est multiplié par un facteur ; 1 est le comportement d’entraînement, et <b>0,55</b> est la valeur retenue, jugée nettement meilleure par l’opérateur le 16 novembre.</p>
-<table class="spec"><tbody>
-<tr><th scope="row">Où</th><td>Un pod GPU sur Runpod. La commande est produite par <code>so101 train-commands</code> ; son journal est rapatrié dans <code>entrainements/</code>.</td></tr>
-<tr><th scope="row">Recette « régularisée »</th><td>Tous les épisodes appris (<code>eval_split</code> à 0), weight decay de 0,01, et sauvegarde choisie sur <b>notre</b> jeu de test avec <code>eval_checkpoints.py</code>.</td></tr>
-<tr><th scope="row">Modèle utilisé</th><td><code>smolvla_formes_v2_cible_reg_step2000</code> (organisation Hugging Face <code>Wall-E-Romo</code>).</td></tr>
-</tbody></table>
-<p class="mute">Une perte de validation basse ne garantit pas la réussite sur le bras. Aucun réentraînement sur les prises gardées n’a encore été fait.</p>
+  <p class="eyebrow">F · De la position au geste</p>
+  <h1 id="t-f">Le traducteur : où se trouve la pièce, donc quelle posture le bras aura à la saisie.</h1>
+  <div class="clair rv"><b>En clair</b><p>La détection a trouvé la pièce. Il reste à deviner comment le bras doit se plier pour l’atteindre. Un petit traducteur, calibré sur 294 postures, s’en charge.</p></div>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-e.html"><span aria-hidden="true">← </span>E · Le jeu de données</a><a href="./technique.html">Tous les modules</a><a href="./technique-g.html">G · Le temps réel<span aria-hidden="true"> →</span></a></div></nav>
+<section class="block" aria-labelledby="t-f1"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-f1">La pièce bouge, le bras se replie.</h2>
+  <p class="vis-intro">La pièce se promène dans le carré et le bras la suit. Le calcul est celui du robot : une position entre, quatre angles sortent.</p>
+  <div data-lab="translator" class="lab-two">
+    <div class="lab-3d" data-3d="translator" data-note="Le bras prend les quatre angles calculés pour la position de la pièce."></div>
+    <div>
+      <div class="lab-board" role="img" aria-label="La zone du tapis, avec une pièce à déplacer"><span class="lab-piece"></span></div>
+      <input type="range" aria-label="Position de la pièce dans un sens" min="0" max="100" step="1" value="50">
+      <input type="range" aria-label="Position de la pièce dans l’autre sens" min="0" max="100" step="1" value="50">
+      <ul class="lab-motors"><li><span>Base</span><i></i><b>0</b></li><li><span>Épaule</span><i></i><b>0</b></li><li><span>Coude</span><i></i><b>0</b></li><li><span>Poignet</span><i></i><b>0</b></li></ul>
+    </div>
+  </div>
+  <p class="mute">Le carré représente la zone du tapis où le traducteur a appris. C’est une vue simplifiée.</p>
+</div></section>
+<section class="block" aria-labelledby="t-f2"><div class="wrap">
+  <p class="env-num">Quatre angles</p>
+  <h2 id="t-f2">Un par articulation.</h2>
+  <p class="vis-intro">Le modèle qui pilote le bras ne sait pas tout seul où sont nos pièces. On lui souffle donc la posture à atteindre.</p>
+  <ul class="mod-cards">
+    <li><b>Base</b><p>Tourner vers la gauche ou la droite.</p><span>écart 1,65°</span></li>
+    <li><b>Épaule</b><p>Lever ou baisser le bras.</p><span>écart 5,25°</span></li>
+    <li><b>Coude</b><p>Plier ou tendre.</p><span>écart 7,92°</span></li>
+    <li><b>Poignet</b><p>Incliner la pince vers la pièce.</p><span>écart 7,81°</span></li>
+  </ul>
+  <p class="vis-say">Les écarts sont mesurés sur des endroits du tapis que le traducteur n’avait jamais vus.</p>
+</div></section>
+<section class="block" aria-labelledby="t-f3"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-f3">Une seule pièce reste visible.</h2>
+  <p class="vis-intro">Pour que le modèle ne se trompe pas de cible, les pièces non demandées sont remplacées par le tapis vide.</p>
+  <div data-lab="choose">
+    <div class="lab-chips"><button type="button" data-show="tout">Rien d’effacé</button><button type="button" data-show="orange">Le cercle</button><button type="button" data-show="hexa">L’hexagone</button><button type="button" data-show="etoile">L’étoile</button><button type="button" data-show="triangle">Le triangle</button></div>
+    <div data-on="tout" class="lab-two"><img src="./steps/efface-tout.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, rien d’effacé"><img src="./steps/efface-cote-tout.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, rien d’effacé"></div>
+    <div data-on="orange" class="lab-two"><img src="./steps/efface-orange.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, le cercle"><img src="./steps/efface-cote-orange.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, le cercle"></div>
+    <div data-on="hexa" class="lab-two"><img src="./steps/efface-hexa.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, l’hexagone"><img src="./steps/efface-cote-hexa.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, l’hexagone"></div>
+    <div data-on="etoile" class="lab-two"><img src="./steps/efface-etoile.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, l’étoile"><img src="./steps/efface-cote-etoile.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, l’étoile"></div>
+    <div data-on="triangle" class="lab-two"><img src="./steps/efface-triangle.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, le triangle"><img src="./steps/efface-cote-triangle.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, le triangle"></div>
+  </div>
+  <p class="mute">Ici c’est nous qui désignons la pièce, à cause de l’erreur sur l’hexagone vue au module C. De fins liserés peuvent rester.</p>
+  <details class="more"><summary>Voir le calcul du traducteur</summary>
+  <p class="mod-note">Le traducteur est un polynôme de degré 2, c’est-à-dire une formule courte avec x, y, leurs carrés et leur produit.</p>
+<p class="mod-note">Elle est ajustée par moindres carrés régularisés (crête 10⁻³) sur <b>294 postures de saisie</b> extraites des démonstrations. L’état donné au modèle passe de 6 à <b>10 valeurs</b> : les six moteurs, plus les quatre angles visés. Dans les vues de côté, le contour à effacer est replacé à la hauteur de la pièce grâce aux caméras calibrées, et les pixels qui ont changé (le bras qui passe) sont conservés.</p>
+  </details>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-e.html"><span aria-hidden="true">← </span>E · L’entraînement</a><a href="./technique.html">Tous les modules</a><a href="./technique-g.html">G · Le temps réel<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

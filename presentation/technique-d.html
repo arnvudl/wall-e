@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>D · De la position au geste · WALL·E</title>
-<meta name="description" content="Module D de la technique : De la position au geste. Le programme sait où est la pièce.">
+<title>D · Le jeu de données · WALL·E</title>
+<meta name="description" content="Module D de la technique : Le jeu de données. Comment nous enregistrons les gestes, et un ramassage à parcourir moment par moment.">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
@@ -19,18 +19,54 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="d" aria-labelledby="t-d"><div class="wrap">
-  <p class="eyebrow">D · De la position au geste</p>
-  <h1 id="t-d">Le traducteur : où se trouve la pièce, donc quelle posture le bras aura à la saisie.</h1>
-  <div class="clair rv"><b>En clair</b><p>Le programme sait où est la pièce. Il reste à deviner comment le bras doit se plier pour l’atteindre. Un petit traducteur, calibré sur 294 postures, s’en charge.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="d"><svg viewBox="0 0 720 170" role="img" aria-label="Schéma : la position de la pièce devient une posture cible donnée au modèle."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="86.25" y="82.0" text-anchor="middle">Position (x, y)</text><text class="t2" x="86.25" y="100.0" text-anchor="middle">de la pièce sur le tapis</text></g><g data-at="1.15" data-fx="pop" data-dur="0.5"><rect class="bx" x="190.5" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="268.75" y="82.0" text-anchor="middle">Traducteur</text><text class="t2" x="268.75" y="100.0" text-anchor="middle">polynôme de degré 2</text></g><path class="ar" data-at="0.8" data-fx="draw" data-dur="0.3" pathLength="1" d="M167.5 85.0 L187.5 85.0"/><polygon class="ah" data-at="1.1" data-fx="fade" data-dur="0.15" points="187.5,85.0 177.4,88.9 177.4,81.1"/><g data-at="2.3" data-fx="pop" data-dur="0.5"><rect class="bx" x="373.0" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="451.25" y="82.0" text-anchor="middle">Posture cible</text><text class="t2" x="451.25" y="100.0" text-anchor="middle">quatre angles</text></g><path class="ar" data-at="1.95" data-fx="draw" data-dur="0.3" pathLength="1" d="M350.0 85.0 L370.0 85.0"/><polygon class="ah" data-at="2.25" data-fx="fade" data-dur="0.15" points="370.0,85.0 359.9,88.9 359.9,81.1"/><g data-at="3.45" data-fx="pop" data-dur="0.5"><rect class="bx" x="555.5" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="633.75" y="82.0" text-anchor="middle">Modèle appris</text><text class="t2" x="633.75" y="100.0" text-anchor="middle">état : 6 → 10 valeurs</text></g><path class="ar" data-at="3.1" data-fx="draw" data-dur="0.3" pathLength="1" d="M532.5 85.0 L552.5 85.0"/><polygon class="ah" data-at="3.4" data-fx="fade" data-dur="0.15" points="552.5,85.0 542.4,88.9 542.4,81.1"/></svg><ol class="dg-steps"><li data-at="0"><b>1</b> La vision donne la position de la pièce.</li><li data-at="1.15"><b>2</b> Le traducteur calcule la posture à la saisie.</li><li data-at="2.3"><b>3</b> Résultat : quatre angles du bras.</li><li data-at="3.45"><b>4</b> Le modèle les reçoit en plus de son état (6 → 10 valeurs).</li></ol><figcaption>Du « où est la pièce » au « comment plier le bras ».</figcaption></figure>
-  
-<p>Le modèle appris ne sait pas, seul, où sont nos pièces. On lui donne en plus de son état une <b>posture cible</b> : quatre angles (<code>shoulder_pan</code>, <code>shoulder_lift</code>, <code>elbow_flex</code>, <code>wrist_flex</code>) que le bras aura au moment de saisir la pièce désignée. Son état passe ainsi de 6 à <b>10 valeurs</b>.</p>
-<p>Le <b>traducteur</b> calcule cette posture à partir de la position (x, y) de la pièce avec un <b>polynôme de degré 2</b>, ajusté par moindres carrés régularisés (crête 10⁻³) sur <b>294 postures de saisie</b> extraites des démonstrations. Erreur mesurée sur des zones jamais vues : 1,65° à la base, 5,25° à l’épaule, 7,92° au coude, 7,81° au poignet. Le roulis du poignet est laissé de côté : il dépend de l’orientation, pas de la position.</p>
-<p>Enfin, les <b>autres pièces sont effacées</b> des trois images : remplacées par la photo du tapis vide, dans la boîte englobante de chaque pièce, en gardant les pixels qui ont changé (le bras qui passe). Dans les vues de côté, le contour est projeté à hauteur de pièce par les caméras calibrées.</p>
+  <p class="eyebrow">D · Le jeu de données</p>
+  <h1 id="t-d">Enregistrer des démonstrations, les nettoyer, les couper.</h1>
+  <div class="clair rv"><b>En clair</b><p>Pour qu’un bras apprenne, il faut lui montrer. Un humain guide un premier bras, la machine enregistre le geste, puis on trie ces enregistrements.</p></div>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-c.html"><span aria-hidden="true">← </span>C · La détection</a><a href="./technique.html">Tous les modules</a><a href="./technique-e.html">E · Le jeu de données<span aria-hidden="true"> →</span></a></div></nav>
+<section class="block" aria-labelledby="t-d1"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-d1">Un ramassage, moment par moment.</h2>
+  <p class="vis-intro">Les trois caméras, le bras en 3D et les barres des six moteurs avancent ensemble.</p>
+  <div data-lab="replay">
+    <div class="lab-three"><figure><img src="./steps/geste-dessus-1.jpg" width="480" height="270" loading="lazy" alt="Caméra du dessus" data-view="dessus"><figcaption>Caméra du dessus</figcaption></figure><figure><img src="./steps/geste-paysage-1.jpg" width="480" height="270" loading="lazy" alt="Caméra de côté" data-view="paysage"><figcaption>Caméra de côté</figcaption></figure><figure><img src="./steps/geste-pc-1.jpg" width="480" height="270" loading="lazy" alt="Caméra du PC" data-view="pc"><figcaption>Caméra du PC</figcaption></figure></div>
+    <input type="range" aria-label="Instant du ramassage" min="0" max="132" step="1" value="0">
+    <output></output>
+    <div class="lab-two"><div class="lab-3d" data-3d="gesture" data-note="Mouvements du bras enregistrés le 8 décembre, rejoués en 3D."></div><ul class="lab-motors"><li><span>Base</span><i></i><b>0</b></li><li><span>Épaule</span><i></i><b>0</b></li><li><span>Coude</span><i></i><b>0</b></li><li><span>Poignet</span><i></i><b>0</b></li><li><span>Rotation de la pince</span><i></i><b>0</b></li><li><span>Pince</span><i></i><b>0</b></li></ul></div>
+  </div>
+  <p class="mute">Ces images viennent d’une séance du robot du 8 décembre (l’étoile verte). Une démonstration guidée enregistre les mêmes choses.</p>
+</div></section>
+<section class="block" aria-labelledby="t-d2"><div class="wrap">
+  <p class="env-num">Enregistrer</p>
+  <h2 id="t-d2">Un humain montre, la machine note.</h2>
+  <p class="vis-intro">On tient un premier bras à la main (le « leader »). Le second (le « follower ») copie le geste. Un geste complet s’appelle un épisode.</p>
+  <ul class="mod-cards">
+    <li><b>1. Montrer</b><p>Une personne bouge le bras leader.</p></li>
+    <li><b>2. Copier</b><p>Le bras follower fait pareil, au même moment.</p></li>
+    <li><b>3. Noter</b><p>Les trois images, l’angle des moteurs et l’ordre donné sont enregistrés.</p><span>format LeRobot</span></li>
+  </ul>
+</div></section>
+<section class="block" aria-labelledby="t-d3"><div class="wrap">
+  <p class="env-num">Trier</p>
+  <h2 id="t-d3">326 épisodes, dont 32 mis de côté.</h2>
+  <p class="vis-intro">Une partie des épisodes n’est jamais montrée au modèle pendant l’apprentissage. Elle sert à vérifier qu’il sait faire autre chose que réciter.</p>
+  <div class="mod-split"><span style="--v:294">294 pour apprendre</span><span style="--v:32" class="alt">32 pour tester</span></div>
+  <dl class="vis-big">
+    <div><dt>images d’apprentissage</dt><dd>51 352</dd></div>
+    <div><dt>valeurs décrivent le bras à chaque image</dt><dd>10</dd></div>
+    <div><dt>épisode réservé au test</dt><dd>1 sur 10</dd></div>
+  </dl>
+  <details class="more"><summary>Voir les jeux de données</summary>
+<table class="spec"><tbody>
+<tr><th scope="row">Fusion formes_v2</th><td>Les 326 épisodes réunis.</td></tr>
+<tr><th scope="row">formes_v2_cible</th><td>Épisodes coupés juste après la prise, avec la posture visée. 74 des 294 reçoivent la posture calculée par le traducteur, les autres celle réellement lue sur le bras au moment de la prise.</td></tr>
+<tr><th scope="row">Instructions</th><td>Une phrase en anglais par forme (« Pick the green star »…) et « Trash the defective piece » pour une pièce non conforme.</td></tr>
+</tbody></table>
+  <p class="mute">Les données et les modèles sont rangés sur Hugging Face, en dépôts privés, jamais avec le code. Le bouton Rec de la page de contrôle garde aussi de bonnes prises en séance ; elles ne servent pas encore à l’apprentissage.</p>
+  </details>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-c.html"><span aria-hidden="true">← </span>C · La détection</a><a href="./technique.html">Tous les modules</a><a href="./technique-e.html">E · L’entraînement<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>
