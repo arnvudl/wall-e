@@ -39,7 +39,17 @@ describe('the 3D replays the real gesture', () => {
   it('page C shows the real photo flat, without the tilted 3D stack', () => {
     expect(read('technique-c.html')).not.toContain('data-3d="stack"');
   });
-  it.each([['d', 'gesture'], ['e', 'flow'], ['f', 'translator'], ['g', 'gesture'], ['h', 'gesture'], ['i', 'gesture'], ['j', 'gesture']])('page %s has its 3D view (%s)', (k, mode) => {
+  it('page D has no 3D replay: Arnaud found it useless there (12/12)', () => {
+    expect(read('technique-d.html')).not.toContain('data-3d=');
+  });
+  it('page D does not play its conversations alone: the reader clicks (12/12)', () => {
+    expect(read('technique-d.html')).toContain('data-lab="choose" data-still');
+    expect(read('src/site/autoplay.js')).toMatch(/hasAttribute\('data-still'\)/);
+  });
+  it('module titles are not filled word by word: long titles kept a dim second line (12/12)', () => {
+    expect(read('src/site/scroll.js')).toContain("main:not(.vis) .block h2:not(.still)");
+  });
+  it.each([['l', 'gesture'], ['g', 'gesture'], ['h', 'gesture'], ['i', 'gesture']])('page %s has its 3D view (%s)', (k, mode) => {
     expect(read(`technique-${k}.html`)).toContain(`data-3d="${mode}"`);
   });
 });

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>K · Page de contrôle et sécurité · WALL·E</title>
-<meta name="description" content="Module K de la technique : Page de contrôle et sécurité. Un humain voit tout sur une page de contrôle et peut tout arrêter.">
-<meta name="color-scheme" content="light">
+<title>13 · Références · WALL·E</title>
+<meta name="description" content="Module 13 de la technique : Références. Le projet repose sur des travaux publiés par d’autres.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -21,37 +21,35 @@
 
 <main id="contenu" class="vis">
 <section class="block sub" id="k" aria-labelledby="t-k"><div class="wrap">
-  <p class="eyebrow">K · Page de contrôle et sécurité</p>
-  <h1 id="t-k">L’humain voit tout et peut tout arrêter.</h1>
-  <div class="clair rv"><b>En clair</b><p>Un humain voit tout sur une page de contrôle et peut tout arrêter. L’arrêt d’urgence, lui, est un vrai bouton, pas une case sur un écran.</p></div>
+  <p class="eyebrow">13 · Références</p>
+  <h1 id="t-k">Les travaux sur lesquels on s’appuie.</h1>
+  <div class="clair rv"><b>En clair</b><p>Le projet repose sur des travaux publiés par d’autres. Voici lesquels.</p></div>
 </div></section>
 <section class="block" aria-labelledby="t-k1"><div class="wrap">
   <p class="env-num">Démonstration</p>
-  <h2 id="t-k1">Que se passe-t-il si… ?</h2>
-  <p class="vis-intro">Les réponses s’ouvrent une à une. Ce sont les règles que le programme ne contourne pas.</p>
+  <h2 id="t-k1">À quoi sert chacun chez nous ?</h2>
+  <p class="vis-intro">Nous n’avons pas inventé ces briques. Voici ce que chacune fait dans notre cellule.</p>
   <div class="mod-reveal lab-reveal">
-    <details><summary>… on appuie sur OFF ou Pause ?</summary><p>Le bras revient au repos, sans qu’on lui coupe le courant.</p></details>
-    <details><summary>… il faut arrêter immédiatement ?</summary><p>C’est le bouton d’arrêt d’urgence, un vrai bouton physique. Aucun bouton de la page ne le remplace.</p></details>
-    <details><summary>… on clique pendant que Romo est branché ?</summary><p>Aucun bouton de la page ne fait bouger le bras : il n’y a qu’un seul chef.</p></details>
-    <details><summary>… le programme voulait se recalibrer seul ?</summary><p>Il ne peut pas : ni recalibration ni nouvelles images de référence sans accord humain.</p></details>
-    <details><summary>… on supprime quelque chose ?</summary><p>Ça part à la Corbeille et reste récupérable.</p></details>
-    <details><summary>… un autre site essaie de parler au robot ?</summary><p>La page vérifie d’où vient chaque demande et refuse les autres.</p></details>
+    <details><summary>SmolVLA</summary><p>Le modèle qui transforme les images et la phrase en mouvements (modules 02 et 03).</p></details>
+    <details><summary>LeRobot</summary><p>La bibliothèque qui pilote le bras et enregistre les démonstrations (modules 02 et 08).</p></details>
+    <details><summary>Flow matching</summary><p>La méthode qui fabrique un geste à partir d’un bruit (module 02).</p></details>
+    <details><summary>Paquets d’actions (ACT)</summary><p>Prévoir plusieurs ordres d’avance au lieu d’un seul (module 08).</p></details>
+    <details><summary>Temps réel</summary><p>Calculer le paquet suivant pendant que le bras bouge (module 08).</p></details>
   </div>
 </div></section>
 <section class="block" aria-labelledby="t-k2"><div class="wrap">
-  <p class="env-num">La page de contrôle</p>
-  <h2 id="t-k2">Voir, régler, arrêter.</h2>
-  <p class="vis-intro">Une page web ouverte sur le PC de la cellule montre ce que fait le robot et permet d’agir. Elle n’est pas accessible depuis Internet.</p>
-<ul class="mod-cards">
-    <li><b>Voir</b><p>Les caméras, l’état du programme et la pièce visée.</p></li>
-    <li><b>Régler</b><p>Les vitesses, la force de la pince, la tolérance de taille, les cases, en direct.</p></li>
-    <li><b>Arrêter</b><p>OFF et Pause ramènent le bras au repos, sans lui couper le courant.</p></li>
-  </ul>
-  <details class="more"><summary>Voir comment la page est protégée</summary>
-<p class="mod-note">La page n’écoute que le PC lui-même (<code>127.0.0.1</code>), vérifie d’où vient chaque demande (contrôle de l’hôte et de l’origine) et applique une politique de sécurité de contenu. Elle règle aussi le bruit, les étapes de calcul et l’horizon du modèle. Chaque réglage est validé (numéro de révision et identifiant de séance) et écrit dans un historique ; « Garder comme défaut » le conserve.</p>
-  </details>
+  <p class="env-num">Les sources</p>
+  <h2 id="t-k2">Les articles, pour vérifier.</h2>
+  <p class="vis-intro">Les liens mènent aux publications d’origine. Elles sont en anglais et ouvrent un nouvel onglet.</p>
+<ul class="facts">
+<li><span>Shukor, Cadene <i>et al.</i> <b>SmolVLA</b> : a Vision-Language-Action Model for Affordable and Efficient Robotics. <a href="https://arxiv.org/abs/2506.01844" target="_blank" rel="noopener noreferrer">arXiv:2506.01844</a>, 2025.</span></li>
+<li><span>Cadene <i>et al.</i> <b>LeRobot</b> : State-of-the-art Machine Learning for Real-World Robotics in PyTorch. <a href="https://github.com/huggingface/lerobot" target="_blank" rel="noopener noreferrer">github.com/huggingface/lerobot</a>.</span></li>
+<li><span>Lipman <i>et al.</i> <b>Flow Matching</b> for Generative Modeling. <a href="https://arxiv.org/abs/2210.02747" target="_blank" rel="noopener noreferrer">arXiv:2210.02747</a>, ICLR 2023.</span></li>
+<li><span>Black, Galliker, Levine. Real-Time Execution of Action Chunking Flow Policies. <a href="https://arxiv.org/abs/2506.07339" target="_blank" rel="noopener noreferrer">arXiv:2506.07339</a>, NeurIPS 2025.</span></li>
+<li><span>Zhao <i>et al.</i> Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (<b>ACT</b>). <a href="https://arxiv.org/abs/2304.13705" target="_blank" rel="noopener noreferrer">arXiv:2304.13705</a>, RSS 2023.</span></li>
+</ul>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-j.html"><span aria-hidden="true">← </span>J · La communication avec Romo</a><a href="./technique.html">Tous les modules</a><a href="./technique-l.html">L · Mesures et limites<span aria-hidden="true"> →</span></a></div></nav>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-m.html"><span aria-hidden="true">← </span>12 · Le triangle et l’alimentation des pièces</a><a href="./technique.html">Tous les modules</a><span></span></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

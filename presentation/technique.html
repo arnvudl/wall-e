@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>La technique, de A à Z · WALL·E</title>
-<meta name="description" content="Treize modules pour comprendre la cellule de A à Z : environnement, caméras, détection, jeu de données, entraînement, temps réel, prise, dépose, dialogue avec Romo, sécurité, mesures et sources.">
-<meta name="color-scheme" content="light">
+<title>La technique, étape par étape · WALL·E</title>
+<meta name="description" content="Treize modules, dans l’ordre où nous avons construit la cellule : environnement, choix du modèle et enregistrements, entraînement, essais, dialogue avec Romo, le problème du triangle, et les sources.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -22,28 +22,47 @@
 <main id="contenu">
 <header class="page-head"><div class="wrap">
   <p class="eyebrow">Plus en détail</p>
-  <h1>La technique, de A à Z.</h1>
-  <p class="lead">Treize modules, de l’environnement à la liaison avec Romo. Chaque page commence par un résumé « en clair », puis entre dans le détail, avec les chiffres mesurés et ce qui reste à prouver.</p>
+  <h1>La technique, étape par étape.</h1>
+  <p class="lead">Treize modules, rangés dans l’ordre où nous avons travaillé : monter la cellule, choisir le modèle, enregistrer, entraîner, tester, brancher Romo, puis buter sur le triangle. Chaque page commence par un résumé, puis entre dans le détail, avec les chiffres mesurés et ce qui reste à prouver.</p>
   <p><a class="btn" href="./projet.html">← Retour au projet</a></p>
 </div></header>
 <section class="block" aria-label="Les modules"><div class="wrap">
+  <h2 class="still mods-step">1 · Monter la cellule</h2>
   <div class="mods">
-    <a class="mod" href="./technique-a.html"><span class="k">A</span><h3>L’environnement</h3><p>Une table, un tapis, trois caméras et deux bras.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-b.html"><span class="k">B</span><h3>Des pixels aux millimètres</h3><p>Ce que voient les caméras, et comment on retrouve une position.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-c.html"><span class="k">C</span><h3>La détection</h3><p>Regardez une photo passer filtre après filtre jusqu’aux quatre pièces.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-d.html"><span class="k">D</span><h3>Le jeu de données</h3><p>Comment nous enregistrons les gestes, et un ramassage à parcourir moment par moment.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-e.html"><span class="k">E</span><h3>L’entraînement</h3><p>La courbe d’apprentissage, sept modèles comparés et la carte graphique utilisée.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-f.html"><span class="k">F</span><h3>De la position au geste</h3><p>La pièce est trouvée. Comment le bras doit-il se plier pour l’atteindre ?</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-g.html"><span class="k">G</span><h3>Le temps réel</h3><p>Le modèle réfléchit plus lentement que le bras ne bouge. Voici comment le bras évite d’attendre.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-h.html"><span class="k">H</span><h3>La prise</h3><p>La pince n’a pas d’œil. Voici comment le programme sait qu’il tient vraiment la pièce.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-i.html"><span class="k">I</span><h3>La dépose</h3><p>Une fois la pièce tenue, le trajet jusqu’à la dépose est le même à chaque fois.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-j.html"><span class="k">J</span><h3>La communication avec Romo</h3><p>Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », puis « elle est posée ».</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-k.html"><span class="k">K</span><h3>Page de contrôle et sécurité</h3><p>Un humain voit tout sur une page de contrôle et peut tout arrêter.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-l.html"><span class="k">L</span><h3>Mesures et limites</h3><p>On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
-    <a class="mod" href="./technique-m.html"><span class="k">M</span><h3>Références</h3><p>Les travaux publiés par d’autres sur lesquels nous nous appuyons, et ce que nous en utilisons.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+    <a class="mod" href="./technique-a.html"><span class="k">01</span><h3>L’environnement</h3><p>Une table, un tapis, trois caméras et deux bras.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+  </div>
+  <h2 class="still mods-step">2 · Choisir le modèle, puis enregistrer</h2>
+  <div class="mods">
+    <a class="mod" href="./technique-l.html"><span class="k">02</span><h3>Le choix du modèle et les enregistrements</h3><p>Choisir SmolVLA d’abord, pour savoir quoi enregistrer, puis 326 démonstrations guidées à la main.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+  </div>
+  <h2 class="still mods-step">3 · Entraîner</h2>
+  <div class="mods">
+    <a class="mod" href="./technique-f.html"><span class="k">03</span><h3>L’entraînement</h3><p>1 h 13 de calcul sur une carte graphique louée, et la copie du modèle qu’on garde.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+  </div>
+  <h2 class="still mods-step">4 · Tester, étape par étape</h2>
+  <div class="mods">
+    <a class="mod" href="./technique-b.html"><span class="k">04</span><h3>Des pixels aux millimètres</h3><p>Ce que voient les caméras, et comment on retrouve une position.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+    <a class="mod" href="./technique-c.html"><span class="k">05</span><h3>La détection</h3><p>Regardez une photo passer filtre après filtre jusqu’aux quatre pièces.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+    <a class="mod" href="./technique-h.html"><span class="k">06</span><h3>La prise</h3><p>La pince n’a pas d’œil. Voici comment le programme sait qu’il tient vraiment la pièce.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+    <a class="mod" href="./technique-i.html"><span class="k">07</span><h3>La dépose</h3><p>Une fois la pièce tenue, le trajet jusqu’à la dépose est le même à chaque fois.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+    <a class="mod" href="./technique-g.html"><span class="k">08</span><h3>Le temps réel</h3><p>Le modèle réfléchit plus lentement que le bras ne bouge. Voici comment le bras évite d’attendre.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+    <a class="mod" href="./technique-e.html"><span class="k">09</span><h3>Page de contrôle et sécurité</h3><p>Un humain voit tout sur une page de contrôle et peut tout arrêter.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+  </div>
+  <h2 class="still mods-step">5 · Parler avec Romo</h2>
+  <div class="mods">
+    <a class="mod" href="./technique-d.html"><span class="k">10</span><h3>La communication avec Romo</h3><p>Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », puis « elle est posée ».</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+  </div>
+  <h2 class="still mods-step">6 · Mesurer, et buter sur le triangle</h2>
+  <div class="mods">
+    <a class="mod" href="./technique-j.html"><span class="k">11</span><h3>Mesures et limites</h3><p>On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+    <a class="mod" href="./technique-m.html"><span class="k">12</span><h3>Le triangle et l’alimentation des pièces</h3><p>Nos webcams ne savent pas dans quel sens est le triangle. Bol vibrant ou alimentateur flexible : comment on ferait avec plus de place.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
+  </div>
+  <h2 class="still mods-step">7 · Les références</h2>
+  <div class="mods">
+    <a class="mod" href="./technique-k.html"><span class="k">13</span><h3>Références</h3><p>Les travaux publiés par d’autres sur lesquels nous nous appuyons, et ce que nous en utilisons.</p><span class="go">Ouvrir<span aria-hidden="true"> →</span></span></a>
   </div>
 </div></section>
-<section class="block band cta"><div class="wrap"><h2>Voir la cellule en images.</h2><div class="actions"><a class="btn primary" href="./projet.html#cellule">La cellule</a><a class="btn" href="./equipe.html">L’équipe</a></div></div></section>
+<section class="block band cta"><div class="wrap"><h2 class="still">Voir la cellule en images.</h2><div class="actions"><a class="btn primary" href="./projet.html#cellule">La cellule</a><a class="btn" href="./equipe.html">L’équipe</a></div></div></section>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>J · La communication avec Romo · WALL·E</title>
-<meta name="description" content="Module J de la technique : La communication avec Romo. Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », puis « elle est posée ».">
-<meta name="color-scheme" content="light">
+<title>11 · Mesures et limites · WALL·E</title>
+<meta name="description" content="Module 11 de la technique : Mesures et limites. On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -21,51 +21,50 @@
 
 <main id="contenu" class="vis">
 <section class="block sub" id="j" aria-labelledby="t-j"><div class="wrap">
-  <p class="eyebrow">J · La communication avec Romo</p>
-  <h1 id="t-j">Un protocole texte en TCP et une machine à états.</h1>
-  <div class="clair rv"><b>En clair</b><p>Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », puis « elle est posée ».</p></div>
+  <p class="eyebrow">11 · Mesures et limites</p>
+  <h1 id="t-j">Ce qui est mesuré, et ce qui ne l’est pas.</h1>
+  <div class="clair rv"><b>En clair</b><p>On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré. Aucun taux de réussite n’est encore mesuré sur le bras.</p></div>
 </div></section>
 <section class="block" aria-labelledby="t-j1"><div class="wrap">
   <p class="env-num">Démonstration</p>
-  <h2 id="t-j1">Trois situations.</h2>
-  <p class="vis-intro">Romo est le bras Stäubli du pôle Robotique. À gauche ses messages, à droite les nôtres. La conversation change selon ce qu’on trouve.</p>
-  <div class="lab-3d" data-3d="gesture" data-note="Le geste du bras est réel ; le mouvement de Romo est une illustration."></div>
-  <div data-lab="choose">
-    <div class="lab-chips"><button type="button" data-show="ok">La pièce est là</button><button type="button" data-show="absente">Pas de pièce</button><button type="button" data-show="doute">Un doute</button></div>
-    <div data-on="ok"><ol class="mod-chat">
-    <li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,etoile</code></li>
-    <li class="nous"><b>Nous</b><p>Je peux occuper la zone d’échange ?</p><code>RESERVE_ZONE</code></li>
-    <li class="romo"><b>Romo</b><p>Oui, vas-y.</p><code>ZONE_OK</code></li>
-    <li class="nous"><b>Nous</b><p>Elle est posée, voici où et dans quel sens.</p><code>FORME_PRESENTE,etoile,x,y,angle</code></li>
-    <li class="romo"><b>Romo</b><p>Je l’ai prise, la zone est libre.</p><code>ZONE_LIBRE</code></li>
-    <li class="nous"><b>Nous</b><p>Bien reçu.</p><code>ACK</code></li>
-  </ol></div>
-    <div data-on="absente"><ol class="mod-chat"><li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,etoile</code></li><li class="nous"><b>Nous</b><p>Il n’y en a pas de conforme sur le tapis.</p><code>FORME_ABSENTE</code></li></ol></div>
-    <div data-on="doute"><ol class="mod-chat"><li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,etoile</code></li><li class="nous"><b>Nous</b><p>Quelque chose cloche, un humain doit vérifier. Envoyé une seule fois.</p><code>ABANDON_IA</code></li></ol></div>
+  <h2 id="t-j1">Mesuré ou pas ?</h2>
+  <p class="vis-intro">Pour chaque question, avons-nous un chiffre ? Les réponses s’ouvrent une à une.</p>
+  <div class="mod-reveal lab-reveal">
+    <details><summary>Le programme reconnaît-il les pièces ?</summary><p>Mesuré : 25 sur 25 avec la même lumière, 19 à 24 quand elle change fort.</p></details>
+    <details><summary>Le modèle répond-il vite ?</summary><p>Mesuré : 442 ms en valeur médiane.</p></details>
+    <details><summary>Se trompe-t-il parfois de forme ?</summary><p>Vu, pas compté : sur la photo du module 05, l’hexagone jaune est lu comme un cercle orange.</p></details>
+    <details><summary>Le bras réussit-il à saisir ?</summary><p>Pas mesuré : Aucun taux de réussite n’est encore mesuré sur le bras. Le triangle semble le plus difficile.</p></details>
+    <details><summary>La pièce est-elle posée au centre ?</summary><p>Pas mesuré sur le bras.</p></details>
+    <details><summary>Le tri demandé par Romo marche-t-il ?</summary><p>Validé en simulation seulement.</p></details>
+    <details><summary>Les réglages du 8 décembre aident-ils ?</summary><p>Pas mesuré : force et vitesse de pince, hauteur de transport, contrôle de côté.</p></details>
+    <details><summary>La lumière ne gêne plus ?</summary><p>La correction protège la détection, pas la prise : le modèle voit l’image brute.</p></details>
   </div>
 </div></section>
 <section class="block" aria-labelledby="t-j2"><div class="wrap">
-  <p class="env-num">La mesure</p>
-  <h2 id="t-j2">Avant d’envoyer une position, on la vérifie.</h2>
-  <p class="vis-intro">Romo va saisir la pièce à l’endroit que nous annonçons. On la mesure donc sur plusieurs images, puis un humain clique pour envoyer.</p>
+  <p class="env-num">Les chiffres</p>
+  <h2 id="t-j2">Ceux que nous avons.</h2>
+  <p class="vis-intro">Chacun vient d’un essai précis. Ils portent sur la détection, les trajets et le calcul, pas sur la réussite du bras à saisir.</p>
 <dl class="vis-big">
-    <div><dt>images neuves comparées</dt><dd>7</dd></div>
-    <div><dt>d’écart toléré sur le centre</dt><dd>2 mm</dd></div>
-    <div><dt>d’écart toléré sur l’angle</dt><dd>5°</dd></div>
+    <div><dt>pièces conformes reconnues, même lumière</dt><dd>25 / 25</dd></div>
+    <div><dt>pour une réponse du modèle, valeur médiane</dt><dd>442 ms</dd></div>
+    <div><dt>pour analyser l’image entière (110 avant optimisation)</dt><dd>53 ms</dd></div>
   </dl>
-  <p class="vis-say">Au clic, la pièce est mesurée une seconde fois. Si elle a bougé, rien n’est envoyé.</p>
-  <details class="more"><summary>Voir les conventions partagées avec Romo</summary>
-  <p>La liaison utilise TCP, la façon habituelle de faire dialoguer deux machines sur un réseau. Chaque message se termine par <code>@</code>.</p>
+  <details class="more"><summary>Voir le détail</summary>
 <table class="spec"><tbody>
-<tr><th scope="row">Origine</th><td>Les coordonnées partent du point rouge, à (438,8 ; −172,8) mm dans le repère du tapis, en millimètres entiers. Angle de −180 à 179°.</td></tr>
-<tr><th scope="row">Mesure</th><td>La caméra est recalée sur au moins trois repères ArUco, des carrés noirs imprimés. Centre vu sur les 7 images, angle sur 5 au moins.</td></tr>
-<tr><th scope="row">Hexagone</th><td>Un côté plat (modulo 60°) : les 6 bosses du contour, puis +30°.</td></tr>
-<tr><th scope="row">Étoile</th><td>Une pointe (modulo 72°) : les 5 bosses du contour.</td></tr>
-<tr><th scope="row">Triangle</th><td>Du centre vers la pointe principale. Si la pointe est incertaine, aucun angle n’est donné.</td></tr>
+<tr><th scope="row">Étoiles</th><td>13 reconnues sur 13.</td></tr>
+<tr><th scope="row">Contrôle de côté</th><td>154 à 654 pixels quand la pièce est là, 0 à 40 sinon.</td></tr>
+<tr><th scope="row">Traducteur</th><td>Écart de 1,65° / 5,25° / 7,92° / 7,81° sur des zones jamais vues.</td></tr>
 </tbody></table>
+<p class="mute">Le temps d’analyse a été mesuré sur une scène synthétique, sur le PC de Tim, hors boucle du bras.</p>
   </details>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-i.html"><span aria-hidden="true">← </span>I · La dépose</a><a href="./technique.html">Tous les modules</a><a href="./technique-k.html">K · Page de contrôle et sécurité<span aria-hidden="true"> →</span></a></div></nav>
+<section class="block" aria-labelledby="t-j3"><div class="wrap">
+  <p class="env-num">La suite</p>
+  <h2 id="t-j3">Comment nous comptons mesurer.</h2>
+  <p class="vis-intro">On change une seule chose à la fois et on rejoue les mêmes pièces aux mêmes places, pour savoir ce qui a vraiment fait la différence.</p>
+<p class="mod-note">Le taux sera donné avec son intervalle de confiance de Wilson : une fourchette qui rappelle la part du hasard quand on a fait peu d’essais.</p>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-d.html"><span aria-hidden="true">← </span>10 · La communication avec Romo</a><a href="./technique.html">Tous les modules</a><a href="./technique-m.html">12 · Le triangle et l’alimentation des pièces<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

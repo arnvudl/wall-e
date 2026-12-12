@@ -42,7 +42,7 @@ describe('the data come from the logs and the real photo', () => {
 });
 
 describe('no old looping diagram, something to play with', () => {
-  it.each([...'cdefghijklm'])('module %s', (k) => {
+  it.each([...'cdefghijkl'])('module %s', (k) => {
     expect(page(k)).not.toContain('data-diagram');
     expect(page(k)).toMatch(/data-lab="|<details/);
   });
@@ -51,10 +51,31 @@ describe('no old looping diagram, something to play with', () => {
     expect(names.length).toBeGreaterThanOrEqual(9);
     for (const [, src] of page('c').matchAll(/src="\.\/(steps\/[^"]+)"/g)) expect(existsSync(`public/${src}`), src).toBe(true);
   });
-  it('order: data, then training, then the gesture', () => {
-    expect(page('d')).toContain('D · Le jeu de données');
-    expect(page('e')).toContain('E · L’entraînement');
-    expect(page('f')).toContain('F · De la position au geste');
+  it('order of the real work: choose the model before recording, train, test, Romo, then the triangle (12/12)', () => {
+    expect(page('a')).toContain('01 · L’environnement');
+    expect(page('l')).toContain('02 · Le choix du modèle et les enregistrements');
+    expect(page('f')).toContain('03 · L’entraînement');
+    expect(page('d')).toContain('10 · La communication avec Romo');
+    expect(page('m')).toContain('12 · Le triangle');
+    expect(page('k')).toContain('13 · Références');
+    const l = page('l');
+    expect(l.indexOf('1 · Choisir le modèle')).toBeLessThan(l.indexOf('2 · Enregistrer'));
   });
-  it('texts of the technique pages are centred', () => expect(read('src/site/site.css')).toMatch(/\.vis \.wrap \{[^}]*text-align: center/));
+  it('pages 02 and 03 keep the repo figures, and do not show the funnel idea', () => {
+    const lf = page('l') + page('f');
+    for (const fig of ['326', '294', '32', '64', '63', '39', '1 h 49', '1 h 13', '51 352', 'ACT', 'figé', 'Tim', 'Runpod', 'weight_decay=0.01']) expect(lf, fig).toContain(fig);
+    expect(lf).not.toMatch(/entonnoir/i);
+  });
+  it('page 12 shows the feeders as still drawings and says nothing is built', () => {
+    const m = page('m');
+    expect(m.match(/class="dg m-iso"/g)).toHaveLength(2);
+    expect(m).not.toContain('data-lab');
+    expect(m).toContain('Rien de tout cela n’est construit ni testé');
+  });
+  it('every pager and hub link points to an existing page', () => {
+    for (const k of 'abcdefghijklm') for (const [, h] of page(k).matchAll(/href="\.\/(technique[^"#]*\.html)"/g)) expect(existsSync(h), `${k} -> ${h}`).toBe(true);
+    for (const [, h] of read('technique.html').matchAll(/href="\.\/(technique-[^"#]*\.html)"/g)) expect(existsSync(h), h).toBe(true);
+  });
+  it('technique pages read like an article: a centred column, text aligned left', () => expect(read('src/site/site.css')).toMatch(/\.vis \.wrap \{[^}]*text-align: left/));
+  it('pages 02 and 03 explain how to read their figures', () => expect(((page('l') + page('f')).match(/class="lire"/g) || []).length).toBeGreaterThanOrEqual(4));
 });

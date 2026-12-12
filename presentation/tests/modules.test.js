@@ -13,7 +13,7 @@ describe.each(MODULES)('module %s', (k) => {
   const sections = [...html.matchAll(/<section class="block(?! sub)[\s\S]*?<\/section>/g)].map(([s]) => s);
   it('goes on after the summary with sections that each say in plain words what they show', () => {
     expect(sections.length).toBeGreaterThanOrEqual(2);
-    for (const s of sections) expect(s).toMatch(/<h2[\s\S]*?<p class="vis-intro">[^<]{40,}/);
+    for (const s of sections) expect(s).toMatch(/<h2[\s\S]*?<p class="(?:vis-intro|env-lead)">[^<]{40,}/);
   });
   it('shows something to look at or to play with', () => {
     expect(sections.join('')).toMatch(/class="(mod-|vis-big|vis-steps)/);
@@ -29,9 +29,9 @@ describe.each(MODULES)('module %s', (k) => {
 
 describe('technical words come with their meaning', () => {
   it.each([
-    ['c', /HSV[^.]{0,80}teinte/], ['c', /Fourier[^.]{0,160}(bosses|pointes)/], ['f', /polynôme[^.]{0,120}formule/],
-    ['e', /flow matching[^.]{0,160}bruit/], ['g', /ramp_merge[^.]{0,160}/], ['j', /TCP[^.]{0,100}réseau/],
-    ['l', /Wilson[^.]{0,160}(hasard|essais)/],
+    ['c', /HSV[^.]{0,80}teinte/], ['c', /Fourier[^.]{0,160}(bosses|pointes)/], ['l', /polynôme[^.]{0,120}formule/],
+    ['l', /flow matching[^.]{0,160}bruit/], ['g', /ramp_merge[^.]{0,160}/], ['d', /TCP[^.]{0,100}réseau/],
+    ['j', /Wilson[^.]{0,160}(hasard|essais)/],
   ])('%s explains %s', (k, re) => expect(text(k)).toMatch(re));
 });
 

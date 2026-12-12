@@ -124,6 +124,7 @@ async function buildRomo(scene) {
 
 // ---------------------------------------------------------------- the modes: each returns update(dt, t) and the camera to use
 const PAGE = location.pathname.match(/technique-(\w)/)?.[1] ?? '';
+const LED = !!document.querySelector('[data-lab="replay"] [data-3d]');   // inside the replay lab, the 3D follows its slider
 const VIEW = {
   wide: { eye: [-0.2, -0.82, 0.55], look: [0.2, -0.15, 0.07], fov: 36 },
   close: { eye: [0.7, -0.3, 0.3], look: [0.17, -0.12, 0.06], fov: 30 },   // side view: the arm in profile, jaws seen from the side, not facing the camera
@@ -133,7 +134,7 @@ const VIEW = {
 // which part of the real gesture each page loops over
 const LOOP = {
   g: [G.ticks[0], G.ticks.at(-1)],
-  h: [G.grasp - 45, G.grasp + 30],
+  h: [G.grasp - 110, G.grasp + 70],                                      // approach, closing, lift: closing alone looks frozen
   i: [G.grasp - 12, G.ticks.at(-1)],
   j: [G.ticks[0], G.ticks.at(-1)],
 };
@@ -159,7 +160,7 @@ async function gesture({ scene, redraw, say }) {
   return {
     view: PAGE === 'h' ? VIEW.close : PAGE === 'j' ? VIEW.duo : VIEW.wide,
     update(dt) {
-      if (PAGE === 'd') {                                                   // the slider of the page leads
+      if (LED) {                                                            // the slider of the replay leads
         const frame = latest.replay?.frame ?? 0;
         if (frame === shown) return false;
         shown = frame;

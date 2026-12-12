@@ -574,14 +574,19 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .vis .spec { max-width: 62rem; margin-top: var(--s-5); }
 .mod-cards + .mute, .spec + .mute, .mod-note + .mute { margin-top: var(--s-5); }
 
-/* Technique pages: one centred column, and things to play with ----------------------------------------------------- */
-.vis .wrap { text-align: center; }
-.vis .wrap h1, .vis .wrap h2, .vis .wrap h3, .vis .wrap .eyebrow { margin-inline: auto; }
+/* Technique pages: a reading column centred on the page, text aligned left (like a written article), figures wider --- */
+.vis .wrap { text-align: left; }
+.vis .wrap h1, .vis .wrap h2, .vis .wrap h3, .vis .wrap .eyebrow, .vis .wrap > .env-num { max-width: 46rem; margin-inline: auto; }
+.vis .wrap > .env-num { display: block; margin-bottom: var(--s-3); }
+.vis h2 { font-size: clamp(1.75rem, 1rem + 1.8vw, 2.5rem); line-height: 1.15; }
+.vis h1 { font-size: clamp(2rem, 1rem + 2.6vw, 3.25rem); line-height: 1.1; }
+.vis .lire { max-width: 46rem; margin: var(--s-4) auto 0; color: var(--text-2); font-size: 0.9375rem; line-height: 1.55; }
+.vis .lire b { color: var(--text); font-weight: var(--fw-medium); }
 .vis .vis-intro, .vis .vis-say, .vis .mod-note, .vis .mod-bars, .vis .mod-split, .vis .spec, .vis .mod-chat, .vis .vis-side, .vis .vis-stage, .vis .facts { margin-inline: auto; }
 .vis .clair { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); max-width: 46rem; margin-inline: auto; }
 .vis h1 + .clair { margin-top: var(--s-6); }
 .lab-pieces + p, .lab-hue + p, [data-lab="grip"] input { margin-top: var(--s-5); }
-.vis .mod-cards li { justify-items: center; }
+.vis .mod-cards li { justify-items: start; }
 .vis .mod-shapes img, .vis .mod-cards img { margin-inline: auto; }
 .vis .mod-bars li > span { text-align: right; }
 .vis .facts { max-width: 52rem; text-align: left; }
@@ -621,7 +626,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .lab-step h3 { margin: var(--s-4) 0 var(--s-2); font-size: 1.5rem; }
 .lab-step figcaption { color: var(--text); font-family: var(--font-sans); }
 .lab-step p { max-width: 46rem; margin: 0 auto; color: var(--text); font: var(--fw-regular) 1.125rem/1.5 var(--font-sans); }
-.lab-step small { display: block; margin-top: var(--s-2); color: var(--text-3); font: var(--fs-label) var(--font-mono); }
+.lab-step small { display: block; max-width: 46rem; margin: var(--s-2) auto 0; color: var(--text-3); font: var(--fs-label) var(--font-mono); }
 .lab-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-5); }
 .lab-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); margin-bottom: var(--s-4); }
 .lab-pieces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); margin: var(--s-5) 0 0; padding: 0; list-style: none; }
@@ -662,7 +667,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .lab-piece { position: absolute; width: 34px; height: 34px; translate: -50% -50%; border-radius: 50%; background: var(--salmon); pointer-events: none; }
 .lab-reveal { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: var(--s-4); max-width: 62rem; margin: 0 auto; }
 .vis details { border: var(--stroke) solid var(--line); border-radius: var(--radius); padding: var(--s-3) var(--s-4); }
-.vis summary { min-height: var(--target); display: grid; place-content: center; cursor: pointer; font-size: 1.125rem; }
+.vis summary { min-height: var(--target); display: grid; align-content: center; cursor: pointer; font-size: 1.125rem; }
 .vis details[open] summary { color: var(--accent-ink); }
 .vis details p { color: var(--text-2); }
 .vis details.more { max-width: 62rem; margin: var(--s-5) auto 0; text-align: left; }
@@ -702,3 +707,157 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 
 .vis .lab-3d[data-3d="gesture"] { max-height: 50svh; }
 .vis .lab-two > .lab-3d[data-3d="gesture"] { max-height: 66svh; }
+
+/* Module F : grille 3 × 3 de la zone d'alimentation, schéma figé / appris */
+.vis .feed-grid, .vis .arch { margin: var(--s-6) auto; max-width: 22rem; text-align: center; }
+.vis .arch { max-width: 48rem; }
+.vis .feed-grid svg, .vis .arch svg { width: 100%; height: auto; }
+.vis .feed-grid .cells rect { fill: var(--paper-1); stroke: var(--line-strong); stroke-width: var(--stroke); }
+.vis .feed-grid .nums text, .vis .arch text { fill: var(--text); font: var(--fw-regular) 0.95rem var(--font-sans); }
+.vis .feed-grid .nums text { font-family: var(--font-mono); }
+.vis .arch rect { stroke: var(--line-strong); stroke-width: var(--stroke); }
+.vis .arch .frozen rect { fill: var(--paper-2); }
+.vis .arch .learns rect { fill: var(--salmon); }
+.vis .arch .out rect { fill: var(--paper-1); }
+.vis .arch .arrow { fill: none; stroke: var(--text-2); stroke-width: var(--stroke-bold); }
+.vis .feed-grid figcaption, .vis .arch figcaption { margin-top: var(--s-3); color: var(--text-3); font-size: 0.9375rem; }
+
+/* Night, the only mode since 12/12 (class on <html>): anything written on salmon stays dark ink,
+   light grey body text, white titles, panels a step above black. */
+.nuit .grad, .nuit .lab-track .done .lab-dot, .nuit .steps-nav a.on, .nuit .vis .arch .learns text { color: var(--on-salmon); fill: var(--on-salmon); }
+.nuit p, .nuit li { color: var(--text-2); }
+.nuit h1, .nuit h2, .nuit h3 { color: var(--text); font-weight: var(--fw-medium); letter-spacing: -0.02em; }
+/* the Blender stills and the head sequence are rendered on a transparent backdrop (12/12): no multiply, no white to fade out */
+.nuit .parcours .stop figure img, .nuit .head-art img, .nuit .seq-art canvas, .nuit .seq-art img, .nuit .trace-art img { mix-blend-mode: normal; -webkit-mask-image: none; mask-image: none; }
+
+/* Module D (12/12): the messages on the wire, as pills, with the "@" that ends each one */
+.d-msg rect { fill: var(--paper-2); stroke: var(--line-strong); stroke-width: 1.5; }
+.d-msg text { font: var(--fw-medium) 14px var(--font-mono); fill: var(--text); }
+.d-msg .d-at { fill: var(--salmon); }
+.d-link + .env-facts, .d-states + .env-facts { margin-top: var(--s-5); }
+
+/* Module F (12/12): the rented L40S, its gauge and its memory next to the laptop card */
+.f-gpu .card { fill: var(--paper-2); stroke: var(--line-strong); stroke-width: 1.5; }
+.f-gpu .fan { fill: none; stroke: var(--text-3); stroke-width: 2; }
+.f-gpu .pins rect { fill: var(--accent-big); opacity: 0.7; }
+.f-gpu .trk { fill: none; stroke: var(--line-strong); stroke-width: 16; stroke-linecap: round; }
+.f-gpu .val { fill: none; stroke: var(--salmon); stroke-width: 16; stroke-linecap: round; }
+.f-gpu .big { font: var(--fw-light) 44px var(--font-sans); fill: var(--accent-big); }
+.f-gpu .cap { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
+.f-gpu .mem { fill: var(--salmon); }
+.f-gpu .need { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+
+/* Hub: the modules grouped by the steps of the real work */
+.mods-step { margin: var(--s-8) 0 var(--s-5); font-size: var(--fs-h3); font-weight: var(--fw-medium); color: var(--text); }
+.mods-step:first-child { margin-top: 0; }
+
+/* Module 12: the triangle at webcam size, and two still 3D mock-ups of parts feeders */
+.m-tri .sharp { fill: var(--salmon); }
+.m-tri .tile { fill: var(--paper-0); stroke: var(--line-strong); }
+.m-tri .px rect { fill: var(--salmon); }
+.m-tri .apex { fill: none; stroke: var(--text); stroke-width: 2; }
+.m-iso .inner { fill: var(--paper-2); stroke: var(--line-strong); }
+.m-iso .floor { fill: var(--paper-1); stroke: var(--line-strong); }
+.m-iso .body { fill: var(--paper-1); stroke: var(--line-strong); stroke-width: 1.5; }
+.m-iso .body2 { fill: var(--paper-2); stroke: var(--line-strong); }
+.m-iso .rim { fill: none; stroke: var(--text-2); stroke-width: 2; }
+.m-iso .track { fill: none; stroke: var(--text-3); stroke-width: 6; stroke-linecap: round; opacity: 0.8; }
+.m-iso .wiper { stroke: var(--salmon); stroke-width: 5; stroke-linecap: round; }
+.m-iso .chute { fill: var(--paper-2); stroke: var(--text-2); }
+.m-iso .piece { fill: var(--text-2); stroke: var(--paper-0); }
+.m-iso .piece.hot { fill: var(--salmon); }
+.m-iso .pick { fill: none; stroke: var(--salmon); stroke-width: 2; stroke-dasharray: 5 4; }
+.m-iso .lead { stroke: var(--text-3); stroke-width: 1; }
+.m-iso .face-t { fill: var(--paper-2); stroke: var(--line-strong); }
+.m-iso .face-l { fill: var(--paper-1); stroke: var(--line-strong); }
+.m-iso .face-r { fill: var(--paper-0); stroke: var(--line-strong); }
+.m-iso .lit { fill: var(--salmon); opacity: 0.9; }
+.m-iso .shadow { fill: var(--paper-0); }
+.m-iso .fov { stroke: var(--salmon); stroke-width: 1; stroke-dasharray: 4 5; opacity: 0.7; }
+.m-iso .cam { fill: var(--paper-2); stroke: var(--text-2); stroke-width: 1.5; }
+.m-iso .vib { fill: none; stroke: var(--salmon); stroke-width: 2; }
+.m-tri + .env-facts, .m-iso + .env-facts, .m-iso + .mod-cards { margin-top: var(--s-5); }
+
+/* Module 09: the terminal menu, the launch checks, the control page and our settings, laid out like module 01 */
+.e-env .env-item:first-child { margin-top: 0; }
+.e-term { border: var(--stroke) solid var(--line-strong); border-radius: var(--radius); background: var(--paper-0); overflow: hidden; }
+.e-term-bar { display: flex; align-items: center; gap: 6px; padding: var(--s-2) var(--s-3); background: var(--paper-2); border-bottom: var(--stroke) solid var(--line); }
+.e-term-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
+.e-term-bar span { margin-left: var(--s-2); font: var(--fs-label) var(--font-mono); color: var(--text-3); }
+.e-term pre { margin: 0; padding: var(--s-4) var(--s-5); white-space: pre-wrap; overflow-wrap: anywhere; font: 0.8125rem/1.65 var(--font-mono); color: var(--text-2); }
+.e-term pre b, .e-term pre em { font-weight: var(--fw-medium); font-style: normal; color: var(--accent-ink); }
+.e-term pre s { text-decoration: none; color: var(--text-3); }
+.e-term pre u { text-decoration: none; color: var(--accent-ink); }
+.e-term pre ins { text-decoration: none; color: var(--text); }
+.env .e-term figcaption { margin: 0; padding: var(--s-3) var(--s-5); border-top: var(--stroke) solid var(--line); }
+.e-chain { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: var(--s-3); }
+.e-chain li { counter-increment: step; position: relative; display: grid; gap: 2px; padding: var(--s-4) var(--s-5) var(--s-4) calc(var(--s-5) + 2.5rem); border: var(--stroke) solid var(--line-strong); border-radius: var(--radius); background: var(--paper-1); }
+.e-chain li::before { content: counter(step); position: absolute; left: var(--s-4); top: 50%; translate: 0 -50%; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; border-radius: 50%; background: var(--salmon); color: var(--paper-0); font: var(--fw-medium) 0.9rem var(--font-mono); }
+.e-chain li + li::after { content: ""; position: absolute; left: calc(var(--s-4) + 0.95rem); top: calc(-1 * var(--s-3) - 1px); height: var(--s-3); border-left: 2px solid var(--salmon); }
+.e-chain b { font-weight: var(--fw-medium); font-size: 1.0625rem; color: var(--text); }
+.e-chain span { color: var(--text-2); font-size: 0.9375rem; }
+.e-stop { margin: var(--s-4) 0 0; padding: var(--s-3) var(--s-4); border: var(--stroke) dashed var(--text-3); border-radius: var(--radius); color: var(--text-2); font-size: 0.9375rem; }
+.e-stop q { color: var(--text); font-family: var(--font-mono); font-size: 0.875rem; }
+.e-svg .e-mat { fill: var(--paper-2); stroke: var(--line-strong); }
+.e-svg .e-tape { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
+.e-svg .e-ring { fill: none; stroke: var(--line-strong); stroke-width: 2; stroke-dasharray: 6 5; }
+.e-svg .e-ring.ok { fill: var(--paper-2); stroke: var(--salmon); stroke-dasharray: none; }
+.e-svg .e-dot { fill: var(--salmon); stroke: var(--paper-0); stroke-width: 2; }
+.e-svg .e-halo { paint-order: stroke; stroke: var(--paper-1); stroke-width: 6px; stroke-linejoin: round; }
+.e-svg .e-halo.in { stroke: var(--paper-2); }
+.e-svg .e-op { font-size: 28px; fill: var(--text-2); }
+.e-ui { border: var(--stroke) solid var(--line-strong); border-radius: var(--radius); background: var(--paper-1); padding: var(--s-4); font-size: 0.875rem; }
+.e-ui-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: var(--s-3); border-bottom: var(--stroke) solid var(--line); }
+.e-ui-top b { font: var(--fw-medium) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); }
+.e-ui-on { padding: 2px var(--s-3); border-radius: 999px; background: var(--salmon); color: var(--paper-0); font-weight: var(--fw-medium); }
+.e-ui-nav, .e-ui-modes, .e-ui-foot { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.e-ui-nav span { padding: 2px var(--s-2); color: var(--text-3); border-bottom: 2px solid transparent; }
+.e-ui-nav span.on { color: var(--text); border-bottom-color: var(--salmon); }
+.e-ui-modes span, .e-ui-foot span, .e-ui-set dd span { padding: 3px var(--s-3); border: var(--stroke) solid var(--line-strong); border-radius: var(--radius); color: var(--text-2); }
+.e-ui-modes span.on, .e-ui-foot span.on, .e-ui-set dd span.on { border-color: var(--salmon); color: var(--text); background: var(--paper-2); }
+.e-ui-modes span.rec { margin-left: auto; color: var(--accent-ink); }
+.e-ui-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s-3); margin-top: var(--s-4); }
+.e-ui-cams { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.e-ui-cams div { aspect-ratio: 4 / 3; display: grid; place-items: end start; padding: var(--s-1) var(--s-2); border-radius: var(--radius); background: var(--paper-2); color: var(--text-3); font: var(--fs-label) var(--font-mono); }
+.e-ui-cams .big { grid-column: 1 / -1; }
+.e-ui-count { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
+.e-ui-count p { margin: 0; display: grid; color: var(--text-3); font-size: 0.75rem; }
+.e-ui-count b { font: var(--fw-medium) 1.5rem/1.1 var(--font-sans); color: var(--text); }
+.e-ui-h { margin: var(--s-4) 0 var(--s-1); color: var(--text-2); font-weight: var(--fw-medium); }
+.e-ui table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+.e-ui th, .e-ui td { padding: 3px 4px; border-top: var(--stroke) solid var(--line); text-align: left; color: var(--text-2); }
+.e-ui th { color: var(--text-3); font-weight: var(--fw-regular); }
+.e-ui-set dl { margin: var(--s-4) 0 0; display: grid; gap: 0; }
+.e-ui-set dl > div { display: grid; grid-template-columns: 11rem 1fr; align-items: center; gap: var(--s-3); padding: var(--s-2) 0; border-top: var(--stroke) solid var(--line); }
+.e-ui-set dt { color: var(--text-3); font: var(--fs-label) var(--font-mono); }
+.e-ui-set dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); color: var(--text); font-family: var(--font-mono); }
+.e-ui-range { position: relative; flex: 1; min-width: 6rem; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.e-ui-range i { position: absolute; left: 0; top: 0; bottom: 0; width: 55%; border-radius: 2px; background: var(--salmon); }
+.e-ui-range i::after { content: ""; position: absolute; right: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); }
+.e-ui-foot { margin-top: var(--s-4); }
+.env .e-ui figcaption { margin-top: var(--s-4); }
+.e-set-wrap { margin-top: var(--s-8); overflow-x: auto; }
+.e-set { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.e-set caption { caption-side: top; text-align: left; padding-bottom: var(--s-3); color: var(--text-3); font: var(--fs-label) var(--font-mono); }
+.e-set th, .e-set td { padding: var(--s-3) var(--s-3); border-top: var(--stroke) solid var(--line); text-align: left; vertical-align: top; }
+.e-set thead th { color: var(--text-3); font: var(--fw-regular) var(--fs-label) var(--font-mono); letter-spacing: var(--track-label); }
+.e-set tbody th[scope="row"] { width: 22%; font: var(--fw-regular) 0.875rem var(--font-mono); color: var(--accent-ink); }
+.e-set td:nth-child(2) { width: 14%; white-space: nowrap; color: var(--text); font-family: var(--font-mono); }
+.e-set td:last-child { color: var(--text-2); line-height: 1.6; }
+.e-set .grp th { padding-top: var(--s-6); border-top: none; color: var(--text); font: var(--fw-medium) 1.125rem var(--font-sans); }
+
+/* Technique pages, wide screens: like module 01, the text on one side and its visual on the other, alternating; no narrow centred column. */
+@media (min-width: 1000px) {
+  .vis .block:not(.sub):not(.env) > .wrap:has(> .vis-intro + :is(figure, [data-lab], .lab-3d, .mod-reveal, .mod-split, .mod-row, .mod-note, .mod-cards, .vis-big, .facts, .vis-aruco, .vis-side)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: var(--s-8); align-items: start; }
+  .vis .block:not(.sub):not(.env) > .wrap:has(> .vis-intro + :is(figure, [data-lab], .lab-3d, .mod-reveal, .mod-split, .mod-row, .mod-note, .mod-cards, .vis-big, .facts, .vis-aruco, .vis-side)) > * { grid-column: 1 / -1; margin-inline: 0; max-width: none; }
+  .vis .block:not(.sub):not(.env) > .wrap:has(> .vis-intro + :is(figure, [data-lab], .lab-3d, .mod-reveal, .mod-split, .mod-row, .mod-note, .mod-cards, .vis-big, .facts, .vis-aruco, .vis-side)) > :is(.env-num, h2, .vis-intro, .vis-say, .lire, .env-facts, .more, .mute, .vis-q) { grid-column: 1; }
+  .vis .block:not(.sub):not(.env) > .wrap > .vis-intro + :is(figure, [data-lab], .lab-3d, .mod-reveal, .mod-split, .mod-row, .mod-note, .mod-cards, .vis-big, .facts, .vis-aruco, .vis-side) { grid-column: 2; grid-row: 1 / span 12; margin-top: 0; align-self: start; }
+  .vis .block:not(.sub):not(.env):nth-of-type(odd) > .wrap:has(> .vis-intro + :is(figure, [data-lab], .lab-3d, .mod-reveal, .mod-split, .mod-row, .mod-note, .mod-cards, .vis-big, .facts, .vis-aruco, .vis-side)) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .vis .block:not(.sub):not(.env):nth-of-type(odd) > .wrap:has(> .vis-intro + *) > :is(.env-num, h2, .vis-intro, .vis-say, .lire, .env-facts, .more, .mute, .vis-q) { grid-column: 2; }
+  .vis .block:not(.sub):not(.env):nth-of-type(odd) > .wrap > .vis-intro + :is(figure, [data-lab], .lab-3d, .mod-reveal, .mod-split, .mod-row, .mod-note, .mod-cards, .vis-big, .facts, .vis-aruco, .vis-side) { grid-column: 1; }
+  .vis .wrap > .vis-intro + :is(.mod-cards, .vis-big) { grid-template-columns: minmax(0, 1fr); }
+  .vis .block:not(.sub):not(.env) > .wrap > .vis-intro { font-size: 1.3rem; line-height: 1.5; color: var(--text); }
+  .vis .block:not(.sub) > .wrap > .vis-intro + * ~ :is(.vis-say, .lire, .env-facts, .more, .mute) { margin-top: var(--s-4); }
+  .vis .block:not(.sub):not(.env) > .wrap > .vis-intro + * ~ .lire + .mod-cards { margin-top: var(--s-8); }
+  .vis .block:not(.sub):not(.env) > .wrap > .vis-intro + * dd { font-size: clamp(2.4rem, 4.4vw, 4.2rem); }
+}

@@ -47,7 +47,7 @@ export function mountAutoplay(root = document) {
   const html = document.documentElement;
   const blocks = [...root.querySelectorAll('[data-lab], .lab-reveal')]
     .map((el) => ({ el, run: driver(el), ms: 0, seen: false, held: false }))
-    .filter((b) => b.run);
+    .filter((b) => b.run && !b.el.hasAttribute('data-still'));   // data-still: the reader clicks through it alone
   if (!blocks.length) return;
 
   const button = document.createElement('button');

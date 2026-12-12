@@ -73,7 +73,8 @@ export function mountScroll() {
   }
 
   // Serve: the big titles fill word by word, driven by the scroll (the words stay real text for readers)
-  document.querySelectorAll('.parcours .stop-text h2, .seq-title, .block h2:not(.still)').forEach((h) => {
+  // not on the technique modules (main.vis): their titles run over two lines and the second line stayed dim
+  document.querySelectorAll('.parcours .stop-text h2, .seq-title, main:not(.vis) .block h2:not(.still)').forEach((h) => {
     const words = h.textContent.trim().split(/\s+/); h.setAttribute('aria-label', h.textContent.trim());
     h.textContent = ''; words.forEach((w) => { const sp = document.createElement('span'); sp.className = 'wd'; sp.setAttribute('aria-hidden', 'true'); sp.textContent = w + ' '; h.append(sp); });
     gsap.fromTo(h.querySelectorAll('.wd'), { opacity: 0.12 }, { opacity: 1, stagger: 0.25, ease: 'none',

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>E · L’entraînement · WALL·E</title>
-<meta name="description" content="Module E de la technique : L’entraînement. La courbe d’apprentissage, sept modèles comparés et la carte graphique utilisée.">
-<meta name="color-scheme" content="light">
+<title>09 · Page de contrôle et sécurité · WALL·E</title>
+<meta name="description" content="Module 09 de la technique : Page de contrôle et sécurité. Le menu du terminal et ses garde-fous, la page de contrôle où l’on a essayé le modèle, et les réglages de SmolVLA et du bras choisis par l’équipe.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -21,103 +21,239 @@
 
 <main id="contenu" class="vis">
 <section class="block sub" id="e" aria-labelledby="t-e"><div class="wrap">
-  <p class="eyebrow">E · L’entraînement</p>
-  <h1 id="t-e">SmolVLA, affiné par imitation.</h1>
-  <div class="clair rv"><b>En clair</b><p>On ne part pas de zéro. On prend un modèle qui sait déjà lier une image et une phrase à un geste, et on lui fait réviser nos démonstrations.</p></div>
+  <p class="eyebrow">09 · Page de contrôle et sécurité</p>
+  <h1 id="t-e">L’humain voit tout et peut tout arrêter.</h1>
+  <div class="clair rv"><b>En clair</b><p>Avant que le bras bouge, un menu dans le terminal teste les moteurs, remet les caméras en place et photographie la cellule vide. Pendant les essais, une page web montre ce que fait le robot, règle le modèle et le bras, et l’arrête. L’arrêt d’urgence, lui, est un vrai bouton, pas une case sur un écran.</p></div>
 </div></section>
+
+<section class="block env e-env" aria-label="Le menu, la page de contrôle et nos réglages"><div class="wrap">
+
+  <!-- 1. Le menu -->
+  <article class="env-item" aria-labelledby="t-menu">
+    <figure class="e-term">
+      <div class="e-term-bar" aria-hidden="true"><i></i><i></i><i></i><span>so101</span></div>
+<pre aria-label="Le menu du terminal, puis l’entrée 1 : les étapes s’affichent l’une après l’autre."><b>===== SO-101 · WALL-E =====</b>
+  <em>1.</em> Lancer la cellule
+  <em>2.</em> Calibrer les caméras
+  <em>3.</em> Annoter
+  <em>4.</em> Plus
+  <s>h. Aide   q. Quitter</s>
+&gt; 1
+
+<u>Moteurs du bras…</u>
+<u>Garde-fou du bras : il bouge seul (petit mouvement de chaque articulation et de la pince), gardez la zone libre…</u>
+<u>Caméras : 3 vues du modèle + DJI de mesure si activée…</u>
+<u>Photo de la cellule vide…</u>
+Photo de la cellule vide au démarrage : Entrée = oui, s = garder l'ancienne :
+Retirez toutes les pièces du tapis, bras au repos, caméras à leur place pour la séance. Entrée...
+Cellule vide gardée. Ne bougez plus les caméras pendant les essais.
+
+<ins>Prêt. Démarrage de la cellule. Posez les pièces quand la page est ouverte.</ins></pre>
+      <figcaption>Les textes viennent du programme. Les détails de chaque test sont coupés.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">01 · Le terminal</p>
+      <h2 class="still" id="t-menu">Un menu plutôt que des commandes à retenir</h2>
+      <p class="env-lead">En séance, on tape <code>so101</code>, puis un chiffre. Le menu ne montre aucune ligne de commande : il lance les bonnes étapes, dans le bon ordre.</p>
+      <p>Quatre entrées suivent une séance au labo : lancer la cellule, calibrer les caméras, annoter les photos de l’étoile verte, et « Plus » pour la téléopération, l’installation d’un PC et les réglages avancés. Enregistrer et entraîner n’y sont pas : ces outils restent des commandes à part.</p>
+      <p>Chaque étape tourne dans son propre programme. Le 19 octobre, une commande arrêtée sur une erreur avait gardé le port du bras (COM7) occupé jusqu’à la fermeture du menu. Un programme séparé libère le port quand il s’arrête, même sur une erreur.</p>
+      <ul class="env-facts"><li>4 entrées</li><li>un programme par étape</li><li>h = aide</li></ul>
+    </div>
+  </article>
+
+  <!-- 2. Les garde-fous du lancement -->
+  <article class="env-item flip" aria-labelledby="t-garde">
+    <figure class="e-chain-fig">
+      <ol class="e-chain">
+        <li><b>Moteurs</b><span>Les 6 moteurs du bras répondent.</span></li>
+        <li><b>Garde-fou du bras</b><span>Chaque articulation et la pince bougent un peu, seules.</span></li>
+        <li><b>Caméras</b><span>Chaque vue est comparée à son image de référence.</span></li>
+        <li><b>Photo à vide</b><span>Le tapis sans pièce, vu par chaque caméra.</span></li>
+        <li><b>Mode automatique</b><span>Le bras et sa page de contrôle démarrent.</span></li>
+      </ol>
+      <p class="e-stop">Une étape échoue : <q>Arrêté : corrigez ce point puis relancez 1.</q></p>
+      <figcaption>« Lancer la cellule » : rien ne démarre tant qu’une étape échoue.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">02 · Les garde-fous</p>
+      <h2 class="still" id="t-garde">Le bras se teste avant chaque séance</h2>
+      <p class="env-lead">« Lancer la cellule » enchaîne cinq étapes. La première qui échoue arrête tout et dit quoi corriger.</p>
+      <p>Le garde-fou lit d’abord la position de chaque moteur : elle doit tenir dans un tour de codeur, de 0 à 4 095. Il compare ensuite la calibration lue à celle qu’on a enregistrée, à 20 pas près. Puis chaque articulation fait un petit aller-retour de 150 pas, environ 13°. Un moteur qui bouge de moins de 20 pas est signalé : <q>ne bouge pas</q>.</p>
+      <p>Un test réussi reste valable 30 minutes. Passé ce délai, les modes manuels refusent de démarrer (<q>Lancement bloqué : aucun 'check' réussi récent</q>) tant qu’on ne l’a pas refait. Hors du menu, un mouvement autonome demande aussi de confirmer que la zone est dégagée.</p>
+      <ul class="env-facts"><li>calibration ± 20 pas</li><li>aller-retour 150 pas ≈ 13°</li><li>valable 30 min</li></ul>
+    </div>
+  </article>
+
+  <!-- 3. Le recalage des caméras -->
+  <article class="env-item" aria-labelledby="t-recal">
+    <figure class="dg env-svg e-svg">
+      <svg viewBox="0 0 640 360" role="img" aria-label="Schéma du recalage : à gauche, l’image en direct est un peu décalée et tournée par rapport au contour pointillé de la référence. À droite, une cible : un cercle intérieur « en place » à 15 pixels et 2 degrés, un cercle extérieur « proche » à 30 pixels et 5 degrés, et un point d’exemple à 22 pixels, dans la zone proche.">
+        <text class="t1" x="170" y="34" text-anchor="middle">la vue de dessus</text>
+        <g transform="translate(16 8) rotate(3 170 190)">
+          <rect class="bx" x="40" y="85" width="260" height="195" rx="4"/>
+          <rect class="e-mat" x="80" y="120" width="180" height="125"/>
+          <path class="e-tape" d="M140 120 V245 M200 120 V245 M80 182 H260"/>
+        </g>
+        <rect class="bx dashed" x="40" y="85" width="260" height="195" rx="4"/>
+        <text class="t2" x="40" y="306">pointillé : la référence</text>
+        <text class="t2" x="40" y="326">plein : l’image en direct</text>
+
+        <text class="t1" x="480" y="34" text-anchor="middle">l’écart mesuré</text>
+        <circle class="e-ring" cx="480" cy="190" r="120"/>
+        <circle class="e-ring ok" cx="480" cy="190" r="60"/>
+        <path class="axis" d="M350 190 H610 M480 60 V320"/>
+        <text class="t2 e-halo in" x="480" y="160" text-anchor="middle">en place</text>
+        <text class="t2 dim e-halo in" x="480" y="176" text-anchor="middle">15 px · 2°</text>
+        <text class="t2 e-halo" x="480" y="94" text-anchor="middle">proche</text>
+        <text class="t2 dim e-halo" x="480" y="110" text-anchor="middle">30 px · 5°</text>
+        <circle class="e-dot" cx="568" cy="222" r="8"/>
+        <text class="t2" x="566" y="254" text-anchor="middle">exemple : 22 px</text>
+      </svg>
+      <figcaption>Au-delà de 30 px ou 5°, le programme demande de bouger la caméra.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">03 · Les caméras</p>
+      <h2 class="still" id="t-recal">Remettre chaque caméra où elle était</h2>
+      <p class="env-lead">Le modèle a appris avec des caméras posées à un endroit précis. Une caméra qui a bougé lui montre une scène qu’il n’a jamais vue.</p>
+      <p>Le programme compare l’image en direct à une image de référence de la même vue. Il y repère jusqu’à 3 000 points remarquables (méthode ORB), les apparie, puis calcule le décalage, la rotation et le changement de taille. Les points posés sur ce qui bouge, le bras ou une main, sont écartés (méthode RANSAC) : le calcul s’appuie sur le tapis, les rubans et la boîte.</p>
+      <p>L’écart devient une consigne en français, par exemple <q>Décor décalé de 22 px vers la droite : orientez la caméra un peu vers la droite.</q> Pendant qu’on tourne la caméra, le contour de la référence s’affiche par-dessus l’image en direct.</p>
+      <p>Les seuils viennent de l’entraînement, où les images étaient décalées au hasard jusqu’à environ 30 px et 5° : le modèle a déjà vu des écarts de cette taille. « En place » vaut la moitié. Plus serré, on n’y arrivait pas à la main.</p>
+      <ul class="env-facts"><li>image 640 × 480</li><li>en place ≤ 15 px · 2°</li><li>proche ≤ 30 px · 5°</li></ul>
+    </div>
+  </article>
+
+  <!-- 4. La photo à vide -->
+  <article class="env-item flip" aria-labelledby="t-vide">
+    <figure class="dg env-svg e-svg">
+      <svg viewBox="0 0 640 250" role="img" aria-label="Schéma : la photo de la cellule vide, moins l’image du moment, donne seulement les pièces posées.">
+        <rect class="e-mat" x="20" y="40" width="170" height="128" rx="4"/>
+        <path class="e-tape" d="M77 40 V168 M133 40 V168 M20 104 H190"/>
+        <rect class="e-mat" x="235" y="40" width="170" height="128" rx="4"/>
+        <path class="e-tape" d="M292 40 V168 M348 40 V168 M235 104 H405"/>
+        <circle class="pc" cx="275" cy="78" r="12"/><polygon class="pc" points="360,124 378,152 342,152"/>
+        <rect class="bx" x="450" y="40" width="170" height="128" rx="4"/>
+        <circle class="pc" cx="490" cy="78" r="12"/><polygon class="pc" points="575,124 593,152 557,152"/>
+        <text class="t1 e-op" x="212" y="118" text-anchor="middle">−</text>
+        <text class="t1 e-op" x="427" y="118" text-anchor="middle">=</text>
+        <text class="t1" x="105" y="198" text-anchor="middle">la cellule vide</text>
+        <text class="t2" x="105" y="216" text-anchor="middle">photo du lancement</text>
+        <text class="t1" x="320" y="198" text-anchor="middle">maintenant</text>
+        <text class="t2" x="320" y="216" text-anchor="middle">image en direct</text>
+        <text class="t1" x="535" y="198" text-anchor="middle">ce qui a changé</text>
+        <text class="t2" x="535" y="216" text-anchor="middle">les pièces posées</text>
+      </svg>
+      <figcaption>Le détail des seuils est au module 05, la détection.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">04 · La photo à vide</p>
+      <h2 class="still" id="t-vide">Une photo du tapis sans aucune pièce</h2>
+      <p class="env-lead">À chaque lancement, on retire toutes les pièces, le bras se met au repos, et chaque caméra photographie la cellule vide.</p>
+      <p>La détection s’en sert comme fond : elle cherche ce qui a changé depuis cette photo. Elle s’en sert aussi pour corriger la lumière, qui n’est jamais la même d’une séance à l’autre.</p>
+      <p>Le menu propose de la refaire à chaque démarrage : Entrée pour oui, <code>s</code> pour garder l’ancienne. Juste après, il rappelle la règle de la séance : ne plus bouger les caméras.</p>
+      <ul class="env-facts"><li>3 caméras</li><li>refaite à chaque lancement</li></ul>
+    </div>
+  </article>
+
+  <!-- 5. La page de contrôle -->
+  <article class="env-item" aria-labelledby="t-page">
+    <figure class="e-ui" aria-label="Maquette de la page de contrôle, onglet Cellule.">
+      <div class="e-ui-top"><b>WALL·E · SO-101</b><span class="e-ui-on">Activer le robot</span></div>
+      <div class="e-ui-nav"><span class="on">Cellule</span><span>Journal</span><span>Réglages</span><span>Romo</span></div>
+      <div class="e-ui-modes"><span class="on">Auto</span><span>Étoile</span><span>Triangle</span><span>Hexagone</span><span>Cercle</span><span>Poubelle</span><span>Pause</span><span class="rec">● Rec</span></div>
+      <div class="e-ui-body">
+        <div class="e-ui-cams"><div class="big">Dessus</div><div>Paysage</div><div>PC</div></div>
+        <div class="e-ui-side">
+          <div class="e-ui-count"><p><b>3</b>déposées</p><p><b>1</b>jetées</p><p><b>1</b>prises ratées</p></div>
+          <p class="e-ui-h">File d’attente</p>
+          <table><thead><tr><th>#</th><th>Pièce</th><th>Verdict</th><th>État</th></tr></thead>
+          <tbody><tr><td>4</td><td>Triangle</td><td>conforme</td><td>en cours</td></tr><tr><td>5</td><td>Cercle</td><td>non conforme</td><td>en attente</td></tr><tr><td>6</td><td>Étoile</td><td>conforme</td><td>en attente</td></tr></tbody></table>
+        </div>
+      </div>
+      <figcaption>Maquette de l’onglet Cellule. Les boutons sont ceux du programme, les chiffres sont des exemples.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">05 · La page de contrôle</p>
+      <h2 class="still" id="t-page">La page où on a essayé le modèle</h2>
+      <p class="env-lead">Tous nos essais de SmolVLA sont passés par cette page, ouverte dans le navigateur du PC de la cellule.</p>
+      <p>On active le robot, puis on choisit un mode. Auto trie tout : les pièces conformes vont à l’échange, les autres à la poubelle. Un bouton par forme ne prend que celle-là, et Poubelle ne jette que les non conformes. Pause termine le geste et ramène le bras au repos, sans lui couper le courant.</p>
+      <p>Pendant l’essai, on suit les trois caméras, la file d’attente des pièces avec leur verdict, et trois compteurs : déposées, jetées, prises ratées. Rec enregistre ce que le bras voit et fait, pour revoir un échec après coup. La démo fait tourner la cellule seule pendant 2 ou 5 minutes, ou en continu.</p>
+      <p>Trois autres onglets complètent la page. Journal montre le dialogue entre Romo et WALL-E. Réglages est détaillé juste en dessous. Romo sert à tester la liaison et à régler l’angle envoyé pour chaque forme.</p>
+      <ul class="env-facts"><li>4 onglets</li><li>7 modes</li><li>3 caméras</li></ul>
+    </div>
+  </article>
+
+  <!-- 6. Nos réglages -->
+  <article class="env-item flip" aria-labelledby="t-regl">
+    <figure class="e-ui e-ui-set" aria-label="Maquette de l’onglet Réglages, groupe Model, avec nos valeurs.">
+      <div class="e-ui-nav"><span>Motion</span><span>Grasp</span><span>Recognition</span><span class="on">Model</span><span>Performance</span></div>
+      <dl>
+        <div><dt>Noise</dt><dd>0.55 ×<i class="e-ui-range" aria-hidden="true"><i></i></i></dd></div>
+        <div><dt>Préréglages</dt><dd><span>0.50</span><span class="on">0.55</span><span>0.60</span></dd></div>
+        <div><dt>Erase other pieces</dt><dd>☑</dd></div>
+        <div><dt>Inference</dt><dd>async</dd></div>
+        <div><dt>Compute steps</dt><dd>10</dd></div>
+        <div><dt>Horizon</dt><dd>50 pas</dd></div>
+        <div><dt>Refill threshold</dt><dd>0.7 ×</dd></div>
+      </dl>
+      <div class="e-ui-foot"><span class="on">Appliquer</span><span>Relire</span><span>Garder comme défaut</span></div>
+      <figcaption>Le groupe Model, avec les valeurs qu’on a gardées par défaut.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">06 · Nos réglages</p>
+      <h2 class="still" id="t-regl">Les valeurs qu’on a fixées nous-mêmes</h2>
+      <p class="env-lead">Le modèle entraîné ne suffit pas : il faut aussi décider comment il calcule, à quelle vitesse le bras bouge et quand on abandonne une pièce.</p>
+      <p>Chaque réglage se change en direct, sans relancer le programme. On clique sur Appliquer et la valeur sert dès la pièce suivante. La page vérifie chaque valeur, garde un numéro de révision et note tout dans un historique.</p>
+      <p>Quand un réglage marchait mieux sur le vrai bras, il devenait la valeur par défaut du programme. Le tableau ci-dessous donne ces valeurs, avec la raison de chacune.</p>
+      <ul class="env-facts"><li>5 groupes</li><li>appliqué à la pièce suivante</li></ul>
+    </div>
+  </article>
+
+  <div class="e-set-wrap">
+  <table class="e-set">
+    <caption>Nos valeurs par défaut, celles du programme au démarrage.</caption>
+    <thead><tr><th scope="col">Réglage</th><th scope="col">Valeur</th><th scope="col">Ce que ça change</th></tr></thead>
+    <tbody>
+      <tr class="grp"><th colspan="3" scope="rowgroup">Le modèle (SmolVLA)</th></tr>
+      <tr><th scope="row">Noise</th><td>0,55</td><td>Le modèle part d’un bruit au hasard qu’il transforme en trajectoire. La valeur d’origine est 1. Le 16 novembre, 0,55 a donné des gestes bien meilleurs sur le vrai bras.</td></tr>
+      <tr><th scope="row">Compute steps</th><td>10</td><td>Le nombre de passes pour aller du bruit à la trajectoire. La page propose 5, 10, 20 ou 30.</td></tr>
+      <tr><th scope="row">Horizon</th><td>50 pas</td><td>Le nombre d’ordres joués à partir de chaque trajectoire calculée.</td></tr>
+      <tr><th scope="row">Inference · Refill</th><td>async · 0,7</td><td>Le bras continue de bouger pendant que la trajectoire suivante se calcule. Le calcul démarre quand il reste 0,7 trajectoire d’ordres, puis les deux se fondent l’une dans l’autre. En sync, le bras attendrait chaque calcul (module 08).</td></tr>
+      <tr><th scope="row">Erase other pieces</th><td>oui</td><td>Le modèle ne voit que la pièce à prendre, comme pendant l’entraînement.</td></tr>
+      <tr class="grp"><th colspan="3" scope="rowgroup">Le bras et la pince</th></tr>
+      <tr><th scope="row">Vitesses</th><td>1 · 0,6 · 0,7</td><td>L’approche va à la vitesse des démonstrations. Les trajets de dépose sont rejoués plus lentement : 0,6 vers l’échange, 0,7 vers la poubelle.</td></tr>
+      <tr><th scope="row">Max attempts</th><td>2</td><td>Après 2 essais ratés, la pièce est mise de côté et le bras passe à la suivante.</td></tr>
+      <tr><th scope="row">Gripper force</th><td>100 %</td><td>100 % de la limite que fixe LeRobot, jamais au-dessus.</td></tr>
+      <tr><th scope="row">Finish grasp</th><td>firm grip</td><td>Quand le modèle commence à fermer la pince, le bras s’immobilise et la pince serre franchement.</td></tr>
+      <tr><th scope="row">One closing per try</th><td>oui</td><td>Si la pince se rouvre sans rien tenir, l’essai est fini : pas de deuxième prise au même endroit.</td></tr>
+      <tr><th scope="row">Carry · Retreat lift</th><td>3 cm · 6 cm</td><td>La pièce passe 3 cm plus haut pendant la dépose. Après un raté, la pince remonte tout droit de 6 cm avant de se replier.</td></tr>
+      <tr><th scope="row">Grasp timeout</th><td>30 s</td><td>Le temps maximum laissé à une prise.</td></tr>
+      <tr><th scope="row">Camera grasp check</th><td>oui</td><td>Pendant la dépose, la caméra du dessus vérifie que la pièce a quitté sa place. Sinon, l’essai compte comme raté.</td></tr>
+      <tr class="grp"><th colspan="3" scope="rowgroup">La vision</th></tr>
+      <tr><th scope="row">Size tolerance</th><td>20 %</td><td>La surface d’une pièce doit être à 20 % près de celle de la référence, sinon elle est non conforme.</td></tr>
+      <tr><th scope="row">Cross-check</th><td>oui</td><td>Une pièce vue du dessus doit aussi être vue par la caméra de côté. Le vert ne se vérifie pas ainsi : il est gardé.</td></tr>
+      <tr><th scope="row">Cases</th><td>1-1 · 1-2 · 2-1 · 2-2</td><td>La case d’échange de l’étoile, du triangle, de l’hexagone et du cercle.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div></section>
+
 <section class="block" aria-labelledby="t-e1"><div class="wrap">
-  <p class="env-num">Entrées et sortie</p>
-  <h2 id="t-e1">Ce que le modèle reçoit, ce qu’il répond.</h2>
-  <p class="vis-intro">Il reçoit trois images, la position des moteurs et une phrase. Il répond par une courte suite de mouvements, et non par un seul.</p>
-  <div class="mod-row">
-    <figure><img src="./vision/cam-dessus.jpg" width="640" height="360" loading="lazy" alt="Caméra du dessus, donnée au modèle"><figcaption>Caméra du dessus.</figcaption></figure>
-    <figure><img src="./vision/cam-paysage.jpg" width="640" height="360" loading="lazy" alt="Caméra de côté, donnée au modèle"><figcaption>Caméra de côté.</figcaption></figure>
-    <figure><img src="./vision/cam-pc.jpg" width="640" height="360" loading="lazy" alt="Caméra du PC, donnée au modèle"><figcaption>Caméra du PC.</figcaption></figure>
-  </div>
-  <p class="mod-order-line">« Pick the yellow hexagon »</p>
-  <dl class="vis-big">
-    <div><dt>ordres d’avance</dt><dd>50</dd></div>
-    <div><dt>moteurs commandés à chaque ordre</dt><dd>6</dd></div>
-    <div><dt>de mouvement par réponse</dt><dd>1,67 s</dd></div>
-  </dl>
-</div></section>
-<section class="block" aria-labelledby="t-e2"><div class="wrap">
   <p class="env-num">Démonstration</p>
-  <h2 id="t-e2">Regardez-le apprendre, puis apprendre par cœur.</h2>
-  <p class="vis-intro">L’erreur mesure l’écart entre le geste du modèle et le geste montré. Plus elle est basse, mieux c’est. L’entraînement avance tout seul.</p>
-  <div data-lab="curve" class="lab-chart">
-    <svg viewBox="0 0 700 270" role="img" aria-label="Deux courbes d’erreur : celle des images apprises descend toujours, celle des gestes jamais vus remonte après 2 000 étapes.">
-      <line class="axis" x1="40" y1="240" x2="680" y2="240"/><line class="axis" x1="40" y1="20" x2="40" y2="240"/>
-      <text x="34" y="245" text-anchor="end">0</text><text x="34" y="135" text-anchor="end">0,3</text><text x="34" y="25" text-anchor="end">0,6</text>
-      <text x="40" y="262">début</text><text x="680" y="262" text-anchor="end">7 200 étapes</text>
-      <text class="k-test" x="670" y="40" text-anchor="end">orange : gestes jamais vus</text><text x="670" y="62" text-anchor="end">gris : images apprises</text>
-      <polyline class="learn" points=""/><polyline class="test" points=""/><line class="cursor" x1="40" y1="20" x2="40" y2="240"/><circle r="6"/><circle r="6"/>
-    </svg>
-    <input type="range" aria-label="Étape d’entraînement" min="400" max="7200" step="400" value="400">
-  <dl class="vis-big">
-    <div><dt>étape</dt><dd><span data-out="step"></span></dd></div>
-    <div><dt>erreur sur les images apprises</dt><dd><span data-out="learn"></span></dd></div>
-    <div><dt>erreur sur des gestes jamais vus</dt><dd><span data-out="test"></span></dd></div>
-  </dl>
-    <output></output>
+  <h2 id="t-e1">Que se passe-t-il si… ?</h2>
+  <p class="vis-intro">Les réponses s’ouvrent une à une. Ce sont les règles que le programme ne contourne pas.</p>
+  <div class="mod-reveal lab-reveal">
+    <details><summary>… on appuie sur OFF ou Pause ?</summary><p>Le bras revient au repos, sans qu’on lui coupe le courant.</p></details>
+    <details><summary>… il faut arrêter immédiatement ?</summary><p>C’est le bouton d’arrêt d’urgence, un vrai bouton physique. Aucun bouton de la page ne le remplace.</p></details>
+    <details><summary>… on clique pendant que Romo est branché ?</summary><p>Aucun bouton de la page ne fait bouger le bras : il n’y a qu’un seul chef.</p></details>
+    <details><summary>… le programme voulait se recalibrer seul ?</summary><p>Il ne peut pas : ni recalibration ni nouvelles images de référence sans accord humain.</p></details>
+    <details><summary>… on supprime quelque chose ?</summary><p>Ça part à la Corbeille et reste récupérable.</p></details>
+    <details><summary>… un autre site essaie de parler au robot ?</summary><p>La page vérifie d’où vient chaque demande et refuse les autres.</p></details>
   </div>
-  <p class="mute">Vraie courbe de notre première recette, le 12 novembre : 262 épisodes appris, les autres gardés pour vérifier.</p>
-</div></section>
-<section class="block" aria-labelledby="t-e3"><div class="wrap">
-  <p class="env-num">Deux recettes</p>
-  <h2 id="t-e3">La seconde freine le par cœur.</h2>
-  <p class="vis-intro">Après avoir vu la première courbe, nous avons relancé un entraînement avec une pénalité qui décourage la récitation.</p>
-  <ul class="mod-cards">
-    <li><b>Recette 1</b><p>262 épisodes, 46 619 images, 7 300 étapes.</p><span>1 h 49</span></li>
-    <li><b>Recette 2</b><p>Les 294 épisodes, 51 352 images, 5 000 étapes, avec la pénalité (weight decay 0,01).</p><span>1 h 13</span></li>
-  </ul>
-</div></section>
-<section class="block" aria-labelledby="t-e4"><div class="wrap">
-  <p class="env-num">Démonstration</p>
-  <h2 id="t-e4">Sept sauvegardes, laquelle garder ?</h2>
-  <p class="vis-intro">Pendant l’entraînement on garde des copies du modèle. Les mesures défilent : la barre colorée est la meilleure copie pour chacune.</p>
-  <div data-lab="models">
-    <div class="lab-chips"><button type="button" data-metric="loss">Erreur générale (perte)</button><button type="button" data-metric="base">Écart de la base</button><button type="button" data-metric="epaule">Écart de l’épaule</button><button type="button" data-metric="coude">Écart du coude</button></div>
-    <ol class="lab-models mod-models"></ol>
-  </div>
-  <p class="mod-note">Aucune copie ne gagne partout. Celle que nous utilisons a l’erreur générale la plus basse. La première recette menée au bout se trompe pourtant moins sur les angles, une demi-seconde à l’avance. Seul un essai sur le bras peut les départager.</p>
-</div></section>
-<section class="block" aria-labelledby="t-e5"><div class="wrap">
-  <p class="env-num">La machine</p>
-  <h2 id="t-e5">Une carte graphique louée.</h2>
-  <p class="vis-intro">Ce calcul est trop lourd pour nos ordinateurs. Nous avons loué chez Runpod un serveur équipé d’une carte NVIDIA L40S.</p>
-  <dl class="vis-big">
-    <div><dt>de mémoire de la carte utilisée</dt><dd>21 / 45 Go</dd></div>
-    <div><dt>d’occupation de la carte</dt><dd>93 %</dd></div>
-    <div><dt>exemples traités par seconde</dt><dd>74</dd></div>
-    <div><dt>réglages internes qui apprennent, le reste est figé</dt><dd>100 / 450 M</dd></div>
-  </dl>
-</div></section>
-<section class="block" aria-labelledby="t-e6"><div class="wrap">
-  <p class="env-num">Comment naît un geste</p>
-  <h2 id="t-e6">D’un gribouillage à un mouvement.</h2>
-  <p class="vis-intro">La méthode s’appelle flow matching : on part d’un bruit, des mouvements au hasard, et on le transforme en dix petites corrections.</p>
-  <div data-lab="flow" class="lab-chart">
-    <div class="lab-3d" data-3d="flow" data-note="Illustration : 50 ordres d’un moteur, du hasard au mouvement."></div>
-    <svg viewBox="0 0 700 240" role="img" aria-label="Une ligne désordonnée qui devient peu à peu un mouvement lisse.">
-      <polyline class="goal" points=""/><polyline class="now" points=""/>
-    </svg>
-    <input type="range" aria-label="Étape, de 0 à 10" min="0" max="10" step="1" value="0">
-    <output></output>
-  </div>
-  <p class="mute">Illustration : le mouvement d’arrivée (pointillés) est un vrai mouvement de l’épaule, le bruit et le chemin entre les deux sont fabriqués par nous.</p>
-  <details class="more"><summary>Voir les réglages exacts</summary>
-<table class="spec"><tbody>
-<tr><th scope="row">Étapes</th><td><code>num_steps</code>, 10 à l’entraînement.</td></tr>
-<tr><th scope="row">Bruit de départ</th><td>Multiplié par un facteur. 1 est le réglage d’entraînement, 0,55 la valeur retenue : l’opérateur l’a jugée nettement meilleure le 16 novembre.</td></tr>
-<tr><th scope="row">Recette régularisée</th><td>Tous les épisodes appris (<code>eval_split</code> à 0) et <code>weight decay</code> de 0,01, une pénalité qui freine l’apprentissage par cœur.</td></tr>
-<tr><th scope="row">Modèle utilisé</th><td><code>smolvla_formes_v2_cible_reg_step2000</code>, organisation Hugging Face Wall-E-Romo.</td></tr>
-<tr><th scope="row">Lancement</th><td>La commande est produite par <code>so101 train-commands</code> ; le journal revient dans <code>entrainements/</code>.</td></tr>
-</tbody></table>
-  <p class="mute">De bons chiffres pendant l’entraînement ne garantissent pas la réussite sur le bras. Aucun réentraînement sur les prises gardées n’a encore été fait.</p>
+  <details class="more"><summary>Voir comment la page est protégée</summary>
+<p class="mod-note">La page n’écoute que le PC lui-même (<code>127.0.0.1</code>), vérifie d’où vient chaque demande (contrôle de l’hôte et de l’origine) et applique une politique de sécurité de contenu, qui limite ce que le navigateur a le droit de charger. Chaque réglage est validé (numéro de révision et identifiant de séance) et écrit dans un historique.</p>
   </details>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-d.html"><span aria-hidden="true">← </span>D · Le jeu de données</a><a href="./technique.html">Tous les modules</a><a href="./technique-f.html">F · De la position au geste<span aria-hidden="true"> →</span></a></div></nav>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-g.html"><span aria-hidden="true">← </span>08 · Le temps réel</a><a href="./technique.html">Tous les modules</a><a href="./technique-d.html">10 · La communication avec Romo<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>
