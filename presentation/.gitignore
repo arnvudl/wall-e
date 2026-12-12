@@ -1,2 +1,5 @@
 node_modules/
 dist/
+# Local review renders, logs and real photos: never pushed
+tools/_out/
+_vite.log

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const modules = [...'abcdefghijklm'].map((k) => `technique-${k}.html`);        // the technique is a grid of modules, one page each
+const modules = [...'alfbchigedjmk'].map((k) => `technique-${k}.html`);      // one page per module, in the order of the real work (12/12)
 const core = ['index.html', 'projet.html', 'technique.html', 'equipe.html'];
 const pages = [...core, ...modules];
 const read = (f) => readFileSync(f, 'utf8');
@@ -76,7 +76,7 @@ describe('the three pages', () => {
     modules.forEach((m, i) => {
       const html = read(m);
       expect(html, m).toContain('href="./technique.html"');
-      if (i < 12) expect(html, m).toContain(`href="./${modules[i + 1]}"`);
+      if (i < modules.length - 1) expect(html, m).toContain(`href="./${modules[i + 1]}"`);
       if (i > 0) expect(html, m).toContain(`href="./${modules[i - 1]}"`);
     });
   });

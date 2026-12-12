@@ -395,7 +395,7 @@ cam.location = Vector(cp); cam.rotation_euler = (Vector(tg) - cam.location).to_t
 
 scn.render.engine = 'CYCLES'; scn.cycles.samples = SAMPLES; scn.cycles.use_denoising = True; scn.cycles.denoiser = 'OPENIMAGEDENOISE'
 scn.render.resolution_x, scn.render.resolution_y = W, H
-scn.render.film_transparent = False; scn.view_settings.view_transform = 'Standard'
+scn.render.film_transparent = ENV('BG') == 'transparent'; scn.view_settings.view_transform = 'Standard'
 try:
     prefs = bpy.context.preferences.addons['cycles'].preferences
     for kind in ('OPTIX', 'CUDA'):

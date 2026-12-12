@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>B · Ce que voient les caméras · WALL·E</title>
-<meta name="description" content="Module B de la technique : Ce que voient les caméras. Une caméra ne voit qu’une image plate.">
-<meta name="color-scheme" content="light">
+<title>04 · Des pixels aux millimètres · WALL·E</title>
+<meta name="description" content="Ce que voient les trois caméras, et comment on passe d’une image plate à une position en millimètres.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
+<script type="module" src="./src/site/vision.js"></script>
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
@@ -19,38 +20,111 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="b" aria-labelledby="t-b"><div class="wrap">
-  <p class="eyebrow">B · Ce que voient les caméras</p>
-  <h1 id="t-b">Un modèle de caméra, et le tapis comme plan de référence.</h1>
-  <div class="clair rv"><b>En clair</b><p>Une caméra ne voit qu’une image plate. Mais on sait à quelle hauteur est le dessus d’une pièce posée sur le tapis (13,5 mm) : on trace la ligne qui part de la caméra, passe par la pièce sur l’image, et on regarde où elle coupe ce niveau. Elle le coupe en un seul point, et c’est là que se trouve la pièce.</p></div>
-<figure class="diagram dgb rv" aria-labelledby="fig-tri" data-diagram data-diagram-part="b">
-<svg viewBox="0 0 720 300" role="img" aria-label="Schéma : un rayon part de la caméra, passe par la pièce et touche le tapis en un point ; une deuxième caméra confirme.">
-  <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ef2b2d"/><stop offset="1" stop-color="#ff6b5e"/></linearGradient></defs>
-  <rect x="40" y="232" width="640" height="14" rx="4" fill="currentColor" opacity=".18"/>
-  <text x="48" y="266" fill="currentColor" opacity=".6" font-family="ui-monospace,monospace" font-size="12">niveau du dessus de la pièce · z = 13,5 mm</text>
-  <g fill="currentColor" data-at="0" data-fx="pop"><rect x="160" y="30" width="46" height="26" rx="5" opacity=".85"/><circle cx="183" cy="43" r="7" fill="#07080a"/></g>
-  <text x="120" y="76" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12">caméra du dessus</text>
-  <g data-at="3" data-fx="pop"><rect x="520" y="60" width="46" height="26" rx="5" fill="currentColor" opacity=".85"/><circle cx="543" cy="73" r="7" fill="#07080a"/></g>
-  <text x="470" y="106" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12">caméra de côté</text>
-  <line data-at="0.8" data-fx="draw" data-dur="1" pathLength="1" x1="183" y1="56" x2="330" y2="226" stroke="url(#g1)" stroke-width="3"/>
-  <line data-at="3.4" data-fx="draw" data-dur="0.9" pathLength="1" x1="543" y1="86" x2="330" y2="226" stroke="#ff6b5e" stroke-width="2" opacity=".8"/>
-  <g data-at="1.9" data-fx="pop"><circle cx="330" cy="226" r="8" fill="#ef2b2d"/><circle class="pulse" cx="330" cy="226" r="8" fill="none" stroke="#ef2b2d" stroke-width="2"/></g>
-  <text x="344" y="214" fill="currentColor" font-family="ui-monospace,monospace" font-size="13">la pièce est ici</text>
-  <text x="230" y="140" fill="currentColor" opacity=".7" font-family="ui-monospace,monospace" font-size="12" transform="rotate(49 230 140)">rayon de la caméra</text>
-</svg>
-<ol class="dg-steps"><li data-at="0.8"><b>1</b> La caméra du dessus voit la pièce sur l’image : on trace le rayon.</li><li data-at="1.9"><b>2</b> Il coupe le niveau du dessus de la pièce (13,5 mm) en un seul point.</li><li data-at="3"><b>3</b> La caméra de côté ne mesure pas : elle confirme.</li></ol>
-<figcaption id="fig-tri">Le rayon de la caméra du dessus coupe le niveau de la pièce : c’est sa position. La caméra de côté ne mesure pas : elle confirme seulement qu’une pièce de la bonne couleur est bien là (seuil : 90 pixels).</figcaption>
-</figure>
-  
-<p>Chaque caméra est décrite par un <b>modèle sténopé</b> avec une distorsion radiale à un coefficient : une focale <i>f</i>, un coefficient <i>k</i>₁, une rotation et une translation. Les poses sont enregistrées une fois (<code>calibration/twin/cameras.json</code>) puis recalées avant chaque séance sur des images de référence.</p>
-<pre class="code">x = X_cam / Z_cam      y = Y_cam / Z_cam      r² = x² + y²
-u = c_x + f · x · (1 + k₁ r²)      v = c_y + f · y · (1 + k₁ r²)</pre>
-<p><b>De l’image au tapis.</b> Pour une pièce, on connaît la hauteur de son dessus (13,5 mm). La fonction <code>backproject_to_plane</code> envoie, depuis le centre de la caméra C, le rayon qui passe par le pixel (direction d) et le coupe avec le plan horizontal z = 13,5 mm :</p>
-<pre class="code">t = (13,5 − C_z) / d_z          P = C + t · d          → position (x, y) en mètres</pre>
-<p><b>Le mot « triangulation », précisément.</b> La position d’une pièce vient d’une <i>seule</i> vue (le dessus) combinée à un plan connu : c’est une intersection rayon-plan, pas une triangulation stéréo. La deuxième vue sert à <b>confirmer</b> : le centre 3D de la pièce, à mi-hauteur (7 mm), est <i>projeté</i> dans la caméra paysage ; on compte les pixels de la bonne teinte dans un cercle de 22 pixels. Des pièces réelles donnent 154 à 654 pixels, un endroit vide 0 à 40, le seuil est de 90. Une pièce vue d’un seul côté (câble, ombre) est écartée.</p>
+  <p class="eyebrow">04 · Où est la pièce ?</p>
+  <h1 id="t-b">Des pixels aux millimètres.</h1>
+  <p class="vis-lead">Trois webcams regardent la table. Chacune ne donne qu’une image plate, alors que le robot doit poser sa pince à un endroit précis, en millimètres. Cette page dit <b>où</b> est la pièce. <a href="./technique-c.html">La page C</a> dit <b>laquelle</b> c’est.</p>
+
+  <div class="vis-stage" data-vision>
+    <div class="vis-screen">
+      <canvas aria-label="La cellule en 3D, à faire tourner à la souris"></canvas>
+      <img class="vis-photo" src="./vision/pov-dessus.jpg" width="640" height="360" alt="La photo réelle de la caméra choisie" data-photo>
+      <div class="vis-tags" data-tags aria-hidden="true"></div>
+      <p class="vis-hint" data-hint>Faites tourner la cellule à la souris</p>
+    </div>
+    <div class="vis-views" role="group" aria-label="Choisir le point de vue">
+      <button type="button" data-view="libre" aria-pressed="true"><span class="vis-3d">3D</span><b>Vue libre</b></button>
+      <button type="button" data-view="dessus" aria-pressed="false"><img src="./vision/cam-dessus.jpg" width="640" height="360" alt="Image brute de la caméra du dessus"><b>Dessus</b></button>
+      <button type="button" data-view="paysage" aria-pressed="false"><img src="./vision/cam-paysage.jpg" width="640" height="360" alt="Image brute de la caméra de côté"><b>Côté</b></button>
+      <button type="button" data-view="pc" aria-pressed="false"><img src="./vision/cam-pc.jpg" width="640" height="360" alt="Image brute de la caméra du PC"><b>PC</b></button>
+    </div>
+    <label class="vis-fade"><span>Notre 3D</span><input type="range" min="0" max="100" value="100" data-fade disabled aria-label="Mélange entre la 3D et la photo réelle"><span>Photo réelle</span></label>
+  </div>
+  <p class="vis-say">Cliquez sur une caméra pour voir la table depuis sa place. Le curseur superpose alors notre maquette 3D à sa vraie photo. Si les carrés et les pièces tombent au même endroit, c’est que le programme sait où se trouve cette caméra.</p>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-a.html"><span aria-hidden="true">← </span>A · L’environnement</a><a href="./technique.html">Tous les modules</a><a href="./technique-c.html">C · La détection<span aria-hidden="true"> →</span></a></div></nav>
+
+<section class="block" aria-labelledby="t-pos"><div class="wrap">
+  <p class="env-num">La position</p>
+  <h2 id="t-pos">Un pixel, un rayon, un point.</h2>
+  <p class="vis-intro">Chaque pixel correspond à une ligne droite qui part de la caméra. Une pièce mesure 13,5 mm de haut : là où la ligne traverse cette hauteur, on tient sa position. Vu d’en haut, un pixel (un point de l’image) vaut environ 1,3 mm.</p>
+  <div class="vis-two">
+    <figure class="vis-pick">
+      <div data-pick><img src="./vision/cam-dessus.jpg" width="640" height="360" alt="Photo du dessus : cliquer pour lire la position d’un point"><span class="vis-cross" data-cross></span></div>
+      <figcaption><output data-readout aria-live="polite">x 72 mm · y −116 mm</output> Cliquez sur l’image : la distance est comptée depuis le carré noir en haut à gauche.</figcaption>
+    </figure>
+    <figure class="dg vis-ray">
+      <svg viewBox="0 0 560 330" role="img" aria-label="Un rayon part de la caméra, traverse le dessus de la pièce à 13,5 mm de haut puis touche le tapis un peu plus loin.">
+        <line class="mat" x1="20" y1="270" x2="540" y2="270"/>
+        <line class="level" x1="20" y1="225" x2="540" y2="225"/>
+        <rect class="piece" x="300" y="225" width="80" height="45"/>
+        <rect class="cam" x="62" y="28" width="46" height="30" rx="5"/>
+        <line class="ray" x1="85" y1="43" x2="340" y2="225"/>
+        <line class="ray off" x1="340" y1="225" x2="403" y2="270"/>
+        <circle class="good" cx="340" cy="225" r="7"/>
+        <circle class="bad" cx="403" cy="270" r="7"/>
+        <line class="gap" x1="340" y1="292" x2="403" y2="292"/>
+        <text x="120" y="40">caméra</text>
+        <text x="20" y="216">z = 13,5 mm : dessus de la pièce</text>
+        <text x="20" y="290">z = 0 : tapis</text>
+        <text class="hi" x="340" y="200">la vraie position</text>
+        <text x="260" y="314">l’erreur si on oublie la hauteur</text>
+      </svg>
+    </figure>
+  </div>
+  <p class="vis-q">Si l’on oublie les 13,5 mm de la pièce, on se trompe de :</p>
+  <dl class="vis-big">
+    <div><dt>vue du dessus</dt><dd data-err="dessus">2 mm</dd></div>
+    <div><dt>vue de côté</dt><dd data-err="paysage">28 mm</dd></div>
+    <div><dt>vue du PC</dt><dd data-err="pc">21 mm</dd></div>
+  </dl>
+  <p class="vis-say">C’est pour cela que la caméra du dessus mesure : elle se trompe le moins.</p>
+  <div class="vis-two vis-math">
+    <div>
+      <h3>Le modèle sténopé</h3>
+      <p>Pour le calcul, chaque caméra est un sténopé, une boîte percée d’un trou d’épingle. Deux réglages la décrivent : sa focale f (le zoom) et un coefficient de distorsion radiale k₁ (la déformation de l’objectif vers les bords).</p>
+      <pre class="code"><code>x = X_cam / Z_cam      y = Y_cam / Z_cam
+r² = x² + y²
+u = c_x + f · x · (1 + k₁r²)
+v = c_y + f · y · (1 + k₁r²)</code></pre>
+    </div>
+    <div>
+      <h3>L’intersection rayon-plan</h3>
+      <p>La fonction <code>backproject_to_plane</code> coupe le rayon du pixel avec un plan de hauteur connue. Une seule caméra suffit : pas de triangulation stéréo.</p>
+      <pre class="code"><code>d = rayon du pixel, distorsion retirée
+t = (13,5 − C_z) / d_z
+P = C + t · d</code></pre>
+    </div>
+  </div>
+</div></section>
+
+<section class="block" aria-labelledby="t-aru"><div class="wrap">
+  <p class="env-num">Les caméras bougent</p>
+  <h2 id="t-aru">Quatre carrés noirs remettent tout d’aplomb.</h2>
+  <p class="vis-intro">Les marqueurs ArUco sont des carrés noirs et blancs collés à des endroits connus. Le chiffre sous chaque image est l’écart entre l’endroit où le programme attend le marqueur et celui où il le voit. Plus il est petit, mieux c’est.</p>
+  <div class="vis-aruco">
+    <figure><img src="./vision/aruco-pc-avant.jpg" width="540" height="540" loading="lazy" alt="En orange, le marqueur là où l’ancien réglage de la caméra du PC l’attendait : à côté"><figcaption><b data-recal="pc.before">13,1 px</b> réglage enregistré, caméra PC</figcaption></figure>
+    <figure><img src="./vision/aruco-pc-apres.jpg" width="540" height="540" loading="lazy" alt="En blanc, le même marqueur après recalage : le contour tombe juste"><figcaption><b data-recal="pc.after">0,3 px</b> recalée sur le marqueur</figcaption></figure>
+    <figure><img src="./vision/aruco-dessus-avant.jpg" width="540" height="540" loading="lazy" alt="En orange, le marqueur attendu par l’ancien réglage de la caméra du dessus"><figcaption><b data-recal="dessus.before">5,7 px</b> réglage enregistré, dessus</figcaption></figure>
+    <figure><img src="./vision/aruco-dessus-apres.jpg" width="540" height="540" loading="lazy" alt="En blanc, le marqueur après recalage de la caméra du dessus"><figcaption><b data-recal="dessus.after">0,3 px</b> recalée sur les marqueurs</figcaption></figure>
+  </div>
+  <p class="vis-say">En direct, les vues de côté sont recalées ainsi. La caméra du dessus garde son réglage d’origine, celui avec lequel le bras a été préparé, même si un recalage réduirait encore son écart.</p>
+</div></section>
+
+<section class="block" aria-labelledby="t-cote"><div class="wrap">
+  <p class="env-num">Le deuxième regard</p>
+  <h2 id="t-cote">La vue de côté confirme.</h2>
+  <p class="vis-intro">La caméra du dessus annonce une position. La caméra de côté vérifie qu’il y a bien une pièce de cette couleur à cet endroit.</p>
+  <figure class="vis-side">
+    <div class="vis-over">
+      <img src="./vision/cam-paysage.jpg" width="640" height="360" loading="lazy" alt="La vue de côté avec un cercle à l’endroit annoncé pour chaque pièce">
+      <svg viewBox="0 0 640 360" aria-hidden="true" data-side></svg>
+    </div>
+    <figcaption>Pour chaque position annoncée, on compte les pixels de la bonne couleur dans un cercle de 22 pixels. Au-dessus de 90, la pièce est confirmée.</figcaption>
+  </figure>
+  <ul class="env-facts"><li>pièces présentes : 892 à 1126 pixels</li><li>endroit vide : 0 pixel</li><li>vert sur tapis vert : non jugé</li><li>caméra du PC écartée : elle bouge</li></ul>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-f.html"><span aria-hidden="true">← </span>03 · L’entraînement</a><a href="./technique.html">Tous les modules</a><a href="./technique-c.html">05 · La détection<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

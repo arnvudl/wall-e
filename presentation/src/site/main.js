@@ -1,6 +1,7 @@
 // Site entry. Each module loads only on the pages that need it.
 document.documentElement.dataset.theme = 'dark';                         // black only: no light version
 const theme = () => 'dark';
+// Night is the only mode (Arnaud, 12/12): the class "nuit" is written on <html> in every page, so there is no white flash at load.
 
 const adam = document.querySelector('[data-adam]');
 if (adam) import('./adam.js').then(({ mountAdam }) => mountAdam(adam));
@@ -22,6 +23,13 @@ const story = document.querySelector('.story');
 if (story) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   import('./story.js').then(({ mountStory }) => mountStory(story, { reduced }));
+}
+if (document.querySelector('[data-lab], .lab-reveal')) {
+  Promise.all([import('./lab.js'), import('./autoplay.js')]).then(([{ mountLabs }, { mountAutoplay }]) => {
+    mountLabs();
+    mountAutoplay();
+    if (document.querySelector('[data-3d]')) import('./lab3d.js').then(({ mount3D }) => mount3D());
+  });
 }
 if (document.querySelector('[data-diagram]')) import('./diagram.js').then(({ mountDiagrams }) => mountDiagrams());
 

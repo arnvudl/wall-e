@@ -22,6 +22,7 @@
   --robot: #5c626a;                       /* dark grey dots on white; the dark scenes below put the light grey back */
   --salmon: #ffc3a3;                      /* the official colour: surfaces, strokes, highlighter */
   --human: var(--salmon);
+  --on-salmon: #08090a;                   /* text written on a salmon surface, whatever the page colour (12.9:1) */
   --human-art: #ee9266;                   /* the person side of the fresco only: the salmon hue, darker, so it weighs as much as the grey robot side */
 
   /* type */
@@ -80,5 +81,22 @@
   --scrim: rgb(8 9 10 / 0.72);
   --robot: #c3c9d6;
   color: var(--text);                                                    /* text colour is inherited as a value: set it again inside the panel */
+  color-scheme: dark;
+}
+
+/* Night mock-up (11/12, waiting for Arnaud's choice), after the Meta research pages: black page, light grey text,
+   panels a step above black. Same three colours, roles swapped: salmon carries text on black (13.6:1),
+   #df6220 stays for big titles (5.9:1); terracotta #bb531b would be 4.4:1 on black, too low for small text.
+   Turned on by ?nuit in the address (kept for the visit), off by ?jour. */
+:root.nuit {
+  --paper-0: #000000; --paper-1: #0c0e12; --paper-2: #15181d; --paper-rgb: 0 0 0;
+  --text: #f1f3f5; --text-2: #cbd5e1; --text-3: #94a3b8;                 /* 18.6:1, 14.0:1, 7.9:1 on black */
+  --accent-ink: var(--salmon); --accent-big: #df6220;
+  --line: rgb(255 255 255 / 0.10); --line-strong: rgb(255 255 255 / 0.24);
+  --scrim: rgb(0 0 0 / 0.72);
+  --menu-bg: rgb(0 0 0 / 0.80);
+  --robot: #c3c9d6;
+  --fs-body: 1.0625rem;
+  --radius: 14px;
   color-scheme: dark;
 }
