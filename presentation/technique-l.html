@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>L · Mesures et limites · WALL·E</title>
-<meta name="description" content="Module L de la technique : Mesures et limites. On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré.">
-<meta name="color-scheme" content="light">
+<title>02 · Le choix du modèle et les enregistrements · WALL·E</title>
+<meta name="description" content="Module 02 de la technique : le choix du modèle et les enregistrements. Pourquoi SmolVLA plutôt qu’ACT, ce qu’il reçoit en entrée, et comment Tim a enregistré 326 démonstrations en guidant le bras à la main.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -19,23 +19,130 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="l" aria-labelledby="t-l"><div class="wrap">
-  <p class="eyebrow">L · Mesures et limites</p>
-  <h1 id="t-l">Ce qui est mesuré, et ce qui ne l’est pas.</h1>
-  <div class="clair rv"><b>En clair</b><p>On dit ce qu’on a mesuré, et aussi ce qu’on n’a pas encore mesuré. C’est la partie la plus honnête de la page.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="l"><svg viewBox="0 0 720 215" role="img" aria-label="Schéma : trois mesures réalisées, et une case en pointillés pour le taux de réussite sur le bras, non mesuré."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="116.65" y="69.0" text-anchor="middle">Détection</text><text class="t2" x="116.65" y="87.0" text-anchor="middle">25 / 25 pièces reconnues</text></g><g data-at="1" data-fx="pop" data-dur="0.5"><rect class="bx" x="251.3" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="359.95000000000005" y="69.0" text-anchor="middle">Traducteur</text><text class="t2" x="359.95000000000005" y="87.0" text-anchor="middle">1,65° à 7,92° d’erreur</text></g><path class="ar" data-at="0.65" data-fx="draw" data-dur="0.3" pathLength="1" d="M228.3 72.0 L248.3 72.0"/><polygon class="ah" data-at="0.95" data-fx="fade" data-dur="0.15" points="248.3,72.0 238.2,75.9 238.2,68.1"/><g data-at="2" data-fx="pop" data-dur="0.5"><rect class="bx" x="494.7" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="603.35" y="69.0" text-anchor="middle">Modèle</text><text class="t2" x="603.35" y="87.0" text-anchor="middle">442 ms pour 50 ordres</text></g><path class="ar" data-at="1.65" data-fx="draw" data-dur="0.3" pathLength="1" d="M471.7 72.0 L491.7 72.0"/><polygon class="ah" data-at="1.95" data-fx="fade" data-dur="0.15" points="491.7,72.0 481.6,75.9 481.6,68.1"/><g data-at="3.3" data-fx="pop" data-dur="0.5"><rect class="bx dashed" x="150" y="146" width="420" height="52" rx="10"/><text class="t1" x="360" y="177" text-anchor="middle">Réussite sur le bras : non mesurée</text></g></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Détection : 25 pièces sur 25 reconnues (même lumière).</li><li data-at="1"><b>2</b> Traducteur : de 1,65° à 7,92° sur des zones jamais vues.</li><li data-at="2"><b>3</b> Modèle : 442 ms (médiane) pour 50 ordres.</li><li data-at="3.3"><b>4</b> Aucun taux de réussite n’est encore mesuré sur le bras.</li></ol><figcaption>Ce qui est mesuré en haut, ce qui ne l’est pas encore en bas.</figcaption></figure>
-  
-<table class="spec"><tbody>
-<tr><th scope="row">Détection</th><td>25 pièces conformes sur 25 reconnues (même lumière) ; étoiles 13 sur 13 ; contrôle paysage 154 à 654 pixels contre 0 à 40.</td></tr>
-<tr><th scope="row">Traducteur</th><td>1,65° / 5,25° / 7,92° / 7,81° sur zones jamais vues.</td></tr>
-<tr><th scope="row">Calcul du modèle</th><td>442 ms (médiane) pour 50 ordres, hors matériel.</td></tr>
-<tr><th scope="row">Image entière analysée</th><td>110 ms avant, 53 ms après optimisation (scène synthétique, PC de Tim, hors boucle du bras).</td></tr>
-</tbody></table>
-<div class="limits"><p><b>Aucun taux de réussite n’est encore mesuré sur le bras.</b> Les mesures ci-dessus portent sur la détection, les trajets et le calcul. La prise du triangle est la plus difficile (pointe ambiguë) ; la force et la vitesse de pince, la hauteur de transport et le contrôle paysage n’ont pas été essayés sur le bras ; le tri orchestré par Romo n’est validé qu’en simulation ; la précision de la dépose centrée n’est pas mesurée sur le bras. Le modèle voit l’image brute : la correction d’éclairage protège la détection, pas la prise.</p></div>
-<p class="mute">Méthode d’essai : changer une seule chose à la fois, avec les mêmes pièces aux mêmes positions, et donner un taux de réussite avec son intervalle de confiance de Wilson.</p>
+  <p class="eyebrow">02 · Le choix du modèle et les enregistrements</p>
+  <h1 id="t-l">Nous avons choisi le modèle avant d’enregistrer le moindre geste.</h1>
+  <p class="vis-intro">Le modèle fixe ce qu’il faut enregistrer : les images qu’il regarde, les moteurs qu’il commande et la façon de lui donner un ordre. SmolVLA reçoit trois images et une phrase. Tim a donc enregistré ses 326 démonstrations avec trois caméras, et chaque forme a reçu sa phrase d’ordre.</p>
+  <ul class="mod-cards">
+    <li><b>1 · Choisir le modèle</b><p>SmolVLA plutôt qu’ACT, parce qu’il comprend une phrase.</p></li>
+    <li><b>2 · Enregistrer</b><p>326 démonstrations, le bras guidé à la main par Tim.</p></li>
+  </ul>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-k.html"><span aria-hidden="true">← </span>K · Page de contrôle et sécurité</a><a href="./technique.html">Tous les modules</a><a href="./technique-m.html">M · Références<span aria-hidden="true"> →</span></a></div></nav>
+
+<section class="block" aria-labelledby="t-l1"><div class="wrap">
+  <p class="env-num">1 · Choisir le modèle</p>
+  <h2 id="t-l1">ACT part de zéro, SmolVLA arrive déjà instruit.</h2>
+  <p class="vis-intro">Le modèle décide de ce qu’il faut enregistrer, alors nous l’avons choisi en premier. ACT est le modèle de LeRobot conseillé pour débuter. SmolVLA est plus gros, déjà entraîné sur d’autres robots, et il comprend une phrase : c’est ainsi qu’on lui dit quelle forme prendre.</p>
+  <table class="spec"><thead><tr><th scope="col">Question</th><th scope="col">ACT</th><th scope="col">SmolVLA</th></tr></thead><tbody>
+<tr><th scope="row">Taille</th><td>environ 80 millions de réglages</td><td>environ 450 millions</td></tr>
+<tr><th scope="row">Au départ</th><td>On l’entraîne de zéro sur nos démonstrations.</td><td>Il est déjà préentraîné ; on l’affine sur nos démonstrations.</td></tr>
+<tr><th scope="row">Comprend une phrase</th><td>Non</td><td>Oui, c’est ainsi qu’on choisit la forme.</td></tr>
+<tr><th scope="row">Réponse</th><td>Une suite de gestes</td><td>Une suite de 50 gestes</td></tr>
+</tbody></table>
+  <p class="lire">Nous avons gardé SmolVLA, pour la phrase d’ordre. Un ACT a aussi été entraîné par M. Baltus sur l’ancien jeu de l’hexagone ; il n’est plus utilisé.</p>
+</div></section>
+
+<section class="block" aria-labelledby="t-l2"><div class="wrap">
+  <h2 id="t-l2">SmolVLA reçoit trois images et une phrase, il répond par 1,67 s de mouvement.</h2>
+  <p class="vis-intro">SmolVLA est un modèle « vision, langage, action » de 450 millions de réglages internes : il relie ce qu’il voit, une phrase en anglais et un geste. Il répond par 50 ordres d’avance pour les six moteurs, et non par un seul.</p>
+  <div class="mod-row">
+    <figure><img src="./vision/cam-dessus.jpg" width="640" height="360" loading="lazy" alt="Caméra du dessus, donnée au modèle"><figcaption>Caméra du dessus.</figcaption></figure>
+    <figure><img src="./vision/cam-paysage.jpg" width="640" height="360" loading="lazy" alt="Caméra de côté, donnée au modèle"><figcaption>Caméra de côté.</figcaption></figure>
+    <figure><img src="./vision/cam-pc.jpg" width="640" height="360" loading="lazy" alt="Caméra du PC, donnée au modèle"><figcaption>Caméra du PC.</figcaption></figure>
+  </div>
+  <p class="mod-order-line">« Pick the yellow hexagon »</p>
+  <dl class="vis-big">
+    <div><dt>ordres d’avance</dt><dd>50</dd></div>
+    <div><dt>moteurs commandés à chaque ordre</dt><dd>6</dd></div>
+    <div><dt>de mouvement par réponse</dt><dd>1,67 s</dd></div>
+  </dl>
+</div></section>
+
+<section class="block" aria-labelledby="t-l3"><div class="wrap">
+  <h2 id="t-l3">Sa vision reste figée, seule sa partie geste apprend.</h2>
+  <p class="vis-intro">Figer une partie du modèle, c’est interdire à ses réglages de bouger pendant l’entraînement. La partie qui regarde les images sait déjà reconnaître des formes : inutile de la réapprendre avec 294 épisodes. Seule la partie qui décide du geste apprend.</p>
+  <figure class="arch">
+    <svg viewBox="0 0 760 150" role="img" aria-label="Des images et une phrase entrent dans la partie vision, figée, puis dans l’expert d’action, qui apprend, et sortent en 50 ordres de mouvement.">
+      <g class="frozen"><rect x="10" y="30" width="190" height="70" rx="6"/><text x="105" y="62" text-anchor="middle">Images et phrase</text><text x="105" y="84" text-anchor="middle">figées</text></g>
+      <g class="learns"><rect x="290" y="30" width="190" height="70" rx="6"/><text x="385" y="62" text-anchor="middle">Expert d’action</text><text x="385" y="84" text-anchor="middle">apprend</text></g>
+      <g class="out"><rect x="570" y="30" width="180" height="70" rx="6"/><text x="660" y="62" text-anchor="middle">50 ordres</text><text x="660" y="84" text-anchor="middle">de mouvement</text></g>
+      <path class="arrow" d="M200 65 H290 M480 65 H570"/>
+    </svg>
+    <figcaption>Gris : figé. Saumon : appris sur nos 294 épisodes.</figcaption>
+  </figure>
+  <dl class="vis-big">
+    <div><dt>réglages internes qui apprennent</dt><dd>100 M</dd></div>
+    <div><dt>au total, le reste est figé</dt><dd>450 M</dd></div>
+  </dl>
+  <details class="more"><summary>Voir comment naît un geste</summary>
+  <p class="mod-note">La méthode s’appelle flow matching : on part d’un bruit, des mouvements au hasard, et on le transforme en dix petites corrections (<code>num_steps</code> à 10). Le bruit de départ est multiplié par un facteur : 1 est le réglage d’entraînement, 0,55 la valeur retenue, que l’opérateur a jugée nettement meilleure le 16 novembre.</p>
+  <p class="mute">De bons chiffres pendant l’entraînement ne garantissent pas la réussite sur le bras. Aucun réentraînement sur les prises gardées n’a encore été fait.</p>
+  </details>
+</div></section>
+
+<section class="block" aria-labelledby="t-l4"><div class="wrap">
+  <p class="env-num">2 · Enregistrer</p>
+  <h2 id="t-l4">Tim bouge un bras, le robot copie, tout est enregistré.</h2>
+  <p class="vis-intro">Tim tient à la main un second bras, le « leader ». Le bras du robot, le « follower », reproduit chaque mouvement au même instant. Un geste complet, de la pièce posée à la pièce lâchée, s’appelle un épisode.</p>
+  <ul class="mod-cards">
+    <li><b>1. Montrer</b><p>Tim bouge le bras leader.</p></li>
+    <li><b>2. Copier</b><p>Le bras follower fait pareil, au même moment.</p></li>
+    <li><b>3. Noter</b><p>Les trois images, l’angle des six moteurs et l’ordre donné sont enregistrés.</p><span>format de LeRobot, la bibliothèque robotique de Hugging Face</span></li>
+  </ul>
+</div></section>
+
+<section class="block" aria-labelledby="t-l5"><div class="wrap">
+  <h2 id="t-l5">Chaque forme a été montrée une soixantaine de fois.</h2>
+  <p class="vis-intro">Tim pose la pièce sur l’une des 9 cases de la zone d’alimentation, toujours dans le même sens. Le modèle n’a donc jamais appris à saisir une pièce tournée autrement.</p>
+  <figure class="feed-grid">
+    <svg viewBox="0 0 300 300" role="img" aria-label="Le carré de la zone d’alimentation, divisé en trois lignes et trois colonnes, soit neuf cases numérotées de 1 à 9.">
+      <g class="cells"><rect x="10" y="10" width="86" height="86"/><rect x="107" y="10" width="86" height="86"/><rect x="204" y="10" width="86" height="86"/><rect x="10" y="107" width="86" height="86"/><rect x="107" y="107" width="86" height="86"/><rect x="204" y="107" width="86" height="86"/><rect x="10" y="204" width="86" height="86"/><rect x="107" y="204" width="86" height="86"/><rect x="204" y="204" width="86" height="86"/></g>
+      <g class="nums"><text x="53" y="60" text-anchor="middle">1</text><text x="150" y="60" text-anchor="middle">2</text><text x="247" y="60" text-anchor="middle">3</text><text x="53" y="157" text-anchor="middle">4</text><text x="150" y="157" text-anchor="middle">5</text><text x="247" y="157" text-anchor="middle">6</text><text x="53" y="254" text-anchor="middle">7</text><text x="150" y="254" text-anchor="middle">8</text><text x="247" y="254" text-anchor="middle">9</text></g>
+    </svg>
+    <figcaption>La zone d’alimentation vue du dessus : les 9 cases où Tim pose la pièce.</figcaption>
+  </figure>
+  <ul class="mod-bars">
+    <li><span>cercle orange</span><i style="--v:100%"></i><b>64</b></li>
+    <li><span>triangle rouge</span><i style="--v:98%"></i><b>63</b></li>
+    <li><span>hexagone jaune</span><i style="--v:94%"></i><b>60</b></li>
+    <li><span>étoile verte</span><i style="--v:94%"></i><b>60</b></li>
+    <li><span>plusieurs pièces (10 par forme)</span><i style="--v:63%"></i><b>40</b></li>
+    <li><span>pièce non conforme, à la poubelle</span><i style="--v:61%"></i><b>39</b></li>
+  </ul>
+  <p class="lire"><b>Comment lire :</b> une barre par type de démonstration, 326 au total, toutes guidées par Tim. Le nombre de démonstrations par case n’est pas noté dans nos fichiers.</p>
+</div></section>
+
+<section class="block" aria-labelledby="t-l6"><div class="wrap">
+  <h2 id="t-l6">À chaque instant, le robot garde trois images et six angles.</h2>
+  <p class="vis-intro">Pendant un épisode, l’enregistrement note l’image des trois caméras et l’angle des six moteurs, trente fois par seconde. C’est tout ce que le modèle aura pour apprendre.</p>
+  <div data-lab="replay">
+    <div class="lab-three"><figure><img src="./steps/geste-dessus-1.jpg" width="480" height="270" loading="lazy" alt="Caméra du dessus" data-view="dessus"><figcaption>Caméra du dessus</figcaption></figure><figure><img src="./steps/geste-paysage-1.jpg" width="480" height="270" loading="lazy" alt="Caméra de côté" data-view="paysage"><figcaption>Caméra de côté</figcaption></figure><figure><img src="./steps/geste-pc-1.jpg" width="480" height="270" loading="lazy" alt="Caméra du PC" data-view="pc"><figcaption>Caméra du PC</figcaption></figure></div>
+    <input type="range" aria-label="Instant du ramassage" min="0" max="132" step="1" value="0">
+    <output></output>
+    <div class="lab-two"><div class="lab-3d" data-3d="gesture" data-note="Mouvements du bras enregistrés le 8 décembre, rejoués en 3D."></div><ul class="lab-motors"><li><span>Base</span><i></i><b>0</b></li><li><span>Épaule</span><i></i><b>0</b></li><li><span>Coude</span><i></i><b>0</b></li><li><span>Poignet</span><i></i><b>0</b></li><li><span>Rotation de la pince</span><i></i><b>0</b></li><li><span>Pince</span><i></i><b>0</b></li></ul></div>
+  </div>
+  <p class="lire"><b>Comment lire :</b> le geste avance tout seul ; les trois images, le bras en 3D et les barres des moteurs restent synchronisés. Ces images viennent d’une séance où le robot travaillait seul, le 8 décembre (l’étoile verte), et non d’une démonstration de Tim. Une démonstration enregistre exactement les mêmes informations.</p>
+</div></section>
+
+<section class="block" aria-labelledby="t-l7"><div class="wrap">
+  <h2 id="t-l7">Seule la pièce demandée reste à l’image.</h2>
+  <p class="vis-intro">Quand plusieurs pièces sont sur le tapis, celles qu’on ne demande pas sont remplacées par le tapis vide, vue du dessus comme vue de côté. Le modèle ne voit qu’une cible et ne peut pas en viser une autre.</p>
+  <div data-lab="choose">
+    <div class="lab-chips"><button type="button" data-show="tout">Rien d’effacé</button><button type="button" data-show="orange">Le cercle</button><button type="button" data-show="hexa">L’hexagone</button><button type="button" data-show="etoile">L’étoile</button><button type="button" data-show="triangle">Le triangle</button></div>
+    <div data-on="tout" class="lab-two"><img src="./steps/efface-tout.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, rien d’effacé"><img src="./steps/efface-cote-tout.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, rien d’effacé"></div>
+    <div data-on="orange" class="lab-two"><img src="./steps/efface-orange.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, le cercle"><img src="./steps/efface-cote-orange.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, le cercle"></div>
+    <div data-on="hexa" class="lab-two"><img src="./steps/efface-hexa.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, l’hexagone"><img src="./steps/efface-cote-hexa.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, l’hexagone"></div>
+    <div data-on="etoile" class="lab-two"><img src="./steps/efface-etoile.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, l’étoile"><img src="./steps/efface-cote-etoile.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, l’étoile"></div>
+    <div data-on="triangle" class="lab-two"><img src="./steps/efface-triangle.jpg" width="640" height="360" loading="lazy" alt="Vue du dessus, le triangle"><img src="./steps/efface-cote-triangle.jpg" width="640" height="360" loading="lazy" alt="Vue de côté, le triangle"></div>
+  </div>
+  <p class="lire"><b>Comment lire :</b> choisissez une pièce, les autres disparaissent des deux vues. Ici, c’est nous qui désignons la pièce, à cause de l’erreur sur l’hexagone vue au module 05. De fins liserés peuvent rester.</p>
+  <details class="more"><summary>Voir comment le modèle sait où saisir</summary>
+  <p class="mod-note">Le modèle ne sait pas tout seul où sont nos pièces. Un petit « traducteur » lui souffle donc la posture que le bras aura à la saisie : c’est un polynôme de degré 2, c’est-à-dire une formule courte avec x, y, leurs carrés et leur produit.</p>
+<p class="mod-note">Cette formule est ajustée sur <b>294 postures de saisie</b> tirées des démonstrations. Le modèle reçoit alors <b>10 valeurs</b> au lieu de 6 : les six moteurs, plus les quatre angles visés (base, épaule, coude, poignet). Écart constaté : 1,65° à la base, 5,25° à l’épaule, 7,92° au coude, 7,81° au poignet.</p>
+  </details>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-a.html"><span aria-hidden="true">← </span>01 · L’environnement</a><a href="./technique.html">Tous les modules</a><a href="./technique-f.html">03 · L’entraînement<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

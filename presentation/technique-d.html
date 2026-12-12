@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>D · De la position au geste · WALL·E</title>
-<meta name="description" content="Module D de la technique : De la position au geste. Le programme sait où est la pièce.">
-<meta name="color-scheme" content="light">
+<title>10 · La communication avec Romo · WALL·E</title>
+<meta name="description" content="Module 10 de la technique : La communication avec Romo. Un protocole texte sur TCP et une machine à états : Romo et notre programme se parlent par phrases courtes, et personne n’entre dans la zone d’échange sans l’avoir demandée.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -19,18 +19,117 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="d" aria-labelledby="t-d"><div class="wrap">
-  <p class="eyebrow">D · De la position au geste</p>
-  <h1 id="t-d">Le traducteur : où se trouve la pièce, donc quelle posture le bras aura à la saisie.</h1>
-  <div class="clair rv"><b>En clair</b><p>Le programme sait où est la pièce. Il reste à deviner comment le bras doit se plier pour l’atteindre. Un petit traducteur, calibré sur 294 postures, s’en charge.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="d"><svg viewBox="0 0 720 170" role="img" aria-label="Schéma : la position de la pièce devient une posture cible donnée au modèle."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="86.25" y="82.0" text-anchor="middle">Position (x, y)</text><text class="t2" x="86.25" y="100.0" text-anchor="middle">de la pièce sur le tapis</text></g><g data-at="1.15" data-fx="pop" data-dur="0.5"><rect class="bx" x="190.5" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="268.75" y="82.0" text-anchor="middle">Traducteur</text><text class="t2" x="268.75" y="100.0" text-anchor="middle">polynôme de degré 2</text></g><path class="ar" data-at="0.8" data-fx="draw" data-dur="0.3" pathLength="1" d="M167.5 85.0 L187.5 85.0"/><polygon class="ah" data-at="1.1" data-fx="fade" data-dur="0.15" points="187.5,85.0 177.4,88.9 177.4,81.1"/><g data-at="2.3" data-fx="pop" data-dur="0.5"><rect class="bx" x="373.0" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="451.25" y="82.0" text-anchor="middle">Posture cible</text><text class="t2" x="451.25" y="100.0" text-anchor="middle">quatre angles</text></g><path class="ar" data-at="1.95" data-fx="draw" data-dur="0.3" pathLength="1" d="M350.0 85.0 L370.0 85.0"/><polygon class="ah" data-at="2.25" data-fx="fade" data-dur="0.15" points="370.0,85.0 359.9,88.9 359.9,81.1"/><g data-at="3.45" data-fx="pop" data-dur="0.5"><rect class="bx" x="555.5" y="40" width="156.5" height="90" rx="10"/><text class="t1" x="633.75" y="82.0" text-anchor="middle">Modèle appris</text><text class="t2" x="633.75" y="100.0" text-anchor="middle">état : 6 → 10 valeurs</text></g><path class="ar" data-at="3.1" data-fx="draw" data-dur="0.3" pathLength="1" d="M532.5 85.0 L552.5 85.0"/><polygon class="ah" data-at="3.4" data-fx="fade" data-dur="0.15" points="552.5,85.0 542.4,88.9 542.4,81.1"/></svg><ol class="dg-steps"><li data-at="0"><b>1</b> La vision donne la position de la pièce.</li><li data-at="1.15"><b>2</b> Le traducteur calcule la posture à la saisie.</li><li data-at="2.3"><b>3</b> Résultat : quatre angles du bras.</li><li data-at="3.45"><b>4</b> Le modèle les reçoit en plus de son état (6 → 10 valeurs).</li></ol><figcaption>Du « où est la pièce » au « comment plier le bras ».</figcaption></figure>
-  
-<p>Le modèle appris ne sait pas, seul, où sont nos pièces. On lui donne en plus de son état une <b>posture cible</b> : quatre angles (<code>shoulder_pan</code>, <code>shoulder_lift</code>, <code>elbow_flex</code>, <code>wrist_flex</code>) que le bras aura au moment de saisir la pièce désignée. Son état passe ainsi de 6 à <b>10 valeurs</b>.</p>
-<p>Le <b>traducteur</b> calcule cette posture à partir de la position (x, y) de la pièce avec un <b>polynôme de degré 2</b>, ajusté par moindres carrés régularisés (crête 10⁻³) sur <b>294 postures de saisie</b> extraites des démonstrations. Erreur mesurée sur des zones jamais vues : 1,65° à la base, 5,25° à l’épaule, 7,92° au coude, 7,81° au poignet. Le roulis du poignet est laissé de côté : il dépend de l’orientation, pas de la position.</p>
-<p>Enfin, les <b>autres pièces sont effacées</b> des trois images : remplacées par la photo du tapis vide, dans la boîte englobante de chaque pièce, en gardant les pixels qui ont changé (le bras qui passe). Dans les vues de côté, le contour est projeté à hauteur de pièce par les caméras calibrées.</p>
+  <p class="eyebrow">10 · La communication avec Romo</p>
+  <h1 id="t-d">Un protocole texte sur TCP, et une machine à états qui ne saute aucune étape.</h1>
+  <div class="clair rv"><b>En clair</b><p>Romo et notre programme se parlent par phrases courtes, comme au téléphone : « je voudrais une étoile », « je peux entrer dans la zone ? », « elle est posée ». Personne n’entre dans la zone d’échange sans l’avoir demandée.</p></div>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-c.html"><span aria-hidden="true">← </span>C · La détection</a><a href="./technique.html">Tous les modules</a><a href="./technique-e.html">E · Le jeu de données<span aria-hidden="true"> →</span></a></div></nav>
+
+<section class="block" aria-labelledby="t-d1"><div class="wrap">
+  <p class="env-num">01 · La liaison</p>
+  <h2 class="still" id="t-d1">Une connexion réseau, du texte, et un « @ » à la fin de chaque phrase.</h2>
+  <p class="vis-intro">Romo est le bras Stäubli du pôle Robotique. Il se connecte à notre PC en <b>TCP</b>, le protocole réseau qui garantit que les octets arrivent tous, et dans l’ordre. Mais TCP transporte un flot continu, pas des messages : une phrase peut arriver en deux morceaux, ou deux phrases collées. Le « @ » marque donc la fin de chacune.</p>
+  <figure class="dg d-link">
+    <svg viewBox="0 0 800 250" role="img" aria-label="Schéma : notre PC écoute sur le port 5005, Romo s’y connecte. Romo envoie DEMANDE,ETOILE@, nous répondons RESERVE_ZONE@. Chaque message est du texte terminé par @.">
+      <defs><marker id="d-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <rect class="bx" x="20" y="70" width="210" height="110" rx="10"/>
+      <text class="t1" x="125" y="112" text-anchor="middle">Notre PC</text>
+      <text class="t2" x="125" y="136" text-anchor="middle">écoute le port 5005</text>
+      <text class="t2 dim" x="125" y="156" text-anchor="middle">un seul correspondant</text>
+      <rect class="bx" x="570" y="70" width="210" height="110" rx="10"/>
+      <text class="t1" x="675" y="112" text-anchor="middle">Romo</text>
+      <text class="t2" x="675" y="136" text-anchor="middle">bras Stäubli</text>
+      <text class="t2 dim" x="675" y="156" text-anchor="middle">se connecte à nous</text>
+      <line class="axis" x1="230" y1="125" x2="570" y2="125"/>
+      <text class="t2 dim" x="400" y="146" text-anchor="middle">TCP</text>
+      <g class="d-msg"><rect x="300" y="44" width="200" height="34" rx="17"/><text x="400" y="66" text-anchor="middle">DEMANDE,ETOILE<tspan class="d-at">@</tspan></text></g>
+      <path class="ar" d="M296 61 L250 61" marker-end="url(#d-ah)"/>
+      <g class="d-msg"><rect x="300" y="172" width="200" height="34" rx="17"/><text x="400" y="194" text-anchor="middle">RESERVE_ZONE<tspan class="d-at">@</tspan></text></g>
+      <path class="ar" d="M504 189 L550 189" marker-end="url(#d-ah)"/>
+    </svg>
+    <figcaption>Romo parle en haut, nous répondons en bas. Le « @ » découpe le flot en phrases.</figcaption>
+  </figure>
+  <ul class="env-facts"><li>TCP · port 5005</li><li>texte ASCII</li><li>256 octets max par message</li><li>pas de mot de passe</li></ul>
+  <p class="vis-say">Le dernier point est un choix assumé : la liaison n’a pas d’authentification, elle ne doit servir que sur un réseau de confiance. Une connexion perdue est traitée comme un défaut, jamais réessayée en silence.</p>
+</div></section>
+
+<section class="block" aria-labelledby="t-d2"><div class="wrap">
+  <p class="env-num">02 · La conversation</p>
+  <h2 class="still" id="t-d2">La zone d’échange se réserve, dans un sens puis dans l’autre.</h2>
+  <p class="vis-intro">Les deux bras partagent un carré de 10 cm. Pour qu’ils ne s’y croisent jamais, chacun demande la zone avant d’y entrer et la rend en sortant. À gauche les messages de Romo, à droite les nôtres.</p>
+  <div data-lab="choose" data-still>
+    <div class="lab-chips"><button type="button" data-show="ok">Tout va bien</button><button type="button" data-show="absente">Pas de pièce</button><button type="button" data-show="corrige">Romo ne la voit pas</button><button type="button" data-show="doute">Un défaut</button></div>
+    <div data-on="ok"><ol class="mod-chat">
+    <li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,ETOILE</code></li>
+    <li class="nous"><b>Nous</b><p>J’en ai une. Je peux entrer dans la zone ?</p><code>RESERVE_ZONE</code></li>
+    <li class="romo"><b>Romo</b><p>Oui, vas-y.</p><code>ZONE_OK</code></li>
+    <li class="nous"><b>Nous</b><p>Elle est posée et notre bras est sorti. Voici où, et dans quel sens.</p><code>FORME_PRESENTE,ETOILE,x,y,angle</code></li>
+    <li class="romo"><b>Romo</b><p>À mon tour : je peux entrer ?</p><code>RESERVE_ZONE</code></li>
+    <li class="nous"><b>Nous</b><p>Oui, la zone est à toi.</p><code>ZONE_OK</code></li>
+    <li class="romo"><b>Romo</b><p>Je l’ai prise, la zone est libre.</p><code>ZONE_LIBRE</code></li>
+    <li class="nous"><b>Nous</b><p>Bien reçu.</p><code>ACK</code></li>
+  </ol></div>
+    <div data-on="absente"><ol class="mod-chat"><li class="romo"><b>Romo</b><p>Je voudrais une étoile.</p><code>DEMANDE,ETOILE</code></li><li class="nous"><b>Nous</b><p>Il n’y en a pas de conforme sur le tapis.</p><code>FORME_ABSENTE</code></li></ol></div>
+    <div data-on="corrige"><ol class="mod-chat"><li class="romo"><b>Romo</b><p>Je suis dans la zone, mais je ne vois pas l’étoile.</p><code>PIECE_NON_DETECTEE,ETOILE</code></li><li class="nous"><b>Nous</b><p>On la remesure sans bouger notre bras. Voici la position corrigée.</p><code>FORME_PRESENTE,ETOILE,x,y,angle</code></li><li class="romo"><b>Romo</b><p>Je réessaie. Au bout de trois corrections, l’échange s’arrête en défaut.</p><code>RESERVE_ZONE</code></li></ol></div>
+    <div data-on="doute"><ol class="mod-chat"><li class="romo"><b>Romo</b><p>Je peux entrer ?</p><code>RESERVE_ZONE</code></li><li class="nous"><b>Nous</b><p>Nous venions de demander la zone nous aussi : les deux bras la veulent en même temps. On arrête tout, une seule fois, puis silence. Un humain vérifie la zone et relance les deux côtés.</p><code>ABANDON_IA</code></li></ol></div>
+  </div>
+</div></section>
+
+<section class="block" aria-labelledby="t-d3"><div class="wrap">
+  <p class="env-num">03 · La machine à états</p>
+  <h2 class="still" id="t-d3">Un message hors de son tour est ignoré. Un message dangereux arrête tout.</h2>
+  <p class="vis-intro">Pour ne jamais se tromper de tour, notre côté est écrit comme une <b>machine à états</b> : un programme qui se trouve toujours dans une seule étape, et qui ne peut passer qu’à certaines étapes suivantes. Il en compte douze. Rien n’est annoncé à Romo avant d’être confirmé chez nous : on ne dit pas « elle est posée » tant que notre bras n’est pas sorti de la zone.</p>
+  <figure class="dg d-states">
+    <svg viewBox="0 0 800 340" role="img" aria-label="Le cycle d’un échange : Libre, puis Demandée à la réception de DEMANDE, Attente de la zone après RESERVE_ZONE, Dépose après ZONE_OK, Attente de réservation après FORME_PRESENTE, Romo dans la zone après RESERVE_ZONE et ZONE_OK, retour à Libre après ZONE_LIBRE et ACK. Depuis Demandée, FORME_ABSENTE ramène à Libre. Depuis Romo dans la zone, PIECE_NON_DETECTEE mène à Correction, qui renvoie FORME_PRESENTE, trois fois au plus. Un défaut, depuis n’importe quelle étape, envoie ABANDON_IA une seule fois.">
+      <defs><marker id="s-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <rect class="bx hot" x="20" y="60" width="160" height="44" rx="22"/><text class="t1" x="100" y="87" text-anchor="middle">Libre</text>
+      <rect class="bx" x="225" y="60" width="160" height="44" rx="22"/><text class="t1" x="305" y="87" text-anchor="middle">Demandée</text>
+      <rect class="bx" x="430" y="60" width="160" height="44" rx="22"/><text class="t1" x="510" y="87" text-anchor="middle">Attente de la zone</text>
+      <rect class="bx" x="620" y="60" width="160" height="44" rx="22"/><text class="t1" x="700" y="87" text-anchor="middle">Dépose</text>
+      <rect class="bx" x="620" y="180" width="160" height="44" rx="22"/><text class="t1" x="700" y="207" text-anchor="middle">Attente réservation</text>
+      <rect class="bx" x="330" y="180" width="170" height="44" rx="22"/><text class="t1" x="415" y="207" text-anchor="middle">Romo dans la zone</text>
+      <rect class="bx" x="330" y="280" width="170" height="44" rx="22"/><text class="t1" x="415" y="307" text-anchor="middle">Correction</text>
+      <rect class="bx dashed" x="20" y="280" width="230" height="44" rx="22"/><text class="t1" x="135" y="307" text-anchor="middle">Défaut · ABANDON_IA</text>
+      <path class="ar" d="M180 82 L223 82" marker-end="url(#s-ah)"/><text class="t2" x="202" y="122" text-anchor="middle">DEMANDE</text>
+      <path class="ar" d="M385 82 L428 82" marker-end="url(#s-ah)"/><text class="t2" x="407" y="122" text-anchor="middle">RESERVE_ZONE</text>
+      <path class="ar" d="M590 82 L618 82" marker-end="url(#s-ah)"/><text class="t2" x="604" y="122" text-anchor="middle">ZONE_OK</text>
+      <path class="ar" d="M700 104 L700 178" marker-end="url(#s-ah)"/><text class="t2" x="692" y="146" text-anchor="end">FORME_PRESENTE</text>
+      <path class="ar" d="M620 202 L502 202" marker-end="url(#s-ah)"/><text class="t2" x="561" y="194" text-anchor="middle">RESERVE_ZONE</text><text class="t2" x="561" y="222" text-anchor="middle">ZONE_OK</text>
+      <path class="ar" d="M330 202 L100 202 L100 106" marker-end="url(#s-ah)"/><text class="t2" x="215" y="194" text-anchor="middle">ZONE_LIBRE · ACK</text>
+      <path class="ar" d="M305 60 C 290 18, 130 18, 110 58" marker-end="url(#s-ah)"/><text class="t2" x="205" y="20" text-anchor="middle">FORME_ABSENTE</text>
+      <path class="ar" d="M415 224 L415 278" marker-end="url(#s-ah)"/><text class="t2" x="423" y="256">PIECE_NON_DETECTEE</text>
+      <path class="ar" d="M500 302 L700 302 L700 226" marker-end="url(#s-ah)"/><text class="t2" x="600" y="294" text-anchor="middle">FORME_PRESENTE · 3 fois max</text>
+      <text class="t2 dim" x="135" y="270" text-anchor="middle">depuis n’importe quelle étape</text>
+    </svg>
+    <figcaption>Un tour complet, de la demande au retour à « Libre ». Avant le premier tour : ROMO_ONLINE puis START. À la fin : STOP.</figcaption>
+  </figure>
+  <ul class="env-facts"><li>12 états</li><li>3 corrections au plus</li><li>ABANDON_IA envoyé une seule fois</li></ul>
+  <p class="vis-say">La machine à états est écrite sans réseau, sans horloge et sans robot. On peut donc la tester seule, message par message, y compris les cas qui ne devraient jamais arriver.</p>
+</div></section>
+
+<section class="block" aria-labelledby="t-d4"><div class="wrap">
+  <p class="env-num">04 · La mesure</p>
+  <h2 class="still" id="t-d4">Avant d’envoyer une position, on la vérifie.</h2>
+  <p class="vis-intro">Romo va saisir la pièce à l’endroit que nous annonçons. On la mesure donc sur plusieurs images, puis un humain clique pour envoyer.</p>
+<dl class="vis-big">
+    <div><dt>images neuves comparées</dt><dd>7</dd></div>
+    <div><dt>d’écart toléré sur le centre</dt><dd>2 mm</dd></div>
+    <div><dt>d’écart toléré sur l’angle</dt><dd>5°</dd></div>
+  </dl>
+  <p class="vis-say">Au clic, la pièce est mesurée une seconde fois. Si elle a bougé, rien n’est envoyé.</p>
+  <details class="more"><summary>Voir les conventions partagées avec Romo</summary>
+<table class="spec"><tbody>
+<tr><th scope="row">Origine</th><td>Les coordonnées partent du point rouge, à (438,8 ; −172,8) mm dans le repère du tapis. x et y en millimètres entiers, de 0 à 100 dans le carré d’échange. Angle de −180 à 179°.</td></tr>
+<tr><th scope="row">Mesure</th><td>La caméra est recalée sur au moins trois repères ArUco, des carrés noirs imprimés. Centre vu sur les 7 images, angle sur 5 au moins.</td></tr>
+<tr><th scope="row">Formes</th><td>ETOILE, ROND, HEXAGONE, TRIANGLE, en majuscules dans les messages.</td></tr>
+<tr><th scope="row">Hexagone</th><td>Un côté plat (modulo 60°) : les 6 bosses du contour, puis +30°.</td></tr>
+<tr><th scope="row">Étoile</th><td>Une pointe (modulo 72°) : les 5 bosses du contour.</td></tr>
+<tr><th scope="row">Triangle</th><td>Du centre vers la pointe principale. Si la pointe est incertaine, aucun angle n’est donné.</td></tr>
+</tbody></table>
+  </details>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-e.html"><span aria-hidden="true">← </span>09 · Page de contrôle et sécurité</a><a href="./technique.html">Tous les modules</a><a href="./technique-j.html">11 · Mesures et limites<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

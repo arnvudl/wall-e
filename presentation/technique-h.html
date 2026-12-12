@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>H · La prise · WALL·E</title>
-<meta name="description" content="Module H de la technique : La prise. Le modèle sait approcher et saisir la pièce.">
-<meta name="color-scheme" content="light">
+<title>06 · La prise · WALL·E</title>
+<meta name="description" content="Module 06 de la technique : La prise. Le modèle sait approcher et saisir la pièce.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -19,17 +19,70 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="h" aria-labelledby="t-h"><div class="wrap">
-  <p class="eyebrow">H · La prise</p>
+  <p class="eyebrow">06 · La prise</p>
   <h1 id="t-h">Le modèle approche et saisit ; un calcul décide quand c’est fini.</h1>
-  <div class="clair rv"><b>En clair</b><p>Le modèle sait approcher et saisir la pièce. C’est un simple calcul qui décide quand c’est bon et qu’on peut serrer.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="h"><svg viewBox="0 0 720 230" role="img" aria-label="Schéma : le modèle ferme la pince, une règle calculée décide si la pièce est tenue ou si la prise est vide."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="8" y="20" width="200" height="84" rx="10"/><text class="t1" x="108.0" y="59.0" text-anchor="middle">Le modèle</text><text class="t2" x="108.0" y="77.0" text-anchor="middle">approche et ferme la pince</text></g><path class="ar" data-at="0.8" data-fx="draw" data-dur="0.3" pathLength="1" d="M210 62 L262 62"/><polygon class="ah" data-at="1.1" data-fx="fade" data-dur="0.15" points="262,62 251.9,65.9 251.9,58.1"/><g data-at="1.2" data-fx="pop" data-dur="0.5"><rect class="bx hot" x="264" y="20" width="200" height="84" rx="10"/><text class="t1" x="364.0" y="59.0" text-anchor="middle">Règle calculée</text><text class="t2" x="364.0" y="77.0" text-anchor="middle">6 pas de suite (0,2 s)</text></g><path class="ar" data-at="2" data-fx="draw" data-dur="0.3" pathLength="1" d="M466 62 L518 62"/><polygon class="ah" data-at="2.3" data-fx="fade" data-dur="0.15" points="518,62 507.9,65.9 507.9,58.1"/><g data-at="2.4" data-fx="pop" data-dur="0.5"><rect class="bx" x="520" y="20" width="192" height="84" rx="10"/><text class="t1" x="616.0" y="59.0" text-anchor="middle">Pièce tenue</text><text class="t2" x="616.0" y="77.0" text-anchor="middle">le modèle est coupé</text></g><path class="ar" data-at="3" data-fx="draw" data-dur="0.3" pathLength="1" d="M364 106 L364 138"/><polygon class="ah" data-at="3.3" data-fx="fade" data-dur="0.15" points="364,138 360.1,127.9 367.9,127.9"/><g data-at="3.4" data-fx="pop" data-dur="0.5"><rect class="bx" x="200" y="140" width="330" height="56" rx="10"/><text class="t1" x="365.0" y="173.0" text-anchor="middle">Pince vide sous 3 pendant 12 pas : prise vide</text></g><text class="t2" x="364" y="214" text-anchor="middle" data-at="4.2" data-fx="fade" data-dur="0.4">puis : images neuves, même pièce à moins de 6 cm, sinon on s’arrête</text></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Le modèle approche et ferme la pince.</li><li data-at="1.2"><b>2</b> Une règle calculée juge si la pièce est tenue (ouverture mesurée, pièce qui bloque).</li><li data-at="2.4"><b>3</b> Pièce tenue : le modèle est coupé.</li><li data-at="3.4"><b>4</b> Sinon : prise vide, on cherche la même pièce ou on s’arrête.</li></ol><figcaption>Le modèle saisit ; un calcul décide quand c’est fini.</figcaption></figure>
-  
-<p>Le modèle gère l’approche et la fermeture. Une règle calculée décide qu’une pièce est tenue : pendant <b>6 pas consécutifs</b> (0,2 s), l’ouverture mesurée de la pince est entre 5 et 20, l’ordre de pince sous 10, l’ouverture dépasse l’ordre de plus de 3 (la pièce bloque la pince) et ne varie pas de plus de 0,5 sur 4 pas. Le modèle est alors coupé. Une prise <b>vide</b> est déclarée si, la pince ouverte, elle reste sous 3 pendant 12 pas.</p>
-<p>Après un raté, le bras monte à la verticale et revient au repos, le programme attend des images neuves, puis cherche la même pièce à moins de 6 cm de l’ancienne position. S’il n’y a pas exactement un candidat, le mode s’arrête : un doute arrête, il ne devine pas. La version « v4 » ferme franchement la pince dès que le modèle commence à fermer ; elle est réglée par défaut mais <b>jamais essayée en séance</b>.</p>
+  <div class="clair rv"><b>En clair</b><p>La pince n’a pas d’œil. Pour savoir si elle tient la pièce, elle compare ce qu’on lui demande à ce qu’elle arrive à faire.</p></div>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-g.html"><span aria-hidden="true">← </span>G · Le temps réel</a><a href="./technique.html">Tous les modules</a><a href="./technique-i.html">I · La dépose<span aria-hidden="true"> →</span></a></div></nav>
+<section class="block" aria-labelledby="t-h1"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-h1">Raté ou tenu ?</h2>
+  <p class="vis-intro">En pointillés l’ouverture demandée à la pince, en trait plein celle mesurée. Deux vrais essais sur l’étoile, le 8 décembre.</p>
+  <div data-lab="grip">
+    <div class="lab-3d" data-3d="gesture" data-note="Une prise de l’étoile, rejouée en 3D de près. Les deux courbes viennent d’essais à part."></div>
+    <div class="mod-row two">
+    <figure class="dg mod-curve">
+      <svg viewBox="0 0 340 220" role="img" aria-label="Ouverture de la pince qui retombe à presque zéro.">
+        <rect class="zone" x="30" y="80" width="300" height="82"/>
+        <line class="axis" x1="30" y1="190" x2="330" y2="190"/>
+        <line class="cursor" x1="30" y1="40" x2="30" y2="190"/>
+        <polyline class="mod-order" points="30,52 33,53 36,54 39,51 42,51 45,52 48,50 51,50 54,49 57,52 60,52 63,36 66,36 69,39 72,40 75,40 78,44 81,44 84,45 87,44 90,46 93,47 96,48 99,51 102,51 105,53 108,49 111,50 114,50 117,50 120,50 123,50 126,50 129,50 132,50 135,50 138,50 141,50 144,50 147,50 150,50 153,50 156,50 159,50 162,50 165,52 168,52 171,55 174,60 177,62 180,65 183,62 186,67 189,69 192,70 195,72 198,73 201,76 204,76 207,77 210,79 213,78 216,81 219,83 222,87 225,92 228,90 231,95 234,98 237,98 240,97 243,99 246,100 249,100 252,101 255,101 258,103 261,104 264,104 267,104 270,92 273,88 276,91 279,93 282,98 285,100 288,105 291,113 294,128 297,144 300,159 303,175 306,190 309,190 312,190 315,190 318,190 321,190 324,190 327,190 330,187"/>
+        <polyline class="mod-open" points="30,57 33,56 36,55 39,55 42,55 45,54 48,53 51,53 54,52 57,52 60,52 63,52 66,52 69,51 72,46 75,43 78,43 81,42 84,42 87,42 90,42 93,43 96,44 99,45 102,46 105,48 108,49 111,50 114,50 117,50 120,50 123,50 126,50 129,50 132,50 135,50 138,50 141,50 144,50 147,50 150,50 153,50 156,50 159,50 162,50 165,50 168,50 171,50 174,51 177,52 180,55 183,58 186,61 189,61 192,62 195,66 198,67 201,69 204,71 207,73 210,74 213,74 216,76 219,77 222,79 225,81 228,83 231,86 234,88 237,91 240,93 243,94 246,95 249,96 252,98 255,98 258,99 261,100 264,101 267,102 270,102 273,102 276,102 279,99 282,94 285,94 288,95 291,98 294,101 297,106 300,113 303,125 306,138 309,150 312,164 315,175 318,180 321,183 324,185 327,186 330,187"/>
+        <text x="24" y="195" text-anchor="end">0</text><text x="24" y="85" text-anchor="end">20</text>
+        <text x="30" y="212">3,4 secondes</text>
+      </svg>
+      <figcaption>Raté : la pince se ferme presque entièrement, il n’y a rien dedans.</figcaption>
+      <output></output>
+    </figure>
+    <figure class="dg mod-curve">
+      <svg viewBox="0 0 340 220" role="img" aria-label="Ouverture de la pince qui reste vers 10 alors qu’on demande zéro.">
+        <rect class="zone" x="30" y="80" width="300" height="82"/>
+        <line class="axis" x1="30" y1="190" x2="330" y2="190"/>
+        <line class="cursor" x1="30" y1="40" x2="30" y2="190"/>
+        <polyline class="mod-order" points="30,56 33,59 36,58 39,57 42,57 45,57 48,59 51,61 54,62 57,63 60,63 63,63 66,63 69,66 72,61 75,62 78,62 81,62 84,62 87,62 90,62 93,62 96,62 99,62 102,62 105,62 108,62 111,62 114,62 117,62 120,62 123,62 126,62 129,62 132,99 135,98 138,103 141,105 144,106 147,107 150,112 153,128 156,143 159,159 162,175 165,190 168,190 171,190 174,190 177,190 180,190 183,190 186,190 189,190 192,190 195,190 198,190 201,190 204,190 207,190 210,190 213,190 216,190 219,190 222,190 225,190 228,190 231,190 234,190 237,190 240,190 243,190 246,190 249,190 252,190 255,190 258,190 261,190 264,190 267,190 270,190 273,190 276,190 279,190 282,190 285,190 288,190 291,190 294,190 297,190 300,190 303,190 306,190 309,190 312,190 315,190 318,190 321,190 324,190 327,190 330,190"/>
+        <polyline class="mod-open" points="30,58 33,57 36,57 39,57 42,57 45,57 48,57 51,57 54,57 57,57 60,59 63,60 66,61 69,61 72,61 75,62 78,62 81,62 84,62 87,62 90,62 93,62 96,62 99,62 102,62 105,62 108,62 111,62 114,62 117,62 120,62 123,62 126,62 129,62 132,62 135,62 138,63 141,71 144,82 147,92 150,96 153,100 156,105 159,111 162,122 165,128 168,132 171,133 174,133 177,133 180,133 183,133 186,133 189,133 192,133 195,133 198,133 201,133 204,133 207,133 210,133 213,133 216,133 219,133 222,133 225,133 228,133 231,133 234,133 237,133 240,133 243,133 246,133 249,133 252,133 255,133 258,133 261,133 264,133 267,133 270,133 273,133 276,133 279,133 282,133 285,133 288,133 291,133 294,133 297,133 300,133 303,133 306,133 309,133 312,133 315,133 318,133 321,133 324,133 327,133 330,133"/>
+        <text x="24" y="195" text-anchor="end">0</text><text x="24" y="85" text-anchor="end">20</text>
+        <text x="30" y="212">3,4 secondes</text>
+      </svg>
+      <figcaption>Tenu : on demande zéro, elle reste vers 10. La pièce la bloque.</figcaption>
+      <output></output>
+    </figure>
+    </div>
+    <input type="range" aria-label="Instant de l’essai" min="0" max="100" step="1" value="0">
+    <p>Temps écoulé : <b data-out="time"></b></p>
+  </div>
+  <p class="vis-say">La bande claire est la zone « une pièce est probablement là » : une ouverture entre 5 et 20.</p>
+</div></section>
+<section class="block" aria-labelledby="t-h2"><div class="wrap">
+  <p class="env-num">Après</p>
+  <h2 id="t-h2">Tenu ou raté, la suite change.</h2>
+  <p class="vis-intro">C’est un calcul simple, et non le modèle, qui juge la prise. Il est plus prévisible et on peut expliquer chacune de ses décisions.</p>
+<ul class="mod-cards">
+    <li><b>Pièce tenue</b><p>Le modèle est coupé et le trajet de dépose commence.</p><span>module 07</span></li>
+    <li><b>Raté</b><p>Le bras monte à la verticale, revient au repos et attend des images neuves. Il cherche la même pièce à moins de 6 cm.</p></li>
+    <li><b>Doute</b><p>S’il n’y a pas exactement une pièce candidate, tout s’arrête. Le programme ne devine pas.</p></li>
+  </ul>
+  <details class="more"><summary>Voir la règle exacte</summary>
+  <p>La règle doit rester vraie pendant 6 pas de suite, soit 0,2 seconde.</p>
+<table class="spec"><tbody>
+<tr><th scope="row">Tenue</th><td>Ouverture mesurée entre 5 et 20, ordre sous 10, ouverture supérieure à l’ordre de plus de 3, et variation d’au plus 0,5 sur 4 pas.</td></tr>
+<tr><th scope="row">Vide</th><td>Après avoir été ouverte, la pince reste sous 3 pendant 12 pas.</td></tr>
+<tr><th scope="row">Serrage « v4 »</th><td>Dès que le modèle commence à fermer, la pince serre franchement. Réglé par défaut et utilisé lors de la séance du 8 décembre. Son effet sur la réussite n’est pas mesuré.</td></tr>
+</tbody></table>
+  </details>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-c.html"><span aria-hidden="true">← </span>05 · La détection</a><a href="./technique.html">Tous les modules</a><a href="./technique-i.html">07 · La dépose<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>G · Le temps réel · WALL·E</title>
-<meta name="description" content="Module G de la technique : Le temps réel. Le modèle réfléchit plus lentement que le bras ne bouge.">
-<meta name="color-scheme" content="light">
+<title>08 · Le temps réel · WALL·E</title>
+<meta name="description" content="Module 08 de la technique : Le temps réel. Le modèle réfléchit plus lentement que le bras ne bouge.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -19,22 +19,52 @@
   </nav>
 </div></header>
 
-<main id="contenu">
+<main id="contenu" class="vis">
 <section class="block sub" id="g" aria-labelledby="t-g"><div class="wrap">
-  <p class="eyebrow">G · Le temps réel</p>
+  <p class="eyebrow">08 · Le temps réel</p>
   <h1 id="t-g">Une boucle à 30 Hz et un modèle plus lent qu’elle.</h1>
-  <div class="clair rv"><b>En clair</b><p>Le modèle réfléchit plus lentement que le bras ne bouge. Alors, pendant qu’il prépare le geste suivant, le bras termine le précédent. Le tout se joue 30 fois par seconde.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="g"><svg viewBox="0 0 720 200" role="img" aria-label="Schéma : une barre de temps où le calcul du paquet suivant démarre avant la fin du paquet courant."><line class="axis" x1="40" y1="160" x2="700" y2="160"/><text class="t2" x="40" y="182" text-anchor="start" data-at="0" data-fx="fade" data-dur="0.4">0 s</text><text class="t2" x="700" y="182" text-anchor="end" data-at="0" data-fx="fade" data-dur="0.4">temps →</text><path class="bar" data-at="0.2" data-fx="draw" data-dur="2.4" pathLength="1" d="M40 60 L400 60"/><text class="t2" x="40" y="46" text-anchor="start" data-at="0.2" data-fx="fade" data-dur="0.4">paquet courant : 50 ordres</text><g data-at="1" data-fx="fade" data-dur="0.3"><line class="tick" x1="148" y1="40" x2="148" y2="150"/></g><text class="t2" x="156" y="128" text-anchor="start" data-at="1" data-fx="fade" data-dur="0.4">70 % restent : on lance le calcul</text><path class="bar warm" data-at="1" data-fx="draw" data-dur="0.7" pathLength="1" d="M148 100 L243 100"/><text class="t2" x="250" y="105" text-anchor="start" data-at="1" data-fx="fade" data-dur="0.4">calcul ≈ 442 ms</text><g data-at="2.5" data-fx="pop" data-dur="0.4"><rect class="merge" x="380" y="40" width="40" height="44" rx="6"/></g><text class="t2" x="400" y="28" text-anchor="middle" data-at="2.5" data-fx="fade" data-dur="0.4">fondu</text><path class="bar" data-at="2.7" data-fx="draw" data-dur="2" pathLength="1" d="M400 60 L700 60"/><text class="t2" x="700" y="46" text-anchor="end" data-at="2.7" data-fx="fade" data-dur="0.4">paquet suivant</text></svg><ol class="dg-steps"><li data-at="0.2"><b>1</b> Le bras joue le paquet courant (50 ordres).</li><li data-at="1"><b>2</b> À 70 % restants, un fil calcule déjà le paquet suivant (≈ 442 ms).</li><li data-at="2.5"><b>3</b> Les deux paquets sont fondus au raccord, sans saut.</li></ol><figcaption>Un modèle plus lent que la boucle à 30 Hz : le calcul se fait pendant que le bras joue.</figcaption></figure>
-  
-<p>La boucle de contrôle de LeRobot tourne à <b>30 Hz</b>. Mais le modèle met environ <b>442 ms</b> (médiane ; 496 ms au 95<sup>e</sup> centile ; RTX 4070 portable, 8 Go) pour un paquet de 50 ordres. On ne peut donc pas calculer à chaque pas : en mode <b>asynchrone</b>, un fil calcule le paquet suivant pendant que le bras joue le courant.</p>
-<ul class="facts">
-<li><span><b>Redemande à 70 %.</b> Quand il reste 70 % des ordres du paquet, un nouveau calcul démarre.</span></li>
-<li><span><b>Fondu des paquets.</b> L’ancien et le nouveau sont fondus (<code>ramp_merge</code>) pour éviter un saut au raccord, problème connu des politiques à paquets d’actions.</span></li>
-<li><span><b>Quatre fils partagent un objet <code>Bridge</code> :</b> boucle de contrôle, modèle, contrôleur (regarde le tapis, choisit la pièce) et page locale.</span></li>
-<li><span><b>La page ne ralentit pas le bras.</b> Une image n’est encodée qu’une fois et seulement si on l’affiche.</span></li>
-</ul>
+  <div class="clair rv"><b>En clair</b><p>Le modèle réfléchit plus lentement que le bras ne bouge. Alors, pendant qu’il prépare le geste suivant, le bras termine le précédent.</p></div>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-f.html"><span aria-hidden="true">← </span>F · L’entraînement</a><a href="./technique.html">Tous les modules</a><a href="./technique-h.html">H · La prise<span aria-hidden="true"> →</span></a></div></nav>
+<section class="block" aria-labelledby="t-g1"><div class="wrap">
+  <p class="env-num">Démonstration</p>
+  <h2 id="t-g1">Et si le modèle ralentit ?</h2>
+  <p class="vis-intro">Une réponse contient 50 ordres. Quand il en reste 70 %, soit 35, on lance déjà le calcul suivant. Le temps de réflexion s’allonge tout seul : au-delà d’un certain point, le bras s’arrête.</p>
+  <div data-lab="queue" class="lab-chart">
+    <div class="lab-3d" data-3d="gesture" data-note="Mouvements du bras enregistrés le 8 décembre, rejoués en 3D. Les arrêts sont ceux de la frise."></div>
+    <svg viewBox="0 0 700 170" role="img" aria-label="Une frise : le bras joue ses ordres pendant que le modèle calcule le paquet suivant.">
+      <text x="20" y="18">le bras joue ses ordres</text><rect class="run" y="28" height="36" rx="6"/><rect class="next" y="28" height="36" rx="6"/><rect class="wait" y="28" height="36"/>
+      <text x="20" y="108">le modèle calcule</text><rect class="calc" y="118" height="36" rx="6"/>
+    </svg>
+    <p>Temps de réflexion du modèle : <b data-out="delay"></b></p>
+    <input type="range" aria-label="Temps de réflexion du modèle, en millisecondes" min="102" max="1502" step="20" value="442">
+    <output></output>
+  </div>
+  <p class="mute">Frise simplifiée. Le bloc plein entre deux séries montre le temps où le bras attend.</p>
+</div></section>
+<section class="block" aria-labelledby="t-g2"><div class="wrap">
+  <p class="env-num">En chiffres</p>
+  <h2 id="t-g2">Le bras n’attend pas.</h2>
+  <p class="vis-intro">Le bras reçoit un ordre 30 fois par seconde. Le modèle, lui, met beaucoup plus longtemps à réfléchir.</p>
+  <dl class="vis-big">
+    <div><dt>entre deux ordres au bras</dt><dd>33 ms</dd></div>
+    <div><dt>pour une réponse du modèle (valeur médiane)</dt><dd>442 ms</dd></div>
+    <div><dt>ordres dans chaque réponse</dt><dd>50</dd></div>
+  </dl>
+  <p class="vis-say">Au raccord, les deux réponses sont mélangées progressivement (<code>ramp_merge</code>), pour éviter que le bras fasse un à-coup.</p>
+</div></section>
+<section class="block" aria-labelledby="t-g3"><div class="wrap">
+  <p class="env-num">En parallèle</p>
+  <h2 id="t-g3">Quatre tâches en même temps.</h2>
+  <p class="vis-intro">Le programme fait plusieurs choses à la fois. Elles se transmettent les informations par un objet commun nommé « Bridge ».</p>
+<ul class="mod-cards">
+    <li><b>Commander</b><p>Envoie les ordres au bras, 30 fois par seconde.</p><span>boucle LeRobot</span></li>
+    <li><b>Réfléchir</b><p>Prépare la réponse suivante.</p><span>modèle</span></li>
+    <li><b>Regarder</b><p>Observe le tapis et choisit la pièce.</p><span>contrôleur</span></li>
+    <li><b>Afficher</b><p>Sert la page de contrôle sans ralentir le bras.</p><span>page locale</span></li>
+  </ul>
+<p class="mute">Temps mesuré sur une RTX 4070 portable (8 Go) : 442 ms en médiane, 496 ms au 95<sup>e</sup> centile (19 réponses sur 20 sont plus rapides).</p>
+</div></section>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><a href="./technique-i.html"><span aria-hidden="true">← </span>07 · La dépose</a><a href="./technique.html">Tous les modules</a><a href="./technique-e.html">09 · Page de contrôle et sécurité<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

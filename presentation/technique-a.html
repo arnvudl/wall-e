@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" class="nuit" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A · L’environnement · WALL·E</title>
-<meta name="description" content="Module A de la technique : L’environnement. Une table, un tapis, trois caméras et deux bras.">
-<meta name="color-scheme" content="light">
+<title>01 · L’environnement · WALL·E</title>
+<meta name="description" content="Module 01 de la technique : l’environnement. Le tapis, les marqueurs ArUco, le bras SO-101, les caméras et le PC.">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./src/site/site.css">
 <script type="module" src="./src/site/main.js"></script>
@@ -20,23 +20,140 @@
 </div></header>
 
 <main id="contenu">
-<section class="block sub" id="a" aria-labelledby="t-a"><div class="wrap">
-  <p class="eyebrow">A · L’environnement</p>
+<section class="block sub env" id="a" aria-labelledby="t-a"><div class="wrap">
+  <p class="eyebrow">01 · L’environnement</p>
   <h1 id="t-a">De quoi est faite la cellule.</h1>
-  <div class="clair rv"><b>En clair</b><p>Une table, un tapis, trois caméras et deux bras. Tout ce que le robot sait du monde, il le sait par ces caméras.</p></div>
-<figure class="dg rv" data-diagram data-diagram-part="a"><svg viewBox="0 0 720 215" role="img" aria-label="Schéma : un tapis avec ses repères, trois caméras, un PC et le bras SO-101."><g data-at="0" data-fx="pop" data-dur="0.5"><rect class="bx" x="150" y="150" width="420" height="44" rx="10"/><text class="t1" x="360.0" y="177.0" text-anchor="middle">Tapis · 4 repères ArUco de 48 mm · 4 pièces</text></g><g data-at="1" data-fx="pop" data-dur="0.5"><rect class="bx" x="8.0" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="116.65" y="69.0" text-anchor="middle">3 caméras USB</text><text class="t2" x="116.65" y="87.0" text-anchor="middle">640 × 360 · 30 images/s</text></g><g data-at="2.1" data-fx="pop" data-dur="0.5"><rect class="bx" x="251.3" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="359.95000000000005" y="69.0" text-anchor="middle">PC Windows</text><text class="t2" x="359.95000000000005" y="87.0" text-anchor="middle">carte graphique NVIDIA</text></g><path class="ar" data-at="1.75" data-fx="draw" data-dur="0.3" pathLength="1" d="M228.3 72.0 L248.3 72.0"/><polygon class="ah" data-at="2.05" data-fx="fade" data-dur="0.15" points="248.3,72.0 238.2,75.9 238.2,68.1"/><g data-at="3.2" data-fx="pop" data-dur="0.5"><rect class="bx" x="494.7" y="30" width="217.3" height="84" rx="10"/><text class="t1" x="603.35" y="69.0" text-anchor="middle">Bras SO-101</text><text class="t2" x="603.35" y="87.0" text-anchor="middle">six moteurs</text></g><path class="ar" data-at="2.85" data-fx="draw" data-dur="0.3" pathLength="1" d="M471.7 72.0 L491.7 72.0"/><polygon class="ah" data-at="3.15" data-fx="fade" data-dur="0.15" points="491.7,72.0 481.6,75.9 481.6,68.1"/></svg><ol class="dg-steps"><li data-at="0"><b>1</b> Un tapis, quatre repères, quatre pièces.</li><li data-at="1"><b>2</b> Trois caméras filment le tapis.</li><li data-at="2.1"><b>3</b> Un PC avec carte graphique fait tourner le tout.</li><li data-at="3.2"><b>4</b> Le bras SO-101 agit.</li></ol><figcaption>Ce qui compose la cellule, dans l’ordre où l’information circule.</figcaption></figure>
-  
-<p>La cellule trie quatre pièces colorées posées sur un tapis. Un bras <b>SO-101</b> (six moteurs Feetech, bibliothèque <b>LeRobot 0.6.1</b>) les prend ; un second bras SO-101, le <i>leader</i>, ne sert qu’à enregistrer des démonstrations. Un PC Windows avec une carte graphique NVIDIA fait tourner le tout, y compris le modèle.</p>
-<table class="spec"><tbody>
-<tr><th scope="row">Caméras</th><td>Trois caméras USB en 640 × 360 (16:9), 30 images par seconde, MJPG : <b>dessus</b>, <b>paysage</b> (vue de côté) et <b>pc</b>.</td></tr>
-<tr><th scope="row">Repère</th><td>Quatre marqueurs ArUco 4 × 4 de 48 mm aux angles du tapis. Origine au centre du marqueur 0, x vers la droite et y vers le haut (vue du dessus), z vers le haut, tapis à z = 0.</td></tr>
-<tr><th scope="row">Pied du bras</th><td>En (0,270 ; 0,035) m, orienté à −96,5°, mesuré sur 363 points avec une erreur quadratique de 9,9 mm.</td></tr>
-<tr><th scope="row">Zones</th><td>Alimentation : carré de 15 cm. Échange : carré de 10 cm divisé en 2 × 2 cases. Poubelle : boîte de 6 cm de haut.</td></tr>
-<tr><th scope="row">Pièces</th><td>Cercle orange (Ø 29,1 mm), hexagone jaune (rayon 13,1 mm), étoile verte à cinq branches (rayon 15,9 mm), triangle rouge isocèle. Hauteur 13,4 mm. Une pièce est non conforme si sa taille, sa forme ou sa couleur s’écarte.</td></tr>
-</tbody></table>
-<p class="mute">Au lancement, la cellule recale chaque caméra sur son image de référence, photographie le tapis vide (qui sert de fond à la détection) puis démarre un seul processus qui regroupe contrôle, modèle, détection et page locale.</p>
+  <div class="clair"><b>En clair</b><p>Un tapis, quatre marqueurs, un bras, des caméras et un PC. Le robot ne connaît du monde que ce que les caméras lui montrent.</p></div>
+
+  <figure class="env-hero">
+    <img src="./cell/env-vue.jpg" width="1400" height="788" alt="La cellule en séance : le tapis vert quadrillé, le bras SO-101, les caméras sur pieds et bras articulés, un PC portable au premier plan." loading="eager">
+    <figcaption>La cellule pendant une séance.</figcaption>
+  </figure>
+
+  <!-- 1. Le tapis -->
+  <article class="env-item" aria-labelledby="t-tapis">
+    <figure>
+      <img src="./cell/env-tapis.jpg" width="1400" height="788" alt="Le tapis vu du dessus : quadrillage jaune sur fond vert, zone de prise et carré d’échange délimités au ruban blanc, boîte poubelle, un marqueur ArUco à chaque coin." loading="lazy">
+      <figcaption>Zone de prise à gauche, carré d’échange à droite, poubelle en bas.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">01</p>
+      <h2 class="still" id="t-tapis">Un tapis quadrillé</h2>
+      <p class="env-lead">On replace une pièce en comptant les carreaux, et les caméras connaissent les dimensions au millimètre.</p>
+      <ul class="env-facts"><li>prise 15 cm</li><li>échange 10 cm</li><li>poubelle 6 cm</li></ul>
+      <figure class="env-inset">
+        <img src="./cell/tapis-etoile.jpg" width="800" height="448" alt="Gros plan de la caméra de côté : l’étoile verte posée sur le tapis vert se distingue à peine du fond." loading="lazy">
+        <figcaption>Le revers : une étoile verte sur un tapis vert.</figcaption>
+      </figure>
+    </div>
+  </article>
+
+  <!-- 2. ArUco -->
+  <article class="env-item flip" aria-labelledby="t-aruco">
+    <figure class="dg env-svg">
+      <svg viewBox="0 0 640 400" role="img" aria-label="Schéma : le tapis avec un marqueur ArUco à chaque coin. Le marqueur 0, en haut à gauche, sert d’origine ; une pièce est repérée par sa distance en x et en y depuis ce marqueur.">
+        <rect class="bx" x="20" y="20" width="600" height="360" rx="6"/>
+        <g class="mk"><rect x="40" y="300" width="56" height="56"/><rect x="52" y="312" width="14" height="14" class="w"/><rect x="70" y="330" width="14" height="14" class="w"/></g>
+        <g class="mk"><rect x="544" y="300" width="56" height="56"/><rect x="560" y="316" width="24" height="10" class="w"/><rect x="566" y="332" width="10" height="12" class="w"/></g>
+        <g class="mk"><rect x="40" y="40" width="56" height="56"/><rect x="54" y="52" width="10" height="24" class="w"/><rect x="72" y="66" width="14" height="10" class="w"/></g>
+        <g class="mk"><rect x="544" y="40" width="56" height="56"/><rect x="556" y="54" width="30" height="10" class="w"/><rect x="574" y="70" width="12" height="14" class="w"/></g>
+        <text class="t2" x="68" y="116" text-anchor="middle">marqueur 0 · origine</text>
+        <text class="t2" x="572" y="116" text-anchor="middle">marqueur 1</text>
+        <text class="t2" x="68" y="290" text-anchor="middle">marqueur 2</text>
+        <text class="t2" x="572" y="290" text-anchor="middle">marqueur 3</text>        <path class="ar" d="M68 68 L380 68"/><polygon class="ah" points="386,68 374,73 374,63"/>
+        <path class="ar" d="M380 68 L380 206"/><polygon class="ah" points="380,212 375,200 385,200"/>
+        <circle class="pc" cx="380" cy="228" r="14"/>
+        <text class="t1" x="224" y="56" text-anchor="middle">x en mm</text>
+        <text class="t1" x="392" y="146">y en mm</text>
+      </svg>
+      <figcaption>Chaque position se mesure en mm depuis le marqueur 0.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">02</p>
+      <h2 class="still" id="t-aruco">Les marqueurs ArUco</h2>
+      <p class="env-lead">La caméra voit des pixels, le bras a besoin de millimètres. Quatre marqueurs à position connue font la conversion.</p>
+      <p>Les vues de côté se recalent dessus en direct. La caméra du dessus a été réglée une fois avec eux. Le marqueur 0 sert aussi de repère commun avec Romo.</p>
+      <ul class="env-facts"><li>4 marqueurs</li><li>48 mm de côté</li></ul>
+    </div>
+  </article>
+
+  <!-- 3. SO-101 -->
+  <article class="env-item" aria-labelledby="t-so101">
+    <figure>
+      <img src="./cell/env-c270-bras.jpg" width="1400" height="788" alt="Le bras SO-101 blanc et noir posé au bord du tapis, pince au-dessus du carré d’échange." loading="lazy">
+      <figcaption>Le SO-101 au bord du tapis.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">03</p>
+      <h2 class="still" id="t-so101">Le bras SO-101</h2>
+      <p class="env-lead">Un bras open source imprimé en 3D, piloté avec LeRobot.</p>
+      <p>On bouge le <i>leader</i> à la main, le <i>follower</i> copie le geste et les caméras enregistrent la démonstration.</p>
+      <ul class="env-facts"><li>6 moteurs Feetech</li><li>pied mesuré sur 363 points</li><li>≈ 1 cm d’erreur</li></ul>
+    </div>
+  </article>
+
+  <!-- 4. Caméras -->
+  <article class="env-item flip" aria-labelledby="t-cam">
+    <figure class="env-trio">
+      <img class="big" src="./cell/cam-dessus.jpg" width="640" height="360" alt="Image brute de la caméra du dessus : le tapis entier, les quatre marqueurs, les pièces minuscules dans la zone de prise." loading="lazy">
+      <img src="./cell/cam-paysage.jpg" width="640" height="360" alt="Image brute de la caméra de côté : la zone de prise vue en biais, avec les pièces orange, rouge et l’étoile verte." loading="lazy">
+      <img src="./cell/cam-pc.jpg" width="640" height="360" alt="Image brute de la caméra posée sur le PC : la zone de prise vue de près, en contre-plongée." loading="lazy">
+      <figcaption>Le même instant vu par les trois webcams : dessus, côté, PC. Images brutes en 640 × 360.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">04</p>
+      <h2 class="still" id="t-cam">Trois webcams, et la DJI en renfort</h2>
+      <p class="env-lead">En 640 × 360, une pièce fait une vingtaine de pixels. Assez pour la trouver, tout juste pour lire son angle.</p>
+      <p>La DJI Osmo Action 6 de Tim filme seulement le carré d’échange, de près, pour mesurer la pièce avant de la passer à Romo.</p>
+      <figure class="dg env-px">
+        <svg viewBox="0 0 300 116" role="img" aria-label="Comparaison à la même échelle : le triangle vu par la C270 fait environ 19 sur 17 pixels, vu par la DJI environ 56 sur 76 pixels.">
+          <polygon class="tri" points="70.5,84 89.5,84 80,67"/>
+          <rect class="box" x="70.5" y="67" width="19" height="17"/>
+          <text class="t2" x="80" y="106" text-anchor="middle">C270 · 19 × 17 px</text>
+          <polygon class="tri" points="180,84 236,84 208,8"/>
+          <rect class="box" x="180" y="8" width="56" height="76"/>
+          <text class="t2" x="208" y="106" text-anchor="middle">DJI · 56 × 76 px</text>
+        </svg>
+        <figcaption>Le même triangle, à la même échelle.</figcaption>
+      </figure>
+    </div>
+  </article>
+
+  <!-- 5. PC -->
+  <article class="env-item" aria-labelledby="t-pc">
+    <figure class="dg env-svg env-ms">
+      <svg viewBox="0 0 400 170" role="img" aria-label="Sur un tour de boucle du bras de 33 ms, l’effacement des autres pièces prenait 20,8 ms avant l’optimisation et 4,7 ms après.">
+        <text class="t2" x="20" y="24">Un tour de boucle du bras : 33 ms</text>
+        <text class="t2" x="20" y="70">avant</text>
+        <rect class="trk" x="80" y="54" width="300" height="24"/>
+        <rect class="bar" x="80" y="54" width="189" height="24"/>
+        <text class="t2" x="277" y="71">20,8 ms</text>
+        <text class="t2" x="20" y="124">après</text>
+        <rect class="trk" x="80" y="108" width="300" height="24"/>
+        <rect class="bar" x="80" y="108" width="43" height="24"/>
+        <text class="t2" x="131" y="125">4,7 ms</text>
+        <line class="lim" x1="380" y1="44" x2="380" y2="142"/>
+        <text class="t2" x="380" y="160" text-anchor="end">limite 33 ms</text>
+      </svg>
+      <figcaption>Temps pris par l’effacement des autres pièces, mesuré par Tim.</figcaption>
+    </figure>
+    <div class="env-text">
+      <p class="env-num">05</p>
+      <h2 class="still" id="t-pc">Le PC de Tim</h2>
+      <table class="spec"><tbody>
+        <tr><th scope="row">Processeur</th><td>Intel Core Ultra 7 155H</td></tr>
+        <tr><th scope="row">Carte graphique</th><td>RTX 4070 Laptop, 8 Go</td></tr>
+        <tr><th scope="row">Mémoire vive</th><td>32 Go</td></tr>
+        <tr><th scope="row">Branchements</th><td>DJI en USB-C · webcams <span class="tbc">[à confirmer avec Tim]</span></td></tr>
+        <tr><th scope="row">Bras</th><td>30 ordres par seconde</td></tr>
+        <tr><th scope="row">Modèle</th><td>50 ordres d’avance en 442 ms</td></tr>
+      </tbody></table>
+      <p class="env-lead">Le goulot n’était pas le modèle. C’était l’effacement des autres pièces dans les images, désormais limité à la zone utile.</p>
+      <p>Les webcams envoient des images compressées (MJPG) pour ne pas saturer l’USB 2.0.</p>
+    </div>
+  </article>
 </div></section>
-<nav class="pager" aria-label="Autres modules"><div class="wrap"><span></span><a href="./technique.html">Tous les modules</a><a href="./technique-b.html">B · Ce que voient les caméras<span aria-hidden="true"> →</span></a></div></nav>
+<nav class="pager" aria-label="Autres modules"><div class="wrap"><span></span><a href="./technique.html">Tous les modules</a><a href="./technique-l.html">02 · Le choix du modèle et les enregistrements<span aria-hidden="true"> →</span></a></div></nav>
 </main>
 <footer><div class="wrap">
   <span>WALL·E · cellule de tri SO-101 × Romo · prototype de recherche, HELMo Bac 3 IA</span>

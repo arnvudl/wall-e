@@ -8,9 +8,9 @@ import { mountSequence } from './sequence.js';
 export function mountScroll() {
   gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
 
-  // smooth scrolling without any new package: ScrollSmoother (free since GSAP 3.13) on a mouse or trackpad; touch screens keep the normal scroll
+  // smoothed scrolling is off: it made the page trail the wheel by a second (and worse on battery). Native scroll everywhere.
   let smoother = null;
-  if (matchMedia('(pointer: fine)').matches) {
+  if (false && matchMedia('(pointer: fine)').matches) {
     const main = document.getElementById('contenu'), foot = document.querySelector('footer');
     const wrap = document.createElement('div'), content = document.createElement('div'); wrap.id = 'smooth-wrapper'; content.id = 'smooth-content';
     main.before(wrap); wrap.append(content); content.append(main); if (foot) content.append(foot);
@@ -73,7 +73,8 @@ export function mountScroll() {
   }
 
   // Serve: the big titles fill word by word, driven by the scroll (the words stay real text for readers)
-  document.querySelectorAll('.parcours .stop-text h2, .seq-title, .block h2').forEach((h) => {
+  // not on the technique modules (main.vis): their titles run over two lines and the second line stayed dim
+  document.querySelectorAll('.parcours .stop-text h2, .seq-title, main:not(.vis) .block h2:not(.still)').forEach((h) => {
     const words = h.textContent.trim().split(/\s+/); h.setAttribute('aria-label', h.textContent.trim());
     h.textContent = ''; words.forEach((w) => { const sp = document.createElement('span'); sp.className = 'wd'; sp.setAttribute('aria-hidden', 'true'); sp.textContent = w + ' '; h.append(sp); });
     gsap.fromTo(h.querySelectorAll('.wd'), { opacity: 0.12 }, { opacity: 1, stagger: 0.25, ease: 'none',
